@@ -398,6 +398,7 @@ export default function InvestimentosPage() {
 
   // Form Tesouro Direto (catálogo ao vivo exclusivamente aqui dentro de Novo Aporte!)
   const [tdCategoryFilter, setTdCategoryFilter] = useState<'ALL' | TreasuryBondInfo['category']>('ALL');
+  const [tdSearch, setTdSearch] = useState('');
   const [tdSelectedCode, setTdSelectedCode] = useState('');
   const [tdName, setTdName] = useState('');
   const [tdRate, setTdRate] = useState('');
@@ -965,9 +966,13 @@ export default function InvestimentosPage() {
 
   // Catálogo do Tesouro Direto filtrado DENTRO do modal Novo Aporte
   const modalTreasuryBonds = useMemo(() => {
-    if (tdCategoryFilter === 'ALL') return market.treasuryBonds;
-    return market.treasuryBonds.filter(b => b.category === tdCategoryFilter);
-  }, [market.treasuryBonds, tdCategoryFilter]);
+    const q = tdSearch.trim().toLowerCase();
+    return market.treasuryBonds.filter(b => {
+      if (tdCategoryFilter !== 'ALL' && b.category !== tdCategoryFilter) return false;
+      if (q && !b.name.toLowerCase().includes(q) && !b.maturityDate.includes(q)) return false;
+      return true;
+    });
+  }, [market.treasuryBonds, tdCategoryFilter, tdSearch]);
 
   const fetchQuoteForTicker = async (ticker: string) => {
     const clean = ticker.split(' - ')[0].trim().toUpperCase();
@@ -1000,6 +1005,7 @@ export default function InvestimentosPage() {
     setEditingInvestment(null);
     setModalTab(initialTab);
     setTdCategoryFilter('ALL');
+    setTdSearch('');
     setAporteDate(new Date().toISOString().split('T')[0]);
 
     const bond = market.treasuryBonds[0];
@@ -2677,6 +2683,16 @@ export default function InvestimentosPage() {
               <div className="space-y-4">
                 {market.treasuryBonds.length > 0 && (
                   <div className="space-y-2.5">
+                    <div className="relative">
+                      <Search size={13.5} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)]" />
+                      <input
+                        type="text"
+                        value={tdSearch}
+                        onChange={e => setTdSearch(e.target.value)}
+                        placeholder="Buscar título (ex: Selic 2027, Selic 2029, IPCA+...)"
+                        className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-9 pr-3.5 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                      />
+                    </div>
                     <div className="flex flex-wrap gap-1.5">
                       {(
                         [

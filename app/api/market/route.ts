@@ -161,6 +161,26 @@ function buildFallbackTreasuryBonds(selic: number, ipca: number): TreasuryBondIn
   const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return [
     {
+      code: 'TD-SELIC-2026',
+      name: 'Tesouro Selic 2026',
+      category: 'SELIC',
+      maturityDate: '01/03/2026',
+      rateLabel: `SELIC + ${fmt(0.05)}% a.a.`,
+      annualRateNumeric: Number((selic + 0.05).toFixed(2)),
+      unitPrice: 16310.2,
+      minInvestment: 163.1,
+    },
+    {
+      code: 'TD-SELIC-2027',
+      name: 'Tesouro Selic 2027',
+      category: 'SELIC',
+      maturityDate: '01/03/2027',
+      rateLabel: `SELIC + ${fmt(0.06)}% a.a.`,
+      annualRateNumeric: Number((selic + 0.06).toFixed(2)),
+      unitPrice: 16280.5,
+      minInvestment: 162.81,
+    },
+    {
       code: 'TD-SELIC-2028',
       name: 'Tesouro Selic 2028',
       category: 'SELIC',
@@ -169,6 +189,26 @@ function buildFallbackTreasuryBonds(selic: number, ipca: number): TreasuryBondIn
       annualRateNumeric: Number((selic + 0.06).toFixed(2)),
       unitPrice: 16245.8,
       minInvestment: 162.46,
+    },
+    {
+      code: 'TD-SELIC-2029',
+      name: 'Tesouro Selic 2029',
+      category: 'SELIC',
+      maturityDate: '01/03/2029',
+      rateLabel: `SELIC + ${fmt(0.09)}% a.a.`,
+      annualRateNumeric: Number((selic + 0.09).toFixed(2)),
+      unitPrice: 16210.4,
+      minInvestment: 162.1,
+    },
+    {
+      code: 'TD-SELIC-2030',
+      name: 'Tesouro Selic 2030',
+      category: 'SELIC',
+      maturityDate: '01/03/2030',
+      rateLabel: `SELIC + ${fmt(0.10)}% a.a.`,
+      annualRateNumeric: Number((selic + 0.1).toFixed(2)),
+      unitPrice: 16195.2,
+      minInvestment: 161.95,
     },
     {
       code: 'TD-SELIC-2031',
@@ -288,7 +328,23 @@ export async function GET() {
   const usdBrl = liveUsd ?? 5.75;
 
   const liveBonds = await fetchLiveTreasuryBonds(selic, ipca12m);
-  const treasuryBonds = liveBonds && liveBonds.length > 0 ? liveBonds : buildFallbackTreasuryBonds(selic, ipca12m);
+  const fallbackBonds = buildFallbackTreasuryBonds(selic, ipca12m);
+
+  // Garante que títulos Selic muito comuns em carteira (ex: 2027, 2029, 2030) sempre apareçam mesmo quando fora da janela de compra nova
+  let treasuryBonds: TreasuryBondInfo[];
+  if (liveBonds && liveBonds.length > 0) {
+    const existingNames = new Set(liveBonds.map(b => b.name.toLowerCase()));
+    const missingSelic = fallbackBonds.filter(
+      b => b.category === 'SELIC' && !existingNames.has(b.name.toLowerCase())
+    );
+    treasuryBonds = [...liveBonds, ...missingSelic].sort((a, b) => {
+      if (a.category === 'SELIC' && b.category !== 'SELIC') return -1;
+      if (a.category !== 'SELIC' && b.category === 'SELIC') return 1;
+      return a.name.localeCompare(b.name, 'pt-BR');
+    });
+  } else {
+    treasuryBonds = fallbackBonds;
+  }
 
   const payload: MarketIndicatorsResponse = {
     selic: Number(selic.toFixed(2)),
