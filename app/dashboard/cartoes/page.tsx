@@ -230,6 +230,33 @@ export default function MinhasFaturasPage() {
   const [formCurrentInstallment, setFormCurrentInstallment] = useState('1');
   const [formIsThirdParty, setFormIsThirdParty] = useState(false);
   const [formThirdPartyName, setFormThirdPartyName] = useState('');
+  const [formInvoiceMonth, setFormInvoiceMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [formInvoiceMonthManual, setFormInvoiceMonthManual] = useState(false);
+
+  const computeInvoiceMonth = (purchaseDate: string, closingDay: number): string => {
+    if (!purchaseDate || !purchaseDate.includes('-')) {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+    const [y, m, d] = purchaseDate.split('-').map(n => parseInt(n, 10));
+    if (!y || !m) return purchaseDate.substring(0, 7);
+    const safeClosing = Math.max(1, Math.min(31, Number(closingDay || 15)));
+    const baseMonthKey = `${y}-${String(m).padStart(2, '0')}`;
+    if ((d || 1) >= safeClosing) {
+      return shiftMonthKey(baseMonthKey, 1).key;
+    }
+    return baseMonthKey;
+  };
+
+  useEffect(() => {
+    if (editingExpense || formInvoiceMonthManual) return;
+    const card = cards.find(c => c.id === formCardId) || cards[0];
+    if (!card || !formDate) return;
+    setFormInvoiceMonth(computeInvoiceMonth(formDate, card.closingDay));
+  }, [formCardId, formDate, cards, editingExpense, formInvoiceMonthManual]);
 
   // Edição em massa de parcelas
   const [bulkEditScope, setBulkEditScope] = useState<'SINGLE' | 'NEXT' | 'ALL'>('SINGLE');
@@ -349,7 +376,7 @@ export default function MinhasFaturasPage() {
             amount: e.amount,
             date: e.date,
             category: e.category_name || '',
-            month: e.date.substring(0, 7),
+            month: e.invoice_month || e.date.substring(0, 7),
             isInstallment: (e.installments || 1) > 1,
             currentInstallment: e.current_installment,
             totalInstallments: e.installments,
@@ -921,10 +948,14 @@ export default function MinhasFaturasPage() {
   // Abertura para Novo Lançamento
   const handleOpenNewExpense = () => {
     setEditingExpense(null);
-    setFormCardId(cards[0]?.id || 'card-1');
+    const defaultCard = cards.find(c => c.id === selectedCardFilter) || cards[0];
+    const todayIso = new Date().toISOString().split('T')[0];
+    setFormCardId(defaultCard?.id || 'card-1');
     setFormDesc('');
     setFormAmount('');
-    setFormDate(new Date().toISOString().split('T')[0]);
+    setFormDate(todayIso);
+    setFormInvoiceMonth(computeInvoiceMonth(todayIso, defaultCard?.closingDay || 15));
+    setFormInvoiceMonthManual(false);
     setFormCategory(categoriesList[0]?.name || '');
     setFormIsInstallment(false);
     setFormInstallmentValueMode('TOTAL');
@@ -943,6 +974,8 @@ export default function MinhasFaturasPage() {
     setFormDesc(exp.description);
     setFormAmount(exp.amount.toString());
     setFormDate(exp.date);
+    setFormInvoiceMonth(exp.month || exp.date.substring(0, 7));
+    setFormInvoiceMonthManual(true);
     setFormCategory(exp.category);
     setFormIsInstallment(exp.isInstallment);
     setFormInstallmentValueMode('INSTALLMENT');
@@ -1011,6 +1044,7 @@ export default function MinhasFaturasPage() {
             }
           }
 
+          const nextInvoiceMonth = isPrimary ? formInvoiceMonth : item.month;
           const updatedItem: CardExpense = {
             ...item,
             cardId: nextCardId,
@@ -1019,7 +1053,7 @@ export default function MinhasFaturasPage() {
             amount: nextAmount,
             date: nextDate,
             category: nextCategory,
-            month: nextDate.substring(0, 7),
+            month: nextInvoiceMonth,
             isThirdParty: nextIsThirdParty,
             thirdPartyName: nextThirdPartyName,
           };
@@ -1031,6 +1065,7 @@ export default function MinhasFaturasPage() {
               description: nextDesc,
               amount: nextAmount,
               date: nextDate,
+              invoice_month: nextInvoiceMonth,
               category_name: nextCategory,
               third_party_name: nextIsThirdParty ? nextThirdPartyName : '',
             });
@@ -1063,6 +1098,7 @@ export default function MinhasFaturasPage() {
           const maxDay = new Date(y, mNum, 0).getDate();
           const m = String(mNum).padStart(2, '0');
           const day = String(Math.min(baseD || 10, maxDay)).padStart(2, '0');
+          const targetInvoiceMonth = shiftMonthKey(formInvoiceMonth, offset).key;
 
           newItems.push({
             id: `exp-${Date.now()}-${instNum}`,
@@ -1072,7 +1108,7 @@ export default function MinhasFaturasPage() {
             amount: instAmount,
             date: `${y}-${m}-${day}`,
             category: formCategory,
-            month: `${y}-${m}`,
+            month: targetInvoiceMonth,
             isInstallment: true,
             currentInstallment: instNum,
             totalInstallments: instCount,
@@ -1087,6 +1123,7 @@ export default function MinhasFaturasPage() {
             description: item.description,
             amount: item.amount,
             date: item.date,
+            invoice_month: item.month,
             category_name: item.category,
             installments: item.totalInstallments,
             current_installment: item.currentInstallment,
@@ -1099,7 +1136,7 @@ export default function MinhasFaturasPage() {
           return;
         }
 
-        const persistedItems: CardExpense[] = savedBatch.map(r => ({
+        const persistedItems: CardExpense[] = savedBatch.map((r, idx) => ({
           id: r.id,
           cardId: r.credit_card_id || targetCard.id,
           cardName: targetCard.name,
@@ -1107,7 +1144,7 @@ export default function MinhasFaturasPage() {
           amount: Number(r.amount || 0),
           date: r.date,
           category: r.category_name || formCategory,
-          month: r.date.substring(0, 7),
+          month: r.invoice_month || newItems[idx]?.month || r.date.substring(0, 7),
           isInstallment: (r.installments || 1) > 1,
           currentInstallment: r.current_installment,
           totalInstallments: r.installments,
@@ -1139,6 +1176,7 @@ export default function MinhasFaturasPage() {
           description: formDesc.trim(),
           amount: parsedAmount,
           date: formDate,
+          invoice_month: formInvoiceMonth,
           category_name: formCategory,
           installments: 1,
           current_installment: 1,
@@ -1158,7 +1196,7 @@ export default function MinhasFaturasPage() {
           amount: Number(created.amount || parsedAmount),
           date: created.date,
           category: created.category_name || formCategory,
-          month: created.date.substring(0, 7),
+          month: created.invoice_month || formInvoiceMonth || created.date.substring(0, 7),
           isInstallment: false,
           isThirdParty: !!created.third_party_name,
           thirdPartyName: created.third_party_name,
@@ -2627,7 +2665,7 @@ export default function MinhasFaturasPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Data</label>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Data da compra</label>
                     <input
                       type="date"
                       value={formDate}
@@ -2636,6 +2674,80 @@ export default function MinhasFaturasPage() {
                     />
                   </div>
                 </div>
+
+                {/* Fatura de Destino (calculada automaticamente pelo fechamento, mas editável) */}
+                {(() => {
+                  const activeCard = cards.find(c => c.id === formCardId) || cards[0];
+                  const [invYear, invMonth] = (formInvoiceMonth || selectedMonth).split('-');
+                  const monthOpts = [
+                    ['01', 'Janeiro'], ['02', 'Fevereiro'], ['03', 'Março'], ['04', 'Abril'],
+                    ['05', 'Maio'], ['06', 'Junho'], ['07', 'Julho'], ['08', 'Agosto'],
+                    ['09', 'Setembro'], ['10', 'Outubro'], ['11', 'Novembro'], ['12', 'Dezembro'],
+                  ];
+                  const yearOpts = ['2025', '2026', '2027', '2028', '2029', '2030'];
+                  return (
+                    <div className="p-3.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[var(--kaxxa-ink)]">Fatura de destino</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+                            {formInvoiceMonthManual
+                              ? 'Manual'
+                              : `Auto · fecha dia ${activeCard?.closingDay || 15}`}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormInvoiceMonthManual(true);
+                              setFormInvoiceMonth(shiftMonthKey(formInvoiceMonth, -1).key);
+                            }}
+                            className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
+                          >
+                            ← Anterior
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormInvoiceMonthManual(true);
+                              setFormInvoiceMonth(shiftMonthKey(formInvoiceMonth, 1).key);
+                            }}
+                            className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)]"
+                          >
+                            Próxima fatura →
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={invMonth || '01'}
+                          onChange={e => {
+                            setFormInvoiceMonthManual(true);
+                            setFormInvoiceMonth(`${invYear || new Date().getFullYear()}-${e.target.value}`);
+                          }}
+                          className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs font-semibold text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                        >
+                          {monthOpts.map(([val, lbl]) => (
+                            <option key={val} value={val}>{lbl}</option>
+                          ))}
+                        </select>
+                        <select
+                          value={invYear || String(new Date().getFullYear())}
+                          onChange={e => {
+                            setFormInvoiceMonthManual(true);
+                            setFormInvoiceMonth(`${e.target.value}-${invMonth || '01'}`);
+                          }}
+                          className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs font-semibold text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                        >
+                          {yearOpts.map(y => (
+                            <option key={y} value={y}>{y}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <div>
                   <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Categoria</label>

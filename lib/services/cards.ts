@@ -25,6 +25,7 @@ export interface DbCardExpense {
   description: string;
   amount: number;
   date: string;
+  invoice_month?: string;
   category_name?: string;
   installments?: number;
   current_installment?: number;
@@ -307,6 +308,7 @@ export const cardsService = {
           return {
             ...e,
             amount: Number(e.amount || 0),
+            invoice_month: e.invoice_month || meta.invoice_month || undefined,
             category_name: e.category_name || meta.category_name || undefined,
             third_party_name: e.third_party_name || meta.third_party_name || undefined,
           };
@@ -340,6 +342,7 @@ export const cardsService = {
       return {
         ...e,
         amount: Number(e.amount || 0),
+        invoice_month: e.invoice_month || meta.invoice_month || undefined,
         category_name: e.category_name || meta.category_name || undefined,
         third_party_name: e.third_party_name || meta.third_party_name || undefined,
       };
@@ -351,6 +354,7 @@ export const cardsService = {
     description: string;
     amount: number;
     date: string;
+    invoice_month?: string;
     category_name?: string;
     installments?: number;
     current_installment?: number;
@@ -372,6 +376,7 @@ export const cardsService = {
       notes: packNotesWithMeta(null, {
         category_name: expense.category_name,
         third_party_name: expense.third_party_name,
+        invoice_month: expense.invoice_month,
       }),
       is_paid: true,
     };
@@ -402,6 +407,7 @@ export const cardsService = {
         ...insertedData,
         credit_card_id: insertedData.credit_card_id || expense.credit_card_id,
         amount: Number(insertedData.amount || 0),
+        invoice_month: insertedData.invoice_month || meta.invoice_month || expense.invoice_month,
         category_name: insertedData.category_name || meta.category_name || expense.category_name,
         third_party_name: insertedData.third_party_name || meta.third_party_name || expense.third_party_name,
       } as DbCardExpense;
@@ -415,6 +421,7 @@ export const cardsService = {
     description: string;
     amount: number;
     date: string;
+    invoice_month?: string;
     category_name?: string;
     installments?: number;
     current_installment?: number;
@@ -436,6 +443,7 @@ export const cardsService = {
       notes: packNotesWithMeta(null, {
         category_name: e.category_name,
         third_party_name: e.third_party_name,
+        invoice_month: e.invoice_month,
       }),
       is_paid: true,
     }));
@@ -448,6 +456,7 @@ export const cardsService = {
           return {
             ...r,
             amount: Number(r.amount || 0),
+            invoice_month: r.invoice_month || meta.invoice_month || undefined,
             category_name: r.category_name || meta.category_name || undefined,
             third_party_name: r.third_party_name || meta.third_party_name || undefined,
           };
@@ -467,6 +476,7 @@ export const cardsService = {
         return {
           ...d,
           amount: Number(d.amount || 0),
+          invoice_month: d.invoice_month || meta.invoice_month || undefined,
           category_name: d.category_name || meta.category_name || undefined,
           third_party_name: d.third_party_name || meta.third_party_name || undefined,
         };
@@ -482,6 +492,7 @@ export const cardsService = {
     description?: string;
     amount?: number;
     date?: string;
+    invoice_month?: string;
     category_name?: string;
     third_party_name?: string;
   }): Promise<boolean> {
@@ -495,10 +506,15 @@ export const cardsService = {
       ...(expense.date !== undefined ? { date: expense.date } : {}),
       updated_at: new Date().toISOString(),
     };
-    if (expense.category_name !== undefined || expense.third_party_name !== undefined) {
+    if (
+      expense.category_name !== undefined ||
+      expense.third_party_name !== undefined ||
+      expense.invoice_month !== undefined
+    ) {
       updatePayload.notes = packNotesWithMeta(null, {
         category_name: expense.category_name,
         third_party_name: expense.third_party_name,
+        invoice_month: expense.invoice_month,
       });
     }
 

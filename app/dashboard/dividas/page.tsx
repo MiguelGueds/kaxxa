@@ -174,6 +174,7 @@ export default function DividasPage() {
   const [amortizeAmount, setAmortizeAmount] = useState('');
   const [amortizeDiscount, setAmortizeDiscount] = useState('');
   const [amortizeType, setAmortizeType] = useState<'EXTRAORDINARY' | 'REGULAR'>('EXTRAORDINARY');
+  const [amortizeDate, setAmortizeDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [amortizeNotes, setAmortizeNotes] = useState('');
 
   const formatCurrency = (val: number) => {
@@ -443,9 +444,13 @@ export default function DividasPage() {
     const newBalance = Math.max(0, selectedDebtForAmortize.currentBalance - totalReduction);
     const isNowPaidOff = newBalance <= 0;
 
+    const formattedPaymentDate = amortizeDate
+      ? new Date(`${amortizeDate}T12:00:00`).toLocaleDateString('pt-BR')
+      : new Date().toLocaleDateString('pt-BR');
+
     debtsService
       .addAmortization(selectedDebtForAmortize.id, {
-        date: new Date().toLocaleDateString('pt-BR'),
+        date: formattedPaymentDate,
         amountPaid: paidVal,
         discountOrSavedInterest: discVal,
         type: amortizeType,
@@ -456,7 +461,7 @@ export default function DividasPage() {
 
     const newAmortRecord: AmortizationRecord = {
       id: 'am-' + Date.now(),
-      date: new Date().toLocaleDateString('pt-BR'),
+      date: formattedPaymentDate,
       type: amortizeType,
       amountPaid: paidVal,
       discountOrSavedInterest: discVal,
@@ -484,6 +489,7 @@ export default function DividasPage() {
     setSelectedDebtForAmortize(null);
     setAmortizeAmount('');
     setAmortizeDiscount('');
+    setAmortizeDate(new Date().toISOString().split('T')[0]);
     setAmortizeNotes('');
   };
 
@@ -1447,18 +1453,32 @@ export default function DividasPage() {
               </button>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
-                Valor efetivamente pago (R$)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                placeholder="0,00"
-                value={amortizeAmount}
-                onChange={e => setAmortizeAmount(e.target.value)}
-                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-4 py-3 text-sm font-semibold kaxxa-accent-text focus:outline-none"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                  Valor efetivamente pago (R$)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="0,00"
+                  value={amortizeAmount}
+                  onChange={e => setAmortizeAmount(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-4 py-2.5 text-sm font-semibold kaxxa-accent-text focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                  Data do pagamento
+                </label>
+                <input
+                  type="date"
+                  value={amortizeDate}
+                  onChange={e => setAmortizeDate(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              </div>
             </div>
 
             <div>
