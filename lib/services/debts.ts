@@ -1,6 +1,6 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
-import { dbProxyInsert, dbProxySelect } from './dbSyncHelper';
+import { dbProxyUpsert, dbProxySelect } from './dbSyncHelper';
 
 export interface DbAmortization {
   id: string;
@@ -140,7 +140,6 @@ export const debtsService = {
 
         const localItems = getLocalDebts(user.id);
         const pendingLocal = localItems.filter(local =>
-          (!isValidUuid(local.id) || local.id.startsWith('dbt-')) &&
           !formatted.some(remote => remote.id === local.id || remote.name.toLowerCase() === local.name.toLowerCase())
         );
 
@@ -161,14 +160,14 @@ export const debtsService = {
               let syncedRow = null;
               const { data: inserted, error: insertErr } = await client
                 .from('debts')
-                .insert(payloadToSync)
+                .upsert(payloadToSync, { onConflict: 'id' })
                 .select('*, amortizations(*)')
                 .single();
 
               if (inserted && !insertErr) {
                 syncedRow = inserted;
               } else {
-                syncedRow = await dbProxyInsert('debts', payloadToSync);
+                syncedRow = await dbProxyUpsert('debts', payloadToSync);
               }
 
               if (syncedRow) {

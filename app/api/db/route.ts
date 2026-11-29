@@ -3,20 +3,61 @@ import { supabase, supabaseAdmin } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
 
-const ALLOWED_TABLES = new Set([
-  'investments',
-  'accounts',
-  'credit_cards',
-  'debts',
-  'amortizations',
-  'transactions',
-  'third_parties',
-  'third_party_debts',
-  'categories',
-  'subscriptions',
-]);
+const TABLE_COLUMNS: Record<string, Set<string>> = {
+  accounts: new Set(['id', 'user_id', 'name', 'type', 'initial_balance', 'created_at', 'updated_at']),
+  credit_cards: new Set(['id', 'user_id', 'name', 'credit_limit', 'closing_day', 'due_day', 'account_id', 'created_at', 'updated_at']),
+  transactions: new Set([
+    'id', 'user_id', 'description', 'amount', 'date', 'type',
+    'account_id', 'credit_card_id', 'category_id', 'third_party_id',
+    'installments', 'current_installment', 'is_paid', 'notes',
+    'created_at', 'updated_at',
+  ]),
+  investments: new Set([
+    'id', 'user_id', 'macro_type', 'category', 'name', 'ticker', 'institution',
+    'rate_or_yield', 'liquidity', 'due_date', 'quantity', 'average_price',
+    'invested_amount', 'current_value', 'profitability_pct', 'account_id',
+    'notes', 'created_at', 'updated_at',
+  ]),
+  debts: new Set([
+    'id', 'user_id', 'name', 'bank', 'creditor_type', 'category',
+    'original_amount', 'current_balance', 'monthly_payment', 'total_paid',
+    'total_discounts', 'total_installments', 'paid_installments',
+    'interest_rate', 'interest_numeric', 'due_day', 'start_date',
+    'estimated_end_date', 'status', 'is_third_party_responsibility',
+    'third_party_debtor_name', 'notes', 'created_at', 'updated_at',
+  ]),
+  amortizations: new Set(['id', 'debt_id', 'user_id', 'date', 'amount_paid', 'discount_or_saved_interest', 'type', 'notes', 'created_at']),
+  third_parties: new Set(['id', 'user_id', 'name', 'contact_info', 'created_at', 'updated_at']),
+  third_party_debts: new Set([
+    'id', 'user_id', 'person_name', 'description', 'origin_type',
+    'origin_bank_or_card', 'total_amount', 'monthly_amount', 'installments',
+    'current_installment', 'due_day', 'due_date', 'status', 'notes',
+    'created_at', 'updated_at',
+  ]),
+  categories: new Set(['id', 'user_id', 'name', 'type', 'parent_id', 'color', 'created_at', 'updated_at']),
+  subscriptions: new Set(['id', 'user_id', 'status', 'plan_type', 'payment_method', 'payment_id', 'amount', 'current_period_end', 'created_at', 'updated_at']),
+};
 
+const ALLOWED_TABLES = new Set(Object.keys(TABLE_COLUMNS));
 const UNIFIED_USER_IDS = ['b0a91108-2b2f-4e43-86a8-260969705b7f', 'b141c1ba-97c9-4b20-a662-aedeb4b38acd'];
+
+function sanitizePayload(table: string, payload: any): Record<string, any> {
+  if (!payload || typeof payload !== 'object') return payload;
+  const allowed = TABLE_COLUMNS[table];
+  const out: Record<string, any> = {};
+
+  for (const [key, value] of Object.entries(payload)) {
+    if (value === undefined) continue;
+    if (allowed && !allowed.has(key)) continue;
+    out[key] = value;
+  }
+
+  if (out.user_id && UNIFIED_USER_IDS.includes(out.user_id)) {
+    out.user_id = 'b0a91108-2b2f-4e43-86a8-260969705b7f';
+  }
+
+  return out;
+}
 
 export async function POST(req: Request) {
   try {
@@ -28,17 +69,18 @@ export async function POST(req: Request) {
     }
 
     const client = supabaseAdmin || supabase;
-
-    // Normaliza user_id se for um dos IDs conhecidos de Miguel
-    let safePayload = payload;
-    if (safePayload && typeof safePayload === 'object' && safePayload.user_id) {
-      if (UNIFIED_USER_IDS.includes(safePayload.user_id)) {
-        safePayload.user_id = 'b0a91108-2b2f-4e43-86a8-260969705b7f';
-      }
-    }
+    const safePayload = sanitizePayload(table, payload);
 
     if (action === 'insert') {
       const { data, error } = await client.from(table).insert(safePayload).select().single();
+      if (error) {
+        return NextResponse.json({ error: error.message, details: error }, { status: 400 });
+      }
+      return NextResponse.json({ success: true, data });
+    }
+
+    if (action === 'upsert') {
+      const { data, error } = await client.from(table).upsert(safePayload, { onConflict: 'id' }).select().single();
       if (error) {
         return NextResponse.json({ error: error.message, details: error }, { status: 400 });
       }
@@ -88,4 +130,3 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: err.message || 'Erro interno do servidor.' }, { status: 500 });
   }
 }
-

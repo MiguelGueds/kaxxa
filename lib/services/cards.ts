@@ -1,7 +1,7 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { transactionsService } from './transactions';
-import { dbProxyInsert, dbProxySelect, dbProxyUpdate } from './dbSyncHelper';
+import { dbProxyUpsert, dbProxySelect, dbProxyUpdate, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
 
 export interface DbCard {
   id: string;
@@ -153,8 +153,7 @@ export const cardsService = {
 
         const localItems = getLocalCards(user.id);
         const pendingLocal = localItems.filter(local =>
-          (!isValidUuid(local.id) || local.id.startsWith('crd-')) &&
-          !formatted.some(remote => (remote.name.toLowerCase() === local.name.toLowerCase() && remote.last_digits === local.last_digits))
+          !formatted.some(remote => remote.id === local.id || remote.name.toLowerCase() === local.name.toLowerCase())
         );
 
         const uninsertedPending: DbCard[] = [];
@@ -167,25 +166,20 @@ export const cardsService = {
                 id: newUuid,
                 user_id: user.id,
                 name: cleanItem.name,
-                bank: cleanItem.bank || null,
-                brand: cleanItem.brand || null,
-                last_digits: cleanItem.last_digits || null,
                 credit_limit: Number(cleanItem.credit_limit || 0),
-                limit_used: Number(cleanItem.limit_used || 0),
-                color: cleanItem.color || null,
-                closing_day: Number(cleanItem.closing_day || 1),
-                due_day: Number(cleanItem.due_day || 10),
+                closing_day: Number(cleanItem.closing_day || 5),
+                due_day: Number(cleanItem.due_day || 12),
               };
               let syncedRow = null;
               const { data: inserted, error: insertErr } = await client
                 .from('credit_cards')
-                .insert(payloadToSync)
+                .upsert(payloadToSync, { onConflict: 'id' })
                 .select()
                 .single();
               if (inserted && !insertErr) {
                 syncedRow = inserted;
               } else {
-                syncedRow = await dbProxyInsert('credit_cards', payloadToSync);
+                syncedRow = await dbProxyUpsert('credit_cards', payloadToSync);
               }
               if (syncedRow) {
                 formatted.unshift({
@@ -242,14 +236,9 @@ export const cardsService = {
       id: generatedId,
       user_id: user.id,
       name: card.name,
-      bank: card.bank || null,
-      brand: card.brand || null,
-      last_digits: card.last_digits || null,
       credit_limit: Number(card.credit_limit || 0),
-      limit_used: 0,
-      color: card.color || null,
-      closing_day: Number(card.closing_day || 1),
-      due_day: Number(card.due_day || 10),
+      closing_day: Number(card.closing_day || 5),
+      due_day: Number(card.due_day || 12),
     };
 
     let insertedData = null;
@@ -347,7 +336,7 @@ export const cardsService = {
       const client = supabaseAdmin || supabase;
       let query = client
         .from('transactions')
-        .select('id, credit_card_id, description, amount, date, category_name, installments, current_installment, third_party_name')
+        .select('id, credit_card_id, description, amount, date, installments, current_installment, notes')
         .eq('user_id', user.id)
         .not('credit_card_id', 'is', null)
         .order('date', { ascending: false });
@@ -373,10 +362,15 @@ export const cardsService = {
       }
     }
 
-    return rawRows.map(e => ({
-      ...e,
-      amount: Number(e.amount || 0),
-    })) as DbCardExpense[];
+    return rawRows.map(e => {
+      const { meta } = unpackNotesWithMeta(e.notes);
+      return {
+        ...e,
+        amount: Number(e.amount || 0),
+        category_name: e.category_name || meta.category_name || undefined,
+        third_party_name: e.third_party_name || meta.third_party_name || undefined,
+      };
+    }) as DbCardExpense[];
   },
 
   async createCardExpense(expense: {
@@ -393,17 +387,19 @@ export const cardsService = {
     if (!user) return null;
 
     const payload = {
-      id: crypto.randomUUID(),
+      id: generateUuid(),
       user_id: user.id,
       credit_card_id: expense.credit_card_id,
       description: expense.description,
-      amount: expense.amount,
+      amount: Number(expense.amount || 0),
       date: expense.date,
       type: 'EXPENSE',
-      category_name: expense.category_name,
       installments: expense.installments || 1,
       current_installment: expense.current_installment || 1,
-      third_party_name: expense.third_party_name,
+      notes: packNotesWithMeta(null, {
+        category_name: expense.category_name,
+        third_party_name: expense.third_party_name,
+      }),
       is_paid: true,
     };
 
@@ -478,17 +474,19 @@ export const cardsService = {
     if (!user) return null;
 
     const rows = expenses.map(e => ({
-      id: crypto.randomUUID(),
+      id: generateUuid(),
       user_id: user.id,
       credit_card_id: e.credit_card_id,
       description: e.description,
-      amount: e.amount,
+      amount: Number(e.amount || 0),
       date: e.date,
       type: 'EXPENSE',
-      category_name: e.category_name,
       installments: e.installments || 1,
       current_installment: e.current_installment || 1,
-      third_party_name: e.third_party_name,
+      notes: packNotesWithMeta(null, {
+        category_name: e.category_name,
+        third_party_name: e.third_party_name,
+      }),
       is_paid: true,
     }));
 
@@ -543,10 +541,19 @@ export const cardsService = {
     const user = await getAuthenticatedUser();
     if (!user) return false;
 
-    const updatePayload = {
-      ...expense,
-      updated_at: new Date().toISOString()
+    const updatePayload: Record<string, any> = {
+      ...(expense.credit_card_id !== undefined ? { credit_card_id: expense.credit_card_id } : {}),
+      ...(expense.description !== undefined ? { description: expense.description } : {}),
+      ...(expense.amount !== undefined ? { amount: Number(expense.amount) } : {}),
+      ...(expense.date !== undefined ? { date: expense.date } : {}),
+      updated_at: new Date().toISOString(),
     };
+    if (expense.category_name !== undefined || expense.third_party_name !== undefined) {
+      updatePayload.notes = packNotesWithMeta(null, {
+        category_name: expense.category_name,
+        third_party_name: expense.third_party_name,
+      });
+    }
 
     try {
       const client = supabaseAdmin || supabase;

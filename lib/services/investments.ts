@@ -1,6 +1,6 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
-import { dbProxyInsert, dbProxySelect } from './dbSyncHelper';
+import { dbProxyUpsert, dbProxySelect } from './dbSyncHelper';
 
 export interface DbInvestment {
   id: string;
@@ -153,7 +153,6 @@ export const investmentsService = {
         const realPendingLocal = localItems.filter(local => 
           !staticMockIds.has(local.id) &&
           !deletedIds.has(local.id) &&
-          (!isValidUuid(local.id) || local.id.startsWith('inv-')) &&
           !formatted.some(remote => remote.id === local.id)
         );
 
@@ -169,7 +168,7 @@ export const investmentsService = {
                 category: item.category,
                 name: item.name,
                 ticker: item.ticker || null,
-                institution: item.institution || '',
+                institution: item.institution || 'Corretora',
                 rate_or_yield: item.rate_or_yield || null,
                 liquidity: item.liquidity || null,
                 due_date: item.due_date || null,
@@ -178,20 +177,20 @@ export const investmentsService = {
                 invested_amount: Number(item.invested_amount || 0),
                 current_value: Number(item.current_value || 0),
                 profitability_pct: Number(item.profitability_pct || 0),
-                account_id: item.account_id || null,
+                account_id: isValidUuid(item.account_id) ? item.account_id : null,
                 notes: item.notes || null,
                 created_at: item.created_at || new Date().toISOString(),
               };
               let syncedRow = null;
               const { data: inserted, error: insertErr } = await client
                 .from('investments')
-                .insert(payloadToSync)
+                .upsert(payloadToSync, { onConflict: 'id' })
                 .select()
                 .single();
               if (inserted && !insertErr) {
                 syncedRow = inserted;
               } else {
-                syncedRow = await dbProxyInsert('investments', payloadToSync);
+                syncedRow = await dbProxyUpsert('investments', payloadToSync);
               }
               if (syncedRow) {
                 formatted.unshift({

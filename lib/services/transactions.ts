@@ -1,7 +1,40 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { accountsService } from './accounts';
-import { dbProxyInsert, dbProxyUpdate } from './dbSyncHelper';
+import { dbProxyUpsert, dbProxyUpdate, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
+
+function mapDbTransactionRow(t: any): DbTransaction {
+  const { cleanNotes, meta } = unpackNotesWithMeta(t?.notes);
+  return {
+    ...t,
+    amount: Number(t?.amount || 0),
+    category_name: t?.category_name || meta.category_name || undefined,
+    third_party_name: t?.third_party_name || meta.third_party_name || undefined,
+    notes: cleanNotes,
+  } as DbTransaction;
+}
+
+function buildDbTransactionPayload(userId: string, id: string, tx: Partial<DbTransaction>) {
+  return {
+    id,
+    user_id: userId,
+    description: tx.description || 'Sem descrição',
+    amount: Number(tx.amount || 0),
+    type: tx.type || 'EXPENSE',
+    category_id: isValidUuid(tx.category_id) ? tx.category_id : null,
+    account_id: isValidUuid(tx.account_id) ? tx.account_id : null,
+    credit_card_id: isValidUuid(tx.credit_card_id) ? tx.credit_card_id : null,
+    third_party_id: isValidUuid(tx.third_party_id) ? tx.third_party_id : null,
+    installments: Number(tx.installments || 1),
+    current_installment: Number(tx.current_installment || 1),
+    date: tx.date || new Date().toISOString().split('T')[0],
+    is_paid: tx.is_paid !== undefined ? Boolean(tx.is_paid) : true,
+    notes: packNotesWithMeta(tx.notes, {
+      category_name: tx.category_name,
+      third_party_name: tx.third_party_name,
+    }),
+  };
+}
 
 const DELETED_TX_KEY = 'kaxxa_deleted_transaction_ids';
 
@@ -97,22 +130,11 @@ async function syncPendingTransactionsToRemote(userId: string) {
 
   for (const item of pending) {
     try {
-      const payload = {
-        id: isValidUuid(item.id) ? item.id : generateUuid(),
-        user_id: user.id,
-        description: item.description || 'Sem descrição',
-        amount: Number(item.amount || 0),
-        type: item.type || 'EXPENSE',
-        category_id: isValidUuid(item.category_id) ? item.category_id : null,
-        category_name: item.category_name || null,
-        account_id: normalizeAccountId(item.account_id),
-        credit_card_id: isValidUuid(item.credit_card_id) ? item.credit_card_id : null,
-        third_party_id: isValidUuid(item.third_party_id) ? item.third_party_id : null,
-        third_party_name: item.third_party_name || null,
-        date: item.date || new Date().toISOString().split('T')[0],
-        is_paid: item.is_paid !== undefined ? Boolean(item.is_paid) : true,
-        notes: item.notes || null,
-      };
+      const payload = buildDbTransactionPayload(
+        user.id,
+        isValidUuid(item.id) ? item.id : generateUuid(),
+        item
+      );
 
       let syncedRow = null;
       const { data, error } = await client
@@ -124,15 +146,12 @@ async function syncPendingTransactionsToRemote(userId: string) {
       if (!error && data) {
         syncedRow = data;
       } else {
-        syncedRow = await dbProxyInsert('transactions', payload);
+        syncedRow = await dbProxyUpsert('transactions', payload);
       }
 
       if (syncedRow) {
         const currentLocal = getLocalTransactions(user.id);
-        const saved = {
-          ...syncedRow,
-          amount: Number(syncedRow.amount || 0),
-        } as DbTransaction;
+        const saved = mapDbTransactionRow(syncedRow);
         saveLocalTransactions(user.id, [saved, ...currentLocal.filter(t => t.id !== saved.id && !(t.description === saved.description && t.date === saved.date && Number(t.amount) === Number(saved.amount))) ]);
       } else {
         remaining.push(item);
@@ -245,57 +264,37 @@ export const transactionsService = {
         const deletedIds = getDeletedTxIds();
         const formatted = rawList
           .filter(t => t && !deletedIds.has(String(t.id)))
-          .map(t => ({
-            ...t,
-            amount: Number(t.amount || 0),
-          })) as DbTransaction[];
+          .map(t => mapDbTransactionRow(t));
 
-        // Sincroniza transações criadas localmente pendentes que ainda não subiram para o Supabase
+        // Sincroniza QUALQUER transação local não excluída que ainda não existe no Supabase (mesmo com UUID válido)
         const localItems = getLocalTransactions(user.id);
         const pendingLocal = localItems.filter(local =>
           !deletedIds.has(String(local.id)) &&
-          (!isValidUuid(local.id) || local.id.startsWith('tx-')) &&
-          !formatted.some(remote => (remote.description === local.description && remote.date === local.date && Number(remote.amount) === Number(local.amount)))
+          !formatted.some(remote =>
+            remote.id === local.id ||
+            (remote.description === local.description && remote.date === local.date && Number(remote.amount) === Number(local.amount))
+          )
         );
 
         const uninsertedPending: DbTransaction[] = [];
         if (pendingLocal.length > 0) {
           for (const item of pendingLocal) {
             try {
-              const { user_id, ...cleanItem } = item;
               const newUuid = isValidUuid(item.id) ? item.id : generateUuid();
-              const payloadToSync = {
-                id: newUuid,
-                user_id: user.id,
-                description: item.description || 'Sem descrição',
-                amount: Number(item.amount || 0),
-                type: item.type || 'EXPENSE',
-                category_id: isValidUuid(item.category_id) ? item.category_id : null,
-                category_name: item.category_name || null,
-                account_id: normalizeAccountId(item.account_id),
-                credit_card_id: isValidUuid(item.credit_card_id) ? item.credit_card_id : null,
-                third_party_name: item.third_party_name || null,
-                date: item.date || new Date().toISOString().split('T')[0],
-                is_paid: item.is_paid !== undefined ? Boolean(item.is_paid) : true,
-                notes: item.notes || null,
-              };
+              const payloadToSync = buildDbTransactionPayload(user.id, newUuid, item);
               let syncedRow = null;
               const { data: inserted, error: insertErr } = await client
                 .from('transactions')
-                .insert(payloadToSync)
+                .upsert(payloadToSync, { onConflict: 'id' })
                 .select()
                 .single();
               if (inserted && !insertErr) {
                 syncedRow = inserted;
               } else {
-                syncedRow = await dbProxyInsert('transactions', payloadToSync);
+                syncedRow = await dbProxyUpsert('transactions', payloadToSync);
               }
               if (syncedRow) {
-                formatted.unshift({
-                  ...item,
-                  ...syncedRow,
-                  amount: Number(syncedRow.amount || 0),
-                } as DbTransaction);
+                formatted.unshift(mapDbTransactionRow(syncedRow));
               } else {
                 uninsertedPending.push(item);
               }
@@ -349,23 +348,7 @@ export const transactionsService = {
       created_at: new Date().toISOString(),
     };
 
-    const payload = {
-      id: validUuid,
-      user_id: user.id,
-      description: tx.description || 'Sem descrição',
-      amount: Number(tx.amount || 0),
-      type: tx.type || 'EXPENSE',
-      category_id: isValidUuid(tx.category_id) ? tx.category_id : null,
-      category_name: tx.category_name || null,
-      account_id: normalizeAccountId(tx.account_id),
-      credit_card_id: isValidUuid(tx.credit_card_id) ? tx.credit_card_id : null,
-      third_party_name: tx.third_party_name || null,
-      installments: tx.installments || 1,
-      current_installment: tx.current_installment || 1,
-      date: tx.date || new Date().toISOString().split('T')[0],
-      is_paid: tx.is_paid !== undefined ? Boolean(tx.is_paid) : true,
-      notes: tx.notes || null,
-    };
+    const payload = buildDbTransactionPayload(user.id, validUuid, tx);
 
     let insertedData = null;
 
@@ -423,10 +406,7 @@ export const transactionsService = {
     }
 
     if (insertedData) {
-      const saved = {
-        ...insertedData,
-        amount: Number(insertedData.amount || 0),
-      } as DbTransaction;
+      const saved = mapDbTransactionRow(insertedData);
 
       const currentLocal = getLocalTransactions(user.id);
       saveLocalTransactions(user.id, [saved, ...currentLocal.filter(t => t.id !== saved.id)]);
@@ -452,18 +432,21 @@ export const transactionsService = {
       .eq('user_id', user.id)
       .maybeSingle();
 
-    const payload = {
+    const payload: Record<string, any> = {
       ...(tx.description !== undefined ? { description: tx.description } : {}),
       ...(tx.amount !== undefined ? { amount: Number(tx.amount) } : {}),
       ...(tx.date !== undefined ? { date: tx.date } : {}),
       ...(tx.type !== undefined ? { type: tx.type } : {}),
-      ...(tx.account_id !== undefined ? { account_id: normalizeAccountId(tx.account_id) } : {}),
-      ...(tx.category_name !== undefined ? { category_name: tx.category_name || null } : {}),
+      ...(tx.account_id !== undefined ? { account_id: isValidUuid(tx.account_id) ? tx.account_id : null } : {}),
       ...(tx.category_id !== undefined ? { category_id: isValidUuid(tx.category_id) ? tx.category_id : null } : {}),
-      ...(tx.third_party_name !== undefined ? { third_party_name: tx.third_party_name || null } : {}),
       ...(tx.is_paid !== undefined ? { is_paid: Boolean(tx.is_paid) } : {}),
-      ...(tx.notes !== undefined ? { notes: tx.notes || null } : {}),
     };
+    if (tx.notes !== undefined || tx.category_name !== undefined || tx.third_party_name !== undefined) {
+      payload.notes = packNotesWithMeta(tx.notes ?? previous?.notes, {
+        category_name: tx.category_name,
+        third_party_name: tx.third_party_name,
+      });
+    }
 
     const { data, error } = await client
       .from('transactions')

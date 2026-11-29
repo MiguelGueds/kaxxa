@@ -1,6 +1,50 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
-import { dbProxyInsert, dbProxySelect, dbProxyUpdate } from './dbSyncHelper';
+import { dbProxyUpsert, dbProxySelect, dbProxyUpdate, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
+
+function mapDbThirdPartyDebtRow(d: any): DbThirdPartyDebt {
+  const { cleanNotes, meta } = unpackNotesWithMeta(d?.notes);
+  const totalAmount = Number(d?.total_amount || 0);
+  const paidAmount =
+    d?.paid_amount !== undefined && d?.paid_amount !== null
+      ? Number(d.paid_amount)
+      : meta.paid_amount !== undefined
+        ? Number(meta.paid_amount)
+        : d?.status === 'PAID'
+          ? totalAmount
+          : 0;
+  return {
+    ...d,
+    total_amount: totalAmount,
+    paid_amount: paidAmount,
+    installments_total: Number(d?.installments_total ?? d?.installments ?? 1),
+    current_installment: Number(d?.current_installment || 0),
+    notes: cleanNotes,
+  } as DbThirdPartyDebt;
+}
+
+function buildDbThirdPartyDebtPayload(userId: string, id: string, debt: Partial<DbThirdPartyDebt>) {
+  const total = Number(debt.total_amount || 0);
+  const inst = Math.max(1, Number(debt.installments_total || 1));
+  const monthly = Number((total / inst).toFixed(2));
+  return {
+    id,
+    user_id: userId,
+    person_name: debt.person_name || 'Terceiro',
+    description: debt.description || 'Acerto',
+    origin_type: debt.origin_type || 'CARD',
+    origin_bank_or_card: debt.origin_bank_or_card || null,
+    total_amount: total,
+    monthly_amount: monthly,
+    installments: inst,
+    current_installment: Number(debt.current_installment || 0),
+    due_date: debt.due_date || null,
+    status: debt.status || 'PENDING',
+    notes: packNotesWithMeta(debt.notes, {
+      paid_amount: Number(debt.paid_amount || 0),
+    }),
+  };
+}
 
 export interface ThirdPartyPerson {
   id: string;
@@ -161,16 +205,11 @@ export const thirdPartiesService = {
           if (proxyRows && proxyRows.length > 0) rawList = proxyRows;
         }
 
-        const formatted = rawList.map(d => ({
-          ...d,
-          total_amount: Number(d.total_amount || 0),
-          paid_amount: Number(d.paid_amount || 0),
-        })) as DbThirdPartyDebt[];
+        const formatted = rawList.map(d => mapDbThirdPartyDebtRow(d));
 
-        // Sincroniza débitos criados localmente em offline/pendentes que ainda não subiram para o Supabase
+        // Sincroniza QUALQUER débito local que ainda não subiu para o Supabase
         const localItems = getLocalDebts(user.id);
         const pendingLocal = localItems.filter(local => 
-          (!isValidUuid(local.id) || local.id.startsWith('tp-')) &&
           !formatted.some(remote => remote.id === local.id || (remote.person_name === local.person_name && remote.description === local.description))
         );
 
@@ -178,29 +217,24 @@ export const thirdPartiesService = {
         if (pendingLocal.length > 0) {
           for (const item of pendingLocal) {
             try {
-              const { user_id, ...cleanItem } = item;
-              const payloadToSync = {
-                ...cleanItem,
-                id: isValidUuid(item.id) ? item.id : generateUuid(),
-                user_id: user.id
-              };
+              const payloadToSync = buildDbThirdPartyDebtPayload(
+                user.id,
+                isValidUuid(item.id) ? item.id : generateUuid(),
+                item
+              );
               let syncedRow = null;
               const { data: inserted, error: insertErr } = await client
                 .from('third_party_debts')
-                .insert(payloadToSync)
+                .upsert(payloadToSync, { onConflict: 'id' })
                 .select()
                 .single();
               if (inserted && !insertErr) {
                 syncedRow = inserted;
               } else {
-                syncedRow = await dbProxyInsert('third_party_debts', payloadToSync);
+                syncedRow = await dbProxyUpsert('third_party_debts', payloadToSync);
               }
               if (syncedRow) {
-                formatted.unshift({
-                  ...syncedRow,
-                  total_amount: Number(syncedRow.total_amount || 0),
-                  paid_amount: Number(syncedRow.paid_amount || 0),
-                } as DbThirdPartyDebt);
+                formatted.unshift(mapDbThirdPartyDebtRow(syncedRow));
               } else {
                 uninsertedPending.push(item);
               }
@@ -235,11 +269,7 @@ export const thirdPartiesService = {
       created_at: new Date().toISOString(),
     };
 
-    const payload = {
-      ...debt,
-      id: validUuid,
-      user_id: user.id,
-    };
+    const payload = buildDbThirdPartyDebtPayload(user.id, validUuid, debt);
 
     let insertedData = null;
 
@@ -266,15 +296,11 @@ export const thirdPartiesService = {
     }
 
     if (!insertedData) {
-      insertedData = await dbProxyInsert('third_party_debts', payload);
+      insertedData = await dbProxyUpsert('third_party_debts', payload);
     }
 
     if (insertedData) {
-      const saved = {
-        ...insertedData,
-        total_amount: Number(insertedData.total_amount || 0),
-        paid_amount: Number(insertedData.paid_amount || 0),
-      } as DbThirdPartyDebt;
+      const saved = mapDbThirdPartyDebtRow(insertedData);
 
       const currentLocal = getLocalDebts(user.id);
       saveLocalDebts(user.id, [saved, ...currentLocal.filter(d => d.id !== saved.id)]);
@@ -292,21 +318,39 @@ export const thirdPartiesService = {
     if (!user) return false;
 
     const currentLocal = getLocalDebts(user.id);
+    const existing = currentLocal.find(item => item.id === id);
     const updatedLocal = currentLocal.map(item => item.id === id ? { ...item, ...updates } : item);
     saveLocalDebts(user.id, updatedLocal);
+
+    const dbUpdates: Record<string, any> = {
+      ...(updates.person_name !== undefined ? { person_name: updates.person_name } : {}),
+      ...(updates.description !== undefined ? { description: updates.description } : {}),
+      ...(updates.origin_type !== undefined ? { origin_type: updates.origin_type } : {}),
+      ...(updates.origin_bank_or_card !== undefined ? { origin_bank_or_card: updates.origin_bank_or_card } : {}),
+      ...(updates.total_amount !== undefined ? { total_amount: Number(updates.total_amount) } : {}),
+      ...(updates.installments_total !== undefined ? { installments: Number(updates.installments_total) } : {}),
+      ...(updates.current_installment !== undefined ? { current_installment: Number(updates.current_installment) } : {}),
+      ...(updates.due_date !== undefined ? { due_date: updates.due_date } : {}),
+      ...(updates.status !== undefined ? { status: updates.status } : {}),
+    };
+    if (updates.notes !== undefined || updates.paid_amount !== undefined) {
+      dbUpdates.notes = packNotesWithMeta(updates.notes ?? existing?.notes, {
+        paid_amount: updates.paid_amount ?? existing?.paid_amount ?? 0,
+      });
+    }
 
     try {
       const client = supabaseAdmin || supabase;
       const { error } = await client
         .from('third_party_debts')
-        .update(updates)
+        .update(dbUpdates)
         .eq('id', id)
         .eq('user_id', user.id);
 
       if (!error) return true;
     } catch {}
 
-    await dbProxyUpdate('third_party_debts', id, updates);
+    await dbProxyUpdate('third_party_debts', id, dbUpdates);
     return true;
   },
 

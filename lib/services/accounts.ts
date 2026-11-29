@@ -1,6 +1,6 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
-import { dbProxyInsert, dbProxySelect } from './dbSyncHelper';
+import { dbProxyUpsert, dbProxySelect, dbProxyUpdate } from './dbSyncHelper';
 
 export interface DbAccount {
   id: string;
@@ -60,9 +60,8 @@ async function syncPendingAccountsToRemote(userId: string) {
         id: isValidUuid(item.id) ? item.id : generateUuid(),
         user_id: user.id,
         name: item.name,
-        type: item.type,
-        balance: Number(item.balance ?? item.initial_balance ?? 0),
-        initial_balance: Number(item.initial_balance ?? item.balance ?? 0),
+        type: item.type || 'CORRENTE',
+        initial_balance: Number(item.balance ?? item.initial_balance ?? 0),
       };
 
       let syncedRow = null;
@@ -75,7 +74,7 @@ async function syncPendingAccountsToRemote(userId: string) {
       if (!error && data) {
         syncedRow = data;
       } else {
-        syncedRow = await dbProxyInsert('accounts', payload);
+        syncedRow = await dbProxyUpsert('accounts', payload);
       }
 
       if (syncedRow) {
@@ -198,11 +197,10 @@ export const accountsService = {
 
         await syncPendingAccountsToRemote(user.id);
 
-        // Sincroniza contas criadas localmente pendentes que ainda não subiram para o Supabase
+        // Sincroniza QUALQUER conta local que ainda não existe no Supabase (mesmo com UUID válido)
         const localItems = getLocalAccounts(user.id);
         const pendingLocal = localItems.filter(local =>
-          (!isValidUuid(local.id) || local.id.startsWith('acc-')) &&
-          !formatted.some(remote => remote.name.toLowerCase() === local.name.toLowerCase())
+          !formatted.some(remote => remote.id === local.id || remote.name.toLowerCase() === local.name.toLowerCase())
         );
 
         const uninsertedPending: DbAccount[] = [];
@@ -215,20 +213,19 @@ export const accountsService = {
                 id: newUuid,
                 user_id: user.id,
                 name: cleanItem.name,
-                type: cleanItem.type,
-                balance: Number(cleanItem.balance ?? cleanItem.initial_balance ?? 0),
-                initial_balance: Number(cleanItem.initial_balance ?? cleanItem.balance ?? 0),
+                type: cleanItem.type || 'CORRENTE',
+                initial_balance: Number(cleanItem.balance ?? cleanItem.initial_balance ?? 0),
               };
               let syncedRow = null;
               const { data: inserted, error: insertErr } = await client
                 .from('accounts')
-                .insert(payloadToSync)
+                .upsert(payloadToSync, { onConflict: 'id' })
                 .select()
                 .single();
               if (inserted && !insertErr) {
                 syncedRow = inserted;
               } else {
-                syncedRow = await dbProxyInsert('accounts', payloadToSync);
+                syncedRow = await dbProxyUpsert('accounts', payloadToSync);
               }
               if (syncedRow) {
                 formatted.unshift({
@@ -305,9 +302,8 @@ export const accountsService = {
       id: validUuid,
       user_id: user.id,
       name: acc.name,
-      type: acc.type,
-      balance: Number(acc.balance || 0),
-      initial_balance: acc.balance,
+      type: acc.type || 'CORRENTE',
+      initial_balance: Number(acc.balance || 0),
     };
 
     try {
@@ -396,28 +392,14 @@ export const accountsService = {
     if (acc) {
       const { error } = await client
         .from('accounts')
-        .update({ balance: newBalance, initial_balance: newBalance })
+        .update({ initial_balance: newBalance })
         .eq('id', id)
         .eq('user_id', user.id);
       updated = !error;
     }
 
-    if (!updated && typeof window !== 'undefined') {
-      try {
-        const response = await fetch('/api/db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'update',
-            table: 'accounts',
-            id,
-            payload: { balance: newBalance, initial_balance: newBalance, user_id: user.id }
-          })
-        });
-        updated = response.ok;
-      } catch (error) {
-        console.warn('Erro ao atualizar saldo pela API:', error);
-      }
+    if (!updated) {
+      updated = await dbProxyUpdate('accounts', id, { initial_balance: newBalance });
     }
 
     if (localAccount) {
