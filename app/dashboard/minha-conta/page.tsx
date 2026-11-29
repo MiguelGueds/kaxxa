@@ -489,435 +489,435 @@ function MinhaContaContent() {
     }
   };
 
+  const isTrialAccount =
+    subscription?.status === 'TRIAL' || (subscription?.amount === 0 && !isAdminEmail(userEmail));
+
   return (
-    <div className="w-full space-y-6 pb-8">
-      <header className="kaxxa-reveal">
-        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
-          Perfil & Plano
-        </p>
-        <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
-          Minha Conta
-        </h1>
+    <div className="w-full space-y-6 pb-12">
+      {/* Cabeçalho Editorial Kaxxa com Seletor em Cápsula */}
+      <header className="kaxxa-reveal flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between pt-1">
+        <div>
+          <h1 className="text-3xl sm:text-[36px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
+            Minha Conta
+          </h1>
+          <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
+            Gerencie seus dados pessoais, assinatura e segurança da sua conta Kaxxa.
+          </p>
+        </div>
+
+        <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => handleSelectTab('PERFIL')}
+            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs transition-all ${
+              activeTab === 'PERFIL'
+                ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
+                : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
+            }`}
+          >
+            <User size={13} />
+            <span>Meu perfil</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectTab('ASSINATURA')}
+            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs transition-all ${
+              activeTab === 'ASSINATURA'
+                ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
+                : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
+            }`}
+          >
+            <ShieldCheck size={13} />
+            <span>Assinatura</span>
+          </button>
+        </div>
       </header>
 
-      {/* SUB-ABAS EM FORMATO PILL MODERNO */}
-      <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1">
-        <button 
-          type="button"
-          onClick={() => handleSelectTab('PERFIL')} 
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap active:scale-95 ${
-            activeTab === 'PERFIL'
-              ? 'nav-pill-luxury-active'
-              : 'bg-white/80 dark:bg-white/[0.04] text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white border border-slate-200/80 dark:border-white/[0.08]'
-          }`}
-        >
-          <User size={14} />
-          <span>Meu perfil</span>
-        </button>
-
-        <button 
-          type="button"
-          onClick={() => handleSelectTab('ASSINATURA')} 
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap active:scale-95 ${
-            activeTab === 'ASSINATURA'
-              ? 'nav-pill-luxury-active'
-              : 'bg-white/80 dark:bg-white/[0.04] text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white border border-slate-200/80 dark:border-white/[0.08]'
-          }`}
-        >
-          <ShieldCheck size={14} />
-          <span>Minha assinatura</span>
-        </button>
-      </div>
-
-      <div className="card-luxury-float rounded-[24px] p-5 sm:p-7 shadow-sm">
-        
-        {/* --- ABA MEU PERFIL --- */}
-        {activeTab === 'PERFIL' && (
-          <div className="animate-fade-in-up space-y-6 max-w-xl">
-            <div>
-              <h2 className="text-sm font-bold text-[#181B22]">Dados Pessoais</h2>
-              <p className="text-[11px] text-[#64748B] mt-0.5">Atualize sua foto, nome e informações de contato.</p>
-            </div>
-
-            <Alerts error={errorMsg} success={successMsg} />
-
-            <form onSubmit={handleSaveProfile} className="space-y-4">
-              
-              {/* Foto de Perfil / Avatar */}
-              <div className="flex items-center gap-4 p-4 bg-[#F8FAFC] border border-[#E5E7EB] rounded-2xl">
-                <div className="relative group shrink-0">
-                  <div className="w-16 h-16 rounded-full overflow-hidden bg-gradient-to-br from-[#0F6E4A] to-[#0C5A3C] text-white flex items-center justify-center font-black text-xl shadow-sm border-2 border-white">
-                    {userAvatar ? (
-                      <img src={userAvatar} alt="Avatar" className="w-full h-full object-cover" />
-                    ) : (
-                      <span>{userName ? userName[0].toUpperCase() : userEmail ? userEmail[0].toUpperCase() : 'K'}</span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="absolute inset-0 bg-black/40 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                    title="Alterar foto"
-                  >
-                    <Camera size={18} />
-                  </button>
+      {/* =========================================================================
+          ABA 1: MEU PERFIL (GRID EXECUTIVO EM 2 COLUNAS)
+      ========================================================================= */}
+      {activeTab === 'PERFIL' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 kaxxa-reveal">
+          {/* Coluna Esquerda (4 cols): Hero Card de Identidade + Zona de Perigo */}
+          <div className="lg:col-span-4 space-y-5">
+            <div className="kaxxa-hero-card p-6 flex flex-col items-center text-center gap-4">
+              <div className="relative group">
+                <div className="w-24 h-24 rounded-full overflow-hidden bg-gradient-to-br from-[#0F6E4A] to-[#22C55E] text-white flex items-center justify-center font-semibold text-2xl ring-4 ring-white/10 shadow-lg">
+                  {userAvatar ? (
+                    <img src={userAvatar} alt="Avatar" className="w-full h-full object-cover" />
+                  ) : (
+                    <span>{userName ? userName[0].toUpperCase() : userEmail ? userEmail[0].toUpperCase() : 'K'}</span>
+                  )}
                 </div>
-
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex items-center gap-2">
-                    {(() => {
-                      const isTrial = subscription?.status === 'TRIAL' || (subscription?.amount === 0 && !isAdminEmail(userEmail));
-                      return (
-                        <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${
-                          isTrial 
-                            ? 'bg-amber-50 text-amber-700 border-amber-200' 
-                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        }`}>
-                          {isTrial ? 'Período teste' : 'Acesso Pro'}
-                        </span>
-                      );
-                    })()}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="text-xs font-bold text-[#0F6E4A] hover:text-[#0C5A3C] bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200 transition-colors"
-                    >
-                      Alterar Foto
-                    </button>
-                    {userAvatar && (
-                      <button
-                        type="button"
-                        onClick={handleRemoveAvatar}
-                        className="text-xs font-medium text-rose-600 hover:underline px-2"
-                      >
-                        Remover
-                      </button>
-                    )}
-                  </div>
-                  <p className="text-[10px] text-[#94A3B8]">PNG, JPG ou GIF até 2MB.</p>
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    accept="image/*"
-                    onChange={handleAvatarUpload}
-                    className="hidden"
-                  />
-                </div>
-              </div>
-
-              {/* E-mail (Somente leitura - vinculado à conta) */}
-              <div>
-                <div className="flex items-center justify-between mb-1 pl-1">
-                  <label className="text-[9px] text-[#94A3B8] uppercase tracking-widest font-bold">E-mail da Conta</label>
-                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                    ✓ Verificado
-                  </span>
-                </div>
-                <input
-                  type="email"
-                  readOnly
-                  value={userEmail}
-                  className="w-full bg-[#F1F5F9] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#64748B] font-semibold cursor-not-allowed select-none"
-                />
-              </div>
-
-              {/* Nome Completo */}
-              <div>
-                <label className="block text-[9px] text-[#94A3B8] uppercase tracking-widest mb-1 pl-1 font-bold">Nome Completo</label>
-                <input
-                  type="text"
-                  required
-                  value={userName}
-                  onChange={e => setUserName(e.target.value)}
-                  placeholder="Seu nome completo"
-                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-semibold transition-colors"
-                />
-              </div>
-
-              {/* Telefone / WhatsApp */}
-              <div>
-                <label className="block text-[9px] text-[#94A3B8] uppercase tracking-widest mb-1 pl-1 font-bold">Número de Telefone / WhatsApp</label>
-                <input
-                  type="tel"
-                  value={userPhone}
-                  onChange={e => setUserPhone(e.target.value)}
-                  placeholder="(DDD) 99999-9999"
-                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-semibold transition-colors"
-                />
-              </div>
-
-              <div className="pt-2">
                 <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full py-3 rounded-xl bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-xs font-bold shadow-md transition-all active:scale-95 disabled:opacity-50"
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="absolute inset-0 bg-black/50 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  title="Alterar foto"
                 >
-                  {isSubmitting ? 'Salvando...' : 'Salvar Alterações'}
+                  <Camera size={20} />
                 </button>
               </div>
 
-              {/* Zona de Perigo - Exclusão Definitiva de Dados */}
-              <div className="pt-6 border-t border-[#F1F5F9] mt-6">
-                <div className="bg-rose-50/60 border border-rose-200/70 rounded-2xl p-5 space-y-3">
-                  <div className="flex items-center gap-2 text-rose-800 font-bold text-xs">
-                    <AlertTriangle size={16} className="text-rose-600 shrink-0" />
-                    <span>Zona de Perigo - Exclusão Definitiva de Dados</span>
-                  </div>
-                  <p className="text-[11px] text-rose-700/90 font-medium leading-relaxed">
-                    Deseja zerar seu histórico? Essa ação apagará permanentemente todas as suas contas bancárias, cartões, lançamentos e investimentos do Kaxxa.
-                  </p>
+              <div className="space-y-1 min-w-0 w-full">
+                <h2 className="text-base font-semibold text-white truncate">{userName || 'Usuário Kaxxa'}</h2>
+                <p className="text-xs text-white/60 truncate">{userEmail}</p>
+              </div>
+
+              <span
+                className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full ${
+                  isAdmin
+                    ? 'bg-[#22C55E]/20 text-[#34D399]'
+                    : isTrialAccount
+                      ? 'bg-amber-400/15 text-amber-300'
+                      : 'bg-[#22C55E]/20 text-[#34D399]'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                {isAdmin ? 'Admin Master' : isTrialAccount ? 'Período teste' : 'Acesso Pro'}
+              </span>
+
+              <div className="flex items-center gap-2 pt-2 w-full">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex-1 py-2 px-3 rounded-full bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition-colors"
+                >
+                  Alterar foto
+                </button>
+                {userAvatar && (
                   <button
                     type="button"
-                    onClick={() => { setDeleteConfirmText(''); setIsDeleteModalOpen(true); }}
-                    className="py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs active:scale-95 flex items-center gap-1.5"
+                    onClick={handleRemoveAvatar}
+                    className="py-2 px-3 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold transition-colors"
                   >
-                    <AlertTriangle size={13} />
-                    <span>Excluir Meus Dados Permanentemente</span>
+                    Remover
                   </button>
-                </div>
+                )}
               </div>
-
-            </form>
-          </div>
-        )}
-
-        {/* --- ABA ASSINATURA --- */}
-        {activeTab === 'ASSINATURA' && (
-          <div className="animate-fade-in-up space-y-6 max-w-2xl">
-            <div>
-              <h2 className="text-sm font-bold text-[#181B22]">Minha Assinatura</h2>
-              <p className="text-[11px] text-[#64748B] mt-0.5">Gerencie seu plano ativo, método de pagamento e ciclo de renovação.</p>
+              <p className="text-[11px] text-white/45">PNG, JPG ou GIF até 2MB.</p>
+              <input
+                type="file"
+                ref={fileInputRef}
+                accept="image/*"
+                onChange={handleAvatarUpload}
+                className="hidden"
+              />
             </div>
 
-            <Alerts error={errorMsg} success={successMsg} />
-
-            {loadingSub ? (
-              <div className="p-6 bg-slate-50 border border-slate-200 rounded-2xl animate-pulse space-y-3">
-                <div className="w-32 h-4 bg-slate-200 rounded" />
-                <div className="w-48 h-3 bg-slate-200 rounded" />
+            {/* Zona de Perigo Isolada */}
+            <div className="kaxxa-card p-5 space-y-3 border border-rose-500/20">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+                  <AlertTriangle size={15} />
+                </div>
+                <div>
+                  <h3 className="text-xs font-semibold text-[var(--kaxxa-ink)]">Zona de perigo</h3>
+                  <p className="text-[11px] text-[var(--kaxxa-muted)]">Ação irreversível</p>
+                </div>
               </div>
-            ) : isAdmin ? (
-              <div className="space-y-4">
-                <div className="bg-white border border-emerald-200/80 rounded-2xl divide-y divide-[#F1F5F9] shadow-sm overflow-hidden">
-                  <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#F8FAFC]">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[9px] font-extrabold uppercase tracking-widest text-[#0F6E4A]">Nível de Acesso</span>
-                        <span className="px-2 py-0.5 text-[9px] font-black uppercase tracking-wider bg-[#0F6E4A] text-white rounded-md">
-                          Master Developer
-                        </span>
-                      </div>
-                      <h3 className="text-base font-black text-[#181B22]">{userEmail}</h3>
-                      <p className="text-xs text-[#64748B]">Acesso irrestrito de desenvolvimento e administração do Kaxxa.</p>
-                    </div>
+              <p className="text-xs text-[var(--kaxxa-muted)] leading-relaxed">
+                Apaga permanentemente todas as suas contas bancárias, cartões, lançamentos, dívidas e investimentos.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteConfirmText('');
+                  setErrorMsg('');
+                  setIsDeleteModalOpen(true);
+                }}
+                className="w-full py-2.5 px-4 rounded-full bg-rose-500/10 hover:bg-rose-600 text-rose-600 dark:text-rose-400 hover:text-white text-xs font-semibold transition-all flex items-center justify-center gap-1.5"
+              >
+                <AlertTriangle size={13} />
+                <span>Excluir meus dados permanentemente</span>
+              </button>
+            </div>
+          </div>
 
-                    <div>
-                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                        Vitalício Permanente
-                      </span>
-                    </div>
+          {/* Coluna Direita (8 cols): Formulário Dados Pessoais */}
+          <div className="lg:col-span-8">
+            <div className="kaxxa-card p-6 sm:p-8 space-y-6">
+              <div className="border-b border-[var(--kaxxa-border)] pb-4">
+                <h2 className="text-base font-semibold text-[var(--kaxxa-ink)]">Informações pessoais</h2>
+                <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
+                  Mantenha seu nome e telefone atualizados para sua conta e notificações.
+                </p>
+              </div>
+
+              <Alerts error={errorMsg} success={successMsg} />
+
+              <form onSubmit={handleSaveProfile} className="space-y-5">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-medium text-[var(--kaxxa-muted)]">E-mail da conta</label>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full kaxxa-accent-bg-soft">
+                      <Check size={11} /> Verificado
+                    </span>
+                  </div>
+                  <input
+                    type="email"
+                    readOnly
+                    value={userEmail}
+                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-muted)] cursor-not-allowed select-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Nome completo</label>
+                    <input
+                      type="text"
+                      required
+                      value={userName}
+                      onChange={e => setUserName(e.target.value)}
+                      placeholder="Seu nome completo"
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
+                    />
                   </div>
 
-                  <div className="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-3 gap-6 text-xs">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] block mb-1">Status de Cobrança</span>
-                      <strong className="text-sm font-black text-emerald-600">Isento Permanente</strong>
-                    </div>
-
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] block mb-1">Permissões</span>
-                      <strong className="text-xs font-bold text-[#181B22] flex items-center gap-1">
-                        <ShieldCheck size={14} className="text-[#0F6E4A]" />
-                        Acesso Total de Sistema
-                      </strong>
-                    </div>
-
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] block mb-1">Expiração</span>
-                      <strong className="text-xs font-bold text-[#181B22] flex items-center gap-1">
-                        <Sparkles size={14} className="text-[#059669]" />
-                        100 Anos (Ativo)
-                      </strong>
-                    </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                      Telefone / WhatsApp
+                    </label>
+                    <input
+                      type="tel"
+                      value={userPhone}
+                      onChange={e => setUserPhone(e.target.value)}
+                      placeholder="(DDD) 99999-9999"
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
+                    />
                   </div>
+                </div>
 
-                  <div className="p-5 sm:p-6 bg-[#F8FAFC] flex flex-col sm:flex-row items-center justify-between gap-3">
-                    <p className="text-xs text-[#64748B]">
-                      Para testar os fluxos de clientes (checkout, limites e cupons), acesse via conta de teste.
-                    </p>
+                <div className="pt-4 border-t border-[var(--kaxxa-border)] flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="px-6 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm disabled:opacity-50"
+                  >
+                    {isSubmitting ? 'Salvando...' : 'Salvar alterações'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          ABA 2: ASSINATURA (HERO CARD + CARDS DE DETALHES)
+      ========================================================================= */}
+      {activeTab === 'ASSINATURA' && (
+        <div className="space-y-5 kaxxa-reveal">
+          <Alerts error={errorMsg} success={successMsg} />
+
+          {loadingSub ? (
+            <div className="kaxxa-card p-8 flex items-center gap-3 text-xs text-[var(--kaxxa-muted)]">
+              <div className="w-4 h-4 rounded-full border-2 border-[var(--kaxxa-border)] border-t-[var(--kaxxa-accent)] animate-spin" />
+              <span>Carregando detalhes da sua assinatura...</span>
+            </div>
+          ) : isAdmin ? (
+            <div className="space-y-5">
+              <div className="kaxxa-hero-card p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                <div className="space-y-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full bg-[#22C55E]/20 text-[#34D399]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" />
+                    Master Developer · Vitalício
+                  </span>
+                  <h2 className="text-xl sm:text-2xl font-semibold text-white tracking-tight pt-1">{userEmail}</h2>
+                  <p className="text-xs text-white/60">
+                    Acesso completo administrativo e de desenvolvimento ao ecossistema Kaxxa.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => router.push('/dashboard/admin')}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#22C55E] hover:bg-[#16A34A] text-[#09140F] text-xs font-semibold transition-colors shrink-0"
+                >
+                  <ShieldCheck size={14} />
+                  <span>Ir para Gestão</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="kaxxa-card p-5 space-y-1">
+                  <span className="text-xs text-[var(--kaxxa-muted)]">Cobrança</span>
+                  <p className="text-base font-semibold kaxxa-accent-text">Isento permanente</p>
+                </div>
+                <div className="kaxxa-card p-5 space-y-1">
+                  <span className="text-xs text-[var(--kaxxa-muted)]">Permissões</span>
+                  <p className="text-base font-semibold text-[var(--kaxxa-ink)]">Acesso total de sistema</p>
+                </div>
+                <div className="kaxxa-card p-5 space-y-1">
+                  <span className="text-xs text-[var(--kaxxa-muted)]">Validade</span>
+                  <p className="text-base font-semibold text-[var(--kaxxa-ink)]">Ativo indefinidamente</p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {/* Hero do Plano */}
+              <div className="kaxxa-hero-card p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div className="space-y-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full ${
+                      isCreditCardRecurring
+                        ? 'bg-[#22C55E]/20 text-[#34D399]'
+                        : 'bg-amber-400/15 text-amber-300'
+                    }`}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                    {isCreditCardRecurring
+                      ? 'Plano Pro ativo'
+                      : subscription?.status === 'CANCELED'
+                        ? 'Cancelamento agendado'
+                        : getTrialRemainingText(subscription?.current_period_end).text}
+                  </span>
+                  <h2 className="text-2xl font-semibold text-white tracking-tight">Kaxxa Pro</h2>
+                  <p className="text-xs text-white/60 max-w-md">
+                    Acesso completo a contas, faturas, investimentos, dívidas e acertos com terceiros.
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:items-end gap-3">
+                  <div className="text-left sm:text-right">
+                    <span className="text-2xl sm:text-3xl font-semibold text-white tabular-nums">R$ 39,90</span>
+                    <span className="text-xs text-white/55 ml-1">/ mês</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => router.push('/dashboard/admin')}
-                      className="py-2.5 px-4 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 shrink-0 active:scale-95"
+                      onClick={() => router.push('/planos?change_method=true')}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition-colors"
                     >
-                      <ShieldCheck size={14} />
-                      <span>Ir para Gestão</span>
+                      <RefreshCw size={13} />
+                      <span>Mudar método</span>
                     </button>
+
+                    {subscription?.status === 'ACTIVE' && subscription?.payment_method === 'CREDIT_CARD' && (
+                      <button
+                        type="button"
+                        onClick={() => setIsCancelModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold transition-colors"
+                      >
+                        <X size={13} />
+                        <span>Cancelar renovação</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
-            ) : (
-              <div className="space-y-4">
-                
-                <div className="bg-white border border-[#E5E7EB] rounded-2xl divide-y divide-[#F1F5F9] shadow-sm overflow-hidden">
-                  
-                  <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#FAFBFD]">
-                    <div className="space-y-1">
-                      <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#64748B]">Plano Contratado</span>
-                      <h3 className="text-lg font-black text-[#181B22] tracking-tight">Kaxxa Finanças Pro</h3>
-                      <p className="text-xs text-[#64748B]">Acesso completo a todas as ferramentas e inteligência financeira.</p>
-                    </div>
 
-                    <div>
-                      <span className={`inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1 rounded-full ${
-                        isCreditCardRecurring 
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' 
-                          : subscription?.status === 'CANCELED' 
-                            ? 'bg-amber-50 text-amber-800 border border-amber-200' 
-                            : 'bg-amber-50 text-amber-800 border border-amber-200'
-                      }`}>
-                        <span className="w-2 h-2 rounded-full bg-current animate-pulse" />
-                        {isCreditCardRecurring 
-                          ? 'Plano Pro Ativado' 
-                          : subscription?.status === 'CANCELED' 
-                            ? 'Cancelamento Agendado' 
-                            : getTrialRemainingText(subscription?.current_period_end).text
-                        }
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-3 gap-6">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] block mb-1">Valor do Plano</span>
-                      <div className="text-base font-black text-[#181B22]">
-                        R$ 39,90 <span className="text-xs font-normal text-[#64748B]">/ mês</span>
-                      </div>
-                    </div>
-
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] block mb-1">Forma de Pagamento</span>
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#181B22]">
-                        <CreditCard size={14} className="text-[#0F6E4A]" />
-                        <span>{subscription?.payment_method === 'PIX' ? 'PIX (Mensal Avulso)' : 'Cartão de Crédito (Recorrente)'}</span>
-                      </div>
-                    </div>
-
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] block mb-1">Próxima Renovação</span>
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#181B22]">
-                        <Calendar size={14} className="text-[#059669]" />
-                        <span>
-                          {subscription?.current_period_end 
-                            ? new Date(subscription.current_period_end).toLocaleDateString('pt-BR') 
-                            : 'Ativo por 30 dias'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="p-5 sm:p-6 bg-[#FAFBFD] flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div className="text-xs text-[#64748B] w-full sm:w-auto">
-                      {subscription?.status === 'CANCELED' ? (
-                        <span className="text-amber-800 font-medium">
-                          Renovação cancelada. Seu acesso continuará liberado até o término do ciclo atual.
-                        </span>
-                      ) : subscription?.payment_method === 'PIX' ? (
-                        <span>Cobrança avulsa via Pix a cada ciclo. Você pode migrar para cartão a qualquer momento.</span>
-                      ) : (
-                        <span>Renovação automática mensal. Você tem autonomia para alterar ou cancelar a qualquer momento.</span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => router.push('/planos?change_method=true')}
-                        className="flex-1 sm:flex-none py-2.5 px-4 bg-white hover:bg-slate-50 border border-[#E5E7EB] hover:border-[#0F6E4A] text-[#181B22] rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 active:scale-95"
-                      >
-                        <RefreshCw size={13} className="text-[#0F6E4A]" />
-                        <span>Mudar Método</span>
-                      </button>
-
-                      {subscription?.status === 'ACTIVE' && subscription?.payment_method === 'CREDIT_CARD' && (
-                        <button
-                          type="button"
-                          onClick={() => setIsCancelModalOpen(true)}
-                          className="flex-1 sm:flex-none py-2.5 px-4 bg-white hover:bg-rose-50 border border-[#E5E7EB] hover:border-rose-200 text-rose-600 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 active:scale-95"
-                        >
-                          <X size={13} />
-                          <span>Cancelar Renovação</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {isWithin7Days && subscription?.status === 'ACTIVE' && (
-                    <div className="pt-3.5 text-center border-t border-[#F1F5F9] mt-3">
-                      <button
-                        type="button"
-                        onClick={() => setIsRefundModalOpen(true)}
-                        className="text-[11px] text-[#94A3B8] hover:text-[#64748B] hover:underline transition-colors font-medium select-none"
-                      >
-                        Solicitar estorno/reembolso da assinatura
-                      </button>
-                    </div>
-                  )}
-
+              {/* 3 Cards de Detalhes da Assinatura */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="kaxxa-card p-5 space-y-2">
+                  <span className="text-xs text-[var(--kaxxa-muted)] flex items-center gap-1.5">
+                    <CreditCard size={13} className="kaxxa-accent-text" />
+                    Forma de pagamento
+                  </span>
+                  <p className="text-sm font-semibold text-[var(--kaxxa-ink)]">
+                    {subscription?.payment_method === 'PIX'
+                      ? 'PIX (Mensal avulso)'
+                      : 'Cartão de crédito (Recorrente)'}
+                  </p>
                 </div>
 
-              </div>
-            )}
-          </div>
-        )}
+                <div className="kaxxa-card p-5 space-y-2">
+                  <span className="text-xs text-[var(--kaxxa-muted)] flex items-center gap-1.5">
+                    <Calendar size={13} className="kaxxa-accent-text" />
+                    Próxima renovação
+                  </span>
+                  <p className="text-sm font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+                    {subscription?.current_period_end
+                      ? new Date(subscription.current_period_end).toLocaleDateString('pt-BR')
+                      : 'Ativo por 30 dias'}
+                  </p>
+                </div>
 
-      </div>
+                <div className="kaxxa-card p-5 space-y-2">
+                  <span className="text-xs text-[var(--kaxxa-muted)] flex items-center gap-1.5">
+                    <Sparkles size={13} className="kaxxa-accent-text" />
+                    Ciclo atual
+                  </span>
+                  <p className="text-sm font-semibold text-[var(--kaxxa-ink)]">
+                    {subscription?.status === 'CANCELED'
+                      ? 'Acesso mantido até o fim do ciclo'
+                      : subscription?.payment_method === 'PIX'
+                        ? 'Cobrança avulsa sem renovação automática'
+                        : 'Renovação automática mensal'}
+                  </p>
+                </div>
+              </div>
+
+              {isWithin7Days && subscription?.status === 'ACTIVE' && (
+                <div className="text-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsRefundModalOpen(true)}
+                    className="text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:underline transition-colors"
+                  >
+                    Solicitar estorno / reembolso da assinatura (garantia de 7 dias)
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* --- MODAL CANCELAR RENOVAÇÃO --- */}
       {isCancelModalOpen && (
         <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
+          <div
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
             onClick={() => setIsCancelModalOpen(false)}
           >
-            <div 
+            <div
               onClick={e => e.stopPropagation()}
-              className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#E5E7EB] animate-fade-in-up flex flex-col max-h-[88dvh] sm:max-h-[90vh] my-auto overflow-hidden shrink-0"
+              className="w-full max-w-md rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl overflow-hidden flex flex-col max-h-[88dvh] my-auto kaxxa-reveal"
             >
-              <div className="flex items-center gap-3 text-rose-600 shrink-0 pb-3 border-b border-[#E5E7EB]">
-                <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center shrink-0">
-                  <AlertTriangle size={20} />
+              <div className="px-6 py-5 border-b border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+                    <AlertTriangle size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-[var(--kaxxa-ink)]">Cancelar renovação?</h3>
+                    <p className="text-xs text-[var(--kaxxa-muted)]">Sua assinatura não será renovada no próximo ciclo</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-base font-extrabold text-[#181B22]">Cancelar Renovação Automática?</h3>
-                  <p className="text-xs text-[#64748B]">Sua assinatura não será renovada no próximo ciclo.</p>
-                </div>
-              </div>
-
-              <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 py-3">
-                <p className="text-xs text-[#64748B] leading-relaxed bg-[#F8FAFC] p-3 rounded-xl border border-[#E5E7EB]">
-                  Ao confirmar o cancelamento da renovação, você continuará com acesso total ao Kaxxa até o final do seu período pago atual. Nenhuma cobrança futura será realizada.
-                </p>
-              </div>
-
-              <div className="flex gap-2 pt-3 border-t border-[#E5E7EB] shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsCancelModalOpen(false)}
-                  className="flex-1 py-2.5 rounded-xl border border-[#E5E7EB] text-xs font-bold text-[#181B22] hover:bg-[#F1F5F9] transition-all"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:bg-[var(--kaxxa-surface-muted)]"
                 >
-                  Manter Assinatura
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="p-6">
+                <p className="text-xs text-[var(--kaxxa-muted)] leading-relaxed p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                  Ao confirmar o cancelamento, você continuará com acesso completo ao Kaxxa até o final do período pago atual. Nenhuma cobrança futura será realizada.
+                </p>
+              </div>
+
+              <div className="px-6 py-4 border-t border-[var(--kaxxa-border)] flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setIsCancelModalOpen(false)}
+                  className="flex-1 py-2.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-xs font-semibold text-[var(--kaxxa-ink)] hover:opacity-85 transition-opacity"
+                >
+                  Manter assinatura
                 </button>
                 <button
                   type="button"
                   onClick={handleCancelRecurring}
                   disabled={isSubmitting}
-                  className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md transition-all active:scale-95 disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
                 >
-                  {isSubmitting ? 'Cancelando...' : 'Confirmar Cancelamento'}
+                  {isSubmitting ? 'Cancelando...' : 'Confirmar cancelamento'}
                 </button>
               </div>
             </div>
@@ -928,64 +928,77 @@ function MinhaContaContent() {
       {/* --- MODAL REEMBOLSO --- */}
       {isRefundModalOpen && (
         <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
+          <div
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
             onClick={() => setIsRefundModalOpen(false)}
           >
-            <div 
+            <div
               onClick={e => e.stopPropagation()}
-              className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#E5E7EB] animate-fade-in-up flex flex-col max-h-[88dvh] sm:max-h-[90vh] my-auto overflow-hidden shrink-0"
+              className="w-full max-w-md rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl overflow-hidden flex flex-col max-h-[88dvh] my-auto kaxxa-reveal"
             >
-              <div className="flex items-center gap-3 text-amber-600 shrink-0 pb-3 border-b border-[#E5E7EB]">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center shrink-0">
-                  <ShieldCheck size={20} />
+              <div className="px-6 py-5 border-b border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
+                    <ShieldCheck size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-[var(--kaxxa-ink)]">Solicitar estorno</h3>
+                    <p className="text-xs text-[var(--kaxxa-muted)]">Garantia incondicional de 7 dias</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-base font-extrabold text-[#181B22]">Solicitar Estorno / Reembolso</h3>
-                  <p className="text-xs text-[#64748B]">Garantia incondicional de 7 dias.</p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsRefundModalOpen(false)}
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:bg-[var(--kaxxa-surface-muted)]"
+                >
+                  <X size={16} />
+                </button>
               </div>
 
-              <form onSubmit={handleRequestRefund} className="flex flex-col flex-1 min-h-0 pt-3">
-                <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-3 pb-3">
+              <form onSubmit={handleRequestRefund} className="flex flex-col flex-1 min-h-0">
+                <div className="p-6 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
                   <div>
-                    <label className="block text-[10px] font-bold text-[#64748B] uppercase mb-1">Motivo da solicitação</label>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                      Motivo da solicitação
+                    </label>
                     <textarea
                       required
                       value={refundReason}
                       onChange={e => setRefundReason(e.target.value)}
                       placeholder="Conte-nos brevemente o motivo..."
-                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl p-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] resize-none h-20 font-medium"
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] p-3.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)] resize-none h-24"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-bold text-[#64748B] uppercase mb-1">Chave Pix para estorno</label>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                      Chave PIX para estorno
+                    </label>
                     <input
                       type="text"
                       required
                       value={refundPixKey}
                       onChange={e => setRefundPixKey(e.target.value)}
-                      placeholder="CPF, E-mail, Telefone ou Chave Aleatória"
-                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-bold"
+                      placeholder="CPF, e-mail, telefone ou chave aleatória"
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
                     />
                   </div>
                 </div>
 
-                <div className="flex gap-2 pt-3 border-t border-[#E5E7EB] shrink-0">
+                <div className="px-6 py-4 border-t border-[var(--kaxxa-border)] flex gap-2.5">
                   <button
                     type="button"
                     onClick={() => setIsRefundModalOpen(false)}
-                    className="flex-1 py-2.5 rounded-xl border border-[#E5E7EB] text-xs font-bold text-[#181B22] hover:bg-[#F1F5F9] transition-all"
+                    className="flex-1 py-2.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-xs font-semibold text-[var(--kaxxa-ink)] hover:opacity-85 transition-opacity"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-md transition-all active:scale-95 disabled:opacity-50"
+                    className="flex-1 py-2.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
                   >
-                    {isSubmitting ? 'Enviando...' : 'Enviar Solicitação'}
+                    {isSubmitting ? 'Enviando...' : 'Enviar solicitação'}
                   </button>
                 </div>
               </form>
@@ -994,60 +1007,67 @@ function MinhaContaContent() {
         </PortalModal>
       )}
 
-      {/* Modal de Confirmação para Exclusão Definitiva de Dados */}
+      {/* --- MODAL EXCLUSÃO DEFINITIVA DE DADOS --- */}
       {isDeleteModalOpen && (
         <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
+          <div
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
             onClick={() => setIsDeleteModalOpen(false)}
           >
-            <div 
+            <div
               onClick={e => e.stopPropagation()}
-              className="bg-white rounded-2xl max-w-md w-full p-6 border border-rose-200 shadow-2xl animate-in zoom-in-95 flex flex-col max-h-[88dvh] sm:max-h-[90vh] my-auto overflow-hidden shrink-0"
+              className="w-full max-w-md rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl overflow-hidden flex flex-col max-h-[88dvh] my-auto kaxxa-reveal"
             >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
-                <div className="flex items-center gap-2 text-rose-700 font-extrabold text-sm">
-                  <AlertTriangle size={18} className="text-rose-600 shrink-0" />
-                  <span>Confirmar Exclusão de Todos os Dados</span>
+              <div className="px-6 py-5 border-b border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+                    <AlertTriangle size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-[var(--kaxxa-ink)]">Excluir todos os dados</h3>
+                    <p className="text-xs text-[var(--kaxxa-muted)]">Ação permanente e irreversível</p>
+                  </div>
                 </div>
-                <button 
+                <button
                   type="button"
                   onClick={() => setIsDeleteModalOpen(false)}
-                  className="text-slate-400 hover:text-slate-600 transition-colors p-1"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:bg-[var(--kaxxa-surface-muted)]"
                 >
                   <X size={16} />
                 </button>
               </div>
 
-              <div className="space-y-3 text-xs text-slate-700 font-medium leading-relaxed flex-1 overflow-y-auto custom-scrollbar pr-1 py-3">
-                <p className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-bold">
-                  ⚠️ ATENÇÃO: Esta ação é irreversível! Todos os seus lançamentos, contas, cartões, dívidas e investimentos serão apagados do Kaxxa para sempre.
-                </p>
-                <p>
-                  Para confirmar a exclusão definitiva, digite a palavra <strong className="text-rose-700 font-black">CONFIRMAR</strong> no campo abaixo:
+              <div className="p-6 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
+                <p className="p-4 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-medium leading-relaxed">
+                  Todos os seus lançamentos, contas bancárias, cartões, dívidas, terceiros e investimentos serão apagados permanentemente do Kaxxa.
                 </p>
 
-                <input
-                  type="text"
-                  value={deleteConfirmText}
-                  onChange={(e) => setDeleteConfirmText(e.target.value.toUpperCase())}
-                  placeholder="Digite CONFIRMAR"
-                  className="w-full bg-slate-50 border border-slate-300 focus:border-rose-600 rounded-xl px-4 py-2.5 text-xs text-slate-900 font-bold placeholder-slate-400 outline-none uppercase"
-                />
+                <div className="space-y-2">
+                  <label className="block text-xs text-[var(--kaxxa-muted)]">
+                    Digite <strong className="text-rose-600 dark:text-rose-400">CONFIRMAR</strong> para continuar:
+                  </label>
+                  <input
+                    type="text"
+                    value={deleteConfirmText}
+                    onChange={e => setDeleteConfirmText(e.target.value.toUpperCase())}
+                    placeholder="CONFIRMAR"
+                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] focus:border-rose-500 px-4 py-3 text-sm font-semibold text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] outline-none uppercase"
+                  />
+                </div>
 
                 {errorMsg && (
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                  <div className="p-3.5 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-medium">
                     {errorMsg}
                   </div>
                 )}
               </div>
 
-              <div className="flex items-center gap-2 pt-3 border-t border-slate-100 shrink-0">
+              <div className="px-6 py-4 border-t border-[var(--kaxxa-border)] flex gap-2.5">
                 <button
                   type="button"
                   disabled={isDeletingData}
                   onClick={() => setIsDeleteModalOpen(false)}
-                  className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all disabled:opacity-50"
+                  className="flex-1 py-2.5 px-4 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] text-xs font-semibold hover:opacity-85 transition-opacity disabled:opacity-50"
                 >
                   Cancelar
                 </button>
@@ -1055,7 +1075,7 @@ function MinhaContaContent() {
                   type="button"
                   disabled={deleteConfirmText.trim().toUpperCase() !== 'CONFIRMAR' || isDeletingData}
                   onClick={handleDeleteAllUserData}
-                  className="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 flex items-center justify-center gap-2"
+                  className="flex-1 py-2.5 px-4 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-semibold transition-all shadow-sm flex items-center justify-center gap-2"
                 >
                   {isDeletingData ? (
                     <>
@@ -1063,7 +1083,7 @@ function MinhaContaContent() {
                       <span>Excluindo...</span>
                     </>
                   ) : (
-                    <span>Excluir Definitivamente</span>
+                    <span>Excluir definitivamente</span>
                   )}
                 </button>
               </div>
@@ -1075,121 +1095,132 @@ function MinhaContaContent() {
       {/* --- MODAL AJUSTAR / CORTAR FOTO DE PERFIL --- */}
       {isCropModalOpen && cropImageSrc && (
         <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
-            onClick={() => { setIsCropModalOpen(false); setCropImageSrc(null); }}
+          <div
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+            onClick={() => {
+              setIsCropModalOpen(false);
+              setCropImageSrc(null);
+            }}
           >
-            <div 
+            <div
               onClick={e => e.stopPropagation()}
-              className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-5 flex flex-col max-h-[88dvh] sm:max-h-[90vh] my-auto shrink-0 overflow-hidden"
+              className="w-full max-w-sm rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl overflow-hidden flex flex-col max-h-[88dvh] my-auto kaxxa-reveal"
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Crop size={18} className="text-[#0F6E4A]" />
-                  <h3 className="text-sm font-bold text-slate-900">Ajustar Foto de Perfil</h3>
+              <div className="px-6 py-5 border-b border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
+                    <Crop size={16} />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Ajustar foto de perfil</h3>
+                    <p className="text-[11px] text-[var(--kaxxa-muted)]">Arraste ou use o zoom para enquadrar</p>
+                  </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => { setIsCropModalOpen(false); setCropImageSrc(null); }}
-                  className="text-slate-400 hover:text-slate-600 p-1"
+                  onClick={() => {
+                    setIsCropModalOpen(false);
+                    setCropImageSrc(null);
+                  }}
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:bg-[var(--kaxxa-surface-muted)]"
                 >
                   <X size={16} />
                 </button>
               </div>
 
-              <p className="text-xs text-slate-500 font-medium">
-                Arraste a imagem para enquadrar ou use o zoom abaixo para ajustar o corte quadrado.
-              </p>
-
-              {/* Viewport Quadrado de Corte 240x240 com Overlay Circular/Quadrado */}
-              <div 
-                className="relative w-[240px] h-[240px] mx-auto rounded-2xl overflow-hidden bg-slate-900 shadow-inner border-2 border-[#0F6E4A] cursor-grab active:cursor-grabbing select-none"
-                onMouseDown={(e) => {
-                  setIsDraggingCrop(true);
-                  setDragStartPos({ x: e.clientX - cropOffset.x, y: e.clientY - cropOffset.y });
-                }}
-                onMouseMove={(e) => {
-                  if (!isDraggingCrop) return;
-                  setCropOffset({
-                    x: e.clientX - dragStartPos.x,
-                    y: e.clientY - dragStartPos.y
-                  });
-                }}
-                onMouseUp={() => setIsDraggingCrop(false)}
-                onMouseLeave={() => setIsDraggingCrop(false)}
-                onTouchStart={(e) => {
-                  if (e.touches.length === 1) {
+              <div className="p-6 space-y-5">
+                <div
+                  className="relative w-[240px] h-[240px] mx-auto rounded-3xl overflow-hidden bg-[#09140F] border-2 border-[var(--kaxxa-accent)] cursor-grab active:cursor-grabbing select-none"
+                  onMouseDown={e => {
                     setIsDraggingCrop(true);
-                    setDragStartPos({ x: e.touches[0].clientX - cropOffset.x, y: e.touches[0].clientY - cropOffset.y });
-                  }
-                }}
-                onTouchMove={(e) => {
-                  if (!isDraggingCrop || e.touches.length !== 1) return;
-                  setCropOffset({
-                    x: e.touches[0].clientX - dragStartPos.x,
-                    y: e.touches[0].clientY - dragStartPos.y
-                  });
-                }}
-                onTouchEnd={() => setIsDraggingCrop(false)}
-              >
-                <div 
-                  className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                  style={{
-                    transform: `translate(${cropOffset.x}px, ${cropOffset.y}px) scale(${cropScale})`,
-                    transition: isDraggingCrop ? 'none' : 'transform 0.1s ease-out'
+                    setDragStartPos({ x: e.clientX - cropOffset.x, y: e.clientY - cropOffset.y });
                   }}
+                  onMouseMove={e => {
+                    if (!isDraggingCrop) return;
+                    setCropOffset({
+                      x: e.clientX - dragStartPos.x,
+                      y: e.clientY - dragStartPos.y,
+                    });
+                  }}
+                  onMouseUp={() => setIsDraggingCrop(false)}
+                  onMouseLeave={() => setIsDraggingCrop(false)}
+                  onTouchStart={e => {
+                    if (e.touches.length === 1) {
+                      setIsDraggingCrop(true);
+                      setDragStartPos({
+                        x: e.touches[0].clientX - cropOffset.x,
+                        y: e.touches[0].clientY - cropOffset.y,
+                      });
+                    }
+                  }}
+                  onTouchMove={e => {
+                    if (!isDraggingCrop || e.touches.length !== 1) return;
+                    setCropOffset({
+                      x: e.touches[0].clientX - dragStartPos.x,
+                      y: e.touches[0].clientY - dragStartPos.y,
+                    });
+                  }}
+                  onTouchEnd={() => setIsDraggingCrop(false)}
                 >
-                  <img
-                    ref={cropImageRef}
-                    src={cropImageSrc}
-                    alt="Crop Preview"
-                    className="max-w-full max-h-full object-contain pointer-events-none"
+                  <div
+                    className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                    style={{
+                      transform: `translate(${cropOffset.x}px, ${cropOffset.y}px) scale(${cropScale})`,
+                      transition: isDraggingCrop ? 'none' : 'transform 0.1s ease-out',
+                    }}
+                  >
+                    <img
+                      ref={cropImageRef}
+                      src={cropImageSrc}
+                      alt="Crop Preview"
+                      className="max-w-full max-h-full object-contain pointer-events-none"
+                    />
+                  </div>
+                  <div className="absolute inset-0 border-2 border-white/70 rounded-3xl pointer-events-none" />
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-medium text-[var(--kaxxa-muted)]">
+                    <span className="flex items-center gap-1">
+                      <ZoomOut size={13} /> Zoom
+                    </span>
+                    <span className="tabular-nums">{cropScale.toFixed(1)}x</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.8"
+                    max="3"
+                    step="0.05"
+                    value={cropScale}
+                    onChange={e => setCropScale(parseFloat(e.target.value))}
+                    className="w-full h-1.5 bg-[var(--kaxxa-surface-muted)] rounded-lg appearance-none cursor-pointer accent-[#0F6E4A]"
                   />
                 </div>
-
-                {/* Guia Visual Quadrada Transparente */}
-                <div className="absolute inset-0 border-2 border-white/80 rounded-2xl pointer-events-none shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
               </div>
 
-              {/* Controle de Zoom Slider */}
-              <div className="space-y-1.5 px-2">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-600">
-                  <span className="flex items-center gap-1"><ZoomOut size={13} /> Zoom</span>
-                  <span>{cropScale.toFixed(1)}x</span>
-                </div>
-                <input
-                  type="range"
-                  min="0.8"
-                  max="3"
-                  step="0.05"
-                  value={cropScale}
-                  onChange={(e) => setCropScale(parseFloat(e.target.value))}
-                  className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-[#0F6E4A]"
-                />
-              </div>
-
-              {/* Ações do Modal */}
-              <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+              <div className="px-6 py-4 border-t border-[var(--kaxxa-border)] flex gap-2.5">
                 <button
                   type="button"
-                  onClick={() => { setIsCropModalOpen(false); setCropImageSrc(null); }}
-                  className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all"
+                  onClick={() => {
+                    setIsCropModalOpen(false);
+                    setCropImageSrc(null);
+                  }}
+                  className="flex-1 py-2.5 px-4 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] text-xs font-semibold hover:opacity-85 transition-opacity"
                 >
                   Cancelar
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmCrop}
-                  className="flex-1 py-2.5 px-4 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 flex items-center justify-center gap-1.5"
+                  className="flex-1 py-2.5 px-4 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-sm"
                 >
-                  <span>Salvar Foto</span>
+                  Salvar foto
                 </button>
               </div>
             </div>
           </div>
         </PortalModal>
       )}
-
     </div>
   );
 }
@@ -1199,13 +1230,13 @@ function Alerts({ error, success }: { error?: string; success?: string }) {
   return (
     <div className="space-y-2">
       {error && (
-        <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-rose-700 text-xs font-semibold">
+        <div className="p-3.5 bg-rose-500/10 rounded-2xl flex items-center gap-2 text-rose-600 dark:text-rose-400 text-xs font-medium">
           <AlertCircle size={15} className="shrink-0" />
           <span>{error}</span>
         </div>
       )}
       {success && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2 text-emerald-800 text-xs font-semibold">
+        <div className="p-3.5 kaxxa-accent-bg-soft rounded-2xl flex items-center gap-2 text-xs font-medium">
           <CheckCircle2 size={15} className="shrink-0" />
           <span>{success}</span>
         </div>
@@ -1216,11 +1247,13 @@ function Alerts({ error, success }: { error?: string; success?: string }) {
 
 export default function MinhaContaPage() {
   return (
-    <Suspense fallback={
-      <div className="p-6 text-center text-xs font-bold text-[#64748B]">
-        Carregando Minha Conta...
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div className="p-10 flex items-center justify-center">
+          <div className="w-6 h-6 rounded-full border-2 border-[var(--kaxxa-border)] border-t-[var(--kaxxa-accent)] animate-spin" />
+        </div>
+      }
+    >
       <MinhaContaContent />
     </Suspense>
   );

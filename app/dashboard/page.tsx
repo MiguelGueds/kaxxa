@@ -45,7 +45,6 @@ type DashboardSnapshot = {
 
 // Cache em memória da sessão atual para troca de abas instantânea (0ms, sem piscar "Atualizando...")
 let memoryDashboardSnapshot: DashboardSnapshot | null = null;
-const SILENT_REVALIDATE_TTL_MS = 20_000;
 
 function getCurrentCachedUserId(): string | null {
   if (typeof window === 'undefined') return null;
@@ -53,6 +52,38 @@ function getCurrentCachedUserId(): string | null {
     const raw = localStorage.getItem('kaxxa_user_cache');
     const parsed = raw ? JSON.parse(raw) : null;
     return parsed?.id || null;
+  } catch {
+    return null;
+  }
+}
+
+function readLiveServiceSnapshot(userId: string): DashboardSnapshot | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const hasServiceCache = [
+      `kaxxa_accounts_backup_${userId}`,
+      'kaxxa_accounts_backup',
+      `kaxxa_investments_backup_${userId}`,
+      'kaxxa_investments_backup',
+      `kaxxa_debts_backup_${userId}`,
+      'kaxxa_debts_backup',
+      `kaxxa_transactions_backup_${userId}`,
+      'kaxxa_transactions_backup',
+      `kaxxa_cards_backup_${userId}`,
+      'kaxxa_cards_backup',
+    ].some(k => localStorage.getItem(k) !== null);
+
+    if (!hasServiceCache) return null;
+
+    return {
+      userId,
+      accounts: accountsService.getCachedAccounts() || [],
+      debts: debtsService.getCachedDebts() || [],
+      investments: investmentsService.getCachedInvestments() || [],
+      transactions: transactionsService.getCachedTransactions() || [],
+      cards: cardsService.getCachedCards() || [],
+      updatedAt: Date.now(),
+    };
   } catch {
     return null;
   }
@@ -83,43 +114,47 @@ export default function DashboardPage() {
       memoryDashboardSnapshot = null;
     }
 
-    // 1. Se ainda não há snapshot em memória, hidrata instantaneamente via localStorage
-    let lastUpdatedAt = memoryDashboardSnapshot?.updatedAt || 0;
-    if (!memoryDashboardSnapshot && cacheKey) {
-      try {
-        const snapRaw = localStorage.getItem(cacheKey);
-        if (snapRaw) {
-          const snap = JSON.parse(snapRaw);
-          if (snap && Array.isArray(snap.accounts)) {
-            const hydrated: DashboardSnapshot = {
-              userId: currentUserId!,
-              accounts: snap.accounts || [],
-              debts: snap.debts || [],
-              investments: snap.investments || [],
-              transactions: snap.transactions || [],
-              cards: snap.cards || [],
-              updatedAt: typeof snap.updatedAt === 'number' ? snap.updatedAt : 0,
-            };
-            memoryDashboardSnapshot = hydrated;
-            lastUpdatedAt = hydrated.updatedAt;
-            setAccounts(hydrated.accounts);
-            setDebts(hydrated.debts);
-            setInvestments(hydrated.investments);
-            setTransactions(hydrated.transactions);
-            setCards(hydrated.cards);
-            setLoading(false);
+    // 1. Hidratação INSTANTÂNEA (0ms) direto dos caches vivos dos serviços (reflete na hora novos investimentos, contas, cartões, dívidas e lançamentos)
+    if (currentUserId) {
+      const liveLocal = readLiveServiceSnapshot(currentUserId);
+      if (liveLocal) {
+        memoryDashboardSnapshot = liveLocal;
+        setAccounts(liveLocal.accounts);
+        setDebts(liveLocal.debts);
+        setInvestments(liveLocal.investments);
+        setTransactions(liveLocal.transactions);
+        setCards(liveLocal.cards);
+        setLoading(false);
+      } else if (!memoryDashboardSnapshot && cacheKey) {
+        try {
+          const snapRaw = localStorage.getItem(cacheKey);
+          if (snapRaw) {
+            const snap = JSON.parse(snapRaw);
+            if (snap && Array.isArray(snap.accounts)) {
+              const hydrated: DashboardSnapshot = {
+                userId: currentUserId,
+                accounts: snap.accounts || [],
+                debts: snap.debts || [],
+                investments: snap.investments || [],
+                transactions: snap.transactions || [],
+                cards: snap.cards || [],
+                updatedAt: typeof snap.updatedAt === 'number' ? snap.updatedAt : 0,
+              };
+              memoryDashboardSnapshot = hydrated;
+              setAccounts(hydrated.accounts);
+              setDebts(hydrated.debts);
+              setInvestments(hydrated.investments);
+              setTransactions(hydrated.transactions);
+              setCards(hydrated.cards);
+              setLoading(false);
+            }
           }
-        }
-      } catch {}
+        } catch {}
+      }
     }
 
-    const load = async (force = false) => {
-      // Se já temos dados frescos em cache (< 20s) e não foi atualização forçada, evita recarregar ao trocar de aba
-      if (!force && memoryDashboardSnapshot && Date.now() - lastUpdatedAt < SILENT_REVALIDATE_TTL_MS) {
-        if (active) setLoading(false);
-        return;
-      }
-
+    // 2. Revalidação silenciosa com o Supabase em segundo plano (sem bloqueio de 20s e sem banner "Atualizando...")
+    const load = async () => {
       try {
         const [nextAccounts, nextDebts, nextInvestments, nextTransactions, nextCards] = await Promise.all([
           accountsService.fetchAccounts(),
@@ -154,7 +189,6 @@ export default function DashboardPage() {
             updatedAt: now,
           };
           memoryDashboardSnapshot = nextSnap;
-          lastUpdatedAt = now;
           try {
             localStorage.setItem(
               `kaxxa_dash_snap_${freshUserId}`,
@@ -172,11 +206,22 @@ export default function DashboardPage() {
       }
     };
 
-    load(false);
+    load();
 
-    // Revalidação silenciosa quando alguma outra tela salva/exclui dados (sem exibir banner de carregamento)
     const handleSilentRefresh = () => {
-      load(true);
+      const uid = getCurrentCachedUserId();
+      if (uid) {
+        const live = readLiveServiceSnapshot(uid);
+        if (live && active) {
+          memoryDashboardSnapshot = live;
+          setAccounts(live.accounts);
+          setDebts(live.debts);
+          setInvestments(live.investments);
+          setTransactions(live.transactions);
+          setCards(live.cards);
+        }
+      }
+      load();
     };
     window.addEventListener('kaxxa_refresh_data', handleSilentRefresh);
     return () => {

@@ -248,11 +248,11 @@ export const investmentsService = {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
-    // Prefixo permite identificar registros locais pendentes e sincronizá-los após um reload.
-    const generatedId = `inv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const newItem: DbInvestment = {
+    // Usa UUID válido para o insert no Supabase funcionar na primeira tentativa
+    const generatedId = generateUuid();
+    const fallbackLocalItem: DbInvestment = {
       ...inv,
-      id: generatedId,
+      id: `inv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       user_id: user.id,
       created_at: inv.created_at || new Date().toISOString(),
     };
@@ -275,7 +275,7 @@ export const investmentsService = {
       profitability_pct: Number(inv.profitability_pct || 0),
       account_id: (inv as any).account_id || null,
       notes: inv.notes || null,
-      created_at: newItem.created_at,
+      created_at: fallbackLocalItem.created_at,
     };
 
     let insertedData = null;
@@ -335,9 +335,9 @@ export const investmentsService = {
     }
 
     const currentLocal = getLocalInvestments(user.id);
-    const updated = [newItem, ...currentLocal.filter(i => i.id !== newItem.id)];
+    const updated = [fallbackLocalItem, ...currentLocal.filter(i => i.id !== fallbackLocalItem.id)];
     saveLocalInvestments(user.id, updated);
-    return newItem;
+    return fallbackLocalItem;
   },
 
   async updateInvestment(id: string, updates: Partial<DbInvestment>): Promise<boolean> {
