@@ -495,10 +495,12 @@ export const transactionsService = {
     const user = await getAuthenticatedUser();
     if (!user) return false;
 
-    // 1. Marca imediatamente como excluído e purga de todas as filas/caches locais
-    addDeletedTxId(id);
+    // 1. Captura o lançamento ANTES de marcar como excluído (senão getLocalTransactions filtra ele!)
     const currentLocal = getLocalTransactions(user.id);
     const localTx = currentLocal.find(t => String(t.id) === String(id));
+
+    // 2. Marca imediatamente como excluído e purga de todas as filas/caches locais
+    addDeletedTxId(id);
     saveLocalTransactions(user.id, currentLocal.filter(t => String(t.id) !== String(id)));
     const pendingQueue = getPendingTransactionSyncQueue(user.id);
     savePendingTransactionSyncQueue(user.id, pendingQueue.filter(t => String(t.id) !== String(id)));

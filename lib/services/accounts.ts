@@ -378,15 +378,24 @@ export const accountsService = {
     const currentLocal = getLocalAccounts(user.id);
     const localAccount = currentLocal.find(account => account.id === id);
     const client = supabaseAdmin || supabase;
-    const { data: acc } = await client
-      .from('accounts')
-      .select('*')
-      .eq('id', id)
-      .eq('user_id', user.id)
-      .single();
+    let acc: any = null;
+    try {
+      const { data } = await client
+        .from('accounts')
+        .select('*')
+        .eq('id', id)
+        .eq('user_id', user.id)
+        .single();
+      acc = data;
+    } catch {}
+
+    if (!acc) {
+      const proxyRows = await dbProxySelect<any>('accounts', user.id);
+      acc = proxyRows?.find(a => String(a.id) === String(id)) || null;
+    }
 
     const currentBal = Number(acc?.balance ?? acc?.initial_balance ?? localAccount?.balance ?? 0);
-    const newBalance = currentBal + deltaAmount;
+    const newBalance = Number((currentBal + deltaAmount).toFixed(2));
     let updated = false;
 
     if (acc) {
