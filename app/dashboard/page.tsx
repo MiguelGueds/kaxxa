@@ -21,6 +21,7 @@ import { transactionsService, DbTransaction } from '@/lib/services/transactions'
 import { cardsService, DbCard } from '@/lib/services/cards';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
+import { KaxxaKLogo } from '@/app/components/KaxxaLogo';
 
 type PeriodFilter = 'month' | '6m' | 'year';
 type TxTypeFilter = 'ALL' | 'INCOME' | 'EXPENSE';
@@ -40,6 +41,7 @@ export default function DashboardPage() {
   const [transactions, setTransactions] = useState<DbTransaction[]>([]);
   const [cards, setCards] = useState<DbCard[]>([]);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
 
   const [period, setPeriod] = useState<PeriodFilter>('6m');
   const [txFilter, setTxFilter] = useState<TxTypeFilter>('ALL');
@@ -48,6 +50,37 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let active = true;
+
+    // Hidratação instantânea via cache local do usuário atual para evitar espera em branco
+    const getCacheKey = () => {
+      try {
+        const raw = localStorage.getItem('kaxxa_user_cache');
+        const parsed = raw ? JSON.parse(raw) : null;
+        return parsed?.id ? `kaxxa_dash_snap_${parsed.id}` : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const cacheKey = typeof window !== 'undefined' ? getCacheKey() : null;
+    if (cacheKey) {
+      try {
+        const snapRaw = localStorage.getItem(cacheKey);
+        if (snapRaw) {
+          const snap = JSON.parse(snapRaw);
+          if (snap && Array.isArray(snap.accounts)) {
+            setAccounts(snap.accounts);
+            setDebts(snap.debts || []);
+            setInvestments(snap.investments || []);
+            setTransactions(snap.transactions || []);
+            setCards(snap.cards || []);
+            setLoading(false);
+            setSyncing(true);
+          }
+        }
+      } catch {}
+    }
+
     const load = async () => {
       try {
         const [nextAccounts, nextDebts, nextInvestments, nextTransactions, nextCards] = await Promise.all([
@@ -58,17 +91,46 @@ export default function DashboardPage() {
           cardsService.fetchCards(),
         ]);
         if (!active) return;
-        setAccounts(nextAccounts || []);
-        setDebts(nextDebts || []);
-        setInvestments(nextInvestments || []);
-        setTransactions(nextTransactions || []);
-        setCards(nextCards || []);
+        const safeAccounts = nextAccounts || [];
+        const safeDebts = nextDebts || [];
+        const safeInvestments = nextInvestments || [];
+        const safeTransactions = nextTransactions || [];
+        const safeCards = nextCards || [];
+
+        setAccounts(safeAccounts);
+        setDebts(safeDebts);
+        setInvestments(safeInvestments);
+        setTransactions(safeTransactions);
+        setCards(safeCards);
+
+        const freshKey = typeof window !== 'undefined' ? getCacheKey() : null;
+        if (freshKey) {
+          try {
+            localStorage.setItem(
+              freshKey,
+              JSON.stringify({
+                accounts: safeAccounts,
+                debts: safeDebts,
+                investments: safeInvestments,
+                transactions: safeTransactions.slice(0, 120),
+                cards: safeCards,
+                updatedAt: Date.now(),
+              })
+            );
+          } catch {}
+        }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setSyncing(false);
+        }
       }
     };
     load();
-    const refresh = () => load();
+    const refresh = () => {
+      setSyncing(true);
+      load();
+    };
     window.addEventListener('kaxxa_refresh_data', refresh);
     window.addEventListener('focus', refresh);
     return () => {
@@ -218,6 +280,28 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-5 pb-8">
+      {/* Indicador refinado de carregamento / atualização Kaxxa */}
+      {(loading || syncing) && (
+        <div className="kaxxa-reveal flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-xs">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-xl bg-[#09140F] flex items-center justify-center shrink-0">
+              <KaxxaKLogo size={16} fgColor="#F3F5F3" accentColor="#22C55E" animated />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-[var(--kaxxa-ink)] leading-none">
+                {loading ? 'Carregando seu painel financeiro...' : 'Atualizando dados...'}
+              </p>
+              <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5">
+                Consolidando contas, cartões e investimentos
+              </p>
+            </div>
+          </div>
+          <div className="w-24 sm:w-32 h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden shrink-0">
+            <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-[#0F6E4A] via-[#10B981] to-[#34D399] kaxxa-shimmer-x" />
+          </div>
+        </div>
+      )}
+
       {/* =========================================================================
           1. CABEÇALHO EDITORIAL GRANDE (EXATAMENTE COMO NA REFERÊNCIA)
       ========================================================================= */}
@@ -285,7 +369,10 @@ export default function DashboardPage() {
           </div>
 
           {loading ? (
-            <div className="my-3 h-8 w-36 rounded-lg bg-white/10 animate-pulse" />
+            <div className="my-3 flex items-center gap-2 text-sm font-medium text-white/60">
+              <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
+              <span>Calculando...</span>
+            </div>
           ) : (
             <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-white tabular-nums">
               R$ {formatCurrency(netWorth, isConcealed)}
@@ -321,7 +408,10 @@ export default function DashboardPage() {
           </div>
 
           {loading ? (
-            <div className="my-3 h-8 w-32 rounded-lg bg-[var(--kaxxa-surface-muted)] animate-pulse" />
+            <div className="my-3 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
+              <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)] animate-pulse" />
+              <span>Carregando...</span>
+            </div>
           ) : (
             <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
               R$ {formatCurrency(reconciledAccountsTotal, isConcealed)}
@@ -349,7 +439,10 @@ export default function DashboardPage() {
           </div>
 
           {loading ? (
-            <div className="my-3 h-8 w-32 rounded-lg bg-[var(--kaxxa-surface-muted)] animate-pulse" />
+            <div className="my-3 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
+              <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)] animate-pulse" />
+              <span>Carregando...</span>
+            </div>
           ) : (
             <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
               R$ {formatCurrency(totalInvestments, isConcealed)}
@@ -372,7 +465,10 @@ export default function DashboardPage() {
           </div>
 
           {loading ? (
-            <div className="my-3 h-8 w-32 rounded-lg bg-[var(--kaxxa-surface-muted)] animate-pulse" />
+            <div className="my-3 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
+              <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)] animate-pulse" />
+              <span>Carregando...</span>
+            </div>
           ) : (
             <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
               R$ {formatCurrency(totalCardUsed, isConcealed)}
@@ -539,11 +635,15 @@ export default function DashboardPage() {
 
             <div className="divide-y divide-[var(--kaxxa-border)]">
               {loading ? (
-                Array.from({ length: 4 }).map((_, idx) => (
-                  <div key={idx} className="py-3">
-                    <div className="h-6 rounded-full bg-[var(--kaxxa-surface-muted)] animate-pulse" />
+                <div className="py-10 flex flex-col items-center justify-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-[#09140F] flex items-center justify-center">
+                    <KaxxaKLogo size={18} fgColor="#F3F5F3" accentColor="#22C55E" animated />
                   </div>
-                ))
+                  <div className="w-32 h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
+                    <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-[#0F6E4A] via-[#10B981] to-[#34D399] kaxxa-shimmer-x" />
+                  </div>
+                  <span className="text-xs text-[var(--kaxxa-muted)]">Buscando movimentações...</span>
+                </div>
               ) : visibleTransactions.length === 0 ? (
                 <div className="py-8 text-center text-xs text-[var(--kaxxa-muted)]">
                   Nenhuma movimentação encontrada para este filtro.

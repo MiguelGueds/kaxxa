@@ -4,35 +4,37 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import Script from 'next/script';
 import { useRouter } from 'next/navigation';
-import { 
-  Check, 
-  ShieldCheck, 
-  Zap, 
-  QrCode, 
-  CreditCard, 
-  Copy, 
-  CheckCircle2, 
-  ArrowRight, 
+import {
+  Check,
+  ShieldCheck,
+  Zap,
+  QrCode,
+  CreditCard,
+  Copy,
+  CheckCircle2,
+  ArrowRight,
   ArrowLeft,
-  Lock, 
-  Clock, 
-  Sparkles,
-  Ticket,
+  Lock,
+  Clock,
+  Tag,
   X,
   UserCheck,
-  Tag,
   AlertCircle,
-  LogIn
+  LogIn,
+  Moon,
+  Sun,
 } from 'lucide-react';
-import { KaxxaLogo } from '@/app/components/KaxxaLogo';
-import { usePrivacy } from '@/app/contexts/PrivacyContext';
+import { KaxxaKLogo, KaxxaLogo } from '@/app/components/KaxxaLogo';
+import { KaxxaFlowCanvas } from '@/app/components/KaxxaFlowCanvas';
+import { useTheme } from '@/app/contexts/ThemeContext';
 import { PortalModal } from '@/app/components/PortalModal';
-import { PixIcon, PixBadge } from '@/app/components/PixLogo';
+import { PixIcon } from '@/app/components/PixLogo';
 import { supabase, getAuthenticatedUser } from '@/lib/supabase';
 import { subscriptionService } from '@/lib/services/subscription';
 
 export default function PlanosCheckoutPage() {
   const router = useRouter();
+  const { toggleTheme } = useTheme();
 
   // User & Auth state
   const [user, setUser] = useState<any>(null);
@@ -478,49 +480,58 @@ export default function PlanosCheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#181B22] font-sans relative selection:bg-[#0F6E4A]/20 selection:text-[#0F6E4A] overflow-x-hidden">
+    <div className="min-h-screen bg-[var(--kaxxa-canvas)] text-[var(--kaxxa-ink)] font-sans relative selection:bg-[#0F6E4A] selection:text-white overflow-x-clip">
+      {/* Fundo topográfico 3D unificado com Landing Page e Login */}
+      <KaxxaFlowCanvas />
 
-      {/* Header 100% Unificado com o Fundo da Tela */}
-      <header className="relative z-20 w-full bg-white px-4 sm:px-8 py-4 flex items-center justify-between border-b border-slate-100">
-        {/* Lado Esquerdo: Botão Voltar */}
-        <div className="w-1/3 flex items-center justify-start">
-          <Link 
-            href="/" 
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#181B22] transition-colors group"
+      {/* Header limpo sem barra opaca */}
+      <header className="relative z-20 max-w-5xl mx-auto px-5 sm:px-6 h-20 flex items-center justify-between gap-4">
+        <div className="flex items-center">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors group"
           >
-            <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-0.5 text-[#64748B]" />
+            <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-0.5 text-[var(--kaxxa-accent)]" />
             <span className="hidden sm:inline">Voltar</span>
           </Link>
         </div>
 
-        {/* Centro: Logo Kaxxa Perfeitamente Centralizada */}
-        <div className="w-1/3 flex items-center justify-center">
-          <Link href="/" className="flex items-center transition-opacity hover:opacity-90">
-            <KaxxaLogo size={26} />
-          </Link>
-        </div>
+        <Link href="/" className="flex items-center transition-opacity hover:opacity-90">
+          <KaxxaLogo size={22} animated accentPulse />
+        </Link>
 
-        {/* Lado Direito: Status da Conta / Login */}
-        <div className="w-1/3 flex items-center justify-end gap-2.5 text-xs">
+        <div className="flex items-center justify-end gap-3 text-xs">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Alternar tema claro e escuro"
+            title="Alternar tema"
+            className="p-1.5 inline-flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors"
+          >
+            <Moon className="w-4 h-4 dark:hidden" />
+            <Sun className="w-4 h-4 hidden dark:block text-[#34D399]" />
+          </button>
+
           {user ? (
-            <div className="flex items-center gap-2 text-[#64748B]">
-              <span className="hidden md:inline text-[11px]">Conectado:</span>
-              <strong className="text-[#181B22] max-w-[120px] sm:max-w-[180px] truncate text-xs">{user.email}</strong>
-              <button 
+            <div className="flex items-center gap-2 text-[var(--kaxxa-muted)]">
+              <strong className="text-[var(--kaxxa-ink)] max-w-[110px] sm:max-w-[170px] truncate text-xs font-semibold">
+                {user.email}
+              </strong>
+              <button
                 type="button"
                 onClick={handleSignOut}
-                className="text-[#0F6E4A] hover:underline font-bold ml-1 text-xs"
+                className="text-[var(--kaxxa-accent)] hover:underline font-semibold text-xs"
               >
                 Sair
               </button>
             </div>
           ) : (
-            <button 
+            <button
               type="button"
               onClick={handleLoginRedirect}
-              className="text-[#0F6E4A] hover:underline font-bold text-xs"
+              className="text-[var(--kaxxa-accent)] hover:underline font-semibold text-xs"
             >
-              Fazer Login
+              Entrar
             </button>
           )}
         </div>
@@ -529,160 +540,150 @@ export default function PlanosCheckoutPage() {
       {/* Modal de Sucesso */}
       {isApproved && (
         <PortalModal>
-          <div className="fixed inset-0 z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6">
-            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl animate-in fade-in zoom-in duration-300 flex flex-col max-h-[85dvh] sm:max-h-[88vh] my-auto overflow-hidden shrink-0">
-              <div className="w-14 h-14 bg-[#059669]/10 text-[#059669] rounded-2xl flex items-center justify-center mx-auto mb-3 border border-[#059669]/20 shadow-sm shrink-0">
-                <CheckCircle2 size={32} className="animate-bounce" />
+          <div className="fixed inset-0 z-[99999] overflow-y-auto bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
+            <div className="bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-[28px] p-7 max-w-sm w-full text-center shadow-2xl animate-scale-in-center flex flex-col">
+              <div className="w-14 h-14 bg-emerald-500/15 text-[#10B981] rounded-2xl flex items-center justify-center mx-auto mb-4 border border-emerald-500/25">
+                <CheckCircle2 size={30} />
               </div>
-              <div className="flex-1 overflow-y-auto custom-scrollbar mb-4">
-                <h3 className="text-lg font-black text-[#181B22] mb-1">
-                  {appliedCoupon?.type === 'TRIAL_DAYS' ? 'Acesso Liberado!' : 'Pagamento Aprovado!'}
-                </h3>
-                <p className="text-xs text-[#64748B] leading-relaxed">
-                  {appliedCoupon?.type === 'TRIAL_DAYS' 
-                    ? `Seu teste de ${appliedCoupon.value} dias foi ativado com sucesso. Redirecionando para seu painel...`
-                    : 'Sua Assinatura Kaxxa foi liberada com sucesso. Redirecionando para seu painel...'}
-                </p>
-              </div>
-              <div className="w-full bg-[#F1F5F9] h-2 rounded-full overflow-hidden shrink-0">
-                <div className="bg-[#0F6E4A] h-full animate-[pulse_1s_infinite] w-full" />
+              <h3 className="text-lg font-semibold text-[var(--kaxxa-ink)] mb-1.5">
+                {appliedCoupon?.type === 'TRIAL_DAYS' ? 'Acesso Liberado!' : 'Pagamento Aprovado!'}
+              </h3>
+              <p className="text-xs text-[var(--kaxxa-muted)] leading-relaxed mb-5">
+                {appliedCoupon?.type === 'TRIAL_DAYS'
+                  ? `Seu teste de ${appliedCoupon.value} dias foi ativado com sucesso. Redirecionando para o painel...`
+                  : 'Sua assinatura Kaxxa foi liberada com sucesso. Redirecionando para o painel...'}
+              </p>
+              <div className="w-full bg-[var(--kaxxa-surface-muted)] h-1.5 rounded-full overflow-hidden">
+                <div className="bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] h-full w-1/2 kaxxa-shimmer-x" />
               </div>
             </div>
           </div>
         </PortalModal>
       )}
 
-      {/* Conteúdo Principal Ultra Compacto */}
-      <main className="relative z-10 max-w-4xl mx-auto px-4 py-4 sm:py-6">
+      {/* Conteúdo Principal */}
+      <main className="relative z-10 max-w-5xl mx-auto px-5 sm:px-6 pt-2 pb-16">
+        {/* Cabeçalho editorial compacto */}
+        <div className="mb-6 kaxxa-reveal">
+          <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--kaxxa-accent)] font-semibold">
+            Assinatura Kaxxa
+          </p>
+          <h1 className="mt-1 text-2xl sm:text-[32px] font-medium tracking-[-0.03em] text-[var(--kaxxa-ink)]">
+            Finalize sua assinatura mensal.
+          </h1>
+        </div>
 
-        {/* Banner de Aviso de Expiração (Degustação ou Assinatura) */}
+        {/* Banner de Aviso de Expiração */}
         {expirationReason === 'trial_expired' && (
-          <div className="mb-4 p-4 bg-amber-50/90 border-2 border-amber-300 rounded-2xl flex items-start gap-3 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
-            <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-              <Clock size={20} />
-            </div>
-            <div className="space-y-0.5">
-              <h3 className="text-xs font-black text-amber-950 uppercase tracking-wide">
+          <div className="mb-5 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3 kaxxa-reveal">
+            <Clock size={18} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-xs font-semibold text-amber-800 dark:text-amber-300">
                 Seu período de teste expirou
               </h3>
-              <p className="text-xs text-amber-800 font-semibold leading-relaxed">
-                Seu tempo de degustação expirou. Assine agora mesmo e garanta todas as funções do Kaxxa Pro!
+              <p className="text-xs text-amber-700/90 dark:text-amber-200/80 mt-0.5">
+                Ative sua assinatura mensal abaixo para continuar com acesso integral ao Kaxxa.
               </p>
             </div>
           </div>
         )}
 
         {expirationReason === 'subscription_expired' && (
-          <div className="mb-4 p-4 bg-rose-50/90 border-2 border-rose-300 rounded-2xl flex items-start gap-3 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
-            <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-              <AlertCircle size={20} />
-            </div>
-            <div className="space-y-0.5">
-              <h3 className="text-xs font-black text-rose-950 uppercase tracking-wide">
+          <div className="mb-5 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-3 kaxxa-reveal">
+            <AlertCircle size={18} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-xs font-semibold text-rose-800 dark:text-rose-300">
                 Sua assinatura expirou
               </h3>
-              <p className="text-xs text-rose-800 font-semibold leading-relaxed">
-                Sua assinatura anterior expirou. Assine novamente abaixo para reativar seu acesso instantaneamente.
+              <p className="text-xs text-rose-700/90 dark:text-rose-200/80 mt-0.5">
+                Renove abaixo para reativar seu painel instantaneamente.
               </p>
             </div>
           </div>
         )}
 
-        {/* Notificação Compacta de Login se não estiver logado */}
+        {/* Aviso de Login */}
         {!user && !authLoading && (
-          <div className="mb-4 p-3 bg-emerald-50/80 border border-emerald-200/80 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs backdrop-blur-sm shadow-xs animate-in fade-in">
-            <div className="flex items-center gap-2 text-[#1E3A8A]">
-              <UserCheck size={16} className="text-[#0F6E4A] shrink-0" />
-              <span className="font-semibold">Conecte sua conta para vincular seu acesso à assinatura:</span>
+          <div className="mb-5 p-4 rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs kaxxa-reveal">
+            <div className="flex items-center gap-2.5 text-[var(--kaxxa-ink)]">
+              <UserCheck size={16} className="text-[var(--kaxxa-accent)] shrink-0" />
+              <span className="font-medium">Conecte sua conta para vincular o acesso à assinatura.</span>
             </div>
-            <div className="shrink-0 flex justify-center">
-              <button
-                type="button"
-                onClick={handleLoginRedirect}
-                className="px-4 py-2 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-bold rounded-xl text-xs transition-all shadow-xs flex items-center gap-2 active:scale-95"
-              >
-                <LogIn size={14} />
-                <span>Entrar ou Criar Conta</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleLoginRedirect}
+              className="px-4 py-2 rounded-full kaxxa-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+            >
+              <LogIn size={13} />
+              <span>Entrar ou Criar Conta</span>
+            </button>
           </div>
         )}
 
-        {/* Grid de 2 Colunas */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-
-          {/* COLUNA ESQUERDA (7 cols): FORMA DE PAGAMENTO */}
-          <div className="lg:col-span-7 space-y-4">
-
-            {/* SELEÇÃO DIRETA ENTRE PIX E CARTÃO (SEM PREÇO REPETIDO NO CABEÇALHO) */}
-            <div className="bg-white/95 backdrop-blur-md border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 shadow-sm space-y-3.5 hover:shadow-md transition-all">
-              
-              <div className="pb-2 border-b border-[#F1F5F9]">
-                <h2 className="text-xs font-extrabold text-[#181B22] uppercase tracking-wide">
-                  Escolha a Forma de Pagamento
+        {/* Grid 2 Colunas — Esmeralda Executiva */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* COLUNA ESQUERDA (7 cols): PAGAMENTO & CUPOM */}
+          <div className="lg:col-span-7 space-y-5">
+            <div className="kaxxa-card kaxxa-reveal p-6 sm:p-7 space-y-5">
+              <div className="flex items-center justify-between pb-3.5 border-b border-[var(--kaxxa-border)]">
+                <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">
+                  Forma de Pagamento
                 </h2>
+                <span className="text-[11px] text-[var(--kaxxa-muted)] inline-flex items-center gap-1">
+                  <Lock size={11} className="text-[var(--kaxxa-accent)]" />
+                  Checkout seguro
+                </span>
               </div>
 
-              {/* SE CUPOM DE TESTE 100% ESTIVER ATIVADO: CARD DE ATIVAÇÃO GRÁTIS */}
               {appliedCoupon && appliedCoupon.type === 'TRIAL_DAYS' ? (
-                <div className="p-4 bg-emerald-50/80 border-2 border-[#059669] rounded-xl space-y-3 animate-in fade-in">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-[#059669] text-white flex items-center justify-center shrink-0 shadow-sm">
-                        <Tag size={16} />
+                <div className="p-5 rounded-[22px] bg-emerald-500/10 border border-emerald-500/30 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-2xl bg-[#0F6E4A] text-white flex items-center justify-center shrink-0">
+                        <Tag size={17} />
                       </div>
                       <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-extrabold text-xs text-[#181B22]">
-                            Cupom &quot;{appliedCoupon.code}&quot; Ativo!
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-sm text-[var(--kaxxa-ink)]">
+                            Cupom {appliedCoupon.code} ativo
                           </span>
-                          <span className="text-[9px] font-black bg-emerald-200/70 text-emerald-800 px-1.5 py-0.2 rounded-full">
+                          <span className="text-[10px] font-semibold bg-emerald-500/20 text-[var(--kaxxa-accent)] px-2 py-0.5 rounded-full">
                             100% OFF
                           </span>
                         </div>
-                        <p className="text-[11px] text-[#059669] font-medium mt-0.5">
-                          {appliedCoupon.value} dias de degustação completa sem precisar pagar nada.
+                        <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
+                          {appliedCoupon.value} dias de acesso completo sem cobrança.
                         </p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={handleRemoveCoupon}
-                      className="text-[10px] text-slate-400 hover:text-rose-600 font-bold p-1"
+                      className="text-[var(--kaxxa-muted)] hover:text-rose-500 p-1"
                       title="Remover cupom"
                     >
-                      <X size={14} />
+                      <X size={15} />
                     </button>
                   </div>
 
-                  {/* Aviso se clicou sem estar logado */}
                   {authWarning && !user && (
-                    <div className="p-3.5 bg-amber-50 border-2 border-amber-300 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-amber-950 animate-in fade-in slide-in-from-top-1 duration-200">
-                      <div className="flex items-center gap-2">
-                        <AlertCircle size={18} className="text-amber-600 shrink-0" />
-                        <div>
-                          <span className="font-bold block">Entre em sua conta antes de ativar</span>
-                          <span className="text-[11px] text-amber-800">Faça login com seu e-mail para liberar os {appliedCoupon.value} dias de teste gratuito.</span>
-                        </div>
-                      </div>
-                      <div className="shrink-0 flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleLoginRedirect}
-                          className="px-4 py-2 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-bold text-xs rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 active:scale-95 shrink-0"
-                        >
-                          <LogIn size={14} />
-                          <span>Entrar / Criar Conta</span>
-                        </button>
-                      </div>
+                    <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+                      <span className="font-medium text-amber-800 dark:text-amber-300">
+                        Entre na sua conta para ativar os {appliedCoupon.value} dias de teste.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleLoginRedirect}
+                        className="px-4 py-2 rounded-full kaxxa-btn-primary text-xs font-semibold shrink-0"
+                      >
+                        Entrar / Criar Conta
+                      </button>
                     </div>
                   )}
 
-                  {/* Mensagem de Erro Visível */}
                   {errorMsg && (
-                    <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-bold flex items-center gap-2">
-                      <AlertCircle size={15} className="shrink-0 text-rose-600" />
-                      <span>{errorMsg}</span>
+                    <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-600 dark:text-rose-300 font-medium">
+                      {errorMsg}
                     </div>
                   )}
 
@@ -690,54 +691,51 @@ export default function PlanosCheckoutPage() {
                     type="button"
                     onClick={() => handleRedeemTrialCoupon()}
                     disabled={loading}
-                    className="w-full py-3 bg-[#059669] hover:bg-[#047857] text-white rounded-xl font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-md hover:shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 active:scale-98"
+                    className="kaxxa-btn-sheen w-full py-3.5 rounded-full bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:to-[#34D399] text-white dark:text-[#05140C] font-semibold text-xs tracking-wide transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {loading ? (
                       <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
                       <>
                         <Zap size={14} />
-                        <span>ATIVAR MEU ACESSO DE {appliedCoupon.value} DIAS GRÁTIS</span>
-                        <ArrowRight size={13} />
+                        <span>Ativar {appliedCoupon.value} dias grátis</span>
+                        <ArrowRight size={14} />
                       </>
                     )}
                   </button>
                 </div>
               ) : (
-                /* FLUXO NORMAL OU COM CUPOM DE DESCONTO (% / R$) */
                 <>
-                  <div className="grid grid-cols-2 gap-3">
-                    {/* BOTÃO PIX COM LOGO OFICIAL */}
+                  {/* Seletor PIX vs Cartão */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <button
                       type="button"
                       onClick={() => {
                         setPaymentMethod('PIX');
                         setErrorMsg('');
                       }}
-                      className={`p-3 rounded-xl border-2 text-left transition-all relative ${
+                      className={`p-4 rounded-[20px] border text-left transition-all ${
                         paymentMethod === 'PIX'
-                          ? 'border-[#32BCAD] bg-teal-50/40 shadow-sm ring-2 ring-[#32BCAD]/15'
-                          : 'border-[#E2E8F0] hover:border-slate-300 bg-white'
+                          ? 'border-[var(--kaxxa-accent)] bg-[var(--kaxxa-accent-soft)] shadow-sm'
+                          : 'border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] hover:border-[var(--kaxxa-accent)]'
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-1.5">
-                        <div className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
-                          paymentMethod === 'PIX' ? 'bg-[#32BCAD] text-white shadow-xs' : 'bg-slate-100 text-slate-500'
-                        }`}>
-                          <PixIcon size={15} color={paymentMethod === 'PIX' ? '#FFFFFF' : '#32BCAD'} />
+                      <div className="flex items-center justify-between mb-3">
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                            paymentMethod === 'PIX' ? 'bg-[#0F6E4A] text-white' : 'bg-[var(--kaxxa-surface)] text-[#32BCAD]'
+                          }`}
+                        >
+                          <PixIcon size={17} color={paymentMethod === 'PIX' ? '#FFFFFF' : '#32BCAD'} />
                         </div>
-                        <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-teal-100/80 text-[#008A7C]">
+                        <span className="text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--kaxxa-surface)] text-[var(--kaxxa-accent)] border border-[var(--kaxxa-border)]">
                           Instantâneo
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="text-xs font-extrabold text-[#181B22]">PIX</h3>
-                        <PixIcon size={13} color="#32BCAD" />
-                      </div>
-                      <p className="text-[10px] text-[#64748B] mt-0.5">QR Code ou Copia e Cola</p>
+                      <h3 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Pix</h3>
+                      <p className="text-[11.5px] text-[var(--kaxxa-muted)] mt-0.5">QR Code ou Copia e Cola</p>
                     </button>
 
-                    {/* BOTÃO CARTÃO DE CRÉDITO */}
                     <button
                       type="button"
                       onClick={() => {
@@ -745,196 +743,176 @@ export default function PlanosCheckoutPage() {
                         setPixData(null);
                         setErrorMsg('');
                       }}
-                      className={`p-3 rounded-xl border-2 text-left transition-all relative ${
+                      className={`p-4 rounded-[20px] border text-left transition-all ${
                         paymentMethod === 'CARD'
-                          ? 'border-[#0F6E4A] bg-emerald-50/35 shadow-sm ring-2 ring-[#0F6E4A]/10'
-                          : 'border-[#E2E8F0] hover:border-slate-300 bg-white'
+                          ? 'border-[var(--kaxxa-accent)] bg-[var(--kaxxa-accent-soft)] shadow-sm'
+                          : 'border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] hover:border-[var(--kaxxa-accent)]'
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-1.5">
-                        <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                          paymentMethod === 'CARD' ? 'bg-[#0F6E4A] text-white' : 'bg-slate-100 text-slate-500'
-                        }`}>
-                          <CreditCard size={15} />
+                      <div className="flex items-center justify-between mb-3">
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                            paymentMethod === 'CARD'
+                              ? 'bg-[#0F6E4A] text-white'
+                              : 'bg-[var(--kaxxa-surface)] text-[var(--kaxxa-ink)]'
+                          }`}
+                        >
+                          <CreditCard size={17} />
                         </div>
-                        <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-emerald-100 text-[#0F6E4A]">
+                        <span className="text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--kaxxa-surface)] text-[var(--kaxxa-muted)] border border-[var(--kaxxa-border)]">
                           Mercado Pago
                         </span>
                       </div>
-                      <h3 className="text-xs font-extrabold text-[#181B22]">Cartão de Crédito</h3>
-                      <p className="text-[10px] text-[#64748B] mt-0.5">Recorrente ou Pagamento Único</p>
+                      <h3 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Cartão de Crédito</h3>
+                      <p className="text-[11.5px] text-[var(--kaxxa-muted)] mt-0.5">Mensal ou avulso 30 dias</p>
                     </button>
                   </div>
 
-                  {/* OPÇÃO COMPACTA E MODERNA DE RENOVAÇÃO AUTOMÁTICA */}
+                  {/* Opção de Renovação Automática (Cartão) */}
                   {paymentMethod === 'CARD' && (
                     <div
                       onClick={() => setCardRecurring(!cardRecurring)}
-                      className={`px-3.5 py-2.5 rounded-xl border transition-all duration-200 cursor-pointer select-none flex items-center justify-between gap-3 ${
+                      className={`p-4 rounded-[20px] border transition-all cursor-pointer select-none flex items-center justify-between gap-3 ${
                         cardRecurring
-                          ? 'bg-emerald-50/70 border-[#0F6E4A]/50 shadow-xs'
-                          : 'bg-slate-50/80 hover:bg-slate-100/70 border-slate-200 hover:border-slate-300'
+                          ? 'bg-[var(--kaxxa-accent-soft)] border-[var(--kaxxa-accent)]'
+                          : 'bg-[var(--kaxxa-surface-muted)] border-[var(--kaxxa-border)]'
                       }`}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        {/* Toggle Switch Moderno */}
+                      <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors duration-200 shrink-0 ${
-                            cardRecurring ? 'bg-[#0F6E4A]' : 'bg-slate-300'
+                          className={`w-10 h-5 flex items-center rounded-full p-0.5 transition-colors shrink-0 ${
+                            cardRecurring ? 'bg-[#0F6E4A] dark:bg-[#10B981]' : 'bg-[var(--kaxxa-border)]'
                           }`}
                         >
                           <div
-                            className={`bg-white w-4 h-4 rounded-full shadow-sm transform transition-transform duration-200 ${
-                              cardRecurring ? 'translate-x-4' : 'translate-x-0'
+                            className={`bg-white w-4 h-4 rounded-full shadow-sm transition-transform ${
+                              cardRecurring ? 'translate-x-5' : 'translate-x-0'
                             }`}
                           />
                         </div>
-
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-bold text-[#181B22]">
+                            <span className="text-xs font-semibold text-[var(--kaxxa-ink)]">
                               Renovação automática mensal
                             </span>
-                            {cardRecurring ? (
-                              <span className="text-[9px] font-black px-1.5 py-0.2 rounded-full bg-[#059669]/10 text-[#059669] border border-[#059669]/20">
-                                Ativa
-                              </span>
-                            ) : (
-                              <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                                ⭐ Recomendado
-                              </span>
-                            )}
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface)] text-[var(--kaxxa-accent)]">
+                              {cardRecurring ? 'Ativa' : 'Opcional'}
+                            </span>
                           </div>
-                          <p className="text-[10px] text-[#64748B] truncate mt-0.5">
+                          <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5 truncate">
                             {cardRecurring
-                              ? 'Acesso contínuo sem interrupções • Cancele quando quiser no perfil'
-                              : 'Evite bloqueios e a necessidade de renovar manualmente todo mês'}
+                              ? 'Acesso contínuo sem interrupções · Cancele quando quiser'
+                              : 'Ative para evitar renovação manual todo mês'}
                           </p>
                         </div>
                       </div>
 
-                      <div className="shrink-0 text-right">
-                        <span className={`text-[11px] font-black block ${cardRecurring ? 'text-[#0F6E4A]' : 'text-slate-600'}`}>
+                      <div className="shrink-0 text-right tabular-nums">
+                        <span className="text-xs font-semibold text-[var(--kaxxa-ink)] block">
                           R$ {displayPrice.toFixed(2).replace('.', ',')}
                         </span>
-                        <span className="text-[9px] text-[#64748B] block -mt-0.5">
+                        <span className="text-[10px] text-[var(--kaxxa-muted)] block">
                           {cardRecurring ? '/mês' : '/30 dias'}
                         </span>
                       </div>
                     </div>
                   )}
 
-                  {/* Erro */}
                   {errorMsg && (
-                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-bold text-center">
+                    <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-300 text-xs font-medium text-center">
                       {errorMsg}
                     </div>
                   )}
 
-                  {/* FLUXO PIX SELECIONADO */}
+                  {/* FLUXO PIX */}
                   {paymentMethod === 'PIX' && (
                     <div className="pt-1">
                       {pixData ? (
-                        <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 text-center space-y-3">
-                          <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0] text-xs font-bold">
-                            <span className="text-[#008A7C] flex items-center gap-1.5 font-bold">
-                              <PixIcon size={15} color="#32BCAD" />
-                              <Clock size={13} className="text-[#64748B]" />
+                        <div className="rounded-[22px] bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] p-5 text-center space-y-4">
+                          <div className="flex items-center justify-between pb-3 border-b border-[var(--kaxxa-border)] text-xs font-semibold">
+                            <span className="text-[var(--kaxxa-accent)] flex items-center gap-1.5">
+                              <Clock size={14} />
                               Expira em {formatTime(countdown)}
                             </span>
-                            <span>Total: R$ {displayPrice.toFixed(2).replace('.', ',')}</span>
+                            <span className="tabular-nums text-[var(--kaxxa-ink)]">
+                              Total: R$ {displayPrice.toFixed(2).replace('.', ',')}
+                            </span>
                           </div>
 
-                          <div className="p-2.5 bg-white border border-[#E2E8F0] rounded-xl inline-block shadow-sm">
+                          <div className="p-3 bg-white rounded-2xl inline-block shadow-sm">
                             {pixData.qrCodeBase64 ? (
-                              <img 
-                                src={`data:image/png;base64,${pixData.qrCodeBase64}`} 
+                              <img
+                                src={`data:image/png;base64,${pixData.qrCodeBase64}`}
                                 alt="QR Code PIX"
-                                className="w-36 h-36 object-contain rounded-lg mx-auto"
+                                className="w-40 h-40 object-contain rounded-lg mx-auto"
                               />
                             ) : (
-                              <div className="w-36 h-36 bg-gray-50 rounded-lg flex items-center justify-center mx-auto">
-                                <QrCode size={80} className="text-[#181B22]" />
+                              <div className="w-40 h-40 bg-slate-50 rounded-lg flex items-center justify-center mx-auto">
+                                <QrCode size={84} className="text-[#09140F]" />
                               </div>
                             )}
-                            <div className="flex items-center justify-center gap-2 mt-2 text-[10px] font-bold text-[#0F6E4A]">
-                              <span className="relative flex h-2 w-2">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#0F6E4A] opacity-75" />
-                                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#0F6E4A]" />
-                              </span>
-                              <span>Aguardando pagamento no banco...</span>
-                            </div>
                           </div>
 
-                          {/* Copia e Cola */}
-                          <div className="space-y-1 max-w-sm mx-auto">
-                            <label className="text-[10px] font-bold text-[#64748B] block text-left">
-                              Código PIX Copia e Cola:
+                          <div className="flex items-center justify-center gap-2 text-[11px] font-semibold text-[var(--kaxxa-accent)]">
+                            <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
+                            <span>Aguardando confirmação automática...</span>
+                          </div>
+
+                          <div className="space-y-1.5 max-w-md mx-auto">
+                            <label className="text-[11px] font-medium text-[var(--kaxxa-muted)] block text-left">
+                              Código Pix Copia e Cola
                             </label>
                             <div className="flex gap-2">
                               <input
                                 type="text"
                                 readOnly
                                 value={pixData.qrCode}
-                                className="w-full bg-white border border-[#E2E8F0] rounded-lg px-2.5 py-1.5 text-xs text-[#64748B] font-mono select-all focus:outline-none truncate"
+                                className="w-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-full px-3.5 py-2 text-xs text-[var(--kaxxa-muted)] select-all focus:outline-none truncate"
                               />
                               <button
                                 type="button"
                                 onClick={handleCopyPix}
-                                className="px-3 py-1.5 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 shrink-0 active:scale-95"
+                                className="px-4 py-2 rounded-full kaxxa-btn-primary text-xs font-semibold flex items-center gap-1.5 shrink-0"
                               >
-                                {copied ? (
-                                  <>
-                                    <Check size={12} />
-                                    <span>Copiado</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy size={12} />
-                                    <span>Copiar</span>
-                                  </>
-                                )}
+                                {copied ? <Check size={13} /> : <Copy size={13} />}
+                                <span>{copied ? 'Copiado' : 'Copiar'}</span>
                               </button>
                             </div>
                           </div>
 
-                          <div className="pt-1 space-y-2">
+                          <div className="pt-1 space-y-2.5">
                             <button
                               type="button"
                               onClick={handleManualCheckStatus}
                               disabled={loading}
-                              className="w-full py-2.5 bg-[#059669] hover:bg-[#047857] text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 active:scale-98"
+                              className="w-full py-3 rounded-full bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:to-[#34D399] text-white dark:text-[#05140C] text-xs font-semibold flex items-center justify-center gap-2"
                             >
-                              <CheckCircle2 size={14} />
+                              <CheckCircle2 size={15} />
                               <span>Já paguei no meu banco (Liberar Agora)</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => setPixData(null)}
-                              className="w-full text-center text-[11px] text-[#64748B] hover:text-[#181B22]"
+                              className="w-full text-center text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
                             >
                               Gerar outro código
                             </button>
                           </div>
                         </div>
                       ) : (
-                        <div className="space-y-2">
-                          {/* Aviso se clicou sem estar logado */}
+                        <div className="space-y-3">
                           {authWarning && !user && (
-                            <div className="p-3 bg-amber-50 border-2 border-amber-300 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-amber-950 animate-in fade-in slide-in-from-top-1 duration-200">
-                              <div className="flex items-center gap-2">
-                                <AlertCircle size={16} className="text-amber-600 shrink-0" />
-                                <span className="font-bold">Entre na sua conta para pagar</span>
-                              </div>
-                              <div className="shrink-0 flex justify-center">
-                                <button
-                                  type="button"
-                                  onClick={handleLoginRedirect}
-                                  className="px-3.5 py-1.5 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-bold text-xs rounded-lg transition-all shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
-                                >
-                                  <span>Entrar / Criar Conta</span>
-                                </button>
-                              </div>
+                            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2 text-xs">
+                              <span className="font-medium text-amber-800 dark:text-amber-300">
+                                Entre na sua conta para continuar
+                              </span>
+                              <button
+                                type="button"
+                                onClick={handleLoginRedirect}
+                                className="px-3.5 py-1.5 rounded-full kaxxa-btn-primary text-xs font-semibold"
+                              >
+                                Entrar
+                              </button>
                             </div>
                           )}
 
@@ -942,14 +920,14 @@ export default function PlanosCheckoutPage() {
                             type="button"
                             onClick={handleGeneratePix}
                             disabled={loading}
-                            className="w-full py-3 bg-[#059669] hover:bg-[#047857] text-white rounded-xl font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-md hover:shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 active:scale-98"
+                            className="kaxxa-btn-sheen w-full py-3.5 rounded-full bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#05140C] font-semibold text-sm shadow-[0_14px_34px_-12px_rgba(16,185,129,0.5)] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                           >
                             {loading ? (
                               <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                             ) : (
                               <>
-                                <PixIcon size={16} color="#FFFFFF" />
-                                <span>PAGAR COM PIX • R$ {displayPrice.toFixed(2).replace('.', ',')}</span>
+                                <PixIcon size={16} color="currentColor" />
+                                <span>Pagar com Pix · R$ {displayPrice.toFixed(2).replace('.', ',')}</span>
                               </>
                             )}
                           </button>
@@ -958,25 +936,21 @@ export default function PlanosCheckoutPage() {
                     </div>
                   )}
 
-                  {/* FLUXO CARTÃO SELECIONADO */}
+                  {/* FLUXO CARTÃO */}
                   {paymentMethod === 'CARD' && (
-                    <div className="pt-1 space-y-2">
-                      {/* Aviso se clicou sem estar logado */}
+                    <div className="pt-1 space-y-3">
                       {authWarning && !user && (
-                        <div className="p-3 bg-amber-50 border-2 border-amber-300 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs text-amber-950 animate-in fade-in slide-in-from-top-1 duration-200">
-                          <div className="flex items-center gap-2">
-                            <AlertCircle size={16} className="text-amber-600 shrink-0" />
-                            <span className="font-bold">Entre na sua conta para assinar</span>
-                          </div>
-                          <div className="shrink-0 flex justify-center">
-                            <button
-                              type="button"
-                              onClick={handleLoginRedirect}
-                              className="px-3.5 py-1.5 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-bold text-xs rounded-lg transition-all shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
-                            >
-                              <span>Entrar / Criar Conta</span>
-                            </button>
-                          </div>
+                        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2 text-xs">
+                          <span className="font-medium text-amber-800 dark:text-amber-300">
+                            Entre na sua conta para assinar
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleLoginRedirect}
+                            className="px-3.5 py-1.5 rounded-full kaxxa-btn-primary text-xs font-semibold"
+                          >
+                            Entrar
+                          </button>
                         </div>
                       )}
 
@@ -984,7 +958,7 @@ export default function PlanosCheckoutPage() {
                         type="button"
                         onClick={handleCardPayment}
                         disabled={loading}
-                        className="w-full py-3 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white rounded-xl font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-md hover:shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 active:scale-98"
+                        className="kaxxa-btn-sheen w-full py-3.5 rounded-full bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#05140C] font-semibold text-sm shadow-[0_14px_34px_-12px_rgba(16,185,129,0.5)] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                       >
                         {loading ? (
                           <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -992,52 +966,51 @@ export default function PlanosCheckoutPage() {
                           <>
                             <Lock size={14} />
                             <span>
-                              {cardRecurring 
-                                ? `ASSINAR COM CARTÃO (R$ ${displayPrice.toFixed(2).replace('.', ',')}/MÊS)` 
-                                : `PAGAR R$ ${displayPrice.toFixed(2).replace('.', ',')} NO CARTÃO (30 DIAS)`}
+                              {cardRecurring
+                                ? `Assinar no Cartão · R$ ${displayPrice.toFixed(2).replace('.', ',')}/mês`
+                                : `Pagar R$ ${displayPrice.toFixed(2).replace('.', ',')} no Cartão (30 dias)`}
                             </span>
-                            <ArrowRight size={13} />
+                            <ArrowRight size={14} />
                           </>
                         )}
                       </button>
-                      <p className="text-[10px] text-[#64748B] text-center mt-2">
-                        Você será direcionado à página segura do Mercado Pago para inserir os dados do cartão.
+                      <p className="text-[11px] text-[var(--kaxxa-muted)] text-center">
+                        Você será direcionado ao ambiente seguro do Mercado Pago para informar os dados do cartão.
                       </p>
                     </div>
                   )}
                 </>
               )}
 
-              <div className="pt-2 border-t border-[#F1F5F9] flex items-center justify-center gap-1.5 text-[10px] text-[#94A3B8]">
-                <ShieldCheck size={12} className="text-[#059669]" />
-                <span>Dados 100% protegidos por criptografia Mercado Pago.</span>
+              <div className="pt-3 border-t border-[var(--kaxxa-border)] flex items-center justify-center gap-1.5 text-[11px] text-[var(--kaxxa-muted)]">
+                <ShieldCheck size={13} className="text-[var(--kaxxa-accent)]" />
+                <span>Pagamento protegido por criptografia Mercado Pago</span>
               </div>
-
             </div>
 
-            {/* SEÇÃO PROFISSIONAL: CUPOM DE DESCONTO */}
-            <div className="bg-white border border-[#E2E8F0] rounded-xl p-3.5 shadow-2xs">
+            {/* CUPOM DE DESCONTO */}
+            <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-5">
               {!showCouponInput && !appliedCoupon ? (
                 <button
                   type="button"
                   onClick={() => setShowCouponInput(true)}
-                  className="text-xs text-[#0F6E4A] hover:underline font-normal flex items-center gap-1.5"
+                  className="text-xs text-[var(--kaxxa-accent)] hover:underline font-medium inline-flex items-center gap-1.5"
                 >
-                  <Tag size={13} />
-                  <span>Possui um cupom de desconto?</span>
+                  <Tag size={14} />
+                  <span>Possui um cupom de desconto ou degustação?</span>
                 </button>
               ) : (
-                <form onSubmit={handleApplyCoupon} className="space-y-2">
+                <form onSubmit={handleApplyCoupon} className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#181B22] flex items-center gap-1.5">
-                      <Tag size={13} className="text-[#0F6E4A]" />
-                      Cupom de Desconto
+                    <span className="text-xs font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
+                      <Tag size={13} className="text-[var(--kaxxa-accent)]" />
+                      Cupom Promocional
                     </span>
                     {!appliedCoupon && (
                       <button
                         type="button"
                         onClick={() => setShowCouponInput(false)}
-                        className="text-[10px] text-[#64748B] hover:text-[#181B22]"
+                        className="text-[11px] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
                       >
                         Fechar
                       </button>
@@ -1047,17 +1020,19 @@ export default function PlanosCheckoutPage() {
                   <div className="flex gap-2">
                     <input
                       type="text"
-                      placeholder="Digite aqui"
+                      placeholder="Digite o código do cupom"
                       value={couponInput}
-                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                      onChange={e => setCouponInput(e.target.value.toUpperCase())}
                       disabled={couponLoading || !!appliedCoupon}
-                      className={`flex-1 font-sans text-xs px-3 py-2 border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#0F6E4A] bg-white text-[#181B22] placeholder:font-sans placeholder:normal-case placeholder:text-[11px] placeholder:text-slate-400 placeholder:opacity-60 ${couponInput ? 'uppercase font-bold tracking-wider' : ''}`}
+                      className={`flex-1 text-xs px-4 py-2.5 border border-[var(--kaxxa-border)] rounded-full focus:outline-none focus:border-[var(--kaxxa-accent)] bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] ${
+                        couponInput ? 'uppercase font-semibold tracking-wider' : ''
+                      }`}
                     />
                     {appliedCoupon ? (
                       <button
                         type="button"
                         onClick={handleRemoveCoupon}
-                        className="px-3 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg text-xs font-bold transition-all"
+                        className="px-4 py-2.5 bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-500/20 rounded-full text-xs font-semibold transition-all"
                       >
                         Remover
                       </button>
@@ -1065,7 +1040,7 @@ export default function PlanosCheckoutPage() {
                       <button
                         type="submit"
                         disabled={couponLoading || !couponInput.trim()}
-                        className="px-4 py-2 bg-[#181B22] hover:bg-black text-white rounded-lg text-xs font-bold transition-all disabled:opacity-50"
+                        className="px-5 py-2.5 rounded-full kaxxa-btn-primary text-xs font-semibold disabled:opacity-50"
                       >
                         {couponLoading ? 'Validando...' : 'Aplicar'}
                       </button>
@@ -1073,85 +1048,99 @@ export default function PlanosCheckoutPage() {
                   </div>
 
                   {appliedCoupon && (
-                    <p className="text-[11px] text-[#059669] font-bold flex items-center gap-1">
-                      <CheckCircle2 size={12} />
+                    <p className="text-xs text-[var(--kaxxa-accent)] font-medium flex items-center gap-1.5">
+                      <CheckCircle2 size={13} />
                       <span>{appliedCoupon.message}</span>
                     </p>
                   )}
                   {couponError && (
-                    <p className="text-[11px] text-rose-600 font-bold">{couponError}</p>
+                    <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">{couponError}</p>
                   )}
                 </form>
               )}
             </div>
-
           </div>
 
-          {/* COLUNA DIREITA (5 cols): RESUMO E GARANTIA DE 7 DIAS */}
-          <div className="lg:col-span-5 space-y-3.5 lg:sticky lg:top-4">
+          {/* COLUNA DIREITA (5 cols): RESUMO OBSIDIANA EXECUTIVO + GARANTIA */}
+          <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-6">
+            <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-2 p-6 text-white space-y-5">
+              <div className="flex items-center justify-between pb-3.5 border-b border-white/10">
+                <div className="flex items-center gap-2.5">
+                  <KaxxaKLogo size={20} fgColor="#F3F5F3" accentColor="#22C55E" />
+                  <h2 className="text-sm font-semibold text-white">Resumo da Assinatura</h2>
+                </div>
+                <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-[#34D399] font-semibold">
+                  Mensal
+                </span>
+              </div>
 
-            {/* Card de Resumo do Pedido */}
-            <div className="bg-white/95 backdrop-blur-md border border-[#E2E8F0] rounded-2xl p-4 sm:p-5 shadow-sm">
-              <h2 className="text-xs font-extrabold text-[#181B22] uppercase tracking-wide pb-2.5 border-b border-[#F1F5F9]">
-                Resumo da Assinatura
-              </h2>
-
-              <div className="py-2.5 space-y-2 text-xs">
-                <div className="flex justify-between items-start">
+              <div className="space-y-3 text-xs">
+                <div className="flex justify-between items-start gap-3">
                   <div>
-                    <h3 className="font-extrabold text-[#181B22]">Assinatura Kaxxa</h3>
-                    <p className="text-[10px] text-[#64748B]">
+                    <h3 className="font-semibold text-white text-sm">Kaxxa Completo</h3>
+                    <p className="text-[11px] text-white/60 mt-0.5">
                       {appliedCoupon?.type === 'TRIAL_DAYS'
-                        ? `Degustação de ${appliedCoupon.value} dias` 
-                        : (paymentMethod === 'CARD' && cardRecurring ? 'Cobrança mensal recorrente' : '30 dias de acesso')}
+                        ? `Degustação de ${appliedCoupon.value} dias`
+                        : paymentMethod === 'CARD' && cardRecurring
+                        ? 'Assinatura mensal recorrente'
+                        : '30 dias de acesso integral'}
                     </p>
                   </div>
-                  <span className={`font-bold ${appliedCoupon ? 'line-through text-slate-400' : 'text-[#181B22]'}`}>
+                  <span className={`font-semibold tabular-nums ${appliedCoupon ? 'line-through text-white/40' : 'text-white'}`}>
                     R$ 39,90
                   </span>
                 </div>
 
                 {appliedCoupon && (
-                  <div className="flex justify-between items-center text-[#059669] text-xs font-bold bg-emerald-50 p-2 rounded-lg border border-emerald-200">
-                    <span className="flex items-center gap-1">
+                  <div className="flex justify-between items-center text-[#34D399] text-xs font-semibold bg-emerald-500/15 px-3 py-2 rounded-xl border border-emerald-400/25">
+                    <span className="flex items-center gap-1.5">
                       <Tag size={12} />
                       Cupom ({appliedCoupon.code})
                     </span>
-                    <span>- R$ {appliedCoupon.discountAmount.toFixed(2).replace('.', ',')}</span>
+                    <span className="tabular-nums">- R$ {appliedCoupon.discountAmount.toFixed(2).replace('.', ',')}</span>
                   </div>
                 )}
 
-                <div className="flex justify-between items-center text-[#64748B] text-[11px]">
+                <div className="flex justify-between items-center text-white/65">
                   <span>Cancelamento</span>
-                  <span className="font-bold text-[#059669]">Livre sem multas</span>
+                  <span className="font-semibold text-[#34D399]">Livre, sem multas</span>
                 </div>
 
-                <div className="pt-2 border-t border-[#E2E8F0] flex justify-between items-baseline">
-                  <span className="text-xs font-black text-[#181B22]">Total Hoje:</span>
-                  <span className="text-lg font-black text-[#181B22]">
+                <div className="pt-3.5 border-t border-white/10 flex justify-between items-baseline">
+                  <span className="text-xs font-medium text-white/75">Total hoje</span>
+                  <span className="text-2xl font-semibold text-white tabular-nums tracking-tight">
                     R$ {displayPrice.toFixed(2).replace('.', ',')}
                   </span>
                 </div>
               </div>
+
+              <div className="pt-3 border-t border-white/10 space-y-2 text-[11.5px] text-white/75">
+                {[
+                  'Contas, cartões e extratos ilimitados',
+                  'Carteira de investimentos e terceiros',
+                  'Ativação imediata após confirmação',
+                ].map(feat => (
+                  <div key={feat} className="flex items-center gap-2">
+                    <Check size={13} className="text-[#34D399] shrink-0" />
+                    <span>{feat}</span>
+                  </div>
+                ))}
+              </div>
             </div>
 
-            {/* Card Garantia de 7 dias */}
-            <div className="bg-white/95 backdrop-blur-md border border-[#E2E8F0] rounded-2xl p-4 flex items-start gap-2.5 shadow-sm">
-              <div className="w-7 h-7 rounded-lg bg-emerald-50 text-[#059669] flex items-center justify-center shrink-0 border border-emerald-200 mt-0.5">
-                <ShieldCheck size={15} />
+            <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-5 flex items-start gap-3">
+              <div className="w-9 h-9 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
+                <ShieldCheck size={17} />
               </div>
-              <div className="text-xs">
-                <h3 className="font-extrabold text-[#181B22]">Garantia de 7 dias</h3>
-                <p className="text-[#64748B] text-[10px] mt-0.5 leading-relaxed">
-                  Satisfação garantida ou seu dinheiro de volta em até 7 dias diretamente pelo Mercado Pago.
+              <div>
+                <h3 className="text-xs font-semibold text-[var(--kaxxa-ink)]">Garantia de 7 dias</h3>
+                <p className="text-[11.5px] text-[var(--kaxxa-muted)] mt-1 leading-relaxed">
+                  Teste o Kaxxa sem risco. Se não gostar nos primeiros 7 dias, devolvemos 100% do valor diretamente pelo Mercado Pago.
                 </p>
               </div>
             </div>
-
           </div>
-
         </div>
-
       </main>
     </div>
   );

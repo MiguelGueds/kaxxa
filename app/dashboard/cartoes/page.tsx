@@ -1095,75 +1095,123 @@ export default function MinhasFaturasPage() {
 
   return (
     <>
-      <div className="w-full pb-12 space-y-5">
-        <header className="kaxxa-reveal">
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
-            Crédito & Limites
-          </p>
-          <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
-            Minhas Faturas
-          </h1>
+      <div className="w-full pb-12 space-y-6 font-sans">
+        <header className="kaxxa-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--kaxxa-accent)]">
+              Crédito & Limites
+            </p>
+            <h1 className="mt-1 text-3xl sm:text-[34px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
+              Minhas Faturas
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsNewCardModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-all active:scale-95"
+            >
+              <Plus size={13} className="text-[var(--kaxxa-accent)]" />
+              <span>Novo Cartão</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setIsImportModalOpen(true); setImportStep(1); }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-all active:scale-95"
+            >
+              <Upload size={13} className="text-[var(--kaxxa-accent)]" />
+              <span>Importar Fatura</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenNewExpense}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-sm"
+            >
+              <Plus size={14} strokeWidth={2.2} />
+              <span>Adicionar Compra</span>
+            </button>
+          </div>
         </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-          {/* Coluna 1: KPIs Compactos */}
-          <div className="lg:col-span-1 flex flex-col gap-4">
-            <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 text-white flex-1 flex flex-col justify-center relative overflow-hidden">
-              <span className="text-[10.5px] text-emerald-200/80 uppercase tracking-[0.12em] mb-1.5 font-medium">
-                Faturas Totais
-              </span>
-              <h3 className="text-2xl font-semibold text-white tracking-tight leading-none mb-2 tabular-nums">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* Coluna Esquerda (4 cols): 2 KPIs Executivos */}
+          <div className="lg:col-span-4 flex flex-col gap-4">
+            <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 sm:p-6 text-white flex-1 flex flex-col justify-between relative overflow-hidden min-h-[146px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-white/65 font-medium flex items-center gap-1.5">
+                  <CreditCard size={14} className="text-[var(--kaxxa-accent-bright)]" />
+                  Faturas totais do mês
+                </span>
+                <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-white/10 text-white/80">
+                  {MONTH_NAMES.find(m => m.value === selectedMonthNum)?.label}
+                </span>
+              </div>
+              <h3 className="text-2xl sm:text-[28px] font-semibold text-white tracking-[-0.025em] leading-none my-2.5 tabular-nums">
                 R$ {formatCurrency(totalInvoiceMonth)}
               </h3>
-              <p className="text-[11px] font-medium">
+              <p className="text-xs font-medium">
                 {totalRemainingMonth > 0 ? (
-                  <span className="text-amber-300 font-semibold tabular-nums">Falta R$ {formatCurrency(totalRemainingMonth)}</span>
+                  <span className="text-amber-300 font-semibold tabular-nums">
+                    Restam R$ {formatCurrency(totalRemainingMonth)} para quitar
+                  </span>
                 ) : (
-                  <span className="text-emerald-300 font-semibold flex items-center gap-1"><CheckCheck size={12} /> Totalmente quitada</span>
+                  <span className="text-[#34D399] font-semibold flex items-center gap-1.5">
+                    <CheckCheck size={14} /> Totalmente quitada
+                  </span>
                 )}
               </p>
             </div>
-            
-            <div 
-              className="card-luxury-float rounded-[24px] p-4 shadow-sm flex-1 flex flex-col justify-center relative overflow-visible cursor-pointer transition-all group"
+
+            <div
+              className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-2 p-5 sm:p-6 flex-1 flex flex-col justify-between relative cursor-pointer group min-h-[146px]"
               onClick={() => setIsLimitPopupOpen(!isLimitPopupOpen)}
             >
-              <div className="flex justify-between items-center mb-1">
-                <span className="text-[10px] text-slate-400 dark:text-zinc-500 uppercase tracking-wider font-bold">
-                  Limite Disponível
+              <div className="flex justify-between items-center">
+                <span className="text-xs text-[var(--kaxxa-muted)] font-medium">
+                  Limite disponível
                 </span>
-                <ChevronDown size={11} className={`text-slate-400 transition-transform ${isLimitPopupOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown
+                  size={14}
+                  className={`text-[var(--kaxxa-muted)] transition-transform ${isLimitPopupOpen ? 'rotate-180' : ''}`}
+                />
               </div>
-              <h3 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none mb-2 group-hover:text-[#0F6E4A] dark:group-hover:text-emerald-400 transition-colors">
+              <h3 className="text-2xl sm:text-[26px] font-semibold text-[var(--kaxxa-ink)] tracking-[-0.025em] leading-none my-2.5 tabular-nums group-hover:text-[var(--kaxxa-accent)] transition-colors">
                 R$ {formatCurrency(totalLimitAvailable)}
               </h3>
-              <div className="w-full h-1.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
-                <div 
-                  className="h-full bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#22C55E] rounded-full" 
-                  style={{ width: `${Math.min(100, limitUsagePct)}%` }}
-                ></div>
+              <div>
+                <div className="w-full h-2 bg-[var(--kaxxa-surface-muted)] rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] rounded-full transition-all duration-500"
+                    style={{ width: `${Math.min(100, limitUsagePct)}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-[var(--kaxxa-muted)] mt-2 font-medium tabular-nums">
+                  {limitUsagePct.toFixed(1)}% utilizado de R$ {formatCurrency(totalLimitGlobal)}
+                </p>
               </div>
-              <p className="text-[9px] text-slate-500 dark:text-zinc-400 mt-1.5 font-medium">{limitUsagePct.toFixed(1)}% em uso de R$ {formatCurrency(totalLimitGlobal)}</p>
 
               {isLimitPopupOpen && (
                 <PortalModal>
-                  <div className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300" onClick={(e) => { e.stopPropagation(); setIsLimitPopupOpen(false); }}>
-                    <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col p-4.5 m-auto animate-scale-in-center shrink-0 cursor-default" onClick={e => e.stopPropagation()}>
-                      <div className="flex justify-between items-center border-b border-[#E5E7EB] pb-2 mb-3">
-                        <h4 className="text-xs font-bold text-[#181B22]">Limite Disponível Por Cartão</h4>
-                        <button onClick={() => setIsLimitPopupOpen(false)} className="text-[#94A3B8] hover:text-[#181B22] transition-colors"><X size={14}/></button>
+                  <div className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-black/70 backdrop-blur-md flex items-center justify-center p-4" onClick={(e) => { e.stopPropagation(); setIsLimitPopupOpen(false); }}>
+                    <div className="bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-[26px] shadow-2xl w-full max-w-sm overflow-hidden flex flex-col p-5 m-auto animate-scale-in-center shrink-0 cursor-default" onClick={e => e.stopPropagation()}>
+                      <div className="flex justify-between items-center border-b border-[var(--kaxxa-border)] pb-3 mb-3.5">
+                        <h4 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Limite Disponível por Cartão</h4>
+                        <button onClick={() => setIsLimitPopupOpen(false)} className="text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors"><X size={15}/></button>
                       </div>
-                      <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+                      <div className="space-y-2.5 max-h-60 overflow-y-auto custom-scrollbar pr-1">
                         {cards.map(c => {
                           const used = getCardLimitUsed(c);
                           const avail = Math.max(0, c.limitTotal - used);
                           return (
-                            <div key={c.id} className="flex justify-between items-center text-xs p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
-                              <div className="flex items-center gap-2 min-w-0">
+                            <div key={c.id} className="flex justify-between items-center text-xs p-3 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                              <div className="flex items-center gap-2.5 min-w-0">
                                 <BankLogo name={c.bank || c.name} size="xs" />
-                                <span className="text-[#181B22] font-bold truncate">{c.name}</span>
+                                <span className="text-[var(--kaxxa-ink)] font-semibold truncate">{c.name}</span>
                               </div>
-                              <span className="font-bold text-emerald-600">R$ {formatCurrency(avail)}</span>
+                              <span className="font-semibold text-[var(--kaxxa-accent)] tabular-nums">R$ {formatCurrency(avail)}</span>
                             </div>
                           );
                         })}
@@ -1175,93 +1223,113 @@ export default function MinhasFaturasPage() {
             </div>
           </div>
 
-          {/* Coluna 2, 3, 4: Gráfico de Projeção */}
-          <div className="lg:col-span-3 card-luxury-float rounded-[24px] p-5 shadow-sm flex flex-col justify-between">
-            <div className="flex justify-between items-start pb-2 border-b border-[#E5E7EB]">
-              <h3 className="text-xs font-bold text-[#181B22] flex items-center gap-1.5">
-                <Activity size={13} className="text-[#0F6E4A]" />
-                Projeção de Faturas Futuras
-              </h3>
+          {/* Coluna Direita (8 cols): Gráfico de Projeção Refinado */}
+          <div className="lg:col-span-8 kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-5 sm:p-6 flex flex-col justify-between">
+            <div className="flex flex-wrap justify-between items-center gap-2 pb-3.5 border-b border-[var(--kaxxa-border)]">
+              <div>
+                <h3 className="text-sm font-semibold text-[var(--kaxxa-ink)] flex items-center gap-2">
+                  <Activity size={15} className="text-[var(--kaxxa-accent)]" />
+                  Projeção de Faturas Futuras
+                </h3>
+                <p className="text-[11.5px] text-[var(--kaxxa-muted)] mt-0.5">
+                  Evolução prevista considerando parcelas lançadas
+                </p>
+              </div>
+              {hoveredProjectionMonth !== null && futureProjectionData[hoveredProjectionMonth] && (
+                <span className="px-3 py-1 rounded-full text-xs font-semibold kaxxa-accent-bg-soft tabular-nums">
+                  {futureProjectionData[hoveredProjectionMonth].label} · R$ {formatCurrency(futureProjectionData[hoveredProjectionMonth].amount)}
+                </span>
+              )}
             </div>
 
-            <div className="relative w-full h-28 pt-2 pb-1 group">
-              <svg 
-                viewBox={`0 0 ${projectionCoordinates.width} ${projectionCoordinates.height}`} 
+            <div className="relative w-full h-36 pt-4 pb-2 group">
+              <svg
+                viewBox={`0 0 ${projectionCoordinates.width} ${projectionCoordinates.height}`}
                 preserveAspectRatio="none"
                 className="w-full h-full overflow-visible"
               >
                 <defs>
-                  <linearGradient id="invoiceStrokeGrad" x1="0%" y1="0%" x2="1" y2="0">
+                  <linearGradient id="invoiceStrokeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                     <stop offset="0%" stopColor="#0F6E4A" />
                     <stop offset="100%" stopColor="#22C55E" />
                   </linearGradient>
+                  <linearGradient id="invoiceAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#10B981" stopOpacity="0.22" />
+                    <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+                  </linearGradient>
                 </defs>
 
-                <g className="text-[#E5E7EB]">
-                  <line x1="0" y1="20" x2="600" y2="20" stroke="currentColor" strokeDasharray="3 3" />
-                  <line x1="0" y1="50" x2="600" y2="50" stroke="currentColor" strokeDasharray="3 3" />
-                  <line x1="0" y1="80" x2="600" y2="80" stroke="currentColor" strokeDasharray="3 3" />
-                  {projectionCoordinates.points.map((pt, i) => (
-                    <line key={i} x1={pt.x} y1="0" x2={pt.x} y2="100" stroke="currentColor" strokeDasharray="3 3" />
-                  ))}
+                <g stroke="var(--kaxxa-border)" strokeDasharray="3 4">
+                  <line x1="0" y1="20" x2="600" y2="20" />
+                  <line x1="0" y1="50" x2="600" y2="50" />
+                  <line x1="0" y1="80" x2="600" y2="80" />
                 </g>
 
-                <path 
-                  d={projectionCoordinates.pathD} 
-                  fill="none" 
-                  stroke="url(#invoiceStrokeGrad)" 
-                  strokeWidth="2.5" 
-                  strokeLinecap="round" 
-                  className="transition-all duration-300 drop-shadow-[0_2px_4px_rgba(16,53,229,0.2)]" 
+                {projectionCoordinates.pathD && (
+                  <path
+                    d={`${projectionCoordinates.pathD} L ${projectionCoordinates.width} ${projectionCoordinates.height} L 0 ${projectionCoordinates.height} Z`}
+                    fill="url(#invoiceAreaGrad)"
+                  />
+                )}
+
+                <path
+                  d={projectionCoordinates.pathD}
+                  fill="none"
+                  stroke="url(#invoiceStrokeGrad)"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  className="transition-all duration-300"
                 />
               </svg>
 
-              {/* HTML Overlay */}
-              <div className="absolute top-2 bottom-1 left-0 right-0 pointer-events-none">
+              {/* Pontos interativos */}
+              <div className="absolute top-4 bottom-2 left-0 right-0 pointer-events-none">
                 {projectionCoordinates.points.map((pt, idx) => {
                   const data = futureProjectionData[idx];
                   if (!data) return null;
-                  
+
                   return (
-                    <div 
-                      key={idx} 
-                      className="absolute w-2.5 h-2.5 -ml-[5px] -mt-[5px] rounded-full border-2 bg-[#FFFFFF] cursor-pointer pointer-events-auto transition-transform hover:scale-150 shadow-sm"
-                      style={{ 
-                        left: `${(pt.x / projectionCoordinates.width) * 100}%`, 
+                    <div
+                      key={idx}
+                      className="absolute w-3 h-3 -ml-[6px] -mt-[6px] rounded-full border-2 bg-[var(--kaxxa-surface)] cursor-pointer pointer-events-auto transition-transform hover:scale-150 shadow-sm"
+                      style={{
+                        left: `${(pt.x / projectionCoordinates.width) * 100}%`,
                         top: `${(pt.y / projectionCoordinates.height) * 100}%`,
-                        borderColor: data.current ? '#0F6E4A' : '#22C55E'
+                        borderColor: data.current ? '#0F6E4A' : '#22C55E',
                       }}
                       onMouseEnter={() => setHoveredProjectionMonth(idx)}
                       onMouseLeave={() => setHoveredProjectionMonth(null)}
-                    >
-                      <div className="absolute bottom-full left-1/2 -translate-x-1/2 -mb-0.5 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                        <span className="text-[10px] font-bold text-[#181B22] bg-[#FFFFFF] px-1.5 py-0.5 rounded shadow-md border border-[#E5E7EB]">
-                          R$ {formatCurrency(data.amount)}
-                        </span>
-                      </div>
-                    </div>
+                    />
                   );
                 })}
               </div>
             </div>
 
-            <div className="grid grid-cols-12 gap-0.5 pt-1 border-t border-[#E5E7EB] text-center mt-1">
+            <div className="grid grid-cols-6 sm:grid-cols-12 gap-1 pt-2.5 border-t border-[var(--kaxxa-border)] text-center mt-1">
               {futureProjectionData.map((m, idx) => {
                 const isHovered = hoveredProjectionMonth === idx;
                 return (
-                  <div 
+                  <div
                     key={idx}
                     onMouseEnter={() => setHoveredProjectionMonth(idx)}
                     onMouseLeave={() => setHoveredProjectionMonth(null)}
-                    className={`py-1 rounded-lg transition-all cursor-pointer ${
-                      isHovered ? 'bg-[#F1F3F7] border border-[#E5E7EB]' : 'hover:bg-[#F8FAFC]'
+                    className={`py-1.5 rounded-xl transition-all cursor-pointer ${
+                      isHovered ? 'bg-[var(--kaxxa-surface-muted)]' : 'hover:bg-[var(--kaxxa-surface-muted)]'
                     }`}
                   >
-                    <span className={`text-[8px] sm:text-[9px] font-bold block ${m.current ? 'text-[#0F6E4A]' : isHovered ? 'text-[#181B22]' : 'text-[#64748B]'}`}>
+                    <span
+                      className={`text-[10.5px] font-semibold block ${
+                        m.current
+                          ? 'text-[var(--kaxxa-accent)]'
+                          : isHovered
+                          ? 'text-[var(--kaxxa-ink)]'
+                          : 'text-[var(--kaxxa-muted)]'
+                      }`}
+                    >
                       {m.label}
                     </span>
-                    <span className="text-[7.5px] text-[#94A3B8] font-mono block">
-                      {idx > 0 ? `${m.variation > 0 ? '+' : ''}${m.variation !== 0 ? m.variation.toFixed(0) : '0'}%` : '-'}
+                    <span className="text-[9.5px] text-[var(--kaxxa-muted)] tabular-nums block">
+                      {idx > 0 ? `${m.variation > 0 ? '+' : ''}${m.variation !== 0 ? m.variation.toFixed(0) : '0'}%` : '—'}
                     </span>
                   </div>
                 );
@@ -1270,145 +1338,123 @@ export default function MinhasFaturasPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-0.5">
-          <div className="flex items-center gap-1 bg-[#FFFFFF] p-1 rounded-full border border-[#E5E7EB] shadow-sm">
-            <button 
-              onClick={() => { setCardGridFilter('ALL'); setCardPage(0); }}
-              className={`px-3 py-1 rounded-full text-[10px] font-bold transition-all ${
-                cardGridFilter === 'ALL' ? 'bg-[#F1F3F7] text-[#0F6E4A] shadow-sm' : 'text-[#64748B] hover:text-[#181B22]'
-              }`}
-            >
-              Todos
-            </button>
-            <button 
-              onClick={() => { setCardGridFilter('FECHADAS'); setCardPage(0); }}
-              className={`px-3 py-1 rounded-full text-[10px] font-bold transition-all ${
-                cardGridFilter === 'FECHADAS' ? 'bg-[#0F6E4A]/10 text-[#0F6E4A]' : 'text-[#64748B] hover:text-[#0F6E4A]'
-              }`}
-            >
-              Fechadas
-            </button>
-            <button 
-              onClick={() => { setCardGridFilter('ABERTAS'); setCardPage(0); }}
-              className={`px-3 py-1 rounded-full text-[10px] font-bold transition-all ${
-                cardGridFilter === 'ABERTAS' ? 'bg-amber-50 text-amber-700' : 'text-[#64748B] hover:text-amber-700'
-              }`}
-            >
-              Em Aberto
-            </button>
-          </div>
-          
-          <div className="flex items-center relative">
-            <div className="flex items-center bg-[#FFFFFF] p-1 rounded-full border border-[#E5E7EB] shadow-sm">
-              <button
-                onClick={() => setIsResponsibleDropdownOpen(!isResponsibleDropdownOpen)}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold transition-all ${
-                  selectedResponsibleFilter !== 'ALL'
-                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                    : 'bg-[#F1F3F7] text-[#181B22]'
-                }`}
-              >
-                <span>{selectedResponsibleFilter === 'ALL' ? 'Todos' : selectedResponsibleFilter === 'EU' ? 'Titular' : selectedResponsibleFilter}</span>
-                <ChevronDown size={11} className={`text-[#64748B] transition-transform ${isResponsibleDropdownOpen ? 'rotate-180' : ''}`} />
-              </button>
+        {/* Barra de Filtros em Cápsula */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5">
+              {(
+                [
+                  ['ALL', 'Todos'],
+                  ['FECHADAS', 'Fechadas'],
+                  ['ABERTAS', 'Em Aberto'],
+                ] as ['ALL' | 'FECHADAS' | 'ABERTAS', string][]
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => { setCardGridFilter(key); setCardPage(0); }}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
+                    cardGridFilter === key
+                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
+                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
-            {isResponsibleDropdownOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setIsResponsibleDropdownOpen(false)}></div>
-                <div className="absolute top-full left-0 mt-1.5 w-36 bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl shadow-xl overflow-hidden z-50 py-1 flex flex-col">
-                  {responsiblesList.map(r => (
-                    <button
-                      key={r}
-                      onClick={() => { setSelectedResponsibleFilter(r); setIsResponsibleDropdownOpen(false); }}
-                      className={`px-3 py-1.5 text-left text-xs hover:bg-[#F8FAFC] transition-colors flex items-center justify-between ${
-                        selectedResponsibleFilter === r ? 'text-[#0F6E4A] font-bold bg-[#0F6E4A]/5' : 'text-[#64748B]'
-                      }`}
-                    >
-                      {r === 'ALL' ? 'Todos' : r === 'EU' ? 'Titular' : r}
-                      {selectedResponsibleFilter === r && <CheckCheck size={12} />}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
+            <div className="relative">
+              <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center">
+                <button
+                  type="button"
+                  onClick={() => setIsResponsibleDropdownOpen(!isResponsibleDropdownOpen)}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                    selectedResponsibleFilter !== 'ALL'
+                      ? 'kaxxa-accent-bg-soft'
+                      : 'text-[var(--kaxxa-ink)]'
+                  }`}
+                >
+                  <span>{selectedResponsibleFilter === 'ALL' ? 'Responsável: Todos' : selectedResponsibleFilter === 'EU' ? 'Titular' : selectedResponsibleFilter}</span>
+                  <ChevronDown size={13} className={`text-[var(--kaxxa-muted)] transition-transform ${isResponsibleDropdownOpen ? 'rotate-180' : ''}`} />
+                </button>
+              </div>
+
+              {isResponsibleDropdownOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setIsResponsibleDropdownOpen(false)} />
+                  <div className="absolute top-full left-0 mt-2 w-44 bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-2xl shadow-xl overflow-hidden z-50 py-1.5 flex flex-col">
+                    {responsiblesList.map(r => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => { setSelectedResponsibleFilter(r); setIsResponsibleDropdownOpen(false); }}
+                        className={`px-3.5 py-2 text-left text-xs hover:bg-[var(--kaxxa-surface-muted)] transition-colors flex items-center justify-between ${
+                          selectedResponsibleFilter === r ? 'text-[var(--kaxxa-accent)] font-semibold' : 'text-[var(--kaxxa-muted)]'
+                        }`}
+                      >
+                        <span>{r === 'ALL' ? 'Todos' : r === 'EU' ? 'Titular' : r}</span>
+                        {selectedResponsibleFilter === r && <CheckCheck size={13} />}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 ml-auto">
-            <div className="flex items-center gap-1 bg-[#FFFFFF] p-1 rounded-full border border-[#E5E7EB] shadow-sm">
-              <button 
-                onClick={() => {
-                  const curIdx = parseInt(selectedMonthNum, 10);
-                  if (curIdx > 1) {
-                    setSelectedMonthNum(String(curIdx - 1).padStart(2, '0'));
-                  } else {
-                    setSelectedMonthNum('12');
-                    setSelectedYear(String(parseInt(selectedYear, 10) - 1));
-                  }
-                }}
-                className="p-1 rounded-full text-[#64748B] hover:text-[#181B22] hover:bg-[#F1F3F7]"
-              >
-                <ChevronLeft size={13} />
-              </button>
-
-              <span className="text-xs font-bold text-[#181B22] px-2">
-                {MONTH_NAMES.find(m => m.value === selectedMonthNum)?.label} {selectedYear}
-              </span>
-
-              <button 
-                onClick={() => {
-                  const curIdx = parseInt(selectedMonthNum, 10);
-                  if (curIdx < 12) {
-                    setSelectedMonthNum(String(curIdx + 1).padStart(2, '0'));
-                  } else {
-                    setSelectedMonthNum('01');
-                    setSelectedYear(String(parseInt(selectedYear, 10) + 1));
-                  }
-                }}
-                className="p-1 rounded-full text-[#64748B] hover:text-[#181B22] hover:bg-[#F1F3F7]"
-              >
-                <ChevronRight size={13} />
-              </button>
-            </div>
-
-            <button 
-              onClick={() => setIsNewCardModalOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] hover:bg-[#F1F3F7] text-[#181B22] font-semibold text-[10.5px] transition-all shadow-sm active:scale-95 border border-[#E5E7EB]"
+          <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                const curIdx = parseInt(selectedMonthNum, 10);
+                if (curIdx > 1) {
+                  setSelectedMonthNum(String(curIdx - 1).padStart(2, '0'));
+                } else {
+                  setSelectedMonthNum('12');
+                  setSelectedYear(String(parseInt(selectedYear, 10) - 1));
+                }
+              }}
+              className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]"
             >
-              <Plus size={11} className="text-[#64748B]" />
-              Novo Cartão
+              <ChevronLeft size={14} />
             </button>
 
-            <button 
-              onClick={() => { setIsImportModalOpen(true); setImportStep(1); }}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] hover:bg-[#F1F3F7] text-[#181B22] font-semibold text-[10.5px] transition-all shadow-sm active:scale-95 border border-[#E5E7EB]"
-            >
-              <Upload size={11} className="text-[#64748B]" />
-              Importar Fatura
-            </button>
+            <span className="text-xs font-semibold text-[var(--kaxxa-ink)] px-2.5 tabular-nums">
+              {MONTH_NAMES.find(m => m.value === selectedMonthNum)?.label} {selectedYear}
+            </span>
 
-            <button 
-              onClick={handleOpenNewExpense}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-semibold shadow-md active:scale-95 text-[11px]"
+            <button
+              type="button"
+              onClick={() => {
+                const curIdx = parseInt(selectedMonthNum, 10);
+                if (curIdx < 12) {
+                  setSelectedMonthNum(String(curIdx + 1).padStart(2, '0'));
+                } else {
+                  setSelectedMonthNum('01');
+                  setSelectedYear(String(parseInt(selectedYear, 10) + 1));
+                }
+              }}
+              className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]"
             >
-              <Plus size={11} />
-              Adicionar Compra
+              <ChevronRight size={14} />
             </button>
           </div>
         </div>
 
-        {/* Grade de Cartões */}
+        {/* Grade de Cartões Elevada */}
         <div className="relative">
           {cardPage > 0 && (
-            <button 
+            <button
+              type="button"
               onClick={() => setCardPage(p => p - 1)}
-              className="absolute -left-4 top-1/2 -translate-y-1/2 z-20 p-2 bg-[#FFFFFF] text-[#181B22] rounded-full shadow-lg border border-[#E5E7EB] hover:bg-[#F1F3F7] transition-all hidden sm:block"
+              className="absolute -left-4 top-1/2 -translate-y-1/2 z-20 p-2 kaxxa-pill-bar text-[var(--kaxxa-ink)] rounded-full shadow-lg hidden sm:block"
             >
               <ChevronLeft size={16} />
             </button>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {cards.filter(c => {
               const status = getCardStatusData(c);
               if (cardGridFilter === 'FECHADAS') return !status.isOpen;
@@ -1416,61 +1462,79 @@ export default function MinhasFaturasPage() {
               return true;
             }).slice(cardPage * 4, (cardPage + 1) * 4).map((card) => {
               const status = getCardStatusData(card);
+              const isSelected = selectedCardFilter === card.id;
+              const usedRatio = card.limitTotal > 0 ? Math.min(100, (status.cardTotalDue / card.limitTotal) * 100) : 0;
+
               return (
-                <div 
+                <div
                   key={card.id}
-                  onClick={() => setSelectedCardFilter(selectedCardFilter === card.id ? 'ALL' : card.id)}
-                  className={`bg-[#FFFFFF] border rounded-[22px] p-4 flex flex-col justify-between transition-all duration-300 relative group cursor-pointer shadow-sm overflow-hidden ${
-                    selectedCardFilter === card.id ? 'ring-2 ring-[#0F6E4A] border-[#0F6E4A]' : 'border-[#E5E7EB] hover:border-[#CBD5E1]'
+                  onClick={() => setSelectedCardFilter(isSelected ? 'ALL' : card.id)}
+                  className={`kaxxa-card kaxxa-card-interactive p-5 flex flex-col justify-between relative group cursor-pointer overflow-hidden ${
+                    isSelected ? 'ring-2 ring-[var(--kaxxa-accent)] border-[var(--kaxxa-accent)]' : ''
                   }`}
                 >
-                  <div className="flex justify-between items-start mb-3">
-                    <div className="flex items-center gap-2.5">
+                  {isSelected && (
+                    <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-[#0F6E4A] to-[#22C55E]" />
+                  )}
+
+                  <div className="flex justify-between items-start gap-2 mb-4">
+                    <div className="flex items-center gap-3 min-w-0">
                       <BankLogo name={card.bank || card.name} size="sm" />
                       <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-[#181B22] truncate group-hover:text-[#0F6E4A] transition-colors">{card.name}</h4>
-                        <p className="text-[9.5px] text-[#94A3B8] font-mono">•••• {card.lastDigits}</p>
+                        <h4 className="text-sm font-semibold text-[var(--kaxxa-ink)] truncate group-hover:text-[var(--kaxxa-accent)] transition-colors">
+                          {card.name}
+                        </h4>
+                        <p className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
+                          •••• {card.lastDigits}
+                        </p>
                       </div>
                     </div>
-                    <div 
-                      className="flex items-center justify-center p-1.5 rounded-full bg-[#F1F3F7] border border-[#E5E7EB] text-[#64748B]"
+                    <div
+                      className="flex items-center justify-center w-7 h-7 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] shrink-0"
                       title={status.isOpen ? 'Fatura Aberta' : 'Fatura Fechada'}
                     >
-                      {status.isOpen ? <Unlock size={11} strokeWidth={2.5} /> : <Lock size={11} strokeWidth={2.5} />}
+                      {status.isOpen ? <Unlock size={12} /> : <Lock size={12} />}
                     </div>
                   </div>
 
-                  <div className="space-y-1 mb-4">
-                    <div className="flex justify-between items-center">
-                      <span className="text-[10px] text-[#64748B] font-medium">Total da Fatura</span>
-                      <span className={`text-[8.5px] px-2 py-0.5 rounded-full border font-bold ${status.statusBadgeColor}`}>
+                  <div className="space-y-2 mb-5">
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-[11.5px] text-[var(--kaxxa-muted)]">Total da fatura</span>
+                      <span className={`text-[10px] px-2.5 py-0.5 rounded-full border font-semibold ${status.statusBadgeColor}`}>
                         {status.statusLabel}
                       </span>
                     </div>
-                    <h3 className="text-xl font-extrabold text-[#181B22] tracking-tight">
+                    <h3 className="text-2xl font-semibold text-[var(--kaxxa-ink)] tracking-[-0.025em] tabular-nums">
                       R$ {formatCurrency(status.cardTotalDue)}
                     </h3>
+                    <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E]"
+                        style={{ width: `${usedRatio}%` }}
+                      />
+                    </div>
                   </div>
 
-                  <div className="pt-2.5 border-t border-[#E5E7EB] flex items-center justify-between">
-                    <span className="text-[9.5px] text-[#64748B] font-medium">Vence dia {card.dueDay}</span>
+                  <div className="pt-3 border-t border-[var(--kaxxa-border)] flex items-center justify-between gap-2">
+                    <span className="text-[11.5px] text-[var(--kaxxa-muted)] font-medium">Vence dia {card.dueDay}</span>
                     {status.cardTotalDue > 0 && status.remaining > 0 ? (
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           setPaymentTargetCard(card);
                           setCustomPaymentAmount(status.remaining > 0 ? String(status.remaining) : String(status.cardTotalDue));
                           setIsPaymentModalOpen(true);
                         }}
-                        className="px-3 py-1 rounded-full bg-[#0F6E4A]/10 hover:bg-[#0F6E4A]/20 text-[#0F6E4A] border border-[#0F6E4A]/20 transition-all font-bold text-[10px] shadow-sm flex items-center gap-1"
+                        className="px-3.5 py-1.5 rounded-full kaxxa-accent-bg-soft hover:bg-[#0F6E4A] hover:text-white transition-all font-semibold text-[11px]"
                       >
                         Pagar Fatura
                       </button>
                     ) : (
-                      <div className="px-3 py-1 rounded-full bg-[#F1F3F7] border border-[#E5E7EB] text-[#64748B] font-bold text-[10px] flex items-center gap-1.5 shadow-sm">
-                        <CheckCheck size={12} className="text-[#0F6E4A]" />
+                      <span className="px-3 py-1 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] font-semibold text-[11px] flex items-center gap-1">
+                        <CheckCheck size={12} className="text-[var(--kaxxa-accent)]" />
                         Paga
-                      </div>
+                      </span>
                     )}
                   </div>
                 </div>
@@ -1485,9 +1549,10 @@ export default function MinhasFaturasPage() {
             if (cardGridFilter === 'ABERTAS') return status.isOpen;
             return true;
           }).length > (cardPage + 1) * 4 && (
-            <button 
+            <button
+              type="button"
               onClick={() => setCardPage(p => p + 1)}
-              className="absolute -right-4 top-1/2 -translate-y-1/2 z-20 p-2 bg-[#FFFFFF] text-[#181B22] rounded-full shadow-lg border border-[#E5E7EB] hover:bg-[#F1F3F7] transition-all hidden sm:block"
+              className="absolute -right-4 top-1/2 -translate-y-1/2 z-20 p-2 kaxxa-pill-bar text-[var(--kaxxa-ink)] rounded-full shadow-lg hidden sm:block"
             >
               <ChevronRight size={16} />
             </button>
@@ -1495,30 +1560,32 @@ export default function MinhasFaturasPage() {
         </div>
 
         {/* Tabela de Lançamentos */}
-        <div className="card-luxury-float rounded-[24px] p-5 shadow-sm space-y-4">
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
-            <div className="flex items-center gap-1 bg-[#F1F3F7] p-1 rounded-full border border-[#E5E7EB] overflow-x-auto max-w-full">
-              <button 
+        <div className="kaxxa-card p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 pb-4 border-b border-[var(--kaxxa-border)]">
+            <div className="flex items-center gap-1 bg-[var(--kaxxa-surface-muted)] p-1 rounded-full border border-[var(--kaxxa-border)] overflow-x-auto max-w-full">
+              <button
+                type="button"
                 onClick={() => setSelectedCardFilter('ALL')}
-                className={`px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
-                  selectedCardFilter === 'ALL' 
-                    ? 'bg-[#FFFFFF] text-[#0F6E4A] shadow-sm' 
-                    : 'text-[#64748B] hover:text-[#181B22]'
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                  selectedCardFilter === 'ALL'
+                    ? 'bg-[var(--kaxxa-surface)] text-[var(--kaxxa-ink)] shadow-sm'
+                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                 }`}
               >
                 Todos os Cartões
               </button>
-              
+
               {cards.map(c => {
                 const isSelected = selectedCardFilter === c.id;
                 return (
                   <button
                     key={c.id}
+                    type="button"
                     onClick={() => setSelectedCardFilter(c.id)}
-                    className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
-                      isSelected 
-                        ? 'bg-[#FFFFFF] text-[#0F6E4A] shadow-sm' 
-                        : 'text-[#64748B] hover:text-[#181B22]'
+                    className={`flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                      isSelected
+                        ? 'bg-[var(--kaxxa-surface)] text-[var(--kaxxa-ink)] shadow-sm'
+                        : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                     }`}
                   >
                     <span>{c.name.split(' ')[0]}</span>
@@ -1527,14 +1594,14 @@ export default function MinhasFaturasPage() {
               })}
             </div>
 
-            <div className="relative w-full lg:w-56">
-              <Search size={12} className="absolute left-3 top-2.5 text-[#94A3B8]" />
-              <input 
+            <div className="relative w-full lg:w-64">
+              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)]" />
+              <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar compra ou categoria..."
-                className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-full pl-8 pr-3 py-1.5 text-[10.5px] text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-medium"
+                className="w-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] rounded-full pl-9 pr-4 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
               />
             </div>
           </div>
@@ -1542,73 +1609,75 @@ export default function MinhasFaturasPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E5E7EB] text-[9px] uppercase tracking-wider text-[#94A3B8] font-bold">
-                  <th className="pb-2 px-2">Data</th>
-                  <th className="pb-2 px-2">Estabelecimento / Descrição</th>
-                  <th className="pb-2 px-2">Responsável</th>
-                  <th className="pb-2 px-2">Cartão</th>
-                  <th className="pb-2 px-2">Categoria</th>
-                  <th className="pb-2 px-2">Parcela</th>
-                  <th className="pb-2 px-2 text-right">Valor</th>
-                  <th className="pb-2 px-2 text-right">Ações</th>
+                <tr className="border-b border-[var(--kaxxa-border)] text-[10.5px] uppercase tracking-[0.08em] text-[var(--kaxxa-muted)] font-semibold">
+                  <th className="pb-3 px-2.5">Data</th>
+                  <th className="pb-3 px-2.5">Estabelecimento / Descrição</th>
+                  <th className="pb-3 px-2.5">Responsável</th>
+                  <th className="pb-3 px-2.5">Cartão</th>
+                  <th className="pb-3 px-2.5">Categoria</th>
+                  <th className="pb-3 px-2.5">Parcela</th>
+                  <th className="pb-3 px-2.5 text-right">Valor</th>
+                  <th className="pb-3 px-2.5 text-right">Ações</th>
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-[#E5E7EB] text-[10.5px]">
+              <tbody className="divide-y divide-[var(--kaxxa-border)] text-xs">
                 {filteredExpenses.length > 0 ? (
                   filteredExpenses.map((exp) => (
-                    <tr key={exp.id} className="hover:bg-[#F8FAFC] transition-colors group">
-                      <td className="py-2.5 px-2 text-[#64748B] whitespace-nowrap text-[10px]">
+                    <tr key={exp.id} className="hover:bg-[var(--kaxxa-surface-muted)] transition-colors group">
+                      <td className="py-3.5 px-2.5 text-[var(--kaxxa-muted)] whitespace-nowrap tabular-nums">
                         {exp.date.split('-').reverse().join('/')}
                       </td>
-                      <td className="py-2.5 px-2 font-bold text-[#181B22] group-hover:text-[#0F6E4A] transition-colors">
+                      <td className="py-3.5 px-2.5 font-semibold text-[var(--kaxxa-ink)] group-hover:text-[var(--kaxxa-accent)] transition-colors">
                         {exp.description}
                       </td>
-                      <td className="py-2.5 px-2 whitespace-nowrap">
+                      <td className="py-3.5 px-2.5 whitespace-nowrap">
                         {exp.isThirdParty ? (
-                          <span className="text-[8.5px] px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 font-bold">
-                            Devedor: {exp.thirdPartyName}
+                          <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">
+                            {exp.thirdPartyName}
                           </span>
                         ) : (
-                          <span className="text-[#64748B] text-[10px]">Titular</span>
+                          <span className="text-[var(--kaxxa-muted)]">Titular</span>
                         )}
                       </td>
-                      <td className="py-2.5 px-2 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
+                      <td className="py-3.5 px-2.5 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
                           <BankLogo name={exp.cardName} size="xs" />
-                          <span className="text-[#181B22] font-semibold text-[10px]">{exp.cardName}</span>
+                          <span className="text-[var(--kaxxa-ink)] font-medium">{exp.cardName}</span>
                         </div>
                       </td>
-                      <td className="py-2.5 px-2 text-[#64748B] text-[10px] whitespace-nowrap">
-                        {exp.category}
+                      <td className="py-3.5 px-2.5 text-[var(--kaxxa-muted)] whitespace-nowrap">
+                        {exp.category || '—'}
                       </td>
-                      <td className="py-2.5 px-2 whitespace-nowrap">
+                      <td className="py-3.5 px-2.5 whitespace-nowrap">
                         {exp.isInstallment ? (
-                          <span className="text-[8.5px] px-1.5 py-0.5 rounded bg-[#F1F3F7] text-[#181B22] border border-[#E5E7EB] font-bold">
+                          <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] border border-[var(--kaxxa-border)] font-semibold tabular-nums">
                             {exp.currentInstallment}/{exp.totalInstallments}
                           </span>
                         ) : (
-                          <span className="text-[#94A3B8] text-[9.5px]">À vista</span>
+                          <span className="text-[var(--kaxxa-muted)]">À vista</span>
                         )}
                       </td>
-                      <td className="py-2.5 px-2 text-right font-extrabold text-[#181B22] whitespace-nowrap">
+                      <td className="py-3.5 px-2.5 text-right font-semibold text-[var(--kaxxa-ink)] whitespace-nowrap tabular-nums">
                         R$ {formatCurrency(exp.amount)}
                       </td>
-                      <td className="py-2.5 px-2 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button 
+                      <td className="py-3.5 px-2.5 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
+                          <button
+                            type="button"
                             onClick={() => handleEditExpense(exp)}
-                            className="p-1 rounded-full hover:bg-[#F1F3F7] text-[#64748B] hover:text-[#181B22] transition-colors"
+                            className="p-1.5 rounded-full hover:bg-[var(--kaxxa-surface)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors"
                             title="Editar lançamento"
                           >
-                            <Pencil size={11} />
+                            <Pencil size={13} />
                           </button>
-                          <button 
+                          <button
+                            type="button"
                             onClick={() => setDeleteCandidate(exp)}
-                            className="p-1 rounded-full hover:bg-rose-50 text-[#64748B] hover:text-rose-600 transition-colors"
+                            className="p-1.5 rounded-full hover:bg-rose-500/15 text-[var(--kaxxa-muted)] hover:text-rose-600 transition-colors"
                             title="Excluir"
                           >
-                            <Trash2 size={11} />
+                            <Trash2 size={13} />
                           </button>
                         </div>
                       </td>
@@ -1616,7 +1685,7 @@ export default function MinhasFaturasPage() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={8} className="text-center py-8 text-[#94A3B8] text-xs font-medium">
+                    <td colSpan={8} className="text-center py-10 text-[var(--kaxxa-muted)] text-xs">
                       Nenhum lançamento encontrado para os filtros selecionados.
                     </td>
                   </tr>
@@ -1677,7 +1746,7 @@ export default function MinhasFaturasPage() {
                       value={newCardLastDigits}
                       onChange={(e) => setNewCardLastDigits(e.target.value.replace(/\D/g, '').slice(0, 4))}
                       placeholder="1234"
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2.5 text-xs text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-mono font-bold"
+                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2.5 text-xs text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] tabular-nums font-bold"
                     />
                   </div>
                 </div>

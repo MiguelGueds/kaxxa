@@ -1354,254 +1354,272 @@ export default function InvestimentosPage() {
 
   return (
     <>
-      <div className="w-full pb-12 space-y-5">
-        <header className="kaxxa-reveal">
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
-            Alocação & Rentabilidade
-          </p>
-          <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
-            Carteira de Investimentos
-          </h1>
+      <div className="w-full pb-12 space-y-6 font-sans">
+        <header className="kaxxa-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--kaxxa-accent)]">
+              Alocação & Rentabilidade
+            </p>
+            <h1 className="mt-1 text-3xl sm:text-[34px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
+              Carteira de Investimentos
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('CONSOLIDADO')}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
+                  viewMode === 'CONSOLIDADO'
+                    ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
+                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                }`}
+              >
+                <PieChart size={13} />
+                <span>Consolidado</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('LANCAMENTOS')}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
+                  viewMode === 'LANCAMENTOS'
+                    ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
+                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                }`}
+              >
+                <ListFilter size={13} />
+                <span>Histórico</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleOpenNewInvestment}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
+            >
+              <Plus size={14} strokeWidth={2.2} />
+              <span>Novo Aporte</span>
+            </button>
+          </div>
         </header>
 
         {/* =========================================================================
-            1. BENTO GRID KPIS EXECUTIVOS
+            1. BENTO GRID KPIS EXECUTIVOS (TIPOGRAFIA PADRÃO MANROPE)
         ========================================================================= */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          
-          {/* Card 1: Patrimônio Total (Private Banking Hero) */}
-          <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 text-white flex flex-col justify-between">
-            <div>
-              <p className="text-[10.5px] text-emerald-200/80 font-medium uppercase tracking-[0.12em] flex items-center gap-1.5 mb-2">
-                <Briefcase size={12} className="text-emerald-300" /> Patrimônio Total
-              </p>
-              <h3 className="text-2xl font-semibold text-white mb-1 flex items-baseline tabular-nums tracking-tight">
-                <span className="text-sm text-emerald-200/75 mr-1 font-medium">R$</span>
-                {formatCurrency(currentBalanceGlobal)}
-              </h3>
-              <p className="text-[11px] text-emerald-200/70">
-                Aportado: <span className="text-white font-semibold tabular-nums">R$ {formatCurrency(totalInvestedGlobal)}</span>
-              </p>
+          {/* Card 1: Patrimônio Total */}
+          <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 sm:p-6 text-white flex flex-col justify-between min-h-[152px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-white/65 flex items-center gap-1.5">
+                <Briefcase size={14} className="text-[var(--kaxxa-accent-bright)]" />
+                Patrimônio total
+              </span>
             </div>
+            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-white tabular-nums">
+              R$ {formatCurrency(currentBalanceGlobal)}
+            </div>
+            <p className="text-[11.5px] text-white/60 tabular-nums">
+              Aportado: <span className="text-white font-semibold">R$ {formatCurrency(totalInvestedGlobal)}</span>
+            </p>
           </div>
 
           {/* Card 2: Lucro Total */}
-          <div className="card-luxury-float rounded-[24px] p-4 flex flex-col justify-between">
-            <div>
-              <div className="flex justify-between items-center mb-1">
-                <p className="text-[10px] text-[#94A3B8] dark:text-zinc-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
-                  <TrendingUp size={11} className="text-[#0F6E4A]" /> Lucro Total
-                </p>
-                <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full border ${
-                  totalProfitConsolidated >= 0 
-                    ? 'text-[#0F6E4A] bg-emerald-500/10 border-emerald-500/20' 
-                    : 'text-rose-600 bg-rose-50 border-rose-200'
-                }`}>
-                  {profitPctTotal >= 0 ? '+' : ''}{profitPctTotal.toFixed(1)}%
-                </span>
-              </div>
-              <h3 className={`text-xl font-extrabold mb-1 flex items-baseline ${
-                totalProfitConsolidated >= 0 ? 'text-[#0F6E4A] dark:text-[#34D399]' : 'text-rose-600'
-              }`}>
-                <span className="text-sm opacity-80 mr-1 font-semibold">
-                  {totalProfitConsolidated >= 0 ? '+R$' : '-R$'}
-                </span>
-                {formatCurrency(Math.abs(totalProfitConsolidated))}
-              </h3>
-              <div className="space-y-0.5 text-[9.5px] pt-1 border-t border-slate-100 dark:border-white/[0.06]">
-                <p className="text-[#64748B] dark:text-zinc-400 flex justify-between">
-                  <span>Ganho de Capital:</span>
-                  <span className="text-[#181B22] dark:text-zinc-200 font-semibold">{capitalGainTotal >= 0 ? '+' : ''}R$ {formatCurrency(capitalGainTotal)}</span>
-                </p>
-                <p className="text-[#64748B] dark:text-zinc-400 flex justify-between">
-                  <span>Proventos:</span>
-                  <span className="text-[#0F6E4A] dark:text-[#34D399] font-bold">+R$ {formatCurrency(dividendsReceivedTotal)}</span>
-                </p>
-              </div>
+          <div className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-2 p-5 sm:p-6 flex flex-col justify-between min-h-[152px]">
+            <div className="flex justify-between items-center gap-2">
+              <span className="text-xs font-medium text-[var(--kaxxa-muted)] flex items-center gap-1.5">
+                <TrendingUp size={14} className="text-[var(--kaxxa-accent)]" />
+                Lucro total
+              </span>
+              <span
+                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full tabular-nums ${
+                  totalProfitConsolidated >= 0
+                    ? 'kaxxa-accent-bg-soft'
+                    : 'text-rose-600 bg-rose-500/10'
+                }`}
+              >
+                {profitPctTotal >= 0 ? '+' : ''}
+                {profitPctTotal.toFixed(1)}%
+              </span>
+            </div>
+
+            <div
+              className={`my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] tabular-nums ${
+                totalProfitConsolidated >= 0 ? 'text-[var(--kaxxa-accent)]' : 'text-rose-600'
+              }`}
+            >
+              {totalProfitConsolidated >= 0 ? '+' : '-'}R$ {formatCurrency(Math.abs(totalProfitConsolidated))}
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] pt-2 border-t border-[var(--kaxxa-border)] tabular-nums">
+              <span>Proventos</span>
+              <span className="font-semibold text-[var(--kaxxa-accent)]">
+                +R$ {formatCurrency(dividendsReceivedTotal)}
+              </span>
             </div>
           </div>
 
-          {/* Card 3: Renda Fixa com Projeção Ativa CDI */}
-          <div className="card-luxury-float rounded-[24px] p-4 flex flex-col justify-between">
-            <div>
-              <div className="flex justify-between items-center mb-1">
-                <p className="text-[10px] text-[#94A3B8] dark:text-zinc-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
-                  <Shield size={11} className="text-[#0F6E4A]" /> Renda Fixa
-                </p>
-                <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-[#0F6E4A] dark:text-[#34D399] font-bold border border-emerald-500/20">
-                  {pctFixed.toFixed(0)}%
-                </span>
-              </div>
-              <h3 className="text-xl font-extrabold text-[#181B22] dark:text-white mb-0.5 flex items-baseline">
-                <span className="text-sm text-[#94A3B8] mr-1 font-semibold">R$</span>
-                {formatCurrency(totalFixed)}
-              </h3>
-              <p className="text-[9.5px] text-[#64748B] dark:text-zinc-400">
-                Tesouro Direto, CDBs e Caixinhas
-              </p>
-            </div>
-            
-            {/* Projeção de Ganho Estimado em Renda Fixa */}
-            <div className="mt-2 pt-1.5 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
-              <span className="text-[9px] text-[#64748B] dark:text-zinc-400 font-medium flex items-center gap-1">
-                <Sparkles size={10} className="text-[#0F6E4A]" /> Projeção:
+          {/* Card 3: Renda Fixa */}
+          <div className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-3 p-5 sm:p-6 flex flex-col justify-between min-h-[152px]">
+            <div className="flex justify-between items-center gap-2">
+              <span className="text-xs font-medium text-[var(--kaxxa-muted)] flex items-center gap-1.5">
+                <Shield size={14} className="text-[var(--kaxxa-accent)]" />
+                Renda Fixa
               </span>
-              <span className="text-[10px] font-bold text-[#0F6E4A] dark:text-[#34D399] font-mono">
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full kaxxa-accent-bg-soft tabular-nums">
+                {pctFixed.toFixed(0)}%
+              </span>
+            </div>
+
+            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
+              R$ {formatCurrency(totalFixed)}
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] pt-2 border-t border-[var(--kaxxa-border)] tabular-nums">
+              <span className="flex items-center gap-1">
+                <Sparkles size={11} className="text-[var(--kaxxa-accent)]" /> Projeção
+              </span>
+              <span className="font-semibold text-[var(--kaxxa-accent)]">
                 +R$ {formatCurrency(fixedIncomeYieldStats.monthly)}/mês
               </span>
             </div>
           </div>
 
           {/* Card 4: Renda Variável */}
-          <div className="card-luxury-float rounded-[24px] p-4 flex flex-col justify-between">
-            <div>
-              <div className="flex justify-between items-center mb-1">
-                <p className="text-[10px] text-[#94A3B8] dark:text-zinc-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
-                  <Activity size={11} className="text-[#0F6E4A]" /> Renda Variável
-                </p>
-                <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/[0.06] text-[#181B22] dark:text-white font-bold border border-slate-200 dark:border-white/[0.08]">
-                  {pctVariable.toFixed(0)}%
-                </span>
-              </div>
-              <h3 className="text-xl font-extrabold text-[#181B22] dark:text-white mb-0.5 flex items-baseline">
-                <span className="text-sm text-[#94A3B8] mr-1 font-semibold">R$</span>
-                {formatCurrency(totalVariable)}
-              </h3>
-              <p className="text-[9.5px] text-[#64748B] dark:text-zinc-400">
-                Ações, FIIs, BDRs
-              </p>
+          <div className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-4 p-5 sm:p-6 flex flex-col justify-between min-h-[152px]">
+            <div className="flex justify-between items-center gap-2">
+              <span className="text-xs font-medium text-[var(--kaxxa-muted)] flex items-center gap-1.5">
+                <Activity size={14} className="text-[var(--kaxxa-accent)]" />
+                Renda Variável
+              </span>
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] tabular-nums">
+                {pctVariable.toFixed(0)}%
+              </span>
             </div>
-          </div>
 
+            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
+              R$ {formatCurrency(totalVariable)}
+            </div>
+
+            <p className="text-[11.5px] text-[var(--kaxxa-muted)]">
+              Ações, FIIs, BDRs e Cripto
+            </p>
+          </div>
         </div>
 
         {/* =========================================================================
             2. ÁREA DE GRÁFICOS: MACRO, CLASSES & EVOLUÇÃO (12 MESES)
         ========================================================================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-          
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Gráfico 1: Macro Alocação */}
-          <div className="lg:col-span-3 card-luxury-float rounded-[24px] p-4 flex flex-col justify-between">
-            <div className="flex justify-between items-center pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
-              <h3 className="text-xs font-bold text-[#181B22] flex items-center gap-1.5">
-                <PieChart size={13} className="text-[#0F6E4A]" />
+          <div className="lg:col-span-3 kaxxa-card p-5 flex flex-col justify-between">
+            <div className="flex justify-between items-center pb-3 border-b border-[var(--kaxxa-border)]">
+              <h3 className="text-xs font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
+                <PieChart size={14} className="text-[var(--kaxxa-accent)]" />
                 Macro Alocação
               </h3>
-              <span className="text-[9.5px] text-[#64748B] font-medium">Fixa vs Variável</span>
+              <span className="text-[11px] text-[var(--kaxxa-muted)]">Fixa vs Variável</span>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center gap-3 py-2.5 my-auto">
-              
-              {/* Donut Interativo */}
+            <div className="flex flex-col sm:flex-row items-center gap-3.5 py-3 my-auto">
               <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
                 <svg viewBox="0 0 36 36" className="w-24 h-24 -rotate-90">
-                  <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#E2E8F0" strokeWidth="4" />
-                  
-                  {/* Renda Fixa */}
+                  <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="var(--kaxxa-surface-muted)" strokeWidth="4" />
                   <circle
                     cx="18" cy="18" r="15.915"
                     fill="transparent"
                     stroke="#0F6E4A"
-                    strokeWidth={hoveredMacroIndex === 0 ? 5.5 : 4}
+                    strokeWidth={hoveredMacroIndex === 0 ? 5.2 : 4}
                     strokeDasharray={`${pctFixed} ${100 - pctFixed}`}
                     strokeDashoffset="0"
-                    className="cursor-pointer transition-all duration-300 hover:opacity-100"
+                    className="cursor-pointer transition-all duration-300"
                     onMouseEnter={() => setHoveredMacroIndex(0)}
                     onMouseLeave={() => setHoveredMacroIndex(null)}
                     onClick={() => { setViewMode('CONSOLIDADO'); setConsolidatedFilter('FIXA'); }}
                   />
-                  {/* Renda Variável */}
                   <circle
                     cx="18" cy="18" r="15.915"
                     fill="transparent"
                     stroke="#22C55E"
-                    strokeWidth={hoveredMacroIndex === 1 ? 5.5 : 4}
+                    strokeWidth={hoveredMacroIndex === 1 ? 5.2 : 4}
                     strokeDasharray={`${pctVariable} ${100 - pctVariable}`}
                     strokeDashoffset={`-${pctFixed}`}
-                    className="cursor-pointer transition-all duration-300 hover:opacity-100"
+                    className="cursor-pointer transition-all duration-300"
                     onMouseEnter={() => setHoveredMacroIndex(1)}
                     onMouseLeave={() => setHoveredMacroIndex(null)}
                     onClick={() => { setViewMode('CONSOLIDADO'); setConsolidatedFilter('ALL'); }}
                   />
                 </svg>
 
-                {/* Centro Dinâmico */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-1">
                   {hoveredMacroIndex !== null ? (
                     <>
-                      <span className="text-[7.5px] text-[#64748B] truncate max-w-[50px] font-bold">
+                      <span className="text-[9px] text-[var(--kaxxa-muted)] truncate max-w-[54px] font-medium">
                         {macroSegments[hoveredMacroIndex].label}
                       </span>
-                      <span className="text-[10px] font-extrabold text-[#181B22] leading-tight">
-                        R$ {formatCurrency(macroSegments[hoveredMacroIndex].value)}
-                      </span>
-                      <span className="text-[7.5px] text-[#0F6E4A] font-bold">
+                      <span className="text-[11px] font-semibold text-[var(--kaxxa-ink)] leading-tight tabular-nums">
                         {macroSegments[hoveredMacroIndex].pct.toFixed(0)}%
                       </span>
                     </>
                   ) : (
                     <>
-                      <span className="text-[7.5px] text-[#94A3B8] uppercase tracking-wider font-bold">Divisão</span>
-                      <span className="text-[10.5px] font-extrabold text-[#181B22]">{pctFixed.toFixed(0)}% / {pctVariable.toFixed(0)}%</span>
+                      <span className="text-[9px] text-[var(--kaxxa-muted)] uppercase tracking-wider font-medium">Divisão</span>
+                      <span className="text-[11px] font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+                        {pctFixed.toFixed(0)}/{pctVariable.toFixed(0)}%
+                      </span>
                     </>
                   )}
                 </div>
               </div>
 
-              {/* Legenda com Interação de Clique para Filtrar */}
-              <div className="flex-1 w-full space-y-1 text-[10px]">
+              <div className="flex-1 w-full space-y-1.5 text-xs">
                 {macroSegments.map((seg, idx) => {
                   const isHovered = hoveredMacroIndex === idx;
                   const color = idx === 0 ? '#0F6E4A' : '#22C55E';
                   return (
-                    <div 
-                      key={idx} 
+                    <div
+                      key={idx}
                       onMouseEnter={() => setHoveredMacroIndex(idx)}
                       onMouseLeave={() => setHoveredMacroIndex(null)}
                       onClick={() => {
                         setViewMode('CONSOLIDADO');
                         setConsolidatedFilter(idx === 0 ? 'FIXA' : 'ALL');
                       }}
-                      className={`flex items-center justify-between cursor-pointer p-1 rounded-lg border transition-all ${
-                        isHovered ? 'bg-[#F1F3F7] border-[#E5E7EB]' : 'bg-transparent border-transparent hover:bg-[#F8FAFC]'
+                      className={`flex items-center justify-between cursor-pointer px-2 py-1.5 rounded-xl transition-all ${
+                        isHovered ? 'bg-[var(--kaxxa-surface-muted)]' : 'hover:bg-[var(--kaxxa-surface-muted)]'
                       }`}
                     >
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: color }}></span>
-                        <span className={`font-bold ${isHovered ? 'text-[#0F6E4A]' : 'text-[#181B22]'}`}>{seg.label}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                        <span className="font-medium text-[var(--kaxxa-ink)] text-[11.5px]">{seg.label}</span>
                       </div>
-                      <div className="text-right">
-                        <span className="font-extrabold text-[#181B22]">{seg.pct.toFixed(0)}%</span>
-                      </div>
+                      <span className="font-semibold text-[var(--kaxxa-ink)] text-[11.5px] tabular-nums">
+                        {seg.pct.toFixed(0)}%
+                      </span>
                     </div>
                   );
                 })}
               </div>
-
             </div>
           </div>
 
           {/* Gráfico 2: Alocação Detalhada por Classe */}
-          <div className="lg:col-span-3 card-luxury-float rounded-[24px] p-4 flex flex-col justify-between">
-            <div className="flex justify-between items-center pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
-              <h3 className="text-xs font-bold text-[#181B22] flex items-center gap-1.5">
-                <Layers size={13} className="text-[#22C55E]" />
-                Alocação por Classe
+          <div className="lg:col-span-3 kaxxa-card p-5 flex flex-col justify-between">
+            <div className="flex justify-between items-center pb-3 border-b border-[var(--kaxxa-border)]">
+              <h3 className="text-xs font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
+                <Layers size={14} className="text-[#22C55E]" />
+                Por Classe
               </h3>
-              <span className="text-[9.5px] text-[#64748B] font-medium">Diversificação</span>
+              <span className="text-[11px] text-[var(--kaxxa-muted)]">Diversificação</span>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center gap-3 py-2.5 my-auto">
-              
-              {/* Donut Interativo */}
+            <div className="flex flex-col sm:flex-row items-center gap-3.5 py-3 my-auto">
               <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
                 <svg viewBox="0 0 36 36" className="w-24 h-24 -rotate-90">
-                  <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#E2E8F0" strokeWidth="4" />
-
-                  {/* 1. Renda Fixa */}
+                  <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="var(--kaxxa-surface-muted)" strokeWidth="4" />
                   <circle
                     cx="18" cy="18" r="15.915" fill="transparent" stroke="#0F6E4A"
-                    strokeWidth={hoveredClassIndex === 0 ? 5.5 : 4}
+                    strokeWidth={hoveredClassIndex === 0 ? 5.2 : 4}
                     strokeDasharray={`${pctFixed} ${100 - pctFixed}`}
                     strokeDashoffset="0"
                     className="cursor-pointer transition-all duration-300"
@@ -1609,10 +1627,9 @@ export default function InvestimentosPage() {
                     onMouseLeave={() => setHoveredClassIndex(null)}
                     onClick={() => { setViewMode('CONSOLIDADO'); setConsolidatedFilter('FIXA'); }}
                   />
-                  {/* 2. FIIs */}
                   <circle
                     cx="18" cy="18" r="15.915" fill="transparent" stroke="#22C55E"
-                    strokeWidth={hoveredClassIndex === 1 ? 5.5 : 4}
+                    strokeWidth={hoveredClassIndex === 1 ? 5.2 : 4}
                     strokeDasharray={`${pctFIIs} ${100 - pctFIIs}`}
                     strokeDashoffset={`-${pctFixed}`}
                     className="cursor-pointer transition-all duration-300"
@@ -1620,10 +1637,9 @@ export default function InvestimentosPage() {
                     onMouseLeave={() => setHoveredClassIndex(null)}
                     onClick={() => { setViewMode('CONSOLIDADO'); setConsolidatedFilter('FIIS'); }}
                   />
-                  {/* 3. Ações */}
                   <circle
                     cx="18" cy="18" r="15.915" fill="transparent" stroke="#34D399"
-                    strokeWidth={hoveredClassIndex === 2 ? 5.5 : 4}
+                    strokeWidth={hoveredClassIndex === 2 ? 5.2 : 4}
                     strokeDasharray={`${pctAcoes} ${100 - pctAcoes}`}
                     strokeDashoffset={`-${pctFixed + pctFIIs}`}
                     className="cursor-pointer transition-all duration-300"
@@ -1631,10 +1647,9 @@ export default function InvestimentosPage() {
                     onMouseLeave={() => setHoveredClassIndex(null)}
                     onClick={() => { setViewMode('CONSOLIDADO'); setConsolidatedFilter('ACOES'); }}
                   />
-                  {/* 4. Internacional */}
                   <circle
                     cx="18" cy="18" r="15.915" fill="transparent" stroke="#818CF8"
-                    strokeWidth={hoveredClassIndex === 3 ? 5.5 : 4}
+                    strokeWidth={hoveredClassIndex === 3 ? 5.2 : 4}
                     strokeDasharray={`${pctBDRs} ${100 - pctBDRs}`}
                     strokeDashoffset={`-${pctFixed + pctFIIs + pctAcoes}`}
                     className="cursor-pointer transition-all duration-300"
@@ -1642,10 +1657,9 @@ export default function InvestimentosPage() {
                     onMouseLeave={() => setHoveredClassIndex(null)}
                     onClick={() => { setViewMode('CONSOLIDADO'); setConsolidatedFilter('BDRS'); }}
                   />
-                  {/* 5. Cripto */}
                   <circle
                     cx="18" cy="18" r="15.915" fill="transparent" stroke="#F59E0B"
-                    strokeWidth={hoveredClassIndex === 4 ? 5.5 : 4}
+                    strokeWidth={hoveredClassIndex === 4 ? 5.2 : 4}
                     strokeDasharray={`${pctCripto} ${100 - pctCripto}`}
                     strokeDashoffset={`-${pctFixed + pctFIIs + pctAcoes + pctBDRs}`}
                     className="cursor-pointer transition-all duration-300"
@@ -1655,153 +1669,103 @@ export default function InvestimentosPage() {
                   />
                 </svg>
 
-                {/* Centro Dinâmico */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-1">
                   {hoveredClassIndex !== null ? (
                     <>
-                      <span className="text-[7.5px] text-[#64748B] truncate max-w-[50px] font-bold">
+                      <span className="text-[9px] text-[var(--kaxxa-muted)] truncate max-w-[54px] font-medium">
                         {classSegments[hoveredClassIndex].label.split(' ')[0]}
                       </span>
-                      <span className="text-[9.5px] font-extrabold text-[#181B22] leading-tight">
-                        R$ {formatCurrency(classSegments[hoveredClassIndex].value)}
-                      </span>
-                      <span className="text-[7.5px] text-[#0F6E4A] font-bold">
+                      <span className="text-[11px] font-semibold text-[var(--kaxxa-ink)] leading-tight tabular-nums">
                         {classSegments[hoveredClassIndex].pct.toFixed(0)}%
                       </span>
                     </>
                   ) : (
                     <>
-                      <span className="text-[7.5px] text-[#94A3B8] uppercase tracking-wider font-bold">Ativos</span>
-                      <span className="text-[10.5px] font-extrabold text-[#181B22]">{classSegments.filter(c => c.value > 0).length} classes</span>
+                      <span className="text-[9px] text-[var(--kaxxa-muted)] uppercase tracking-wider font-medium">Classes</span>
+                      <span className="text-[11px] font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+                        {classSegments.filter(c => c.value > 0).length} ativas
+                      </span>
                     </>
                   )}
                 </div>
               </div>
 
-              {/* Legenda com Clique para Filtrar */}
-              <div className="flex-1 w-full space-y-0.5 text-[9.5px]">
+              <div className="flex-1 w-full space-y-1 text-[11px]">
                 {classSegments.map((seg, idx) => {
                   const isHovered = hoveredClassIndex === idx;
                   const filterKeys: Array<'FIXA' | 'FIIS' | 'ACOES' | 'BDRS' | 'CRIPTO'> = ['FIXA', 'FIIS', 'ACOES', 'BDRS', 'CRIPTO'];
                   return (
-                    <div 
-                      key={idx} 
+                    <div
+                      key={idx}
                       onMouseEnter={() => setHoveredClassIndex(idx)}
                       onMouseLeave={() => setHoveredClassIndex(null)}
                       onClick={() => {
                         setViewMode('CONSOLIDADO');
                         setConsolidatedFilter(filterKeys[idx]);
                       }}
-                      className={`flex items-center justify-between cursor-pointer px-1 py-0.5 rounded-lg border transition-all ${
-                        isHovered ? 'bg-[#F1F3F7] border-[#E5E7EB]' : 'bg-transparent border-transparent hover:bg-[#F8FAFC]'
+                      className={`flex items-center justify-between cursor-pointer px-2 py-1 rounded-lg transition-all ${
+                        isHovered ? 'bg-[var(--kaxxa-surface-muted)]' : 'hover:bg-[var(--kaxxa-surface-muted)]'
                       }`}
                     >
-                      <div className="flex items-center gap-1 min-w-0">
-                        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: seg.color }}></span>
-                        <span className={`truncate font-bold ${isHovered ? 'text-[#0F6E4A]' : 'text-[#181B22]'}`}>
-                          {seg.label.split(' ')[0]}
-                        </span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
+                        <span className="truncate font-medium text-[var(--kaxxa-ink)]">{seg.label.split(' ')[0]}</span>
                       </div>
-                      <div className="text-right shrink-0">
-                        <span className="font-extrabold text-[#181B22]">{seg.pct.toFixed(0)}%</span>
-                      </div>
+                      <span className="font-semibold text-[var(--kaxxa-ink)] shrink-0 tabular-nums">
+                        {seg.pct.toFixed(0)}%
+                      </span>
                     </div>
                   );
                 })}
               </div>
-
             </div>
           </div>
 
           {/* Gráfico 3: Evolução dos Aportes (12 Meses) */}
-          <div className="lg:col-span-6 card-luxury-float rounded-[24px] p-4 flex flex-col justify-between">
-            <div className="flex justify-between items-center pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
-              <div>
-                <h3 className="text-xs font-bold text-[#181B22] flex items-center gap-1.5">
-                  <Activity size={13} className="text-[#0F6E4A]" />
-                  Evolução dos Aportes (12 Meses)
-                </h3>
-              </div>
-              <span className="text-[9.5px] px-2.5 py-0.5 rounded-full bg-[#F1F3F7] text-[#181B22] border border-[#E5E7EB] font-bold">
+          <div className="lg:col-span-6 kaxxa-card p-5 flex flex-col justify-between">
+            <div className="flex justify-between items-center pb-3 border-b border-[var(--kaxxa-border)]">
+              <h3 className="text-xs font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
+                <Activity size={14} className="text-[var(--kaxxa-accent)]" />
+                Evolução dos Aportes (12 Meses)
+              </h3>
+              <span className="text-[11px] px-3 py-1 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold tabular-nums">
                 Média R$ {formatCurrency(avgMonthlyAporte)}/mês
               </span>
             </div>
 
-            {/* Barras Elegantes e Ampliadas */}
-            <div className="h-44 flex items-end justify-between gap-2.5 pt-4 pb-1 px-2 my-auto">
+            <div className="h-44 flex items-end justify-between gap-2.5 pt-4 pb-1 px-1 my-auto">
               {historyAportes.map((bar, i) => (
                 <div key={i} className="flex-1 flex flex-col items-center gap-1.5 group h-full justify-end">
-                  <span className="text-[9px] font-bold text-[#0F6E4A] opacity-0 group-hover:opacity-100 transition-opacity transform -translate-y-1 whitespace-nowrap">
+                  <span className="text-[10px] font-semibold text-[var(--kaxxa-accent)] opacity-0 group-hover:opacity-100 transition-opacity -translate-y-0.5 whitespace-nowrap tabular-nums">
                     {bar.aportes > 0 ? `R$ ${formatCurrency(bar.aportes)}` : '-'}
                   </span>
-                  <div className="w-full bg-[#F1F3F7] rounded-t-md relative flex items-end overflow-hidden" style={{ height: bar.h }}>
+                  <div className="w-full bg-[var(--kaxxa-surface-muted)] rounded-t-xl relative flex items-end overflow-hidden" style={{ height: bar.h }}>
                     {bar.aportes > 0 ? (
-                      <div className="w-full h-full bg-gradient-to-t from-[#0F6E4A] to-[#22C55E] opacity-90 group-hover:opacity-100 transition-all duration-300 rounded-t-md shadow-sm"></div>
+                      <div className="w-full h-full bg-gradient-to-t from-[#0F6E4A] to-[#22C55E] opacity-90 group-hover:opacity-100 transition-all duration-300 rounded-t-xl" />
                     ) : (
-                      <div className="w-full h-1.5 bg-[#E2E8F0] rounded-t-md"></div>
+                      <div className="w-full h-1.5 bg-[var(--kaxxa-border)] rounded-t-xl" />
                     )}
                   </div>
-                  <span className="text-[10px] text-[#64748B] font-bold group-hover:text-[#181B22] transition-colors">{bar.month}</span>
+                  <span className="text-[11px] text-[var(--kaxxa-muted)] font-medium group-hover:text-[var(--kaxxa-ink)] transition-colors">
+                    {bar.month}
+                  </span>
                 </div>
               ))}
             </div>
 
-            <div className="pt-2 border-t border-[#E5E7EB] text-[10px] text-[#64748B] flex justify-between items-center font-medium">
+            <div className="pt-2.5 border-t border-[var(--kaxxa-border)] text-[11.5px] text-[var(--kaxxa-muted)] flex justify-between items-center">
               <span>Meses com aporte realizado</span>
-              <span className="text-[#0F6E4A] font-bold">{monthsWithAportes.length} de 12 meses</span>
+              <span className="text-[var(--kaxxa-accent)] font-semibold tabular-nums">
+                {monthsWithAportes.length} de 12 meses
+              </span>
             </div>
-          </div>
-
-        </div>
-
-        {/* =========================================================================
-            2. BARRA DE AÇÕES RÁPIDAS COM SELETOR DE VISÃO (CONSOLIDADO / HISTÓRICO) & NOVO APORTE
-        ========================================================================= */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-0.5">
-          <div className="flex items-center gap-2 text-[11px] font-bold text-[#64748B]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#0F6E4A]"></span>
-            <span>Ações Rápidas:</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            
-            {/* Seletor Consolidado / Histórico */}
-            <div className="flex items-center gap-1 bg-[#FFFFFF] p-1 rounded-full border border-[#E5E7EB] shadow-sm">
-              <button 
-                onClick={() => setViewMode('CONSOLIDADO')}
-                className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
-                  viewMode === 'CONSOLIDADO' ? 'bg-[#0F6E4A]/10 text-[#0F6E4A] shadow-sm border border-[#0F6E4A]/20' : 'text-[#64748B] hover:text-[#181B22]'
-                }`}
-              >
-                <PieChart size={11} className={viewMode === 'CONSOLIDADO' ? 'text-[#0F6E4A]' : ''} />
-                <span>Consolidado</span>
-              </button>
-              <button 
-                onClick={() => setViewMode('LANCAMENTOS')}
-                className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
-                  viewMode === 'LANCAMENTOS' ? 'bg-[#0F6E4A]/10 text-[#0F6E4A] shadow-sm border border-[#0F6E4A]/20' : 'text-[#64748B] hover:text-[#181B22]'
-                }`}
-              >
-                <ListFilter size={11} className={viewMode === 'LANCAMENTOS' ? 'text-[#0F6E4A]' : ''} />
-                <span>Histórico</span>
-              </button>
-            </div>
-
-            {/* Botão Novo Aporte */}
-            <button 
-              onClick={handleOpenNewInvestment}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0F6E4A] hover:bg-[#0C2BC0] text-white font-semibold text-[10.5px] transition-all shadow-md active:scale-95"
-            >
-              <Plus size={11} className="text-white" />
-              Novo Aporte
-            </button>
           </div>
         </div>
 
         {/* =========================================================================
             3. TERMINAL DE ANÁLISE DE INVESTIMENTOS & LANÇAMENTOS
         ========================================================================= */}
-        <div className="card-luxury-float rounded-[24px] p-5 shadow-sm space-y-4">
+        <div className="kaxxa-card p-5 sm:p-6 space-y-5">
           
           {/* Header com Filtros de Classe/Lançamentos e Busca */}
           <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
@@ -2010,7 +1974,7 @@ export default function InvestimentosPage() {
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                           <thead>
-                            <tr className="border-b border-[#E5E7EB] text-[9px] uppercase tracking-wider text-[#94A3B8] font-bold">
+                            <tr className="border-b border-[var(--kaxxa-border)] text-[10.5px] uppercase tracking-[0.08em] text-[var(--kaxxa-muted)] font-semibold">
                               <th className="pb-2 px-2">Ativo / Código</th>
                               {isFixedIncome ? (
                                 <>
@@ -2032,7 +1996,7 @@ export default function InvestimentosPage() {
                             </tr>
                           </thead>
 
-                          <tbody className="divide-y divide-[#E5E7EB] text-[10.5px]">
+                          <tbody className="divide-y divide-[var(--kaxxa-border)] text-xs">
                             {classGroup.items.map(asset => {
                               const isPositive = asset.profit >= 0;
 
@@ -2067,7 +2031,7 @@ export default function InvestimentosPage() {
                                            {(() => {
                                              const sim = calculateFixedIncomeYield(asset.currentBalance, asset.rateOrYield);
                                              return (
-                                               <span className="text-[8px] text-[#64748B] font-mono">
+                                               <span className="text-[8px] text-[#64748B] tabular-nums">
                                                  ~{sim.annualRate.toFixed(2)}% a.a.
                                                </span>
                                              );
@@ -2083,32 +2047,32 @@ export default function InvestimentosPage() {
                                        <td className="py-2.5 px-2 text-right font-bold text-[#181B22]">
                                          {asset.totalQuantity}
                                        </td>
-                                       <td className="py-2.5 px-2 text-right text-[#64748B] font-mono">
+                                       <td className="py-2.5 px-2 text-right text-[#64748B] tabular-nums">
                                          R$ {formatCurrency(asset.averagePrice)}
                                        </td>
-                                       <td className="py-2.5 px-2 text-right text-[#181B22] font-bold font-mono">
+                                       <td className="py-2.5 px-2 text-right text-[#181B22] font-bold tabular-nums">
                                          R$ {formatCurrency(asset.latestPrice || asset.averagePrice)}
                                        </td>
                                      </>
                                    )}
 
                                    {/* Total Aportado */}
-                                   <td className="py-2.5 px-2 text-right text-[#64748B] font-mono">
+                                   <td className="py-2.5 px-2 text-right text-[#64748B] tabular-nums">
                                      R$ {formatCurrency(asset.totalInvested)}
                                    </td>
 
                                    {/* Saldo Atual */}
-                                   <td className="py-2.5 px-2 text-right font-extrabold text-[#181B22] font-mono">
+                                   <td className="py-2.5 px-2 text-right font-extrabold text-[#181B22] tabular-nums">
                                      R$ {formatCurrency(asset.currentBalance)}
                                    </td>
 
                                    {/* Proventos */}
-                                   <td className="py-2.5 px-2 text-right font-bold text-[#0F6E4A] font-mono">
+                                   <td className="py-2.5 px-2 text-right font-bold text-[#0F6E4A] tabular-nums">
                                      +R$ {formatCurrency(asset.totalDividends)}
                                    </td>
 
                                    {/* Resultado (Lucro/Prejuízo ou Rendimento Projetado) */}
-                                   <td className="py-2.5 px-2 text-right font-bold font-mono">
+                                   <td className="py-2.5 px-2 text-right font-bold tabular-nums">
                                      {isFixedIncome ? (
                                        (() => {
                                          const fixedSim = calculateFixedIncomeYield(asset.currentBalance, asset.rateOrYield);
@@ -2248,22 +2212,22 @@ export default function InvestimentosPage() {
                             </td>
 
                             {/* Total Aportado */}
-                            <td className="py-2.5 px-2 text-right font-mono text-[#64748B] whitespace-nowrap">
+                            <td className="py-2.5 px-2 text-right tabular-nums text-[#64748B] whitespace-nowrap">
                               R$ {formatCurrency(item.totalInvested)}
                             </td>
 
                             {/* Saldo Atual */}
-                            <td className="py-2.5 px-2 text-right font-extrabold text-[#181B22] font-mono whitespace-nowrap">
+                            <td className="py-2.5 px-2 text-right font-extrabold text-[#181B22] tabular-nums whitespace-nowrap">
                               R$ {formatCurrency(item.currentBalance)}
                             </td>
 
                             {/* Proventos */}
-                            <td className="py-2.5 px-2 text-right font-bold text-[#0F6E4A] font-mono whitespace-nowrap">
+                            <td className="py-2.5 px-2 text-right font-bold text-[#0F6E4A] tabular-nums whitespace-nowrap">
                               +R$ {formatCurrency(item.totalDividendsReceived || 0)}
                             </td>
 
                             {/* Lucro Estimado / Rendimento */}
-                            <td className="py-2.5 px-2 text-right font-bold font-mono whitespace-nowrap">
+                            <td className="py-2.5 px-2 text-right font-bold tabular-nums whitespace-nowrap">
                               {!isVar ? (
                                 (() => {
                                   const sim = calculateFixedIncomeYield(item.currentBalance, item.rateOrYield, item.createdAt);
@@ -2497,7 +2461,7 @@ export default function InvestimentosPage() {
                               <Sparkles size={12} className="text-[#0F6E4A] animate-pulse" />
                               Simulação de Rendimento (CDI 10,65% a.a.)
                             </span>
-                            <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-600/10 text-[#0F6E4A] dark:text-emerald-300 border border-emerald-500/20">
+                            <span className="text-[9px] tabular-nums font-bold px-2 py-0.5 rounded-full bg-emerald-600/10 text-[#0F6E4A] dark:text-emerald-300 border border-emerald-500/20">
                               Taxa Anual: ~{sim.annualRate.toFixed(2)}%
                             </span>
                           </div>
@@ -2505,19 +2469,19 @@ export default function InvestimentosPage() {
                           <div className="grid grid-cols-3 gap-2 text-center pt-1.5 border-t border-emerald-200/60 dark:border-emerald-900/40">
                             <div className="bg-white/80 dark:bg-white/[0.04] p-2 rounded-xl border border-emerald-100 dark:border-white/[0.06] shadow-2xs">
                               <span className="text-[8.5px] text-[#64748B] dark:text-zinc-400 block font-medium">Rende por Mês</span>
-                              <span className="text-xs font-extrabold text-[#0F6E4A] dark:text-emerald-400 font-mono">
+                              <span className="text-xs font-extrabold text-[#0F6E4A] dark:text-emerald-400 tabular-nums">
                                 +R$ {formatCurrency(sim.monthlyGain)}
                               </span>
                             </div>
                             <div className="bg-white/80 dark:bg-white/[0.04] p-2 rounded-xl border border-emerald-100 dark:border-white/[0.06] shadow-2xs">
                               <span className="text-[8.5px] text-[#64748B] dark:text-zinc-400 block font-medium">Rende no 1º Ano</span>
-                              <span className="text-xs font-extrabold text-[#181B22] dark:text-white font-mono">
+                              <span className="text-xs font-extrabold text-[#181B22] dark:text-white tabular-nums">
                                 +R$ {formatCurrency(sim.yearlyGain)}
                               </span>
                             </div>
                             <div className="bg-white/80 dark:bg-white/[0.04] p-2 rounded-xl border border-emerald-100 dark:border-white/[0.06] shadow-2xs">
                               <span className="text-[8.5px] text-[#64748B] dark:text-zinc-400 block font-medium">Por Dia Útil</span>
-                              <span className="text-xs font-extrabold text-[#181B22] dark:text-white font-mono">
+                              <span className="text-xs font-extrabold text-[#181B22] dark:text-white tabular-nums">
                                 ~R$ {formatCurrency(sim.dailyGain)}
                               </span>
                             </div>

@@ -2,29 +2,31 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  Users, 
-  ShieldCheck, 
-  Sparkles, 
-  DollarSign, 
-  Search, 
-  RefreshCw, 
-  Lock, 
-  CreditCard, 
-  Calendar,
-  AlertCircle,
+import {
+  Users,
+  ShieldCheck,
+  Sparkles,
+  DollarSign,
+  Search,
+  RefreshCw,
+  Lock,
+  CreditCard,
   Clock,
   Ticket,
   ChevronRight,
   Check,
   Copy,
   CheckCircle2,
-  XCircle,
-  ArrowDownLeft
+  ArrowDownLeft,
+  UserPlus,
+  X,
+  Plus,
+  Minus,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { isAdminEmail } from '@/lib/admin';
 import type { RefundRequest } from '@/lib/services/refunds';
+import { PortalModal } from '@/app/components/PortalModal';
 
 interface SubscriberUser {
   id: string;
@@ -38,6 +40,7 @@ interface SubscriberUser {
   couponCode: string | null;
   discountLabel: string;
   currentPeriodEnd: string;
+  daysRemaining?: number;
   createdAt: string;
 }
 
@@ -64,6 +67,131 @@ export default function AdminDashboardPage() {
   const [refunds, setRefunds] = useState<RefundRequest[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [processingRefundId, setProcessingRefundId] = useState<string | null>(null);
+
+  // Ajuste de tempo de teste & Criação de usuário teste
+  const [adjustingUserId, setAdjustingUserId] = useState<string | null>(null);
+  const [adminToast, setAdminToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [isCreateUserOpen, setIsCreateUserOpen] = useState(false);
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [testName, setTestName] = useState('');
+  const [testEmail, setTestEmail] = useState('');
+  const [testPassword, setTestPassword] = useState('');
+  const [testDays, setTestDays] = useState(7);
+  const [createdCredentials, setCreatedCredentials] = useState<{
+    email: string;
+    password: string;
+    days: number;
+    alreadyExisted?: boolean;
+  } | null>(null);
+
+  const showToast = (type: 'ok' | 'err', text: string) => {
+    setAdminToast({ type, text });
+    setTimeout(() => setAdminToast(null), 3800);
+  };
+
+  const generateQuickPassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+    let out = 'Kaxxa@';
+    for (let i = 0; i < 4; i++) {
+      out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    setTestPassword(out);
+  };
+
+  const handleAdjustDays = async (user: SubscriberUser, deltaDays: number) => {
+    setAdjustingUserId(user.id);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      const email = session?.user?.email || currentUserEmail;
+
+      const res = await fetch('/api/admin/subscribers', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(email ? { 'x-user-email': email } : {}),
+        },
+        body: JSON.stringify({
+          userId: user.id,
+          email: user.email,
+          deltaDays,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Erro ao ajustar prazo.');
+      }
+
+      setUsers(prev =>
+        prev.map(u =>
+          u.id === user.id
+            ? {
+                ...u,
+                currentPeriodEnd: data.currentPeriodEnd,
+                daysRemaining: data.daysRemaining,
+                status: data.status || u.status,
+              }
+            : u
+        )
+      );
+      showToast(
+        'ok',
+        `${deltaDays > 0 ? `+${deltaDays}` : deltaDays} dia(s) aplicados para ${user.email}.`
+      );
+    } catch (err: any) {
+      showToast('err', err.message || 'Falha ao ajustar tempo.');
+    } finally {
+      setAdjustingUserId(null);
+    }
+  };
+
+  const handleCreateTestUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!testEmail.trim() || !testPassword.trim()) {
+      showToast('err', 'Preencha e-mail e senha para criar o usuário.');
+      return;
+    }
+
+    setCreatingUser(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      const adminMail = session?.user?.email || currentUserEmail;
+
+      const res = await fetch('/api/admin/subscribers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(adminMail ? { 'x-user-email': adminMail } : {}),
+        },
+        body: JSON.stringify({
+          name: testName.trim() || testEmail.split('@')[0],
+          email: testEmail.trim(),
+          password: testPassword.trim(),
+          trialDays: testDays,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Não foi possível criar o usuário teste.');
+      }
+
+      setCreatedCredentials({
+        email: data.user?.email || testEmail.trim(),
+        password: testPassword.trim(),
+        days: testDays,
+        alreadyExisted: data.alreadyExisted,
+      });
+      showToast('ok', `Usuário ${testEmail.trim()} liberado por ${testDays} dia(s)!`);
+      await loadSubscribers();
+    } catch (err: any) {
+      showToast('err', err.message || 'Erro ao criar usuário de teste.');
+    } finally {
+      setCreatingUser(false);
+    }
+  };
 
   // 1. Verificação de permissões do usuário
   useEffect(() => {
@@ -207,7 +335,23 @@ export default function AdminDashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setCreatedCredentials(null);
+              setTestName('');
+              setTestEmail('');
+              setTestPassword('');
+              setTestDays(7);
+              setIsCreateUserOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-sm"
+          >
+            <UserPlus size={14} />
+            <span>Criar Usuário Teste</span>
+          </button>
+
           <button
             type="button"
             onClick={() => router.push('/dashboard/admin/cupons')}
@@ -221,13 +365,28 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={loadAllData}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full kaxxa-btn-primary text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:scale-[1.02] transition-all active:scale-95"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
             <span>Atualizar</span>
           </button>
         </div>
       </header>
+
+      {adminToast && (
+        <div
+          className={`kaxxa-reveal px-4 py-3 rounded-2xl text-xs font-semibold flex items-center justify-between gap-3 border ${
+            adminToast.type === 'ok'
+              ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+              : 'bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300'
+          }`}
+        >
+          <span>{adminToast.text}</span>
+          <button type="button" onClick={() => setAdminToast(null)} className="opacity-70 hover:opacity-100">
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {/* 4 Cards Executivos de Métricas */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -394,7 +553,7 @@ export default function AdminDashboardPage() {
                     <th className="py-3 pr-4 font-medium">Usuário</th>
                     <th className="py-3 px-4 font-medium">Status</th>
                     <th className="py-3 px-4 font-medium">Método</th>
-                    <th className="py-3 px-4 font-medium">Recorrência</th>
+                    <th className="py-3 px-4 font-medium">Tempo / Validade</th>
                     <th className="py-3 px-4 font-medium">Cupom</th>
                     <th className="py-3 pl-4 text-right font-medium">Valor / Mês</th>
                   </tr>
@@ -404,6 +563,17 @@ export default function AdminDashboardPage() {
                     const isTrial = user.isTrial || user.status === 'TRIAL';
                     const isPaying = user.status === 'ACTIVE' && user.amount > 0;
                     const isCanceled = user.status === 'CANCELED';
+                    const isMaster = user.id === 'admin-master' || isAdminEmail(user.email);
+                    const daysLeft =
+                      typeof user.daysRemaining === 'number'
+                        ? user.daysRemaining
+                        : Math.ceil((new Date(user.currentPeriodEnd).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+                    const expiryFormatted = new Date(user.currentPeriodEnd).toLocaleDateString('pt-BR', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: '2-digit',
+                    });
+                    const isAdjusting = adjustingUserId === user.id;
 
                     return (
                       <tr
@@ -419,7 +589,7 @@ export default function AdminDashboardPage() {
                               <strong className="text-xs font-semibold text-slate-900 dark:text-white block truncate">
                                 {user.email}
                               </strong>
-                              <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono">
+                              <span className="text-[10px] text-slate-400 dark:text-zinc-500 tabular-nums">
                                 {user.id.slice(0, 8)}
                               </span>
                             </div>
@@ -432,10 +602,10 @@ export default function AdminDashboardPage() {
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                               Ativo
                             </span>
-                          ) : isTrial ? (
+                          ) : isTrial && daysLeft > 0 ? (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">
                               <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                              Degustação
+                              Teste
                             </span>
                           ) : isCanceled ? (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
@@ -444,7 +614,7 @@ export default function AdminDashboardPage() {
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-zinc-400">
-                              Inativo
+                              Expirado
                             </span>
                           )}
                         </td>
@@ -461,8 +631,47 @@ export default function AdminDashboardPage() {
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4 text-slate-600 dark:text-zinc-300">
-                          {user.isRecurring ? 'Recorrente mensal' : 'Ciclo avulso'}
+                        <td className="py-3.5 px-4">
+                          {isMaster ? (
+                            <span className="text-[11px] font-semibold text-[#0F6E4A] dark:text-emerald-400">
+                              Vitalício Admin
+                            </span>
+                          ) : (
+                            <div className="space-y-1.5">
+                              <div className="flex items-center gap-1.5 text-[11px]">
+                                <Clock size={11} className="text-[var(--kaxxa-muted)]" />
+                                <span
+                                  className={`font-semibold tabular-nums ${
+                                    daysLeft > 0
+                                      ? 'text-[var(--kaxxa-ink)]'
+                                      : 'text-rose-600 dark:text-rose-400'
+                                  }`}
+                                >
+                                  {daysLeft > 0 ? `${daysLeft} dia(s)` : 'Expirado'}
+                                </span>
+                                <span className="text-[10px] text-[var(--kaxxa-muted)]">· {expiryFormatted}</span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                {([-7, -1, 1, 7, 30] as number[]).map(delta => (
+                                  <button
+                                    key={delta}
+                                    type="button"
+                                    disabled={isAdjusting}
+                                    onClick={() => handleAdjustDays(user, delta)}
+                                    title={`${delta > 0 ? 'Adicionar' : 'Remover'} ${Math.abs(delta)} dia(s)`}
+                                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold transition-all disabled:opacity-40 ${
+                                      delta < 0
+                                        ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300'
+                                        : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-[#0F6E4A] dark:text-emerald-300'
+                                    }`}
+                                  >
+                                    {delta > 0 ? `+${delta}d` : `${delta}d`}
+                                  </button>
+                                ))}
+                                {isAdjusting && <RefreshCw size={11} className="animate-spin text-[var(--kaxxa-accent)] ml-1" />}
+                              </div>
+                            </div>
+                          )}
                         </td>
 
                         <td className="py-3.5 px-4">
@@ -627,6 +836,199 @@ export default function AdminDashboardPage() {
             </div>
           )}
         </div>
+      )}
+
+      {/* MODAL: CRIAR USUÁRIO DE TESTE COM E-MAIL */}
+      {isCreateUserOpen && (
+        <PortalModal>
+          <div
+            className="fixed inset-0 z-[99999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setIsCreateUserOpen(false)}
+          >
+            <div
+              className="w-full max-w-md rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] p-6 sm:p-7 shadow-2xl space-y-5 animate-scale-in-center"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center">
+                    <UserPlus size={17} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-[var(--kaxxa-ink)]">Criar Usuário de Teste</h3>
+                    <p className="text-[11.5px] text-[var(--kaxxa-muted)]">
+                      Cria a conta confirmada e libera acesso imediato
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCreateUserOpen(false)}
+                  className="p-1.5 rounded-full text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {createdCredentials ? (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-2 text-xs">
+                    <div className="flex items-center gap-2 text-[#0F6E4A] dark:text-emerald-300 font-semibold">
+                      <CheckCircle2 size={16} />
+                      <span>
+                        {createdCredentials.alreadyExisted
+                          ? 'Usuário já existia — período de teste atualizado!'
+                          : 'Usuário de teste criado com sucesso!'}
+                      </span>
+                    </div>
+                    <div className="pt-2 space-y-1 text-[var(--kaxxa-ink)]">
+                      <p>
+                        <span className="text-[var(--kaxxa-muted)]">E-mail:</span>{' '}
+                        <strong className="select-all">{createdCredentials.email}</strong>
+                      </p>
+                      {!createdCredentials.alreadyExisted && (
+                        <p>
+                          <span className="text-[var(--kaxxa-muted)]">Senha:</span>{' '}
+                          <strong className="select-all">{createdCredentials.password}</strong>
+                        </p>
+                      )}
+                      <p>
+                        <span className="text-[var(--kaxxa-muted)]">Validade:</span>{' '}
+                        <strong>{createdCredentials.days} dia(s) de acesso</strong>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const text = createdCredentials.alreadyExisted
+                          ? `Acesso Kaxxa liberado (${createdCredentials.days} dias)\nE-mail: ${createdCredentials.email}\nAcesse: https://kaxxa.com.br/login`
+                          : `Acesso Teste Kaxxa (${createdCredentials.days} dias)\nE-mail: ${createdCredentials.email}\nSenha: ${createdCredentials.password}\nAcesse: https://kaxxa.com.br/login`;
+                        navigator.clipboard.writeText(text);
+                        showToast('ok', 'Dados de acesso copiados!');
+                      }}
+                      className="flex-1 py-2.5 px-4 rounded-full kaxxa-btn-primary text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Copy size={13} />
+                      <span>Copiar Acesso</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsCreateUserOpen(false)}
+                      className="py-2.5 px-4 rounded-full border border-[var(--kaxxa-border)] text-xs font-semibold text-[var(--kaxxa-ink)]"
+                    >
+                      Fechar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleCreateTestUser} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-ink)] mb-1.5">Nome</label>
+                    <input
+                      type="text"
+                      value={testName}
+                      onChange={e => setTestName(e.target.value)}
+                      placeholder="Ex: João Silva"
+                      className="w-full px-3.5 py-2.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-xs text-[var(--kaxxa-ink)]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-ink)] mb-1.5">E-mail de acesso</label>
+                    <input
+                      type="email"
+                      required
+                      value={testEmail}
+                      onChange={e => setTestEmail(e.target.value)}
+                      placeholder="teste@exemplo.com"
+                      className="w-full px-3.5 py-2.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-xs text-[var(--kaxxa-ink)]"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-xs font-medium text-[var(--kaxxa-ink)]">Senha inicial</label>
+                      <button
+                        type="button"
+                        onClick={generateQuickPassword}
+                        className="text-[11px] font-semibold text-[var(--kaxxa-accent)] hover:underline"
+                      >
+                        Gerar senha
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      minLength={6}
+                      value={testPassword}
+                      onChange={e => setTestPassword(e.target.value)}
+                      placeholder="Mínimo 6 caracteres"
+                      className="w-full px-3.5 py-2.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-xs text-[var(--kaxxa-ink)]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-ink)] mb-1.5">
+                      Duração do teste (dias)
+                    </label>
+                    <div className="flex items-center gap-2 mb-2">
+                      <button
+                        type="button"
+                        onClick={() => setTestDays(d => Math.max(1, d - 1))}
+                        className="w-9 h-9 rounded-full border border-[var(--kaxxa-border)] inline-flex items-center justify-center text-[var(--kaxxa-ink)]"
+                      >
+                        <Minus size={14} />
+                      </button>
+                      <input
+                        type="number"
+                        min={1}
+                        max={3650}
+                        value={testDays}
+                        onChange={e => setTestDays(Math.max(1, Number(e.target.value) || 1))}
+                        className="flex-1 text-center py-2 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-sm font-semibold tabular-nums text-[var(--kaxxa-ink)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setTestDays(d => d + 1)}
+                        className="w-9 h-9 rounded-full border border-[var(--kaxxa-border)] inline-flex items-center justify-center text-[var(--kaxxa-ink)]"
+                      >
+                        <Plus size={14} />
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[3, 7, 15, 30, 90].map(preset => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setTestDays(preset)}
+                          className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all ${
+                            testDays === preset
+                              ? 'bg-[#0F6E4A] text-white'
+                              : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                          }`}
+                        >
+                          {preset} dias
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={creatingUser}
+                    className="w-full py-3 rounded-full kaxxa-btn-primary text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {creatingUser ? <RefreshCw size={14} className="animate-spin" /> : <UserPlus size={14} />}
+                    <span>{creatingUser ? 'Criando acesso...' : `Criar e liberar ${testDays} dia(s)`}</span>
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        </PortalModal>
       )}
     </div>
   );

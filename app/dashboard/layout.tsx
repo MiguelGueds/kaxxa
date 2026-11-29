@@ -294,9 +294,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
   if (accessGranted !== true) {
     return (
-      <div className="fixed inset-0 z-50 bg-luxury-atmosphere flex flex-col items-center justify-center gap-3">
-        <KaxxaLogo size={34} />
-        <div className="w-5 h-5 border-2 border-[var(--kaxxa-accent)]/25 border-t-[var(--kaxxa-accent)] rounded-full animate-spin" />
+      <div className="fixed inset-0 z-50 bg-luxury-atmosphere flex flex-col items-center justify-center gap-5">
+        <KaxxaLogo size={42} animated accentPulse />
+        <div className="w-36 h-[2px] rounded-full bg-[var(--kaxxa-border)] overflow-hidden">
+          <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-[#10B981] to-[#34D399] kaxxa-shimmer-x" />
+        </div>
+        <span className="text-[11.5px] font-medium text-[var(--kaxxa-muted)]">
+          Preparando seu painel...
+        </span>
       </div>
     );
   }
@@ -308,13 +313,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       ========================================================================= */}
       <header className="sticky top-0 z-30 w-full px-4 sm:px-6 lg:px-8 pt-4 pb-3 bg-[var(--kaxxa-canvas)]/85 backdrop-blur-xl">
         <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-3">
-          {/* ESQUERDA: Logo oficial L8 (pura, sem ícone ao lado) */}
+          {/* ESQUERDA: Logo oficial L8 com animação sutil no Fluxo S */}
           <Link
             href="/dashboard"
             className="flex items-center pl-1 shrink-0 group transition-opacity hover:opacity-85"
             title="kaxxa"
           >
-            <KaxxaLogo size={24} />
+            <KaxxaLogo size={24} animated accentPulse />
           </Link>
 
           {/* CENTRO: Cápsula Branca Flutuante de Navegação (Desktop) */}

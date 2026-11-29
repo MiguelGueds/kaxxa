@@ -260,13 +260,16 @@ export default function LandingPage() {
   const [pillarAlt, setPillarAlt] = useState(false);
   const [pillarsVisible, setPillarsVisible] = useState(false);
 
+  const [introMounted, setIntroMounted] = useState(false);
+
   useEffect(() => {
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setIntroPhase('done');
       return;
     }
-    const exitTimer = setTimeout(() => setIntroPhase('exit'), 880);
-    const doneTimer = setTimeout(() => setIntroPhase('done'), 1400);
+    setIntroMounted(true);
+    const exitTimer = setTimeout(() => setIntroPhase('exit'), 1450);
+    const doneTimer = setTimeout(() => setIntroPhase('done'), 2020);
     return () => {
       clearTimeout(exitTimer);
       clearTimeout(doneTimer);
@@ -299,17 +302,18 @@ export default function LandingPage() {
       {introPhase !== 'done' && (
         <div
           onClick={() => setIntroPhase('done')}
-          className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[var(--kaxxa-canvas)] transition-all duration-[500ms] ease-[cubic-bezier(0.76,0,0.24,1)] ${
+          className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[var(--kaxxa-canvas)] transition-all duration-[560ms] ease-[cubic-bezier(0.76,0,0.24,1)] ${
             introPhase === 'exit' ? '-translate-y-full opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'
           }`}
         >
           <div className="relative flex flex-col items-center gap-5">
-            <KaxxaLogo size={46} animated />
-            <div className="w-28 h-[2px] rounded-full bg-[var(--kaxxa-border)] overflow-hidden">
+            <KaxxaLogo key={introMounted ? 'kaxxa-intro-play' : 'kaxxa-intro-init'} size={52} animated />
+            <div className="w-32 h-[2px] rounded-full bg-[var(--kaxxa-border)] overflow-hidden">
               <div
+                key={introMounted ? 'bar-play' : 'bar-init'}
                 className="h-full bg-gradient-to-r from-[#0F6E4A] via-[#10B981] to-[#34D399]"
                 style={{
-                  animation: 'kaxxaTabProgress 840ms cubic-bezier(0.22, 1, 0.36, 1) forwards',
+                  animation: 'kaxxaTabProgress 1350ms cubic-bezier(0.22, 1, 0.36, 1) forwards',
                   transformOrigin: 'left center',
                 }}
               />
