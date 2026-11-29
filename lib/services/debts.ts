@@ -1,6 +1,6 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
-import { dbProxyUpsert, dbProxySelect } from './dbSyncHelper';
+import { dbProxyUpsert, dbProxyBatchUpsert, dbProxyUpdate, dbProxyInsert, dbProxySelect } from './dbSyncHelper';
 
 export interface DbAmortization {
   id: string;
@@ -40,25 +40,37 @@ export interface DbDebt {
 }
 
 const STORAGE_KEY = 'kaxxa_debts_backup';
+const DELETED_DEBTS_KEY = 'kaxxa_deleted_debt_ids';
+
+function getDeletedDebtIds(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = localStorage.getItem(DELETED_DEBTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function markDebtDeleted(id: string) {
+  if (typeof window === 'undefined' || !id) return;
+  try {
+    const current = getDeletedDebtIds();
+    current.add(String(id));
+    localStorage.setItem(DELETED_DEBTS_KEY, JSON.stringify(Array.from(current).slice(-300)));
+  } catch {}
+}
 
 function getLocalDebts(userId: string): DbDebt[] {
   if (typeof window === 'undefined') return [];
   try {
+    const deletedIds = getDeletedDebtIds();
     const itemsMap = new Map<string, DbDebt>();
     const candidateKeys = [
       `${STORAGE_KEY}_${userId}`,
       STORAGE_KEY,
-      `${STORAGE_KEY}_usr_miguelguedes110_gmail_com`,
-      'mindfinance_debts_backup',
-      'kaxxa_debts',
     ];
-
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && (k.startsWith('kaxxa_debts') || k.includes('debts_backup') || k.includes('divida') || k.includes('dívida'))) {
-        if (!candidateKeys.includes(k)) candidateKeys.push(k);
-      }
-    }
 
     for (const key of candidateKeys) {
       try {
@@ -67,8 +79,8 @@ function getLocalDebts(userId: string): DbDebt[] {
           const list = JSON.parse(raw);
           if (Array.isArray(list)) {
             for (const item of list) {
-              if (item && item.name) {
-                const dedupeKey = (item.name || '').trim().toLowerCase();
+              if (item && item.id && item.name && !deletedIds.has(String(item.id))) {
+                const dedupeKey = String(item.id);
                 if (!itemsMap.has(dedupeKey)) {
                   itemsMap.set(dedupeKey, item);
                 }
@@ -88,8 +100,13 @@ function getLocalDebts(userId: string): DbDebt[] {
 function saveLocalDebts(userId: string, items: DbDebt[]) {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(`${STORAGE_KEY}_${userId}`, JSON.stringify(items));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    const deletedIds = getDeletedDebtIds();
+    const cleanItems = (items || []).filter(i => i && i.id && !deletedIds.has(String(i.id)));
+    localStorage.setItem(`${STORAGE_KEY}_${userId}`, JSON.stringify(cleanItems));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanItems));
+    localStorage.removeItem('mindfinance_debts_backup');
+    localStorage.removeItem('kaxxa_debts');
+    localStorage.removeItem(`${STORAGE_KEY}_usr_miguelguedes110_gmail_com`);
   } catch (e) {
     console.error('Erro ao salvar dívidas no localStorage:', e);
   }
@@ -126,59 +143,64 @@ export const debtsService = {
           if (proxyRows && proxyRows.length > 0) rawList = proxyRows;
         }
 
-        const formatted = rawList.map(debt => ({
-          ...debt,
-          original_amount: Number(debt.original_amount || 0),
-          current_balance: Number(debt.current_balance || 0),
-          monthly_payment: Number(debt.monthly_payment || 0),
-          total_paid: Number(debt.total_paid || 0),
-          total_discounts: Number(debt.total_discounts || 0),
-          total_installments: Number(debt.total_installments || 0),
-          paid_installments: Number(debt.paid_installments || 0),
-          interest_numeric: Number(debt.interest_numeric || 0),
-        })) as DbDebt[];
+        const deletedIds = getDeletedDebtIds();
+        const formatted = rawList
+          .filter(debt => debt && !deletedIds.has(String(debt.id)))
+          .map(debt => ({
+            ...debt,
+            original_amount: Number(debt.original_amount || 0),
+            current_balance: Number(debt.current_balance || 0),
+            monthly_payment: Number(debt.monthly_payment || 0),
+            total_paid: Number(debt.total_paid || 0),
+            total_discounts: Number(debt.total_discounts || 0),
+            total_installments: Number(debt.total_installments || 0),
+            paid_installments: Number(debt.paid_installments || 0),
+            interest_numeric: Number(debt.interest_numeric || 0),
+          })) as DbDebt[];
 
         const localItems = getLocalDebts(user.id);
         const pendingLocal = localItems.filter(local =>
-          !formatted.some(remote => remote.id === local.id || remote.name.toLowerCase() === local.name.toLowerCase())
+          !deletedIds.has(String(local.id)) &&
+          !formatted.some(remote => remote.id === local.id)
         );
 
         const uninsertedPending: DbDebt[] = [];
         if (pendingLocal.length > 0) {
-          for (const item of pendingLocal) {
-            try {
-              const { user_id, amortizations, ...cleanItem } = item;
-              const newUuid = isValidUuid(item.id) ? item.id : generateUuid();
-              const payloadToSync = {
-                ...cleanItem,
-                id: newUuid,
-                user_id: user.id,
-                monthly_payment: Number(cleanItem.monthly_payment || 0),
-                original_amount: Number(cleanItem.original_amount || 0),
-                current_balance: Number(cleanItem.current_balance || 0),
-              };
-              let syncedRow = null;
-              const { data: inserted, error: insertErr } = await client
-                .from('debts')
-                .upsert(payloadToSync, { onConflict: 'id' })
-                .select('*, amortizations(*)')
-                .single();
-
-              if (inserted && !insertErr) {
-                syncedRow = inserted;
-              } else {
-                syncedRow = await dbProxyUpsert('debts', payloadToSync);
-              }
-
-              if (syncedRow) {
-                formatted.unshift(syncedRow as DbDebt);
-              } else {
-                uninsertedPending.push(item);
-              }
-            } catch (e) {
-              console.warn('Erro ao sincronizar dívida pendente para o Supabase:', e);
-              uninsertedPending.push(item);
+          const payloads = pendingLocal.map(item => {
+            const { user_id, amortizations, ...cleanItem } = item;
+            const newUuid = isValidUuid(item.id) ? item.id : generateUuid();
+            return {
+              ...cleanItem,
+              id: newUuid,
+              user_id: user.id,
+              monthly_payment: Number(cleanItem.monthly_payment || 0),
+              original_amount: Number(cleanItem.original_amount || 0),
+              current_balance: Number(cleanItem.current_balance || 0),
+            };
+          });
+          const syncedRows = await dbProxyBatchUpsert('debts', payloads);
+          if (syncedRows && syncedRows.length > 0) {
+            const syncedIds = new Set(syncedRows.map((r: any) => String(r.id)));
+            for (const row of syncedRows) {
+              formatted.unshift({
+                ...row,
+                original_amount: Number(row.original_amount || 0),
+                current_balance: Number(row.current_balance || 0),
+                monthly_payment: Number(row.monthly_payment || 0),
+                total_paid: Number(row.total_paid || 0),
+                total_discounts: Number(row.total_discounts || 0),
+                total_installments: Number(row.total_installments || 0),
+                paid_installments: Number(row.paid_installments || 0),
+                interest_numeric: Number(row.interest_numeric || 0),
+              } as DbDebt);
             }
+            for (let i = 0; i < pendingLocal.length; i++) {
+              if (!syncedIds.has(String(payloads[i].id))) {
+                uninsertedPending.push(pendingLocal[i]);
+              }
+            }
+          } else {
+            uninsertedPending.push(...pendingLocal);
           }
         }
 
@@ -213,41 +235,38 @@ export const debtsService = {
       current_balance: Number(debtData.current_balance || 0),
     };
 
-    let insertedData = null;
+    let insertedData: any = null;
 
     try {
       const { data, error } = await supabase
         .from('debts')
-        .insert(payload)
+        .upsert(payload, { onConflict: 'id' })
         .select('*, amortizations(*)')
         .single();
 
       if (!error && data) {
         insertedData = data;
-      } else if (supabaseAdmin) {
-        const { data: adminData } = await supabaseAdmin
-          .from('debts')
-          .insert(payload)
-          .select('*, amortizations(*)')
-          .single();
-
-        if (adminData) insertedData = adminData;
+      } else {
+        insertedData = await dbProxyUpsert('debts', payload);
       }
     } catch (err) {
-      console.warn('Exceção ao cadastrar dívida no Supabase, salvando localmente:', err);
+      console.warn('Exceção ao cadastrar dívida no Supabase, tentando proxy /api/db:', err);
+      insertedData = await dbProxyUpsert('debts', payload);
     }
 
-    if (insertedData) {
-      const saved = insertedData as DbDebt;
-      const currentLocal = getLocalDebts(user.id);
-      saveLocalDebts(user.id, [saved, ...currentLocal.filter(d => d.id !== saved.id)]);
-      return saved;
-    }
+    const saved: DbDebt = insertedData
+      ? ({
+          ...newItem,
+          ...insertedData,
+          original_amount: Number(insertedData.original_amount ?? newItem.original_amount),
+          current_balance: Number(insertedData.current_balance ?? newItem.current_balance),
+          monthly_payment: Number(insertedData.monthly_payment ?? newItem.monthly_payment),
+        } as DbDebt)
+      : newItem;
 
     const currentLocal = getLocalDebts(user.id);
-    const updated = [newItem, ...currentLocal.filter(d => d.id !== newItem.id)];
-    saveLocalDebts(user.id, updated);
-    return newItem;
+    saveLocalDebts(user.id, [saved, ...currentLocal.filter(d => d.id !== saved.id)]);
+    return saved;
   },
 
   async updateDebt(id: string, updates: Partial<DbDebt>): Promise<boolean> {
@@ -264,13 +283,15 @@ export const debtsService = {
       .eq('id', id)
       .eq('user_id', user.id);
 
-    return !error;
+    if (!error) return true;
+    return await dbProxyUpdate('debts', id, updates as Record<string, any>);
   },
 
   async deleteDebt(id: string): Promise<boolean> {
     const user = await getAuthenticatedUser();
     if (!user) return false;
 
+    markDebtDeleted(id);
     const currentLocal = getLocalDebts(user.id);
     saveLocalDebts(user.id, currentLocal.filter(item => item.id !== id));
 
@@ -303,30 +324,36 @@ export const debtsService = {
     const user = await getAuthenticatedUser();
     if (!user) return false;
 
+    const amortPayload = {
+      id: generateUuid(),
+      debt_id: debtId,
+      user_id: user.id,
+      date: amortData.date,
+      amount_paid: amortData.amountPaid,
+      discount_or_saved_interest: amortData.discountOrSavedInterest,
+      type: amortData.type,
+      notes: amortData.notes || '',
+    };
+
     const client = supabaseAdmin || supabase;
     const { error: amortError } = await client
       .from('amortizations')
-      .insert({
-        debt_id: debtId,
-        user_id: user.id,
-        date: amortData.date,
-        amount_paid: amortData.amountPaid,
-        discount_or_saved_interest: amortData.discountOrSavedInterest,
-        type: amortData.type,
-        notes: amortData.notes || '',
-      });
+      .insert(amortPayload);
 
     if (amortError) {
-      console.error('Erro ao registrar amortização:', amortError);
+      await dbProxyInsert('amortizations', amortPayload);
     }
 
-    const { data: debt } = await client
+    const currentLocal = getLocalDebts(user.id);
+    const localDebt = currentLocal.find(d => d.id === debtId);
+    const { data: remoteDebt } = await client
       .from('debts')
       .select('*')
       .eq('id', debtId)
       .eq('user_id', user.id)
       .single();
 
+    const debt = remoteDebt || localDebt;
     if (!debt) return true;
 
     const newPaid = Number(debt.total_paid || 0) + Number(amortData.amountPaid);
@@ -336,17 +363,28 @@ export const debtsService = {
     const newPaidInstallments = Number(debt.paid_installments || 0) + (amortData.type === 'REGULAR' ? 1 : 0);
     const isPaidOff = newBalance <= 0;
 
-    await client
+    const debtUpdates = {
+      current_balance: newBalance,
+      total_paid: newPaid,
+      total_discounts: newDiscounts,
+      paid_installments: newPaidInstallments,
+      status: (isPaidOff ? 'PAID_OFF' : debt.status) as 'ACTIVE' | 'PAID_OFF',
+    };
+
+    saveLocalDebts(
+      user.id,
+      currentLocal.map(d => (d.id === debtId ? { ...d, ...debtUpdates } : d))
+    );
+
+    const { error: updateErr } = await client
       .from('debts')
-      .update({
-        current_balance: newBalance,
-        total_paid: newPaid,
-        total_discounts: newDiscounts,
-        paid_installments: newPaidInstallments,
-        status: isPaidOff ? 'PAID_OFF' : debt.status,
-      })
+      .update(debtUpdates)
       .eq('id', debtId)
       .eq('user_id', user.id);
+
+    if (updateErr) {
+      await dbProxyUpdate('debts', debtId, debtUpdates);
+    }
 
     return true;
   }

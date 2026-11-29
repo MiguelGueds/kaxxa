@@ -59,10 +59,38 @@ function sanitizePayload(table: string, payload: any): Record<string, any> {
   return out;
 }
 
+const FK_COLUMNS = ['account_id', 'credit_card_id', 'category_id', 'third_party_id', 'parent_id', 'debt_id'];
+
+function stripViolatedFk(row: Record<string, any>, error: any): Record<string, any> | null {
+  if (!error || error.code !== '23503') return null;
+  const msg = `${error.message || ''} ${error.details || ''}`.toLowerCase();
+  const next = { ...row };
+  let changed = false;
+  for (const col of FK_COLUMNS) {
+    if (next[col] != null && msg.includes(col)) {
+      next[col] = null;
+      changed = true;
+    }
+  }
+  return changed ? next : null;
+}
+
+async function safeUpsertOne(client: any, table: string, row: Record<string, any>) {
+  let current = { ...row };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data, error } = await client.from(table).upsert(current, { onConflict: 'id' }).select().single();
+    if (!error) return { data, error: null };
+    const cleaned = stripViolatedFk(current, error);
+    if (!cleaned) return { data: null, error };
+    current = cleaned;
+  }
+  return { data: null, error: { message: 'FK retry limit exceeded' } };
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { action, table, payload, id, filters } = body;
+    const { action, table, payload, rows, id, filters } = body;
 
     if (!table || !ALLOWED_TABLES.has(table)) {
       return NextResponse.json({ error: 'Tabela inválida ou não permitida.' }, { status: 400 });
@@ -72,7 +100,7 @@ export async function POST(req: Request) {
     const safePayload = sanitizePayload(table, payload);
 
     if (action === 'insert') {
-      const { data, error } = await client.from(table).insert(safePayload).select().single();
+      const { data, error } = await safeUpsertOne(client, table, safePayload);
       if (error) {
         return NextResponse.json({ error: error.message, details: error }, { status: 400 });
       }
@@ -80,11 +108,29 @@ export async function POST(req: Request) {
     }
 
     if (action === 'upsert') {
-      const { data, error } = await client.from(table).upsert(safePayload, { onConflict: 'id' }).select().single();
+      const { data, error } = await safeUpsertOne(client, table, safePayload);
       if (error) {
         return NextResponse.json({ error: error.message, details: error }, { status: 400 });
       }
       return NextResponse.json({ success: true, data });
+    }
+
+    if (action === 'batch_upsert') {
+      const list = Array.isArray(rows) ? rows.map(r => sanitizePayload(table, r)).filter(Boolean) : [];
+      if (list.length === 0) {
+        return NextResponse.json({ success: true, data: [] });
+      }
+      const { data, error } = await client.from(table).upsert(list, { onConflict: 'id' }).select();
+      if (!error) {
+        return NextResponse.json({ success: true, data: data || [] });
+      }
+      // Se o lote falhou por FK em algum item específico (ex.: cartão/conta removida), grava item a item com limpeza de FK órfã
+      const savedRows: any[] = [];
+      for (const item of list) {
+        const res = await safeUpsertOne(client, table, item);
+        if (res.data) savedRows.push(res.data);
+      }
+      return NextResponse.json({ success: true, data: savedRows, partial: savedRows.length < list.length });
     }
 
     if (action === 'update') {

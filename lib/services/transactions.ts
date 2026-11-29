@@ -1,7 +1,7 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { accountsService } from './accounts';
-import { dbProxyUpsert, dbProxyUpdate, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
+import { dbProxyUpsert, dbProxyBatchUpsert, dbProxyUpdate, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
 
 function mapDbTransactionRow(t: any): DbTransaction {
   const { cleanNotes, meta } = unpackNotesWithMeta(t?.notes);
@@ -278,30 +278,23 @@ export const transactionsService = {
 
         const uninsertedPending: DbTransaction[] = [];
         if (pendingLocal.length > 0) {
-          for (const item of pendingLocal) {
-            try {
-              const newUuid = isValidUuid(item.id) ? item.id : generateUuid();
-              const payloadToSync = buildDbTransactionPayload(user.id, newUuid, item);
-              let syncedRow = null;
-              const { data: inserted, error: insertErr } = await client
-                .from('transactions')
-                .upsert(payloadToSync, { onConflict: 'id' })
-                .select()
-                .single();
-              if (inserted && !insertErr) {
-                syncedRow = inserted;
-              } else {
-                syncedRow = await dbProxyUpsert('transactions', payloadToSync);
-              }
-              if (syncedRow) {
-                formatted.unshift(mapDbTransactionRow(syncedRow));
-              } else {
-                uninsertedPending.push(item);
-              }
-            } catch (e) {
-              console.warn('Erro ao sincronizar transação pendente para o Supabase:', e);
-              uninsertedPending.push(item);
+          const payloads = pendingLocal.map(item => {
+            const newUuid = isValidUuid(item.id) ? item.id : generateUuid();
+            return buildDbTransactionPayload(user.id, newUuid, item);
+          });
+          const syncedRows = await dbProxyBatchUpsert('transactions', payloads);
+          if (syncedRows && syncedRows.length > 0) {
+            const syncedIds = new Set(syncedRows.map((r: any) => String(r.id)));
+            for (const r of syncedRows) {
+              formatted.unshift(mapDbTransactionRow(r));
             }
+            for (let i = 0; i < pendingLocal.length; i++) {
+              if (!syncedIds.has(String(payloads[i].id))) {
+                uninsertedPending.push(pendingLocal[i]);
+              }
+            }
+          } else {
+            uninsertedPending.push(...pendingLocal);
           }
         }
 

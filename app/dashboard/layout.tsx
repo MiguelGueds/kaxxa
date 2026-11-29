@@ -34,6 +34,7 @@ import { useTheme } from '@/app/contexts/ThemeContext';
 import { KaxxaLogo } from '@/app/components/KaxxaLogo';
 import { subscriptionService, getTrialRemainingText } from '@/lib/services/subscription';
 import { userProfileService } from '@/lib/services/userProfile';
+import { syncAllLocalDataToCloud } from '@/lib/services/cloudSync';
 import { isAdminEmail } from '@/lib/admin';
 import { CommandPalette } from '@/app/components/CommandPalette';
 
@@ -237,6 +238,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     setMobileMenuOpen(false);
   }, [pathname, searchParams]);
 
+  // Sincroniza dados locais -> nuvem em segundo plano (1x por sessão, ordenado por FK, sem travar a UI)
+  useEffect(() => {
+    if (accessGranted !== true) return;
+    const timer = window.setTimeout(() => {
+      syncAllLocalDataToCloud();
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [accessGranted]);
+
   const isAdmin = isAdminEmail(userInfo.email);
 
   const primaryNavItems = [
@@ -298,36 +308,22 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative min-h-screen w-full bg-luxury-atmosphere flex flex-col font-sans text-[var(--kaxxa-ink)] selection:bg-[var(--kaxxa-accent)] selection:text-white overflow-x-clip">
       {/* =========================================================================
-          0. FUNDO ANIMADO SOFISTICADO (MALHA ARQUITETÔNICA + FEIXES DE SEDA + ONDAS DE LUZ)
+          0. FUNDO SOFISTICADO LEVE (GPU-ONLY, ZERO BLUR CUSTOSO, ZERO REPAINT SVG)
       ========================================================================= */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        {/* Malha arquitetônica fina */}
+        {/* Malha arquitetônica fina (estática, pintada 1x) */}
         <div className="kaxxa-ambient-grid absolute inset-0" />
 
-        {/* Feixes diagonais suaves de luz (sem bolas verdes!) */}
-        <div className="kaxxa-silk-band-a absolute -top-24 -left-1/4 w-[150%] h-[280px] blur-2xl" />
-        <div className="kaxxa-silk-band-b absolute bottom-12 -left-1/4 w-[150%] h-[240px] blur-2xl" />
+        {/* Feixes diagonais suaves em gradiente radial (sem filter: blur) */}
+        <div className="kaxxa-silk-band-a absolute -top-24 -left-1/4 w-[150%] h-[320px]" />
+        <div className="kaxxa-silk-band-b absolute bottom-8 -left-1/4 w-[150%] h-[280px]" />
 
-        {/* Ondas luminosas fluindo por toda a tela (assinatura visual Kaxxa) */}
+        {/* Curvas arquitetônicas finas estáticas (sem stroke-dashoffset repaint) */}
         <svg
           viewBox="0 0 1440 900"
           preserveAspectRatio="none"
           className="absolute inset-0 w-full h-full opacity-75 dark:opacity-85"
         >
-          <defs>
-            <linearGradient id="kaxxaBgRibbon1" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#0F6E4A" stopOpacity="0" />
-              <stop offset="50%" stopColor="#10B981" stopOpacity="0.45" />
-              <stop offset="100%" stopColor="#34D399" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id="kaxxaBgRibbon2" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#34D399" stopOpacity="0" />
-              <stop offset="50%" stopColor="#0F6E4A" stopOpacity="0.38" />
-              <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-
-          {/* Trilhas base ultra-finas */}
           <path
             d="M -60 220 C 260 110, 560 340, 880 210 C 1140 105, 1320 240, 1500 170"
             fill="none"
@@ -349,39 +345,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             className="text-[#0F6E4A]/[0.05] dark:text-[#34D399]/[0.06]"
             strokeWidth="1"
           />
-
-          {/* Pulsos de luz viajando ao longo das curvas */}
-          <path
-            d="M -60 220 C 260 110, 560 340, 880 210 C 1140 105, 1320 240, 1500 170"
-            fill="none"
-            stroke="url(#kaxxaBgRibbon1)"
-            strokeWidth="2"
-            strokeLinecap="round"
-            className="kaxxa-ribbon-stream-1"
-          />
-          <path
-            d="M -60 560 C 320 670, 620 430, 960 540 C 1180 610, 1340 480, 1500 520"
-            fill="none"
-            stroke="url(#kaxxaBgRibbon2)"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            className="kaxxa-ribbon-stream-2"
-          />
-          <path
-            d="M -60 790 C 280 710, 640 840, 1020 730 C 1220 670, 1380 760, 1500 710"
-            fill="none"
-            stroke="url(#kaxxaBgRibbon1)"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            className="kaxxa-ribbon-stream-3"
-          />
         </svg>
       </div>
 
       {/* =========================================================================
           1. BARRA FLUTUANTE EM CÁPSULA NO TOPO (ESTRUTURA MINIMALISTA EDITORIAL)
       ========================================================================= */}
-      <header className="sticky top-0 z-30 w-full px-4 sm:px-6 lg:px-8 pt-3.5 pb-2.5 bg-[var(--kaxxa-canvas)]/70 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 w-full px-4 sm:px-6 lg:px-8 pt-3.5 pb-2.5 bg-[var(--kaxxa-canvas)]/95">
         <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-3">
           {/* ESQUERDA: Logo oficial L8 com animação sutil no Fluxo S */}
           <Link

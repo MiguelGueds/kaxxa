@@ -55,6 +55,25 @@ export async function dbProxyUpsert<T = any>(
   }
 }
 
+export async function dbProxyBatchUpsert<T = any>(
+  table: string,
+  rows: Record<string, any>[]
+): Promise<T[] | null> {
+  if (typeof window === 'undefined' || !Array.isArray(rows) || rows.length === 0) return [];
+  try {
+    const res = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'batch_upsert', table, rows }),
+    });
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    return Array.isArray(json?.data) ? (json.data as T[]) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function dbProxyUpdate(
   table: string,
   id: string,
