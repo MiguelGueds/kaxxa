@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, ReactNode } from 'react';
-import { thirdPartiesService } from '@/lib/services/thirdParties';
+import { thirdPartiesService, ThirdPartyPerson, compressAvatarImage } from '@/lib/services/thirdParties';
 import { accountsService } from '@/lib/services/accounts';
 import { cardsService } from '@/lib/services/cards';
 import { transactionsService } from '@/lib/services/transactions';
@@ -20,6 +20,11 @@ import {
   Check,
   Users,
   Tag,
+  Camera,
+  History,
+  Calendar,
+  ArrowDownLeft,
+  Sparkles,
 } from 'lucide-react';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
@@ -39,6 +44,121 @@ export interface ThirdPartyDebt {
   dueDate: string;
   status: 'PENDING' | 'PARTIAL' | 'PAID';
   notes?: string;
+}
+
+interface ParsedPaymentRecord {
+  id: string;
+  amount: number;
+  method: string;
+  dateStr: string;
+  debtDescription: string;
+  originBankOrCard: string;
+  note?: string;
+  sortKey: number;
+}
+
+function parseBrDateToSortKey(dateStr: string): number {
+  const parts = dateStr.split('/');
+  if (parts.length === 3) {
+    const [d, m, y] = parts.map(n => parseInt(n, 10));
+    if (!Number.isNaN(d) && !Number.isNaN(m) && !Number.isNaN(y)) {
+      return y * 10000 + m * 100 + d;
+    }
+  }
+  return 0;
+}
+
+function extractPersonPaymentHistory(personDebts: ThirdPartyDebt[]): ParsedPaymentRecord[] {
+  const records: ParsedPaymentRecord[] = [];
+  const regex = /\[Baixa R\$\s*([\d.,]+)\s+via\s+(.+?)\s+em\s+(\d{2}\/\d{2}\/\d{4})(?:\s*\|\s*Obs:\s*(.+?))?\]/g;
+
+  personDebts.forEach(debt => {
+    let loggedSum = 0;
+    if (debt.notes) {
+      let match: RegExpExecArray | null;
+      let idx = 0;
+      regex.lastIndex = 0;
+      while ((match = regex.exec(debt.notes)) !== null) {
+        const rawAmt = match[1].includes(',') && match[1].includes('.')
+          ? match[1].replace(/\./g, '').replace(',', '.')
+          : match[1].replace(',', '.');
+        const amount = parseFloat(rawAmt) || 0;
+        if (amount > 0) {
+          loggedSum += amount;
+          records.push({
+            id: `${debt.id}-log-${idx++}`,
+            amount,
+            method: match[2].trim(),
+            dateStr: match[3].trim(),
+            debtDescription: debt.description,
+            originBankOrCard: debt.originBankOrCard,
+            note: match[4]?.trim(),
+            sortKey: parseBrDateToSortKey(match[3].trim()),
+          });
+        }
+      }
+    }
+
+    // Se houver valor pago sem log textual correspondente (registros legados)
+    const unaccounted = Number((debt.paidAmount - loggedSum).toFixed(2));
+    if (unaccounted > 0.05) {
+      records.push({
+        id: `${debt.id}-legacy`,
+        amount: unaccounted,
+        method: 'Pagamento registrado',
+        dateStr: 'Anterior',
+        debtDescription: debt.description,
+        originBankOrCard: debt.originBankOrCard,
+        sortKey: 0,
+      });
+    }
+  });
+
+  return records.sort((a, b) => b.sortKey - a.sortKey);
+}
+
+function PersonAvatar({
+  name,
+  avatarUrl,
+  size = 'md',
+}: {
+  name: string;
+  avatarUrl?: string;
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+}) {
+  const sizeClass =
+    size === 'xs'
+      ? 'w-6 h-6 text-[10px]'
+      : size === 'sm'
+        ? 'w-8 h-8 text-[11px]'
+        : size === 'lg'
+          ? 'w-12 h-12 text-sm'
+          : 'w-10 h-10 text-xs';
+
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(part => part[0]?.toUpperCase() || '')
+    .join('');
+
+  if (avatarUrl) {
+    return (
+      <img
+        src={avatarUrl}
+        alt={name}
+        className={`${sizeClass} rounded-full object-cover border border-[var(--kaxxa-border)] shrink-0`}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`${sizeClass} rounded-full kaxxa-accent-bg-soft flex items-center justify-center font-semibold shrink-0`}
+    >
+      {initials || '?'}
+    </div>
+  );
 }
 
 function notifyDashboardRefresh() {
@@ -91,17 +211,20 @@ export default function TerceirosPage() {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [paymentPersonName, setPaymentPersonName] = useState('');
   const [paymentDebtId, setPaymentDebtId] = useState<string>('ALL');
+  const [paymentMode, setPaymentMode] = useState<'PARTIAL' | 'TOTAL'>('PARTIAL');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'PIX' | 'CASH' | 'BARTER_ASSET' | 'CARD'>('PIX');
   const [paymentAssetNote, setPaymentAssetNote] = useState('');
+  const [paymentNote, setPaymentNote] = useState('');
   const [paymentTargetAccountId, setPaymentTargetAccountId] = useState('');
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [paymentToast, setPaymentToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const [selectedPersonPopup, setSelectedPersonPopup] = useState<string | null>(null);
+  const [personPopupTab, setPersonPopupTab] = useState<'PAYMENTS' | 'DEBTS' | 'SCHEDULE'>('PAYMENTS');
   const [deleteCandidate, setDeleteCandidate] = useState<ThirdPartyDebt | null>(null);
 
-  // Contas, Cartões e Pessoas registradas
+  // Contas, Cartões e Pessoas registradas (com foto e telefone)
   const [userAccounts, setUserAccounts] = useState<{ id: string; name: string }[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
@@ -118,15 +241,71 @@ export default function TerceirosPage() {
       return [];
     }
   });
-  const [registeredPeople, setRegisteredPeople] = useState<string[]>(() => {
+  const [registeredPeopleData, setRegisteredPeopleData] = useState<ThirdPartyPerson[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
-      return thirdPartiesService.getCachedPeople().map(p => p.name);
+      return thirdPartiesService.getCachedPeople();
     } catch {
       return [];
     }
   });
+  const registeredPeople = useMemo(() => registeredPeopleData.map(p => p.name), [registeredPeopleData]);
   const [isCustomPersonName, setIsCustomPersonName] = useState(false);
+  const [newPersonAvatar, setNewPersonAvatar] = useState('');
+
+  const personAvatarMap = useMemo(() => {
+    const map = new Map<string, ThirdPartyPerson>();
+    registeredPeopleData.forEach(p => {
+      if (p.name) map.set(p.name.trim().toLowerCase(), p);
+    });
+    return map;
+  }, [registeredPeopleData]);
+
+  const getPersonAvatar = (name: string) => personAvatarMap.get(name.trim().toLowerCase())?.avatar_url;
+
+  const handleUpdatePersonPhoto = async (personName: string, file: File) => {
+    if (file.size > 5 * 1024 * 1024) {
+      setPaymentToast({ message: 'A imagem deve ter no máximo 5MB.', type: 'error' });
+      setTimeout(() => setPaymentToast(null), 4000);
+      return;
+    }
+    try {
+      const compressed = await compressAvatarImage(file);
+      const updated = await thirdPartiesService.upsertPersonAvatarByName(personName, compressed);
+      if (updated) {
+        setRegisteredPeopleData(prev => {
+          const exists = prev.some(
+            p => p.id === updated.id || p.name.trim().toLowerCase() === updated.name.trim().toLowerCase()
+          );
+          if (exists) {
+            return prev.map(p =>
+              p.id === updated.id || p.name.trim().toLowerCase() === updated.name.trim().toLowerCase() ? updated : p
+            );
+          }
+          return [...prev, updated];
+        });
+        setPaymentToast({ message: `Foto de ${personName} atualizada.`, type: 'success' });
+        setTimeout(() => setPaymentToast(null), 3000);
+      }
+    } catch (err) {
+      console.error('Erro ao atualizar foto da pessoa:', err);
+    }
+  };
+
+  const handleRemovePersonPhoto = async (personName: string) => {
+    try {
+      const updated = await thirdPartiesService.upsertPersonAvatarByName(personName, null);
+      if (updated) {
+        setRegisteredPeopleData(prev =>
+          prev.map(p =>
+            p.id === updated.id || p.name.trim().toLowerCase() === updated.name.trim().toLowerCase() ? updated : p
+          )
+        );
+      }
+    } catch (err) {
+      console.error('Erro ao remover foto da pessoa:', err);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -148,7 +327,7 @@ export default function TerceirosPage() {
           setUserCards(dbCards.map(c => ({ id: c.id, name: c.name })));
         }
         if (dbPeople && dbPeople.length > 0) {
-          setRegisteredPeople(dbPeople.map(p => p.name));
+          setRegisteredPeopleData(dbPeople);
         }
 
         if (dbDebts && dbDebts.length > 0) {
@@ -198,6 +377,7 @@ export default function TerceirosPage() {
   const handleOpenNewModal = () => {
     setIsCustomPersonName(availablePeopleList.length === 0);
     setFormPersonName(availablePeopleList[0] || '');
+    setNewPersonAvatar('');
     setFormDesc('');
     setFormTotalAmount('');
     setFormInstallments('');
@@ -223,10 +403,17 @@ export default function TerceirosPage() {
     if (!trimmedPersonName || !formDesc.trim() || parsedAmount <= 0) return;
 
     if (isCustomPersonName && trimmedPersonName) {
-      thirdPartiesService.createPerson(trimmedPersonName).catch(e => console.error('Erro ao salvar pessoa:', e));
-      if (!registeredPeople.includes(trimmedPersonName)) {
-        setRegisteredPeople(prev => [...prev, trimmedPersonName]);
-      }
+      thirdPartiesService
+        .createPerson(trimmedPersonName, { avatar_url: newPersonAvatar || undefined })
+        .then(createdPerson => {
+          if (createdPerson) {
+            setRegisteredPeopleData(prev => [
+              ...prev.filter(p => p.id !== createdPerson.id && p.name.toLowerCase() !== createdPerson.name.toLowerCase()),
+              createdPerson,
+            ]);
+          }
+        })
+        .catch(e => console.error('Erro ao salvar pessoa:', e));
     }
 
     let createdId = 'tp-' + Date.now();
@@ -278,13 +465,15 @@ export default function TerceirosPage() {
     setFormNotes('');
   };
 
-  const handleOpenPayDebtModal = (debt: ThirdPartyDebt) => {
+  const handleOpenPayDebtModal = (debt: ThirdPartyDebt, mode: 'PARTIAL' | 'TOTAL' = 'PARTIAL') => {
     setPaymentPersonName(debt.personName);
     setPaymentDebtId(debt.id);
+    setPaymentMode(mode);
     const remaining = Math.max(0, debt.totalAmount - debt.paidAmount);
-    setPaymentAmount(remaining.toString());
+    setPaymentAmount(mode === 'TOTAL' ? remaining.toFixed(2) : '');
     setPaymentMethod('PIX');
     setPaymentAssetNote('');
+    setPaymentNote('');
     setPaymentTargetAccountId('');
     setPaymentDate(new Date().toISOString().split('T')[0]);
     setIsPaymentModalOpen(true);
@@ -440,6 +629,32 @@ export default function TerceirosPage() {
     return debts.filter(d => d.personName === paymentPersonName && d.status !== 'PAID');
   }, [debts, paymentPersonName]);
 
+  const paymentTargetRemaining = useMemo(() => {
+    if (!paymentPersonName) return 0;
+    if (paymentDebtId !== 'ALL') {
+      const d = debts.find(item => item.id === paymentDebtId);
+      return d ? Math.max(0, d.totalAmount - d.paidAmount) : 0;
+    }
+    const p = peopleList.find(item => item.name === paymentPersonName);
+    return p ? Math.max(0, p.totalRemaining) : 0;
+  }, [paymentPersonName, paymentDebtId, debts, peopleList]);
+
+  const paymentTargetInstallmentValue = useMemo(() => {
+    if (paymentDebtId !== 'ALL') {
+      const d = debts.find(item => item.id === paymentDebtId);
+      if (d && d.installmentsTotal > 1) {
+        const remInst = Math.max(1, d.installmentsTotal - d.currentInstallment);
+        return Math.max(0, d.totalAmount - d.paidAmount) / remInst;
+      }
+    }
+    return 0;
+  }, [paymentDebtId, debts]);
+
+  const handleOpenPersonCard = (name: string) => {
+    setSelectedPersonPopup(name);
+    setPersonPopupTab('PAYMENTS');
+  };
+
   const handleOpenGlobalPaymentModal = () => {
     const defaultPerson = selectedPersonFilter
       ? peopleList.find(p => p.name === selectedPersonFilter)
@@ -448,20 +663,27 @@ export default function TerceirosPage() {
     const personName = defaultPerson ? defaultPerson.name : availablePeopleList[0] || '';
     setPaymentPersonName(personName);
     setPaymentDebtId('ALL');
-    setPaymentAmount(defaultPerson ? Math.max(0, defaultPerson.totalRemaining).toString() : '');
+    setPaymentMode('PARTIAL');
+    setPaymentAmount('');
     setPaymentMethod('PIX');
     setPaymentAssetNote('');
+    setPaymentNote('');
     setPaymentTargetAccountId('');
     setPaymentDate(new Date().toISOString().split('T')[0]);
     setIsPaymentModalOpen(true);
   };
 
-  const handleOpenPayPersonModal = (person: { name: string; totalRemaining: number }) => {
+  const handleOpenPayPersonModal = (
+    person: { name: string; totalRemaining: number },
+    mode: 'PARTIAL' | 'TOTAL' = 'PARTIAL'
+  ) => {
     setPaymentPersonName(person.name);
     setPaymentDebtId('ALL');
-    setPaymentAmount(Math.max(0, person.totalRemaining).toString());
+    setPaymentMode(mode);
+    setPaymentAmount(mode === 'TOTAL' ? Math.max(0, person.totalRemaining).toFixed(2) : '');
     setPaymentMethod('PIX');
     setPaymentAssetNote('');
+    setPaymentNote('');
     setPaymentTargetAccountId('');
     setPaymentDate(new Date().toISOString().split('T')[0]);
     setIsPaymentModalOpen(true);
@@ -471,24 +693,43 @@ export default function TerceirosPage() {
     setPaymentPersonName(name);
     setPaymentDebtId('ALL');
     const p = peopleList.find(item => item.name === name);
-    setPaymentAmount(p ? Math.max(0, p.totalRemaining).toString() : '');
+    if (paymentMode === 'TOTAL') {
+      setPaymentAmount(p ? Math.max(0, p.totalRemaining).toFixed(2) : '');
+    } else {
+      setPaymentAmount('');
+    }
   };
 
   const handleSelectPaymentDebt = (debtId: string) => {
     setPaymentDebtId(debtId);
-    if (debtId === 'ALL') {
-      const p = peopleList.find(item => item.name === paymentPersonName);
-      setPaymentAmount(p ? Math.max(0, p.totalRemaining).toString() : '');
-    } else {
-      const d = debts.find(item => item.id === debtId);
-      if (d) {
-        setPaymentAmount(Math.max(0, d.totalAmount - d.paidAmount).toString());
+    if (paymentMode === 'TOTAL') {
+      if (debtId === 'ALL') {
+        const p = peopleList.find(item => item.name === paymentPersonName);
+        setPaymentAmount(p ? Math.max(0, p.totalRemaining).toFixed(2) : '');
+      } else {
+        const d = debts.find(item => item.id === debtId);
+        if (d) {
+          setPaymentAmount(Math.max(0, d.totalAmount - d.paidAmount).toFixed(2));
+        }
       }
     }
   };
 
+  const handleSwitchPaymentMode = (mode: 'PARTIAL' | 'TOTAL') => {
+    setPaymentMode(mode);
+    if (mode === 'TOTAL') {
+      setPaymentAmount(paymentTargetRemaining > 0 ? paymentTargetRemaining.toFixed(2) : '');
+    } else {
+      setPaymentAmount('');
+    }
+  };
+
   const handleConfirmPayment = async () => {
-    const amountVal = parseFloat(paymentAmount.replace(',', '.')) || 0;
+    const rawVal = parseFloat(paymentAmount.replace(',', '.')) || 0;
+    const amountVal =
+      paymentMode === 'TOTAL'
+        ? paymentTargetRemaining
+        : Math.min(rawVal, paymentTargetRemaining > 0 ? paymentTargetRemaining : rawVal);
     if (amountVal <= 0 || !paymentPersonName.trim()) return;
 
     const methodLabels: Record<string, string> = {
@@ -501,16 +742,22 @@ export default function TerceirosPage() {
     const nowStr = paymentDate
       ? new Date(paymentDate + 'T12:00:00').toLocaleDateString('pt-BR')
       : new Date().toLocaleDateString('pt-BR');
-    const paymentLog = `[Baixa R$ ${amountVal.toFixed(2)} via ${methodText} em ${nowStr}]`;
+    const noteSuffix = paymentNote.trim() ? ` | Obs: ${paymentNote.trim()}` : '';
+    const buildPaymentLog = (applied: number) =>
+      `[Baixa R$ ${applied.toFixed(2)} via ${methodText} em ${nowStr}${noteSuffix}]`;
 
     try {
       if (paymentDebtId !== 'ALL') {
         const debt = debts.find(d => d.id === paymentDebtId);
         if (debt) {
-          const newPaidAmount = Math.min(debt.totalAmount, debt.paidAmount + amountVal);
-          const isFullPaid = newPaidAmount >= debt.totalAmount;
+          const debtRem = Math.max(0, debt.totalAmount - debt.paidAmount);
+          const appliedVal = Math.min(debtRem, amountVal);
+          const newPaidAmount = Math.min(debt.totalAmount, debt.paidAmount + appliedVal);
+          const isFullPaid = newPaidAmount >= debt.totalAmount - 0.005;
           const newStatus: 'PAID' | 'PARTIAL' = isFullPaid ? 'PAID' : 'PARTIAL';
-          const updatedNotes = debt.notes ? `${debt.notes}\n${paymentLog}` : paymentLog;
+          const updatedNotes = debt.notes
+            ? `${debt.notes}\n${buildPaymentLog(appliedVal)}`
+            : buildPaymentLog(appliedVal);
 
           await thirdPartiesService.updateDebt(debt.id, {
             paid_amount: newPaidAmount,
@@ -533,12 +780,14 @@ export default function TerceirosPage() {
         const updatedDebtIds: { id: string; paid: number; status: 'PAID' | 'PARTIAL'; notes: string }[] = [];
 
         for (const debt of personPendingDebts) {
-          if (remainingToDistribute <= 0) break;
+          if (remainingToDistribute <= 0.005) break;
           const debtRem = Math.max(0, debt.totalAmount - debt.paidAmount);
           const applyVal = Math.min(debtRem, remainingToDistribute);
           const newPaid = debt.paidAmount + applyVal;
-          const newStatus: 'PAID' | 'PARTIAL' = newPaid >= debt.totalAmount ? 'PAID' : 'PARTIAL';
-          const updatedNotes = debt.notes ? `${debt.notes}\n${paymentLog}` : paymentLog;
+          const newStatus: 'PAID' | 'PARTIAL' = newPaid >= debt.totalAmount - 0.005 ? 'PAID' : 'PARTIAL';
+          const updatedNotes = debt.notes
+            ? `${debt.notes}\n${buildPaymentLog(applyVal)}`
+            : buildPaymentLog(applyVal);
 
           await thirdPartiesService.updateDebt(debt.id, {
             paid_amount: newPaid,
@@ -681,9 +930,18 @@ export default function TerceirosPage() {
               <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
               <span>Carregando...</span>
             </div>
+          ) : totalReceivable <= 0.005 ? (
+            <div className="my-2.5 flex items-baseline gap-1.5 tabular-nums">
+              <span className="text-sm font-medium text-white/50">R$</span>
+              <span className="text-2xl sm:text-[28px] font-semibold tracking-[-0.025em] text-white/90">0</span>
+              <span className="text-base font-medium text-white/45">,00</span>
+            </div>
           ) : (
-            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-white tabular-nums">
-              R$ {formatCurrency(totalReceivable)}
+            <div className="my-2.5 flex items-baseline gap-1 tabular-nums">
+              <span className="text-sm font-medium text-white/60">R$</span>
+              <span className="text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-white">
+                {formatCurrency(totalReceivable)}
+              </span>
             </div>
           )}
 
@@ -717,8 +975,12 @@ export default function TerceirosPage() {
                 <span className="text-[var(--kaxxa-muted)] flex items-center gap-1">
                   <CreditCard size={11} /> Cartão
                 </span>
-                <span className="font-semibold text-[var(--kaxxa-ink)] tabular-nums">
-                  R$ {formatCurrency(cardReceivable)}
+                <span
+                  className={`font-semibold tabular-nums ${
+                    cardReceivable <= 0.005 ? 'text-[var(--kaxxa-muted)] font-medium' : 'text-[var(--kaxxa-ink)]'
+                  }`}
+                >
+                  {cardReceivable <= 0.005 ? 'Sem saldo' : `R$ ${formatCurrency(cardReceivable)}`}
                 </span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
@@ -734,8 +996,12 @@ export default function TerceirosPage() {
                 <span className="text-[var(--kaxxa-muted)] flex items-center gap-1">
                   <Wallet size={11} /> PIX / Conta
                 </span>
-                <span className="font-semibold text-[var(--kaxxa-ink)] tabular-nums">
-                  R$ {formatCurrency(accountReceivable)}
+                <span
+                  className={`font-semibold tabular-nums ${
+                    accountReceivable <= 0.005 ? 'text-[var(--kaxxa-muted)] font-medium' : 'text-[var(--kaxxa-ink)]'
+                  }`}
+                >
+                  {accountReceivable <= 0.005 ? 'Sem saldo' : `R$ ${formatCurrency(accountReceivable)}`}
                 </span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
@@ -766,11 +1032,11 @@ export default function TerceirosPage() {
                 <button
                   key={person.name}
                   type="button"
-                  onClick={() => setSelectedPersonPopup(person.name)}
+                  onClick={() => handleOpenPersonCard(person.name)}
                   className="w-full flex items-center justify-between gap-2 text-xs group text-left"
                 >
                   <span className="flex items-center gap-2 min-w-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--kaxxa-accent)] shrink-0" />
+                    <PersonAvatar name={person.name} avatarUrl={getPersonAvatar(person.name)} size="xs" />
                     <span className="font-medium text-[var(--kaxxa-ink)] group-hover:text-[var(--kaxxa-accent)] transition-colors truncate">
                       {person.name}
                     </span>
@@ -837,37 +1103,45 @@ export default function TerceirosPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {peopleList.map(person => {
-              const isCleared = person.totalRemaining <= 0;
+              const isCleared = person.totalRemaining <= 0.005;
+              const paymentsCount = extractPersonPaymentHistory(person.debts).length;
               return (
                 <div
                   key={person.name}
-                  onClick={() => setSelectedPersonPopup(person.name)}
-                  className={`kaxxa-card kaxxa-card-interactive p-4 flex flex-col justify-between gap-3 cursor-pointer ${
-                    isCleared ? 'opacity-70 hover:opacity-100' : ''
-                  }`}
+                  onClick={() => handleOpenPersonCard(person.name)}
+                  className="kaxxa-card kaxxa-card-interactive p-4 flex flex-col justify-between gap-3 cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-full kaxxa-accent-bg-soft flex items-center justify-center font-semibold text-xs shrink-0">
-                      {person.name.slice(0, 2).toUpperCase()}
-                    </div>
+                    <PersonAvatar name={person.name} avatarUrl={getPersonAvatar(person.name)} size="md" />
                     <div className="min-w-0">
                       <h3 className="text-xs font-semibold text-[var(--kaxxa-ink)] truncate">{person.name}</h3>
-                      <span className="text-[11px] text-[var(--kaxxa-muted)] block">
+                      <span className="text-[11px] text-[var(--kaxxa-muted)] block truncate">
                         {person.debts.length} {person.debts.length === 1 ? 'registro' : 'registros'}
+                        {paymentsCount > 0 && ` · ${paymentsCount} ${paymentsCount === 1 ? 'pgto' : 'pgtos'}`}
                       </span>
                     </div>
                   </div>
 
                   <div className="pt-2.5 border-t border-[var(--kaxxa-border)] flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="text-[10px] text-[var(--kaxxa-muted)] block">Saldo</span>
-                      <span
-                        className={`text-xs font-semibold tabular-nums block truncate ${
-                          isCleared ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-ink)]'
-                        }`}
-                      >
-                        {isCleared ? 'Quitado' : `R$ ${formatCurrency(person.totalRemaining)}`}
-                      </span>
+                      {isCleared ? (
+                        <>
+                          <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full kaxxa-accent-bg-soft">
+                            <Check size={10} />
+                            <span>Em dia</span>
+                          </span>
+                          <span className="text-[10.5px] text-[var(--kaxxa-muted)] tabular-nums block truncate mt-1">
+                            Recebido R$ {formatCurrency(person.totalPaid)}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-[10px] text-[var(--kaxxa-muted)] block">Falta receber</span>
+                          <span className="text-xs font-semibold text-[var(--kaxxa-ink)] tabular-nums block truncate">
+                            R$ {formatCurrency(person.totalRemaining)}
+                          </span>
+                        </>
+                      )}
                     </div>
 
                     {!isCleared && (
@@ -875,11 +1149,11 @@ export default function TerceirosPage() {
                         type="button"
                         onClick={e => {
                           e.stopPropagation();
-                          handleOpenPayPersonModal(person);
+                          handleOpenPayPersonModal(person, 'PARTIAL');
                         }}
                         className="px-3 py-1.5 rounded-full kaxxa-accent-bg-soft hover:bg-[var(--kaxxa-accent)] hover:text-white text-[11px] font-semibold transition-colors shrink-0"
                       >
-                        Receber
+                        Abater
                       </button>
                     )}
                   </div>
@@ -986,17 +1260,19 @@ export default function TerceirosPage() {
               <tbody className="divide-y divide-[var(--kaxxa-border)]">
                 {filteredDebts.map(item => {
                   const remaining = Math.max(0, item.totalAmount - item.paidAmount);
-                  const isPaid = remaining <= 0 || item.status === 'PAID';
+                  const isPaid = remaining <= 0.005 || item.status === 'PAID';
+                  const hasPartial = !isPaid && item.paidAmount > 0.005;
 
                   return (
                     <tr key={item.id} className="hover:bg-[var(--kaxxa-surface-muted)] transition-colors group">
                       <td className="py-3.5 px-5">
                         <button
                           type="button"
-                          onClick={() => setSelectedPersonPopup(item.personName)}
-                          className="font-semibold text-[var(--kaxxa-ink)] hover:text-[var(--kaxxa-accent)] transition-colors text-left"
+                          onClick={() => handleOpenPersonCard(item.personName)}
+                          className="inline-flex items-center gap-2.5 font-semibold text-[var(--kaxxa-ink)] hover:text-[var(--kaxxa-accent)] transition-colors text-left"
                         >
-                          {item.personName}
+                          <PersonAvatar name={item.personName} avatarUrl={getPersonAvatar(item.personName)} size="xs" />
+                          <span>{item.personName}</span>
                         </button>
                       </td>
                       <td className="py-3.5 px-4 text-[var(--kaxxa-muted)]">{item.description}</td>
@@ -1015,6 +1291,10 @@ export default function TerceirosPage() {
                           <span className="text-[10.5px] px-2.5 py-0.5 rounded-full kaxxa-accent-bg-soft font-semibold">
                             Quitado
                           </span>
+                        ) : hasPartial ? (
+                          <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold">
+                            Parcial
+                          </span>
                         ) : item.installmentsTotal > 1 ? (
                           <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold tabular-nums">
                             {item.currentInstallment}/{item.installmentsTotal} parc.
@@ -1025,8 +1305,29 @@ export default function TerceirosPage() {
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-semibold text-[var(--kaxxa-ink)] tabular-nums">
-                        R$ {formatCurrency(remaining)}
+                      <td className="py-3.5 px-4 text-right tabular-nums">
+                        {isPaid ? (
+                          <div className="flex flex-col items-end">
+                            <span className="text-[11px] font-semibold kaxxa-accent-text inline-flex items-center gap-1">
+                              <CheckCircle2 size={11} />
+                              <span>Zerado</span>
+                            </span>
+                            <span className="text-[10px] text-[var(--kaxxa-muted)]">
+                              Total R$ {formatCurrency(item.totalAmount)}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-end">
+                            <span className="font-semibold text-[var(--kaxxa-ink)]">
+                              R$ {formatCurrency(remaining)}
+                            </span>
+                            {hasPartial && (
+                              <span className="text-[10px] text-[var(--kaxxa-muted)]">
+                                Pago R$ {formatCurrency(item.paidAmount)} de R$ {formatCurrency(item.totalAmount)}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3.5 px-5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
@@ -1038,7 +1339,7 @@ export default function TerceirosPage() {
                           ) : (
                             <button
                               type="button"
-                              onClick={() => handleOpenPayDebtModal(item)}
+                              onClick={() => handleOpenPayDebtModal(item, 'PARTIAL')}
                               className="px-3 py-1 rounded-full kaxxa-btn-primary text-[11px] font-semibold"
                             >
                               Dar baixa
@@ -1064,21 +1365,109 @@ export default function TerceirosPage() {
       </section>
 
       {/* =========================================================================
-          MODAL 1: RESUMO DA PESSOA
+          MODAL 1: RESUMO DA PESSOA (HISTÓRICO DE PAGAMENTOS, LANÇAMENTOS E FOTO)
       ========================================================================= */}
       {selectedPersonPopup && (
         <ThirdPartyModalShell
           title={selectedPersonPopup}
-          subtitle="Detalhamento de acertos e cronograma de recebimentos"
-          icon={<UserCheck size={17} />}
+          subtitle="Histórico de pagamentos, lançamentos e cronograma"
+          rawIcon
+          icon={
+            <label
+              className="relative cursor-pointer group block"
+              title="Clique para adicionar ou alterar a foto desta pessoa"
+            >
+              <PersonAvatar
+                name={selectedPersonPopup}
+                avatarUrl={getPersonAvatar(selectedPersonPopup)}
+                size="md"
+              />
+              <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] flex items-center justify-center text-[var(--kaxxa-muted)] group-hover:text-[var(--kaxxa-accent)] shadow-xs">
+                <Camera size={10} />
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={e => {
+                  const file = e.target.files?.[0];
+                  if (file) handleUpdatePersonPhoto(selectedPersonPopup, file);
+                  e.target.value = '';
+                }}
+                className="hidden"
+              />
+            </label>
+          }
           maxWidth="max-w-2xl"
           onClose={() => setSelectedPersonPopup(null)}
+          footer={(() => {
+            const person = peopleList.find(p => p.name === selectedPersonPopup);
+            if (!person) return undefined;
+            const hasAvatar = Boolean(getPersonAvatar(person.name));
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] hover:border-[var(--kaxxa-accent)] text-[11px] font-semibold text-[var(--kaxxa-ink)] cursor-pointer transition-colors">
+                    <Camera size={12} className="kaxxa-accent-text" />
+                    <span>{hasAvatar ? 'Trocar foto' : 'Adicionar foto'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={e => {
+                        const file = e.target.files?.[0];
+                        if (file) handleUpdatePersonPhoto(person.name, file);
+                        e.target.value = '';
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                  {hasAvatar && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePersonPhoto(person.name)}
+                      className="text-[11px] font-medium text-rose-500 hover:underline px-1.5"
+                    >
+                      Remover
+                    </button>
+                  )}
+                </div>
+
+                {person.totalRemaining > 0.005 ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenPayPersonModal(person, 'PARTIAL')}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+                    >
+                      <ArrowDownLeft size={13} className="kaxxa-accent-text" />
+                      <span>Abater valor parcial</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenPayPersonModal(person, 'TOTAL')}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-sm"
+                    >
+                      <Coins size={13} />
+                      <span>Quitar tudo (R$ {formatCurrency(person.totalRemaining)})</span>
+                    </button>
+                  </div>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full kaxxa-accent-bg-soft text-xs font-semibold">
+                    <CheckCircle2 size={13} />
+                    <span>Saldo 100% quitado</span>
+                  </span>
+                )}
+              </div>
+            );
+          })()}
         >
           {(() => {
             const person = peopleList.find(p => p.name === selectedPersonPopup);
             if (!person) return null;
             const totalPaid = person.totalPaid;
             const totalRemaining = person.totalRemaining;
+            const isPersonCleared = totalRemaining <= 0.005;
+            const paymentHistory = extractPersonPaymentHistory(person.debts);
+            const paidPct = person.totalBorrowed > 0 ? Math.min(100, (totalPaid / person.totalBorrowed) * 100) : 100;
 
             const schedule: { label: string; total: number; items: string[] }[] = [];
             const today = new Date();
@@ -1102,7 +1491,9 @@ export default function TerceirosPage() {
                   if (rem > i) {
                     const val = Math.max(0, d.totalAmount - d.paidAmount) / rem;
                     monthTotal += val;
-                    items.push(`${d.originBankOrCard.split(' ')[0]} (${d.currentInstallment + i + 1}/${d.installmentsTotal})`);
+                    items.push(
+                      `${d.originBankOrCard.split(' ')[0]} (${d.currentInstallment + i + 1}/${d.installmentsTotal})`
+                    );
                   }
                 }
               });
@@ -1114,33 +1505,152 @@ export default function TerceirosPage() {
 
             return (
               <div className="space-y-5">
-                <div className="grid grid-cols-2 gap-3">
+                {/* Resumo Financeiro da Pessoa */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
-                    <span className="text-[11px] text-[var(--kaxxa-muted)] block">Já recebido</span>
-                    <span className="text-lg font-semibold text-[var(--kaxxa-ink)] tabular-nums block mt-0.5">
-                      R$ {formatCurrency(totalPaid)}
+                    <span className="text-[11px] text-[var(--kaxxa-muted)] block">Total contratado</span>
+                    <span className="text-base font-semibold text-[var(--kaxxa-ink)] tabular-nums block mt-0.5">
+                      R$ {formatCurrency(person.totalBorrowed)}
                     </span>
                   </div>
-                  <div className="p-4 rounded-2xl kaxxa-accent-bg-soft border border-[var(--kaxxa-border)]">
-                    <span className="text-[11px] block">Falta receber</span>
-                    <span className="text-lg font-semibold tabular-nums block mt-0.5">
-                      R$ {formatCurrency(totalRemaining)}
+
+                  <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                    <span className="text-[11px] text-[var(--kaxxa-muted)] block">Já recebido ({paidPct.toFixed(0)}%)</span>
+                    <span
+                      className={`text-base font-semibold tabular-nums block mt-0.5 ${
+                        totalPaid > 0.005 ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-muted)]'
+                      }`}
+                    >
+                      {totalPaid > 0.005 ? `R$ ${formatCurrency(totalPaid)}` : 'Nenhum pagamento'}
                     </span>
+                  </div>
+
+                  <div
+                    className={`p-4 rounded-2xl border border-[var(--kaxxa-border)] ${
+                      isPersonCleared ? 'kaxxa-accent-bg-soft' : 'bg-[var(--kaxxa-surface-muted)]'
+                    }`}
+                  >
+                    <span className="text-[11px] text-[var(--kaxxa-muted)] block">Falta receber</span>
+                    {isPersonCleared ? (
+                      <span className="inline-flex items-center gap-1.5 text-base font-semibold kaxxa-accent-text mt-0.5">
+                        <CheckCircle2 size={15} />
+                        <span>Em dia</span>
+                      </span>
+                    ) : (
+                      <span className="text-base font-semibold text-[var(--kaxxa-ink)] tabular-nums block mt-0.5">
+                        R$ {formatCurrency(totalRemaining)}
+                      </span>
+                    )}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div className="space-y-3">
-                    <h4 className="text-xs font-semibold text-[var(--kaxxa-ink)]">Lançamentos</h4>
-                    <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-1">
-                      {person.debts.map(d => {
-                        const rem = Math.max(0, d.totalAmount - d.paidAmount);
-                        const remInst = Math.max(0, d.installmentsTotal - d.currentInstallment);
-                        return (
-                          <div
-                            key={d.id}
-                            className="p-3 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-between gap-2.5"
-                          >
+                {/* Barra de Progresso de Quitação */}
+                <div className="space-y-1.5">
+                  <div className="w-full h-2 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] transition-all duration-500"
+                      style={{ width: `${paidPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Abas internas: Pagamentos Recebidos | Lançamentos | Cronograma */}
+                <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 overflow-x-auto max-w-full">
+                  {(
+                    [
+                      ['PAYMENTS', `Pagamentos recebidos (${paymentHistory.length})`],
+                      ['DEBTS', `Lançamentos (${person.debts.length})`],
+                      ['SCHEDULE', `Cronograma (${schedule.length})`],
+                    ] as const
+                  ).map(([tabKey, label]) => (
+                    <button
+                      key={tabKey}
+                      type="button"
+                      onClick={() => setPersonPopupTab(tabKey)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all ${
+                        personPopupTab === tabKey
+                          ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
+                          : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* TAB 1: HISTÓRICO DE PAGAMENTOS RECEBIDOS */}
+                {personPopupTab === 'PAYMENTS' && (
+                  <div className="space-y-2.5 max-h-72 overflow-y-auto custom-scrollbar pr-1">
+                    {paymentHistory.length === 0 ? (
+                      <div className="p-8 rounded-2xl border border-dashed border-[var(--kaxxa-border)] text-center space-y-2">
+                        <div className="w-10 h-10 rounded-2xl bg-[var(--kaxxa-surface-muted)] flex items-center justify-center mx-auto text-[var(--kaxxa-muted)]">
+                          <History size={18} />
+                        </div>
+                        <p className="text-xs font-semibold text-[var(--kaxxa-ink)]">
+                          Nenhum pagamento registrado ainda
+                        </p>
+                        <p className="text-[11px] text-[var(--kaxxa-muted)] max-w-xs mx-auto">
+                          Assim que {person.name} fizer um pagamento parcial ou total, cada baixa aparecerá listada aqui com data e forma de recebimento.
+                        </p>
+                      </div>
+                    ) : (
+                      paymentHistory.map(rec => (
+                        <div
+                          key={rec.id}
+                          className="p-3.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-start justify-between gap-3"
+                        >
+                          <div className="flex items-start gap-3 min-w-0">
+                            <div className="w-8 h-8 rounded-xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0 mt-0.5">
+                              <ArrowDownLeft size={14} />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs font-semibold text-[var(--kaxxa-ink)] truncate">
+                                  {rec.debtDescription}
+                                </span>
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)] font-medium">
+                                  {rec.method}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--kaxxa-muted)] mt-0.5">
+                                <span className="inline-flex items-center gap-1 tabular-nums">
+                                  <Calendar size={10} />
+                                  {rec.dateStr}
+                                </span>
+                                <span>·</span>
+                                <span className="truncate">{rec.originBankOrCard}</span>
+                              </div>
+                              {rec.note && (
+                                <p className="text-[11px] text-[var(--kaxxa-ink)]/80 mt-1 italic">
+                                  &ldquo;{rec.note}&rdquo;
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <span className="text-sm font-semibold kaxxa-accent-text tabular-nums whitespace-nowrap shrink-0">
+                            + R$ {formatCurrency(rec.amount)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {/* TAB 2: LANÇAMENTOS */}
+                {personPopupTab === 'DEBTS' && (
+                  <div className="space-y-2.5 max-h-72 overflow-y-auto custom-scrollbar pr-1">
+                    {person.debts.map(d => {
+                      const rem = Math.max(0, d.totalAmount - d.paidAmount);
+                      const isSettled = rem <= 0.005;
+                      const remInst = Math.max(0, d.installmentsTotal - d.currentInstallment);
+                      const pct = d.totalAmount > 0 ? Math.min(100, (d.paidAmount / d.totalAmount) * 100) : 100;
+                      return (
+                        <div
+                          key={d.id}
+                          className="p-3.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2.5">
                             <div className="min-w-0">
                               <span className="text-xs font-semibold text-[var(--kaxxa-ink)] block truncate">
                                 {d.description}
@@ -1151,50 +1661,66 @@ export default function TerceirosPage() {
                               </span>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
-                              <span className="text-xs font-semibold text-[var(--kaxxa-ink)] tabular-nums">
-                                R$ {formatCurrency(rem)}
-                              </span>
-                              {rem > 0 ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenPayDebtModal(d)}
-                                  className="px-2.5 py-1 rounded-full kaxxa-btn-primary text-[10.5px] font-semibold"
-                                >
-                                  Baixar
-                                </button>
+                              {isSettled ? (
+                                <div className="text-right">
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full kaxxa-accent-bg-soft text-[10.5px] font-semibold">
+                                    <Check size={10} />
+                                    <span>Quitado</span>
+                                  </span>
+                                  <span className="block text-[10px] text-[var(--kaxxa-muted)] tabular-nums mt-0.5">
+                                    Total R$ {formatCurrency(d.totalAmount)}
+                                  </span>
+                                </div>
                               ) : (
-                                <span className="kaxxa-accent-text text-[11px] font-semibold">Quitado</span>
+                                <>
+                                  <div className="text-right">
+                                    <span className="text-xs font-semibold text-[var(--kaxxa-ink)] tabular-nums block">
+                                      R$ {formatCurrency(rem)}
+                                    </span>
+                                    {d.paidAmount > 0.005 && (
+                                      <span className="text-[10px] text-[var(--kaxxa-muted)] tabular-nums block">
+                                        Pago R$ {formatCurrency(d.paidAmount)}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenPayDebtModal(d, 'PARTIAL')}
+                                    className="px-3 py-1.5 rounded-full kaxxa-btn-primary text-[10.5px] font-semibold"
+                                  >
+                                    Abater
+                                  </button>
+                                </>
                               )}
                             </div>
                           </div>
-                        );
-                      })}
-                    </div>
-
-                    {totalRemaining > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => handleOpenPayPersonModal(person)}
-                        className="w-full py-2.5 px-4 rounded-full kaxxa-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm"
-                      >
-                        <Coins size={14} />
-                        <span>Registrar recebimento total (R$ {formatCurrency(totalRemaining)})</span>
-                      </button>
-                    )}
+                          {d.paidAmount > 0.005 && !isSettled && (
+                            <div className="w-full h-1 rounded-full bg-[var(--kaxxa-surface)] overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-[var(--kaxxa-accent)]"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
+                )}
 
-                  <div className="space-y-3">
-                    <h4 className="text-xs font-semibold text-[var(--kaxxa-ink)]">Cronograma previsto</h4>
+                {/* TAB 3: CRONOGRAMA PREVISTO */}
+                {personPopupTab === 'SCHEDULE' && (
+                  <div>
                     {schedule.length === 0 ? (
-                      <div className="p-6 rounded-2xl border border-dashed border-[var(--kaxxa-border)] text-center text-xs text-[var(--kaxxa-muted)]">
+                      <div className="p-8 rounded-2xl border border-dashed border-[var(--kaxxa-border)] text-center text-xs text-[var(--kaxxa-muted)]">
                         Sem parcelas futuras pendentes.
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto custom-scrollbar pr-1">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto custom-scrollbar pr-1">
                         {schedule.map((slot, idx) => (
                           <div
                             key={idx}
-                            className="p-3 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]"
+                            className="p-3.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-xs font-semibold text-[var(--kaxxa-ink)] capitalize">
@@ -1212,7 +1738,7 @@ export default function TerceirosPage() {
                       </div>
                     )}
                   </div>
-                </div>
+                )}
               </div>
             );
           })()}
@@ -1279,21 +1805,51 @@ export default function TerceirosPage() {
                   <option value="__NEW__">+ Cadastrar nova pessoa...</option>
                 </select>
               ) : (
-                <div className="space-y-1.5">
-                  <input
-                    type="text"
-                    placeholder="Ex: Lucas Ferreira, Irmão..."
-                    value={formPersonName}
-                    onChange={e => setFormPersonName(e.target.value)}
-                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                    autoFocus
-                  />
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3">
+                    <label
+                      className="relative cursor-pointer group shrink-0"
+                      title="Adicionar foto da pessoa (opcional)"
+                    >
+                      <div className="w-11 h-11 rounded-full bg-[var(--kaxxa-surface-muted)] border border-dashed border-[var(--kaxxa-accent)] flex items-center justify-center overflow-hidden">
+                        {newPersonAvatar ? (
+                          <img src={newPersonAvatar} alt="Foto" className="w-full h-full object-cover" />
+                        ) : (
+                          <Camera size={16} className="kaxxa-accent-text" />
+                        )}
+                      </div>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={async e => {
+                          const file = e.target.files?.[0];
+                          if (file && file.size <= 5 * 1024 * 1024) {
+                            try {
+                              const compressed = await compressAvatarImage(file);
+                              setNewPersonAvatar(compressed);
+                            } catch {}
+                          }
+                          e.target.value = '';
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Lucas Ferreira, Irmão..."
+                      value={formPersonName}
+                      onChange={e => setFormPersonName(e.target.value)}
+                      className="flex-1 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                      autoFocus
+                    />
+                  </div>
                   {availablePeopleList.length > 0 && (
                     <button
                       type="button"
                       onClick={() => {
                         setIsCustomPersonName(false);
                         setFormPersonName(availablePeopleList[0] || '');
+                        setNewPersonAvatar('');
                       }}
                       className="text-xs font-medium kaxxa-accent-text hover:underline"
                     >
@@ -1399,15 +1955,19 @@ export default function TerceirosPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Valor total (R$)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  placeholder="0,00"
-                  value={formTotalAmount}
-                  onChange={e => setFormTotalAmount(e.target.value)}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm font-semibold text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                />
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Valor total</label>
+                <div className="flex items-center rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] focus-within:border-[var(--kaxxa-accent)] px-3.5 py-2.5 gap-2 transition-colors">
+                  <span className="text-xs font-semibold text-[var(--kaxxa-muted)] select-none">R$</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0,00"
+                    value={formTotalAmount}
+                    onChange={e => setFormTotalAmount(e.target.value)}
+                    className="w-full bg-transparent text-sm font-semibold text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)]/60 focus:outline-none tabular-nums"
+                  />
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
@@ -1419,7 +1979,7 @@ export default function TerceirosPage() {
                   placeholder="1"
                   value={formInstallments}
                   onChange={e => setFormInstallments(e.target.value)}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)]/60 focus:outline-none focus:border-[var(--kaxxa-accent)] tabular-nums"
                 />
               </div>
             </div>
@@ -1453,159 +2013,320 @@ export default function TerceirosPage() {
       )}
 
       {/* =========================================================================
-          MODAL 3: REGISTRAR RECEBIMENTO / BAIXA
+          MODAL 3: REGISTRAR RECEBIMENTO / BAIXA PARCIAL OU TOTAL
       ========================================================================= */}
-      {isPaymentModalOpen && (
-        <ThirdPartyModalShell
-          title="Registrar recebimento"
-          subtitle="Abata valores recebidos e atualize seu saldo"
-          icon={<Coins size={17} />}
-          maxWidth="max-w-lg"
-          onClose={() => setIsPaymentModalOpen(false)}
-          footer={
-            <div className="flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setIsPaymentModalOpen(false)}
-                className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmPayment}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
-              >
-                <Check size={14} />
-                <span>Confirmar recebimento</span>
-              </button>
-            </div>
-          }
-        >
-          <div className="space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Pessoa</label>
-              <select
-                value={paymentPersonName}
-                onChange={e => handleSelectPaymentPerson(e.target.value)}
-                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-              >
-                {availablePeopleList.map(name => {
-                  const p = peopleList.find(item => item.name === name);
-                  const rem = p ? p.totalRemaining : 0;
-                  return (
-                    <option key={name} value={name}>
-                      {name}{' '}
-                      {rem > 0
-                        ? `(Em aberto: R$ ${rem.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})`
-                        : '(Quitado)'}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
+      {isPaymentModalOpen &&
+        (() => {
+          const enteredVal = parseFloat(paymentAmount.replace(',', '.')) || 0;
+          const effectiveVal =
+            paymentMode === 'TOTAL'
+              ? paymentTargetRemaining
+              : Math.min(enteredVal, paymentTargetRemaining > 0 ? paymentTargetRemaining : enteredVal);
+          const remainingAfter = Math.max(0, paymentTargetRemaining - effectiveVal);
+          const willSettleAll = paymentTargetRemaining > 0 && remainingAfter <= 0.005;
+          const isOverEntered = paymentMode === 'PARTIAL' && enteredVal > paymentTargetRemaining + 0.005;
+          const canConfirm = effectiveVal > 0 && Boolean(paymentPersonName.trim());
 
-            <div>
-              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
-                Lançamento a abater
-              </label>
-              <select
-                value={paymentDebtId}
-                onChange={e => handleSelectPaymentDebt(e.target.value)}
-                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-              >
-                <option value="ALL">Quitação / Amortização geral (saldo total)</option>
-                {selectedPersonPendingDebts.map(d => {
-                  const rem = Math.max(0, d.totalAmount - d.paidAmount);
-                  return (
-                    <option key={d.id} value={d.id}>
-                      {d.description} — {d.originBankOrCard} (Resta R${' '}
-                      {rem.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
+          return (
+            <ThirdPartyModalShell
+              title={paymentMode === 'PARTIAL' ? 'Dar baixa parcial' : 'Quitar saldo total'}
+              subtitle="Abata um valor avulso ou liquide o saldo completo"
+              rawIcon={Boolean(paymentPersonName)}
+              icon={
+                paymentPersonName ? (
+                  <PersonAvatar
+                    name={paymentPersonName}
+                    avatarUrl={getPersonAvatar(paymentPersonName)}
+                    size="sm"
+                  />
+                ) : (
+                  <Coins size={17} />
+                )
+              }
+              maxWidth="max-w-lg"
+              onClose={() => setIsPaymentModalOpen(false)}
+              footer={
+                <div className="flex items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsPaymentModalOpen(false)}
+                    className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canConfirm}
+                    onClick={handleConfirmPayment}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm disabled:opacity-45"
+                  >
+                    <Check size={14} />
+                    <span>
+                      {effectiveVal > 0
+                        ? `Confirmar R$ ${formatCurrency(effectiveVal)}`
+                        : 'Confirmar recebimento'}
+                    </span>
+                  </button>
+                </div>
+              }
+            >
+              <div className="space-y-4">
+                {/* Seletor de Modo: Baixa Parcial vs Quitar Tudo */}
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchPaymentMode('PARTIAL')}
+                    className={`py-2 px-3 rounded-full text-xs font-semibold transition-all ${
+                      paymentMode === 'PARTIAL'
+                        ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white shadow-xs'
+                        : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                    }`}
+                  >
+                    Abater valor parcial
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchPaymentMode('TOTAL')}
+                    className={`py-2 px-3 rounded-full text-xs font-semibold transition-all ${
+                      paymentMode === 'TOTAL'
+                        ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white shadow-xs'
+                        : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                    }`}
+                  >
+                    Quitar tudo
+                  </button>
+                </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
-                Valor recebido (R$)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                placeholder="0,00"
-                value={paymentAmount}
-                onChange={e => setPaymentAmount(e.target.value)}
-                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-4 py-3 text-base font-semibold kaxxa-accent-text focus:outline-none tabular-nums"
-              />
-            </div>
+                {/* Pessoa e Lançamento alvo */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Pessoa</label>
+                    <select
+                      value={paymentPersonName}
+                      onChange={e => handleSelectPaymentPerson(e.target.value)}
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-xs font-medium text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    >
+                      {availablePeopleList.map(name => {
+                        const p = peopleList.find(item => item.name === name);
+                        const rem = p ? p.totalRemaining : 0;
+                        return (
+                          <option key={name} value={name}>
+                            {name}{' '}
+                            {rem > 0.005
+                              ? `(R$ ${rem.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})`
+                              : '(Em dia)'}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
-                  Forma de recebimento
-                </label>
-                <select
-                  value={paymentMethod}
-                  onChange={e => setPaymentMethod(e.target.value as any)}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                >
-                  <option value="PIX">PIX / Transferência</option>
-                  <option value="CASH">Dinheiro em espécie</option>
-                  <option value="BARTER_ASSET">Entrega de bem / Troca</option>
-                  <option value="CARD">Cartão / Outros</option>
-                </select>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                      Abater em
+                    </label>
+                    <select
+                      value={paymentDebtId}
+                      onChange={e => handleSelectPaymentDebt(e.target.value)}
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-xs font-medium text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    >
+                      <option value="ALL">Saldo geral da pessoa</option>
+                      {selectedPersonPendingDebts.map(d => {
+                        const rem = Math.max(0, d.totalAmount - d.paidAmount);
+                        return (
+                          <option key={d.id} value={d.id}>
+                            {d.description} (R$ {rem.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Valor Recebido + Atalhos Rápidos */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-medium text-[var(--kaxxa-muted)]">Valor recebido agora</label>
+                    <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
+                      Em aberto:{' '}
+                      <strong className="text-[var(--kaxxa-ink)]">
+                        R$ {formatCurrency(paymentTargetRemaining)}
+                      </strong>
+                    </span>
+                  </div>
+
+                  <div className="flex items-center rounded-2xl bg-[var(--kaxxa-surface-muted)] border-2 border-[var(--kaxxa-accent)] px-4 py-3 gap-2.5">
+                    <span className="text-sm font-semibold kaxxa-accent-text select-none">R$</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="0,00"
+                      readOnly={paymentMode === 'TOTAL'}
+                      value={paymentMode === 'TOTAL' ? paymentTargetRemaining.toFixed(2) : paymentAmount}
+                      onChange={e => setPaymentAmount(e.target.value)}
+                      autoFocus={paymentMode === 'PARTIAL'}
+                      className="w-full bg-transparent text-xl font-semibold text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)]/50 focus:outline-none tabular-nums"
+                    />
+                  </div>
+
+                  {paymentMode === 'PARTIAL' && paymentTargetRemaining > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      {paymentTargetInstallmentValue > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setPaymentAmount(paymentTargetInstallmentValue.toFixed(2))}
+                          className="px-2.5 py-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] hover:border-[var(--kaxxa-accent)] text-[11px] font-semibold text-[var(--kaxxa-ink)] transition-colors tabular-nums"
+                        >
+                          1 parcela (R$ {formatCurrency(paymentTargetInstallmentValue)})
+                        </button>
+                      )}
+                      {[
+                        { label: '25%', mult: 0.25 },
+                        { label: '50%', mult: 0.5 },
+                        { label: '75%', mult: 0.75 },
+                      ].map(chip => (
+                        <button
+                          key={chip.label}
+                          type="button"
+                          onClick={() => setPaymentAmount((paymentTargetRemaining * chip.mult).toFixed(2))}
+                          className="px-2.5 py-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] hover:border-[var(--kaxxa-accent)] text-[11px] font-semibold text-[var(--kaxxa-ink)] transition-colors"
+                        >
+                          {chip.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {isOverEntered && (
+                    <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                      O valor digitado excede o saldo em aberto e será limitado a R$ {formatCurrency(paymentTargetRemaining)}.
+                    </p>
+                  )}
+                </div>
+
+                {/* Simulação do Saldo Após a Baixa */}
+                <div className="p-3.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] grid grid-cols-3 gap-2 text-center">
+                  <div>
+                    <span className="text-[10px] text-[var(--kaxxa-muted)] block">Saldo atual</span>
+                    <span className="text-xs font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+                      R$ {formatCurrency(paymentTargetRemaining)}
+                    </span>
+                  </div>
+                  <div className="border-x border-[var(--kaxxa-border)]">
+                    <span className="text-[10px] text-[var(--kaxxa-muted)] block">Abatendo</span>
+                    <span className="text-xs font-semibold kaxxa-accent-text tabular-nums">
+                      {effectiveVal > 0 ? `- R$ ${formatCurrency(effectiveVal)}` : '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-[var(--kaxxa-muted)] block">Restará</span>
+                    {willSettleAll ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold kaxxa-accent-text">
+                        <Sparkles size={11} />
+                        Quitado!
+                      </span>
+                    ) : (
+                      <span className="text-xs font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+                        R$ {formatCurrency(remainingAfter)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Forma de recebimento em pílulas */}
+                <div>
+                  <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                    Forma de recebimento
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {(
+                      [
+                        ['PIX', 'PIX'],
+                        ['CASH', 'Dinheiro'],
+                        ['CARD', 'Cartão'],
+                        ['BARTER_ASSET', 'Troca / Bem'],
+                      ] as const
+                    ).map(([mKey, label]) => (
+                      <button
+                        key={mKey}
+                        type="button"
+                        onClick={() => setPaymentMethod(mKey)}
+                        className={`py-2 px-2.5 rounded-2xl border text-xs font-semibold transition-all ${
+                          paymentMethod === mKey
+                            ? 'border-[var(--kaxxa-accent)] kaxxa-accent-bg-soft'
+                            : 'bg-[var(--kaxxa-surface-muted)] border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {paymentMethod === 'BARTER_ASSET' && (
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                      Descrição do bem entregue
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Celular, Moto, TV..."
+                      value={paymentAssetNote}
+                      onChange={e => setPaymentAssetNote(e.target.value)}
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Data</label>
+                    <input
+                      type="date"
+                      value={paymentDate}
+                      onChange={e => setPaymentDate(e.target.value)}
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                      Observação (opcional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Parte da fatura..."
+                      value={paymentNote}
+                      onChange={e => setPaymentNote(e.target.value)}
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-[var(--kaxxa-border)]">
+                  <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                    Creditar em conta bancária (opcional)
+                  </label>
+                  <select
+                    value={paymentTargetAccountId}
+                    onChange={e => setPaymentTargetAccountId(e.target.value)}
+                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                  >
+                    <option value="">Apenas dar baixa (não alterar contas)</option>
+                    {userAccounts.map(acc => (
+                      <option key={acc.id} value={acc.id}>
+                        Creditar em: {acc.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-[var(--kaxxa-muted)] mt-1.5">
+                    Se selecionar uma conta, o valor é somado ao saldo e lançado automaticamente no extrato.
+                  </p>
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Data</label>
-                <input
-                  type="date"
-                  value={paymentDate}
-                  onChange={e => setPaymentDate(e.target.value)}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                />
-              </div>
-            </div>
-
-            {paymentMethod === 'BARTER_ASSET' && (
-              <div>
-                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
-                  Descrição do bem entregue
-                </label>
-                <input
-                  type="text"
-                  placeholder="Ex: Celular, Moto, TV..."
-                  value={paymentAssetNote}
-                  onChange={e => setPaymentAssetNote(e.target.value)}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                />
-              </div>
-            )}
-
-            <div className="pt-3 border-t border-[var(--kaxxa-border)]">
-              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
-                Creditar em conta bancária (opcional)
-              </label>
-              <select
-                value={paymentTargetAccountId}
-                onChange={e => setPaymentTargetAccountId(e.target.value)}
-                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-              >
-                <option value="">Apenas dar baixa (não alterar contas)</option>
-                {userAccounts.map(acc => (
-                  <option key={acc.id} value={acc.id}>
-                    Creditar em: {acc.name}
-                  </option>
-                ))}
-              </select>
-              <p className="text-[11px] text-[var(--kaxxa-muted)] mt-1.5">
-                Se selecionar uma conta, o valor é somado ao saldo e lançado automaticamente no extrato.
-              </p>
-            </div>
-          </div>
-        </ThirdPartyModalShell>
-      )}
+            </ThirdPartyModalShell>
+          );
+        })()}
 
       {/* =========================================================================
           MODAL 4: CONFIRMAÇÃO DE EXCLUSÃO
@@ -1660,6 +2381,7 @@ function ThirdPartyModalShell({
   title,
   subtitle,
   icon,
+  rawIcon = false,
   maxWidth = 'max-w-md',
   footer,
   onClose,
@@ -1668,6 +2390,7 @@ function ThirdPartyModalShell({
   title: string;
   subtitle?: string;
   icon: ReactNode;
+  rawIcon?: boolean;
   maxWidth?: string;
   footer?: ReactNode;
   onClose: () => void;
@@ -1685,9 +2408,13 @@ function ThirdPartyModalShell({
         >
           <div className="px-6 py-5 border-b border-[var(--kaxxa-border)] flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
-                {icon}
-              </div>
+              {rawIcon ? (
+                <div className="shrink-0">{icon}</div>
+              ) : (
+                <div className="w-10 h-10 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
+                  {icon}
+                </div>
+              )}
               <div className="min-w-0">
                 <h2 className="text-base font-semibold tracking-tight text-[var(--kaxxa-ink)] truncate">{title}</h2>
                 {subtitle && <p className="text-xs text-[var(--kaxxa-muted)] truncate mt-0.5">{subtitle}</p>}

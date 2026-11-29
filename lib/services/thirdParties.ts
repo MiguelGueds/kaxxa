@@ -1,6 +1,94 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid } from '@/lib/utils/uuid';
 
+export interface ThirdPartyPerson {
+  id: string;
+  name: string;
+  phone?: string;
+  avatar_url?: string;
+}
+
+function parseContactInfo(raw?: string | null): { phone?: string; avatar_url?: string } {
+  if (!raw || typeof raw !== 'string') return {};
+  const trimmed = raw.trim();
+  if (!trimmed) return {};
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      return {
+        phone: typeof parsed.phone === 'string' && parsed.phone.trim() ? parsed.phone.trim() : undefined,
+        avatar_url:
+          typeof parsed.avatar_url === 'string' && parsed.avatar_url.trim()
+            ? parsed.avatar_url.trim()
+            : typeof parsed.avatar === 'string' && parsed.avatar.trim()
+              ? parsed.avatar.trim()
+              : undefined,
+      };
+    } catch {
+      return {};
+    }
+  }
+  return { phone: trimmed };
+}
+
+function serializeContactInfo(phone?: string, avatarUrl?: string | null): string | null {
+  const cleanPhone = phone?.trim() || undefined;
+  const cleanAvatar = avatarUrl?.trim() || undefined;
+  if (!cleanPhone && !cleanAvatar) return null;
+  return JSON.stringify({
+    ...(cleanPhone ? { phone: cleanPhone } : {}),
+    ...(cleanAvatar ? { avatar_url: cleanAvatar } : {}),
+  });
+}
+
+function mapPersonRow(row: any): ThirdPartyPerson {
+  const info = parseContactInfo(row?.contact_info);
+  return {
+    id: row.id,
+    name: row.name,
+    phone: row.phone || info.phone,
+    avatar_url: row.avatar_url || info.avatar_url,
+  };
+}
+
+export async function compressAvatarImage(file: File, maxSize = 240): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Erro ao ler a imagem.'));
+    reader.onload = evt => {
+      const dataUrl = evt.target?.result as string;
+      if (!dataUrl) {
+        reject(new Error('Imagem inválida.'));
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => resolve(dataUrl);
+      img.onload = () => {
+        try {
+          const side = Math.min(img.width, img.height);
+          const sx = (img.width - side) / 2;
+          const sy = (img.height - side) / 2;
+          const targetSize = Math.min(maxSize, side || maxSize);
+          const canvas = document.createElement('canvas');
+          canvas.width = targetSize;
+          canvas.height = targetSize;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(dataUrl);
+            return;
+          }
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, targetSize, targetSize);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        } catch {
+          resolve(dataUrl);
+        }
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export interface DbThirdPartyDebt {
   id: string;
   user_id: string;
@@ -227,32 +315,50 @@ export const thirdPartiesService = {
     }
   },
 
-  getCachedPeople(): { id: string; name: string }[] {
+  getCachedPeople(): ThirdPartyPerson[] {
     if (typeof window === 'undefined') return [];
     try {
       const raw = localStorage.getItem('kaxxa_third_parties_backup');
       const list = raw ? JSON.parse(raw) : [];
-      return Array.isArray(list) ? list.filter((p: any) => p && p.name && !p.name.startsWith('__')) : [];
+      return Array.isArray(list)
+        ? list
+            .filter((p: any) => p && p.name && !p.name.startsWith('__'))
+            .map((p: any) => mapPersonRow(p))
+        : [];
     } catch {
       return [];
     }
   },
 
-  async fetchPeople(): Promise<{ id: string; name: string }[]> {
+  async fetchPeople(): Promise<ThirdPartyPerson[]> {
     const user = await getAuthenticatedUser();
     if (!user) return this.getCachedPeople();
+
+    const cachedPeople = this.getCachedPeople();
+    const cachedMap = new Map(cachedPeople.map(p => [p.id, p]));
+    const mergeWithCache = (rows: ThirdPartyPerson[]) =>
+      rows.map(p => {
+        const cached = cachedMap.get(p.id) || cachedPeople.find(c => c.name.toLowerCase() === p.name.toLowerCase());
+        return {
+          ...p,
+          phone: p.phone || cached?.phone,
+          avatar_url: p.avatar_url || cached?.avatar_url,
+        };
+      });
 
     // 1. Tenta Supabase direto
     try {
       const client = supabaseAdmin || supabase;
       const { data, error } = await client
         .from('third_parties')
-        .select('id, name')
+        .select('id, name, contact_info')
         .eq('user_id', user.id)
         .order('name', { ascending: true });
 
       if (!error && data && data.length > 0) {
-        const cleanData = (data as { id: string; name: string }[]).filter(p => !p.name.startsWith('__'));
+        const cleanData = mergeWithCache(
+          data.filter((p: any) => p?.name && !p.name.startsWith('__')).map((p: any) => mapPersonRow(p))
+        );
         if (typeof window !== 'undefined') {
           localStorage.setItem('kaxxa_third_parties_backup', JSON.stringify(cleanData));
         }
@@ -273,9 +379,11 @@ export const thirdPartiesService = {
         if (res.ok) {
           const json = await res.json();
           if (json?.data && Array.isArray(json.data) && json.data.length > 0) {
-            const cleanList = json.data
-              .map((p: any) => ({ id: p.id, name: p.name }))
-              .filter((p: any) => !p.name.startsWith('__'));
+            const cleanList = mergeWithCache(
+              json.data
+                .filter((p: any) => p?.name && !p.name.startsWith('__'))
+                .map((p: any) => mapPersonRow(p))
+            );
             localStorage.setItem('kaxxa_third_parties_backup', JSON.stringify(cleanList));
             return cleanList;
           }
@@ -285,27 +393,37 @@ export const thirdPartiesService = {
       }
     }
 
-    return this.getCachedPeople();
+    return cachedPeople;
   },
 
-  async createPerson(name: string): Promise<{ id: string; name: string } | null> {
+  async createPerson(
+    name: string,
+    options?: { phone?: string; avatar_url?: string }
+  ): Promise<ThirdPartyPerson | null> {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
     const newId = generateUuid();
-    const payload = { id: newId, user_id: user.id, name: name.trim() };
-    let savedPerson: { id: string; name: string } | null = null;
+    const cleanName = name.trim();
+    const contactInfo = serializeContactInfo(options?.phone, options?.avatar_url);
+    const payload: Record<string, any> = {
+      id: newId,
+      user_id: user.id,
+      name: cleanName,
+      ...(contactInfo ? { contact_info: contactInfo } : {}),
+    };
+    let savedPerson: ThirdPartyPerson | null = null;
 
     try {
       const client = supabaseAdmin || supabase;
       const { data, error } = await client
         .from('third_parties')
         .insert(payload)
-        .select('id, name')
+        .select('id, name, contact_info')
         .single();
 
       if (!error && data) {
-        savedPerson = data as { id: string; name: string };
+        savedPerson = mapPersonRow(data);
       }
     } catch (err) {
       console.warn('Supabase direto falhou ao criar terceiro:', err);
@@ -321,7 +439,7 @@ export const thirdPartiesService = {
         if (res.ok) {
           const json = await res.json();
           if (json?.data) {
-            savedPerson = { id: json.data.id, name: json.data.name };
+            savedPerson = mapPersonRow(json.data);
           }
         }
       } catch (proxyErr) {
@@ -329,13 +447,99 @@ export const thirdPartiesService = {
       }
     }
 
-    const finalPerson = savedPerson || { id: newId, name: payload.name };
+    const finalPerson: ThirdPartyPerson = {
+      id: savedPerson?.id || newId,
+      name: savedPerson?.name || cleanName,
+      phone: savedPerson?.phone || options?.phone?.trim() || undefined,
+      avatar_url: savedPerson?.avatar_url || options?.avatar_url?.trim() || undefined,
+    };
+
     if (typeof window !== 'undefined') {
       const current = this.getCachedPeople();
-      const updated = [...current.filter(p => p.id !== finalPerson.id && p.name !== finalPerson.name), finalPerson];
+      const updated = [
+        ...current.filter(p => p.id !== finalPerson.id && p.name.toLowerCase() !== finalPerson.name.toLowerCase()),
+        finalPerson,
+      ];
       localStorage.setItem('kaxxa_third_parties_backup', JSON.stringify(updated));
     }
     return finalPerson;
+  },
+
+  async updatePerson(
+    id: string,
+    updates: { name?: string; phone?: string; avatar_url?: string | null }
+  ): Promise<ThirdPartyPerson | null> {
+    const user = await getAuthenticatedUser();
+    if (!user) return null;
+
+    const current = this.getCachedPeople();
+    const existing = current.find(p => p.id === id);
+    const nextName = (updates.name ?? existing?.name ?? '').trim();
+    const nextPhone = updates.phone !== undefined ? updates.phone.trim() || undefined : existing?.phone;
+    const nextAvatar =
+      updates.avatar_url === null
+        ? undefined
+        : updates.avatar_url !== undefined
+          ? updates.avatar_url.trim() || undefined
+          : existing?.avatar_url;
+
+    const contactInfo = serializeContactInfo(nextPhone, nextAvatar);
+    const payload: Record<string, any> = {
+      ...(nextName ? { name: nextName } : {}),
+      contact_info: contactInfo,
+    };
+
+    let updatedRemotely = false;
+    try {
+      const client = supabaseAdmin || supabase;
+      const { error } = await client
+        .from('third_parties')
+        .update(payload)
+        .eq('id', id)
+        .eq('user_id', user.id);
+      if (!error) updatedRemotely = true;
+    } catch (err) {
+      console.warn('Supabase direto falhou ao atualizar pessoa:', err);
+    }
+
+    if (!updatedRemotely && typeof window !== 'undefined') {
+      try {
+        await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'update', table: 'third_parties', id, payload }),
+        });
+      } catch (proxyErr) {
+        console.warn('Fallback /api/db ao atualizar pessoa falhou:', proxyErr);
+      }
+    }
+
+    const updatedPerson: ThirdPartyPerson = {
+      id,
+      name: nextName || existing?.name || 'Pessoa',
+      phone: nextPhone,
+      avatar_url: nextAvatar,
+    };
+
+    if (typeof window !== 'undefined') {
+      const nextList = current.some(p => p.id === id)
+        ? current.map(p => (p.id === id ? updatedPerson : p))
+        : [...current, updatedPerson];
+      localStorage.setItem('kaxxa_third_parties_backup', JSON.stringify(nextList));
+    }
+
+    return updatedPerson;
+  },
+
+  async upsertPersonAvatarByName(name: string, avatarUrl: string | null): Promise<ThirdPartyPerson | null> {
+    const cleanName = name.trim();
+    if (!cleanName) return null;
+    const people = await this.fetchPeople();
+    const existing = people.find(p => p.name.trim().toLowerCase() === cleanName.toLowerCase());
+    if (existing) {
+      return this.updatePerson(existing.id, { avatar_url: avatarUrl });
+    }
+    return this.createPerson(cleanName, { avatar_url: avatarUrl || undefined });
   },
 
   async deletePerson(id: string): Promise<boolean> {

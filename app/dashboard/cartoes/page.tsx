@@ -101,6 +101,28 @@ interface CardExpense {
   totalInstallments?: number;
   isThirdParty?: boolean;
   thirdPartyName?: string;
+  isProjected?: boolean;
+}
+
+function getTodayParts() {
+  const now = new Date();
+  const year = String(now.getFullYear());
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return {
+    year,
+    month,
+    monthKey: `${year}-${month}`,
+    isoDate: `${year}-${month}-${day}`,
+  };
+}
+
+function shiftMonthKey(baseMonthKey: string, offsetMonths: number): { year: string; month: string; key: string } {
+  const [yStr, mStr] = baseMonthKey.split('-');
+  const baseDate = new Date(parseInt(yStr, 10), parseInt(mStr, 10) - 1 + offsetMonths, 1);
+  const year = String(baseDate.getFullYear());
+  const month = String(baseDate.getMonth() + 1).padStart(2, '0');
+  return { year, month, key: `${year}-${month}` };
 }
 
 interface ImportItem {
@@ -138,9 +160,11 @@ const MONTH_NAMES = [
 export default function MinhasFaturasPage() {
   const { isConcealed } = usePrivacy();
 
-  // Competência selecionada
-  const [selectedYear, setSelectedYear] = useState('2026');
-  const [selectedMonthNum, setSelectedMonthNum] = useState('07');
+  const todayParts = useMemo(() => getTodayParts(), []);
+
+  // Competência selecionada (inicia sempre na fatura do mês atual)
+  const [selectedYear, setSelectedYear] = useState(() => getTodayParts().year);
+  const [selectedMonthNum, setSelectedMonthNum] = useState(() => getTodayParts().month);
   const selectedMonth = `${selectedYear}-${selectedMonthNum}`;
 
   // Filtros
@@ -151,6 +175,8 @@ export default function MinhasFaturasPage() {
   const [isResponsibleDropdownOpen, setIsResponsibleDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [hoveredProjectionMonth, setHoveredProjectionMonth] = useState<number | null>(null);
+  const [timelineMode, setTimelineMode] = useState<'ALL' | 'PAST' | 'FUTURE'>('ALL');
+  const [hoveredTimelineKey, setHoveredTimelineKey] = useState<string | null>(null);
 
   // Modais
   const [isNewExpenseModalOpen, setIsNewExpenseModalOpen] = useState(false);
@@ -196,7 +222,7 @@ export default function MinhasFaturasPage() {
   const [formCardId, setFormCardId] = useState('card-1');
   const [formDesc, setFormDesc] = useState('');
   const [formAmount, setFormAmount] = useState('');
-  const [formDate, setFormDate] = useState('2026-07-10');
+  const [formDate, setFormDate] = useState(() => getTodayParts().isoDate);
   const [formCategory, setFormCategory] = useState('');
   const [formIsInstallment, setFormIsInstallment] = useState(false);
   const [formInstallments, setFormInstallments] = useState('3');
@@ -612,8 +638,49 @@ export default function MinhasFaturasPage() {
     return ['ALL', 'EU', ...Array.from(new Set([...list, ...registeredThirdParties]))];
   }, [expenses, registeredThirdParties]);
 
+  // Combina despesas reais com projeção automática de parcelas futuras ainda não geradas no banco
+  const allExpensesWithProjections = useMemo(() => {
+    const existingKeys = new Set<string>();
+    expenses.forEach(e => {
+      existingKeys.add(`${e.cardId}::${e.description.trim().toLowerCase()}::${e.month}`);
+    });
+
+    const projected: CardExpense[] = [];
+    expenses.forEach(e => {
+      if (
+        e.isInstallment &&
+        e.totalInstallments &&
+        e.totalInstallments > 1 &&
+        e.currentInstallment &&
+        e.currentInstallment < e.totalInstallments &&
+        e.month &&
+        e.month.includes('-')
+      ) {
+        const remainingSteps = e.totalInstallments - e.currentInstallment;
+        const originalDay = e.date?.split('-')[2] || '10';
+        for (let step = 1; step <= remainingSteps; step++) {
+          const nextM = shiftMonthKey(e.month, step);
+          const dedupKey = `${e.cardId}::${e.description.trim().toLowerCase()}::${nextM.key}`;
+          if (!existingKeys.has(dedupKey)) {
+            existingKeys.add(dedupKey);
+            projected.push({
+              ...e,
+              id: `proj-${e.id}-${step}`,
+              month: nextM.key,
+              date: `${nextM.year}-${nextM.month}-${originalDay}`,
+              currentInstallment: e.currentInstallment + step,
+              isProjected: true,
+            });
+          }
+        }
+      }
+    });
+
+    return [...expenses, ...projected];
+  }, [expenses]);
+
   const monthExpenses = useMemo(() => {
-    return expenses.filter(e => {
+    return allExpensesWithProjections.filter(e => {
       if (e.month !== selectedMonth) return false;
       if (selectedResponsibleFilter === 'EU' && e.isThirdParty) return false;
       if (selectedResponsibleFilter !== 'ALL' && selectedResponsibleFilter !== 'EU') {
@@ -621,7 +688,7 @@ export default function MinhasFaturasPage() {
       }
       return true;
     });
-  }, [expenses, selectedMonth, selectedResponsibleFilter]);
+  }, [allExpensesWithProjections, selectedMonth, selectedResponsibleFilter]);
 
   const totalInvoiceMonth = useMemo(() => {
     return monthExpenses.reduce((acc, curr) => acc + curr.amount, 0);
@@ -692,78 +759,114 @@ export default function MinhasFaturasPage() {
     };
   };
 
-  const futureProjectionData = useMemo(() => {
-    const months = MONTH_NAMES.map(m => {
-      const key = `${selectedYear}-${m.value}`;
-      return { 
-        key, 
-        label: m.label.substring(0, 3), 
-        monthName: m.label, 
-        current: key === selectedMonth 
-      };
-    });
+  const isSelectedCurrent = selectedMonth === todayParts.monthKey;
+  const isSelectedPast = selectedMonth < todayParts.monthKey;
+  const isSelectedFuture = selectedMonth > todayParts.monthKey;
 
-    const mapped = months.map(m => {
-      const filteredByMonthAndResponsible = expenses.filter(e => {
-        if (e.month !== m.key) return false;
+  const getMonthMetrics = useCallback(
+    (monthKey: string) => {
+      const items = allExpensesWithProjections.filter(e => {
+        if (e.month !== monthKey) return false;
+        if (selectedCardFilter !== 'ALL' && e.cardId !== selectedCardFilter) return false;
         if (selectedResponsibleFilter === 'EU' && e.isThirdParty) return false;
         if (selectedResponsibleFilter !== 'ALL' && selectedResponsibleFilter !== 'EU') {
           if (!e.isThirdParty || e.thirdPartyName?.trim() !== selectedResponsibleFilter) return false;
         }
         return true;
       });
-      const monthTotal = filteredByMonthAndResponsible.reduce((acc, curr) => acc + curr.amount, 0);
+      const amount = items.reduce((acc, curr) => acc + curr.amount, 0);
+      const installmentCount = items.filter(i => i.isInstallment).length;
+      const paidForMonth = payments
+        .filter(p => p.month === monthKey && (selectedCardFilter === 'ALL' || p.cardId === selectedCardFilter))
+        .reduce((acc, curr) => acc + curr.amountPaid, 0);
+      const isPaid = amount > 0 && paidForMonth >= amount;
+      return { amount, count: items.length, installmentCount, paidForMonth, isPaid };
+    },
+    [allExpensesWithProjections, selectedCardFilter, selectedResponsibleFilter, payments]
+  );
+
+  // Próximos 6 meses a partir do mês atual (cruzando virada de ano)
+  const nextSixMonthsProjection = useMemo(() => {
+    return Array.from({ length: 6 }, (_, offset) => {
+      const m = shiftMonthKey(todayParts.monthKey, offset);
+      const monthObj = MONTH_NAMES.find(item => item.value === m.month);
+      const shortMonth = monthObj ? monthObj.label.substring(0, 3) : m.month;
+      const shortYear = m.year.slice(-2);
+      const metrics = getMonthMetrics(m.key);
       return {
-        ...m,
-        amount: monthTotal
+        key: m.key,
+        year: m.year,
+        month: m.month,
+        label: m.year !== todayParts.year ? `${shortMonth}/${shortYear}` : shortMonth,
+        fullLabel: `${monthObj?.label || m.month} ${m.year}`,
+        current: m.key === selectedMonth,
+        isTodayMonth: m.key === todayParts.monthKey,
+        ...metrics,
       };
     });
+  }, [todayParts, selectedMonth, getMonthMetrics]);
 
-    return mapped.map((m, idx) => {
-      let variation = 0;
-      if (idx > 0) {
-        const prevAmount = mapped[idx - 1].amount;
-        if (prevAmount > 0) {
-          variation = ((m.amount - prevAmount) / prevAmount) * 100;
-        } else if (m.amount > 0) {
-          variation = 100;
-        }
-      }
+  // Linha do tempo completa: Passadas (-6m a -1m), Atual (0) e Projeções futuras (+1m a +6m) ou 12m passadas/futuras
+  const timelineMonths = useMemo(() => {
+    const offsets =
+      timelineMode === 'PAST'
+        ? Array.from({ length: 12 }, (_, i) => i - 12) // -12 .. -1
+        : timelineMode === 'FUTURE'
+          ? Array.from({ length: 12 }, (_, i) => i) // 0 .. +11
+          : Array.from({ length: 13 }, (_, i) => i - 6); // -6 .. +6
+
+    return offsets.map(offset => {
+      const m = shiftMonthKey(todayParts.monthKey, offset);
+      const monthObj = MONTH_NAMES.find(item => item.value === m.month);
+      const shortMonth = monthObj ? monthObj.label.substring(0, 3) : m.month;
+      const shortYear = m.year.slice(-2);
+      const metrics = getMonthMetrics(m.key);
+      const phase: 'PAST' | 'CURRENT' | 'FUTURE' =
+        m.key < todayParts.monthKey ? 'PAST' : m.key > todayParts.monthKey ? 'FUTURE' : 'CURRENT';
       return {
-        ...m,
-        variation
+        key: m.key,
+        year: m.year,
+        month: m.month,
+        label: `${shortMonth}/${shortYear}`,
+        shortMonth,
+        fullLabel: `${monthObj?.label || m.month} ${m.year}`,
+        phase,
+        isSelected: m.key === selectedMonth,
+        ...metrics,
       };
     });
-  }, [expenses, selectedYear, selectedMonth, selectedResponsibleFilter]);
+  }, [timelineMode, todayParts, selectedMonth, getMonthMetrics]);
 
-  const maxProjectionVal = Math.max(...futureProjectionData.map(d => d.amount), 6000);
+  const timelineSummary = useMemo(() => {
+    const past6 = Array.from({ length: 6 }, (_, i) => getMonthMetrics(shiftMonthKey(todayParts.monthKey, -(i + 1)).key));
+    const past6NonZero = past6.filter(m => m.amount > 0);
+    const past6Total = past6.reduce((s, m) => s + m.amount, 0);
+    const past6Avg = past6NonZero.length > 0 ? past6Total / past6NonZero.length : 0;
 
-  const projectionCoordinates = useMemo(() => {
-    const width = 600;
-    const height = 120;
-    const paddingY = 20;
+    const currentMetrics = getMonthMetrics(todayParts.monthKey);
 
-    const availableH = height - paddingY * 2;
-    const colWidth = width / 12;
+    const future6 = Array.from({ length: 6 }, (_, i) => getMonthMetrics(shiftMonthKey(todayParts.monthKey, i + 1).key));
+    const future6Total = future6.reduce((s, m) => s + m.amount, 0);
+    const future6Installments = future6.reduce((s, m) => s + m.installmentCount, 0);
 
-    const points = futureProjectionData.map((d, index) => {
-      const x = (index * colWidth) + (colWidth / 2);
-      const y = height - paddingY - (d.amount / maxProjectionVal) * availableH;
-      return { x, y, data: d };
-    });
+    const future12 = Array.from({ length: 12 }, (_, i) => getMonthMetrics(shiftMonthKey(todayParts.monthKey, i + 1).key));
+    const future12Total = future12.reduce((s, m) => s + m.amount, 0);
 
-    let pathD = `M ${points[0].x} ${points[0].y}`;
-    for (let i = 0; i < points.length - 1; i++) {
-      const current = points[i];
-      const next = points[i + 1];
-      const controlX = (current.x + next.x) / 2;
-      pathD += ` C ${controlX} ${current.y}, ${controlX} ${next.y}, ${next.x} ${next.y}`;
-    }
+    return {
+      past6Total,
+      past6Avg,
+      past6MonthsWithData: past6NonZero.length,
+      currentAmount: currentMetrics.amount,
+      future6Total,
+      future6Installments,
+      future12Total,
+    };
+  }, [todayParts, getMonthMetrics]);
 
-    const areaD = `${pathD} L ${points[points.length - 1].x} ${height} L ${points[0].x} ${height} Z`;
-
-    return { points, pathD, areaD, width, height };
-  }, [futureProjectionData, maxProjectionVal]);
+  const maxTimelineAmount = useMemo(
+    () => Math.max(...timelineMonths.map(m => m.amount), 1),
+    [timelineMonths]
+  );
 
   // Abertura para Novo Lançamento
   const handleOpenNewExpense = () => {
@@ -1113,9 +1216,13 @@ export default function MinhasFaturasPage() {
     return Math.min(100, (paid / totalInvoiceMonth) * 100);
   }, [totalInvoiceMonth, totalRemainingMonth]);
 
-  const compactProjectionMonths = useMemo(() => futureProjectionData.slice(0, 6), [futureProjectionData]);
+  const compactProjectionMonths = nextSixMonthsProjection;
   const maxCompactProjection = useMemo(
     () => Math.max(...compactProjectionMonths.map(m => m.amount), 1),
+    [compactProjectionMonths]
+  );
+  const nextSixTotal = useMemo(
+    () => compactProjectionMonths.reduce((acc, m) => acc + m.amount, 0),
     [compactProjectionMonths]
   );
 
@@ -1187,6 +1294,21 @@ export default function MinhasFaturasPage() {
               </button>
             </div>
 
+            {!isSelectedCurrent && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedYear(todayParts.year);
+                  setSelectedMonthNum(todayParts.month);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full kaxxa-accent-bg-soft text-xs font-semibold hover:bg-[var(--kaxxa-accent)] hover:text-white transition-colors"
+                title="Voltar para a fatura do mês atual"
+              >
+                <Calendar size={12} />
+                <span>Fatura atual</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -1230,9 +1352,22 @@ export default function MinhasFaturasPage() {
                 <CreditCard size={14} className="text-[var(--kaxxa-accent-bright)]" />
                 <span>Fatura de {currentMonthLabel}</span>
               </span>
-              <span className="text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-white/10 text-white/85 tabular-nums">
-                {paidProgressMonthPct.toFixed(0)}% pago
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                    isSelectedCurrent
+                      ? 'bg-[#22C55E]/20 text-[#34D399]'
+                      : isSelectedFuture
+                        ? 'bg-amber-400/20 text-amber-300'
+                        : 'bg-white/10 text-white/70'
+                  }`}
+                >
+                  {isSelectedCurrent ? 'Atual' : isSelectedFuture ? 'Projeção' : 'Passada'}
+                </span>
+                <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-white/85 tabular-nums">
+                  {paidProgressMonthPct.toFixed(0)}% pago
+                </span>
+              </div>
             </div>
 
             <div className="my-3 text-2xl sm:text-[30px] font-semibold tracking-[-0.03em] text-white leading-none tabular-nums">
@@ -1247,7 +1382,11 @@ export default function MinhasFaturasPage() {
                 />
               </div>
               <p className="text-[11.5px] font-medium">
-                {totalRemainingMonth > 0 ? (
+                {totalInvoiceMonth === 0 ? (
+                  <span className="text-white/55">
+                    {isSelectedFuture ? 'Sem parcelas projetadas neste mês' : 'Sem lançamentos nesta competência'}
+                  </span>
+                ) : totalRemainingMonth > 0 ? (
                   <span className="text-amber-300 tabular-nums">
                     Restam R$ {formatCurrency(totalRemainingMonth)} para quitar
                   </span>
@@ -1295,14 +1434,14 @@ export default function MinhasFaturasPage() {
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-[var(--kaxxa-muted)] font-medium flex items-center gap-1.5">
                 <Activity size={13} className="kaxxa-accent-text" />
-                <span>Próximas faturas</span>
+                <span>Próximos 6 meses</span>
               </span>
               <span className="text-xs font-semibold text-[var(--kaxxa-ink)] tabular-nums">
                 {hoveredProjectionMonth !== null && compactProjectionMonths[hoveredProjectionMonth]
                   ? `${compactProjectionMonths[hoveredProjectionMonth].label} · R$ ${formatCurrency(
                       compactProjectionMonths[hoveredProjectionMonth].amount
                     )}`
-                  : `R$ ${formatCurrency(compactProjectionMonths[0]?.amount || 0)}`}
+                  : `Total R$ ${formatCurrency(nextSixTotal)}`}
               </span>
             </div>
 
@@ -1317,29 +1456,28 @@ export default function MinhasFaturasPage() {
                     onMouseEnter={() => setHoveredProjectionMonth(idx)}
                     onMouseLeave={() => setHoveredProjectionMonth(null)}
                     onClick={() => {
-                      const [yr, mo] = m.key.split('-');
-                      if (yr && mo) {
-                        setSelectedYear(yr);
-                        setSelectedMonthNum(mo);
-                      }
+                      setSelectedYear(m.year);
+                      setSelectedMonthNum(m.month);
                     }}
                     className="flex flex-col items-center gap-1.5 h-full justify-end group"
-                    title={`Ir para ${m.label}: R$ ${formatCurrency(m.amount)}`}
+                    title={`Ir para ${m.fullLabel}: R$ ${formatCurrency(m.amount)}`}
                   >
                     <div className="w-full flex-1 flex items-end justify-center">
                       <div
                         className={`w-full max-w-[26px] rounded-full transition-all duration-300 ${
                           m.current
                             ? 'bg-gradient-to-t from-[#0F6E4A] to-[#22C55E]'
-                            : isHovered
-                              ? 'bg-[var(--kaxxa-accent)]'
-                              : 'bg-[var(--kaxxa-surface-muted)] group-hover:bg-[var(--kaxxa-accent)]'
+                            : m.isTodayMonth
+                              ? 'bg-[#10B981]/50 group-hover:bg-[var(--kaxxa-accent)]'
+                              : isHovered
+                                ? 'bg-[var(--kaxxa-accent)]'
+                                : 'bg-[var(--kaxxa-surface-muted)] group-hover:bg-[var(--kaxxa-accent)]'
                         }`}
                         style={{ height: `${heightPct}%` }}
                       />
                     </div>
                     <span
-                      className={`text-[10px] font-medium ${
+                      className={`text-[10px] font-medium whitespace-nowrap ${
                         m.current ? 'kaxxa-accent-text font-semibold' : 'text-[var(--kaxxa-muted)]'
                       }`}
                     >
@@ -1348,6 +1486,241 @@ export default function MinhasFaturasPage() {
                   </button>
                 );
               })}
+            </div>
+          </div>
+        </section>
+
+        {/* =========================================================================
+            2.5 LINHA DO TEMPO: FATURAS PASSADAS, ATUAL E PROJEÇÕES FUTURAS
+        ========================================================================= */}
+        <section className="kaxxa-card p-5 sm:p-6 space-y-5 kaxxa-reveal">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">
+                  Histórico e projeção de faturas
+                </h2>
+                {selectedCardObj && (
+                  <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full kaxxa-accent-bg-soft">
+                    {selectedCardObj.name}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
+                Acompanhe faturas passadas, o mês atual e o comprometimento projetado nos próximos meses — clique em qualquer mês para abrir.
+              </p>
+            </div>
+
+            <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 self-start lg:self-auto">
+              {(
+                [
+                  ['ALL', 'Passadas + Projeções'],
+                  ['PAST', 'Passadas (12m)'],
+                  ['FUTURE', 'Projeções (12m)'],
+                ] as const
+              ).map(([modeKey, label]) => (
+                <button
+                  key={modeKey}
+                  type="button"
+                  onClick={() => setTimelineMode(modeKey)}
+                  className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-all ${
+                    timelineMode === modeKey
+                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
+                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Mini resumo: Passadas vs Atual vs Projeções */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="p-3.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[11px] text-[var(--kaxxa-muted)] flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-slate-400" />
+                  Faturas passadas (6m)
+                </span>
+                <span className="text-base font-semibold text-[var(--kaxxa-ink)] tabular-nums block mt-0.5">
+                  R$ {formatCurrency(timelineSummary.past6Total)}
+                </span>
+              </div>
+              <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums text-right">
+                Média/mês<br />
+                <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(timelineSummary.past6Avg)}</strong>
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-2xl kaxxa-accent-bg-soft border border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[11px] flex items-center gap-1.5 font-medium">
+                  <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
+                  Fatura atual ({MONTH_NAMES.find(m => m.value === todayParts.month)?.label})
+                </span>
+                <span className="text-base font-semibold tabular-nums block mt-0.5">
+                  R$ {formatCurrency(timelineSummary.currentAmount)}
+                </span>
+              </div>
+              {!isSelectedCurrent && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedYear(todayParts.year);
+                    setSelectedMonthNum(todayParts.month);
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-[var(--kaxxa-accent)] text-white text-[10.5px] font-semibold shrink-0"
+                >
+                  Abrir atual
+                </button>
+              )}
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
+              <div>
+                <span className="text-[11px] text-[var(--kaxxa-muted)] flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#10B981]/50 border border-[#10B981]" />
+                  Projeção próx. 6 meses
+                </span>
+                <span className="text-base font-semibold text-[var(--kaxxa-ink)] tabular-nums block mt-0.5">
+                  R$ {formatCurrency(timelineSummary.future6Total)}
+                </span>
+              </div>
+              <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums text-right">
+                Em 12 meses<br />
+                <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(timelineSummary.future12Total)}</strong>
+              </span>
+            </div>
+          </div>
+
+          {/* Gráfico de Barras Interativo */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--kaxxa-muted)]">
+              <div className="flex items-center gap-4">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-slate-400/55 dark:bg-slate-500/60" />
+                  Passadas
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-t from-[#0F6E4A] to-[#22C55E]" />
+                  Mês atual
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-[#10B981]/25 border border-[#10B981]" />
+                  Projeção futura
+                </span>
+              </div>
+
+              {(() => {
+                const activeItem =
+                  timelineMonths.find(m => m.key === hoveredTimelineKey) ||
+                  timelineMonths.find(m => m.isSelected) ||
+                  timelineMonths.find(m => m.phase === 'CURRENT');
+                if (!activeItem) return null;
+                return (
+                  <div className="inline-flex items-center gap-2 font-medium text-[var(--kaxxa-ink)] tabular-nums">
+                    <span className="text-[var(--kaxxa-muted)]">
+                      {activeItem.phase === 'PAST'
+                        ? 'Passada'
+                        : activeItem.phase === 'FUTURE'
+                          ? 'Projeção'
+                          : 'Atual'}
+                      :
+                    </span>
+                    <span className="font-semibold">{activeItem.fullLabel}</span>
+                    <span>·</span>
+                    <span className="kaxxa-accent-text font-semibold">R$ {formatCurrency(activeItem.amount)}</span>
+                    <span className="text-[var(--kaxxa-muted)]">
+                      ({activeItem.count} {activeItem.count === 1 ? 'item' : 'itens'})
+                    </span>
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="overflow-x-auto pb-1">
+              <div
+                className="grid gap-2 items-end h-[142px] pt-5 min-w-[620px]"
+                style={{ gridTemplateColumns: `repeat(${timelineMonths.length}, minmax(0, 1fr))` }}
+              >
+                {timelineMonths.map(m => {
+                  const heightPct = m.amount > 0 ? Math.max(12, (m.amount / maxTimelineAmount) * 100) : 6;
+                  const isHovered = hoveredTimelineKey === m.key;
+                  const barClasses = m.isSelected
+                    ? 'bg-gradient-to-t from-[#0F6E4A] to-[#22C55E] ring-2 ring-[#22C55E]/40'
+                    : m.phase === 'CURRENT'
+                      ? 'bg-gradient-to-t from-[#0F6E4A]/90 to-[#22C55E]/90'
+                      : m.phase === 'FUTURE'
+                        ? isHovered
+                          ? 'bg-[#10B981]/60 border border-[#10B981]'
+                          : 'bg-[#10B981]/20 border border-dashed border-[#10B981]/60'
+                        : isHovered
+                          ? 'bg-slate-400 dark:bg-slate-400'
+                          : 'bg-slate-300/80 dark:bg-slate-600/60';
+
+                  return (
+                    <button
+                      key={m.key}
+                      type="button"
+                      onMouseEnter={() => setHoveredTimelineKey(m.key)}
+                      onMouseLeave={() => setHoveredTimelineKey(null)}
+                      onClick={() => {
+                        setSelectedYear(m.year);
+                        setSelectedMonthNum(m.month);
+                      }}
+                      className="flex flex-col items-center gap-1.5 h-full justify-end group"
+                      title={`${m.fullLabel} (${m.phase === 'PAST' ? 'Passada' : m.phase === 'FUTURE' ? 'Projeção' : 'Atual'}): R$ ${formatCurrency(m.amount)}`}
+                    >
+                      <span
+                        className={`text-[9.5px] tabular-nums transition-opacity truncate max-w-full ${
+                          m.isSelected || isHovered
+                            ? 'opacity-100 font-semibold text-[var(--kaxxa-ink)]'
+                            : m.amount > 0
+                              ? 'opacity-65 text-[var(--kaxxa-muted)]'
+                              : 'opacity-0'
+                        }`}
+                      >
+                        {m.amount >= 1000
+                          ? `${(m.amount / 1000).toFixed(1).replace('.', ',')}k`
+                          : m.amount > 0
+                            ? `${Math.round(m.amount)}`
+                            : ''}
+                      </span>
+
+                      <div className="w-full flex-1 flex items-end justify-center px-0.5">
+                        <div
+                          className={`w-full max-w-[30px] rounded-t-xl rounded-b-md transition-all duration-300 ${barClasses}`}
+                          style={{ height: `${heightPct}%` }}
+                        />
+                      </div>
+
+                      <div className="flex flex-col items-center leading-tight">
+                        <span
+                          className={`text-[10px] whitespace-nowrap ${
+                            m.isSelected
+                              ? 'kaxxa-accent-text font-bold'
+                              : m.phase === 'CURRENT'
+                                ? 'text-[var(--kaxxa-ink)] font-semibold'
+                                : 'text-[var(--kaxxa-muted)] font-medium'
+                          }`}
+                        >
+                          {m.label}
+                        </span>
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
+                            m.phase === 'CURRENT'
+                              ? 'bg-[#22C55E]'
+                              : m.isSelected
+                                ? 'bg-[var(--kaxxa-ink)]'
+                                : 'bg-transparent'
+                          }`}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>
@@ -1748,24 +2121,30 @@ export default function MinhasFaturasPage() {
                         R$ {formatCurrency(exp.amount)}
                       </td>
                       <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleEditExpense(exp)}
-                            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
-                            title="Editar lançamento"
-                          >
-                            <Pencil size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteCandidate(exp)}
-                            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                            title="Excluir lançamento"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
+                        {exp.isProjected ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#10B981]/10 text-[#0F6E4A] dark:text-[#34D399]">
+                            Projetada
+                          </span>
+                        ) : (
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleEditExpense(exp)}
+                              className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
+                              title="Editar lançamento"
+                            >
+                              <Pencil size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteCandidate(exp)}
+                              className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                              title="Excluir lançamento"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))

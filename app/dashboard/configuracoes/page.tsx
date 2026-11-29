@@ -12,13 +12,14 @@ import {
   CheckCircle2,
   Tag,
   Users,
+  Pencil,
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid } from '@/lib/utils/uuid';
 import { accountsService } from '@/lib/services/accounts';
 import { cardsService } from '@/lib/services/cards';
-import { thirdPartiesService } from '@/lib/services/thirdParties';
+import { thirdPartiesService, compressAvatarImage } from '@/lib/services/thirdParties';
 import { BankLogo } from '@/app/components/BankLogo';
 import { PortalModal } from '@/app/components/PortalModal';
 
@@ -116,12 +117,15 @@ function SettingsContent() {
       return (cached || []).map(p => ({
         id: p.id,
         name: p.name,
+        phone: p.phone,
+        avatar_url: p.avatar_url,
       }));
     } catch {
       return [];
     }
   });
   const [isThirdPartyModalOpen, setIsThirdPartyModalOpen] = useState(false);
+  const [editingThirdPartyId, setEditingThirdPartyId] = useState<string | null>(null);
   const [thirdPartyName, setThirdPartyName] = useState('');
   const [thirdPartyPhone, setThirdPartyPhone] = useState('');
   const [thirdPartyAvatar, setThirdPartyAvatar] = useState('');
@@ -165,9 +169,11 @@ function SettingsContent() {
     const cachedPeople = thirdPartiesService.getCachedPeople();
     if (cachedPeople.length > 0) {
       setThirdParties(
-        cachedPeople.map((p: any) => ({
+        cachedPeople.map(p => ({
           id: p.id,
           name: p.name,
+          phone: p.phone,
+          avatar_url: p.avatar_url,
         }))
       );
     }
@@ -267,9 +273,11 @@ function SettingsContent() {
       }
       if (thirdList && thirdList.length > 0) {
         setThirdParties(
-          thirdList.map((p: any) => ({
+          thirdList.map(p => ({
             id: p.id,
             name: p.name,
+            phone: p.phone,
+            avatar_url: p.avatar_url,
           }))
         );
       }
@@ -509,11 +517,36 @@ function SettingsContent() {
 
   // --- TERCEIROS ---
   const handleOpenThirdPartyModal = () => {
+    setEditingThirdPartyId(null);
     setThirdPartyName('');
     setThirdPartyPhone('');
     setThirdPartyAvatar('');
     resetMessages();
     setIsThirdPartyModalOpen(true);
+  };
+
+  const handleOpenEditThirdPartyModal = (tp: ThirdParty) => {
+    setEditingThirdPartyId(tp.id);
+    setThirdPartyName(tp.name);
+    setThirdPartyPhone(tp.phone || '');
+    setThirdPartyAvatar(tp.avatar_url || '');
+    resetMessages();
+    setIsThirdPartyModalOpen(true);
+  };
+
+  const handleQuickPersonPhotoUpload = async (tp: ThirdParty, file: File) => {
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMsg('A imagem deve ter no máximo 5MB.');
+      return;
+    }
+    try {
+      const compressed = await compressAvatarImage(file);
+      setThirdParties(prev => prev.map(item => (item.id === tp.id ? { ...item, avatar_url: compressed } : item)));
+      await thirdPartiesService.updatePerson(tp.id, { avatar_url: compressed });
+      notifyDashboardRefresh();
+    } catch (err) {
+      console.error('Erro ao atualizar foto da pessoa:', err);
+    }
   };
 
   const handleSaveThirdParty = async (e: React.FormEvent) => {
@@ -525,12 +558,28 @@ function SettingsContent() {
     setIsSubmitting(true);
     resetMessages();
     try {
-      const person = await thirdPartiesService.createPerson(thirdPartyName.trim());
-      if (person) {
-        setThirdParties(prev => [...prev.filter(p => p.id !== person.id), person]);
+      if (editingThirdPartyId) {
+        const updated = await thirdPartiesService.updatePerson(editingThirdPartyId, {
+          name: thirdPartyName.trim(),
+          phone: thirdPartyPhone.trim(),
+          avatar_url: thirdPartyAvatar ? thirdPartyAvatar : null,
+        });
+        if (updated) {
+          setThirdParties(prev => prev.map(p => (p.id === updated.id ? updated : p)));
+        }
+        setSuccessMsg('Pessoa atualizada com sucesso!');
+      } else {
+        const person = await thirdPartiesService.createPerson(thirdPartyName.trim(), {
+          phone: thirdPartyPhone.trim() || undefined,
+          avatar_url: thirdPartyAvatar || undefined,
+        });
+        if (person) {
+          setThirdParties(prev => [...prev.filter(p => p.id !== person.id), person]);
+        }
+        setSuccessMsg('Pessoa salva com sucesso!');
       }
-      setSuccessMsg('Pessoa salva com sucesso!');
       setIsThirdPartyModalOpen(false);
+      setEditingThirdPartyId(null);
       fetchData();
       notifyDashboardRefresh();
     } catch (err: any) {
@@ -893,30 +942,58 @@ function SettingsContent() {
                   className="kaxxa-card kaxxa-card-interactive p-5 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    {tp.avatar_url ? (
-                      <img
-                        src={tp.avatar_url}
-                        alt={tp.name}
-                        className="w-10 h-10 rounded-full object-cover border border-[var(--kaxxa-border)] shrink-0"
+                    <label
+                      className="relative cursor-pointer group shrink-0"
+                      title="Clique para adicionar ou alterar foto"
+                    >
+                      {tp.avatar_url ? (
+                        <img
+                          src={tp.avatar_url}
+                          alt={tp.name}
+                          className="w-11 h-11 rounded-full object-cover border border-[var(--kaxxa-border)]"
+                        />
+                      ) : (
+                        <div className="w-11 h-11 rounded-full kaxxa-accent-bg-soft flex items-center justify-center font-semibold text-sm">
+                          {tp.name.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] flex items-center justify-center text-[var(--kaxxa-muted)] group-hover:text-[var(--kaxxa-accent)] group-hover:border-[var(--kaxxa-accent)] transition-colors shadow-xs">
+                        <Camera size={10} />
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={e => {
+                          const file = e.target.files?.[0];
+                          if (file) handleQuickPersonPhotoUpload(tp, file);
+                          e.target.value = '';
+                        }}
+                        className="hidden"
                       />
-                    ) : (
-                      <div className="w-10 h-10 rounded-full kaxxa-accent-bg-soft flex items-center justify-center font-semibold text-sm shrink-0">
-                        {tp.name.charAt(0).toUpperCase()}
-                      </div>
-                    )}
+                    </label>
                     <div className="min-w-0">
                       <span className="text-sm font-semibold text-[var(--kaxxa-ink)] block truncate">{tp.name}</span>
                       <p className="text-xs text-[var(--kaxxa-muted)] truncate">{tp.phone || 'Pessoa física'}</p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget({ type: 'THIRD_PARTY', id: tp.id, name: tp.name })}
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors shrink-0"
-                    title="Excluir pessoa"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEditThirdPartyModal(tp)}
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                      title="Editar pessoa e foto"
+                    >
+                      <Pencil size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget({ type: 'THIRD_PARTY', id: tp.id, name: tp.name })}
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                      title="Excluir pessoa"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1141,49 +1218,72 @@ function SettingsContent() {
         </KaxxaModal>
       )}
 
-      {/* Modal Nova Pessoa / Terceiro */}
+      {/* Modal Nova / Editar Pessoa / Terceiro */}
       {isThirdPartyModalOpen && (
         <KaxxaModal
-          title="Nova pessoa"
-          subtitle="Cadastre um contato para empréstimos ou faturas"
+          title={editingThirdPartyId ? 'Editar pessoa' : 'Nova pessoa'}
+          subtitle={
+            editingThirdPartyId
+              ? 'Atualize foto, nome ou telefone do contato'
+              : 'Cadastre um contato para empréstimos ou faturas'
+          }
           icon={<Users size={17} />}
-          onClose={() => setIsThirdPartyModalOpen(false)}
+          onClose={() => {
+            setIsThirdPartyModalOpen(false);
+            setEditingThirdPartyId(null);
+          }}
         >
           <form onSubmit={handleSaveThirdParty} className="space-y-4">
             <Alerts error={errorMsg} success={successMsg} />
 
             <div className="flex flex-col items-center justify-center py-1">
               <label className="relative cursor-pointer group">
-                <div className="w-16 h-16 rounded-full bg-[var(--kaxxa-surface-muted)] border border-dashed border-[var(--kaxxa-accent)] flex items-center justify-center overflow-hidden transition-transform group-hover:scale-105">
+                <div className="w-20 h-20 rounded-full bg-[var(--kaxxa-surface-muted)] border border-dashed border-[var(--kaxxa-accent)] flex items-center justify-center overflow-hidden transition-transform group-hover:scale-105">
                   {thirdPartyAvatar ? (
                     <img src={thirdPartyAvatar} alt="Foto de perfil" className="w-full h-full object-cover" />
                   ) : (
-                    <Camera size={20} className="kaxxa-accent-text" />
+                    <Camera size={22} className="kaxxa-accent-text" />
                   )}
                 </div>
+                <span className="absolute bottom-0 right-0 w-7 h-7 rounded-full kaxxa-btn-primary flex items-center justify-center shadow-sm">
+                  <Camera size={12} />
+                </span>
                 <input
                   type="file"
                   accept="image/*"
-                  onChange={e => {
+                  onChange={async e => {
                     const file = e.target.files?.[0];
                     if (file) {
-                      if (file.size > 3 * 1024 * 1024) {
-                        setErrorMsg('A imagem deve ter no máximo 3MB.');
+                      if (file.size > 5 * 1024 * 1024) {
+                        setErrorMsg('A imagem deve ter no máximo 5MB.');
                         return;
                       }
-                      const reader = new FileReader();
-                      reader.onload = evt => {
-                        setThirdPartyAvatar(evt.target?.result as string);
-                      };
-                      reader.readAsDataURL(file);
+                      try {
+                        const compressed = await compressAvatarImage(file);
+                        setThirdPartyAvatar(compressed);
+                      } catch {
+                        setErrorMsg('Não foi possível processar a imagem.');
+                      }
                     }
+                    e.target.value = '';
                   }}
                   className="hidden"
                 />
               </label>
-              <span className="text-[11px] text-[var(--kaxxa-muted)] mt-2">
-                {thirdPartyAvatar ? 'Foto selecionada (clique para alterar)' : 'Adicionar foto (opcional)'}
-              </span>
+              <div className="flex items-center gap-3 mt-2">
+                <span className="text-[11px] text-[var(--kaxxa-muted)]">
+                  {thirdPartyAvatar ? 'Clique na foto para alterar' : 'Adicionar foto (opcional)'}
+                </span>
+                {thirdPartyAvatar && (
+                  <button
+                    type="button"
+                    onClick={() => setThirdPartyAvatar('')}
+                    className="text-[11px] font-medium text-rose-500 hover:underline"
+                  >
+                    Remover
+                  </button>
+                )}
+              </div>
             </div>
 
             <FieldInput
@@ -1201,8 +1301,11 @@ function SettingsContent() {
             />
 
             <ModalFooter
-              onCancel={() => setIsThirdPartyModalOpen(false)}
-              submitLabel="Salvar pessoa"
+              onCancel={() => {
+                setIsThirdPartyModalOpen(false);
+                setEditingThirdPartyId(null);
+              }}
+              submitLabel={editingThirdPartyId ? 'Salvar alterações' : 'Salvar pessoa'}
               loading={isSubmitting}
             />
           </form>
