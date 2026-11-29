@@ -13,6 +13,9 @@ import {
   Tag,
   Users,
   Pencil,
+  Search,
+  ArrowDownLeft,
+  ArrowUpRight,
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase, getAuthenticatedUser } from '@/lib/supabase';
@@ -62,11 +65,14 @@ function SettingsContent() {
   // Categorias
   const [categories, setCategories] = useState<Category[]>(getCachedCategories);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [modalMode, setModalMode] = useState<'MAIN' | 'SUB'>('MAIN');
   const [categoryName, setCategoryName] = useState('');
   const [categoryType, setCategoryType] = useState('EXPENSE');
   const [categoryParentId, setCategoryParentId] = useState<string | null>(null);
   const [categoryParentName, setCategoryParentName] = useState<string>('');
+  const [categoryFilterType, setCategoryFilterType] = useState<'ALL' | 'EXPENSE' | 'INCOME'>('ALL');
+  const [categorySearch, setCategorySearch] = useState('');
 
   // Contas
   const [accounts, setAccounts] = useState<Account[]>(() => {
@@ -293,6 +299,7 @@ function SettingsContent() {
 
   // --- CATEGORIAS ---
   const handleOpenMainCategoryModal = () => {
+    setEditingCategoryId(null);
     setModalMode('MAIN');
     setCategoryName('');
     setCategoryType('EXPENSE');
@@ -303,11 +310,25 @@ function SettingsContent() {
   };
 
   const handleOpenSubCategoryModal = (parent: Category) => {
+    setEditingCategoryId(null);
     setModalMode('SUB');
     setCategoryName('');
     setCategoryType(parent.type);
     setCategoryParentId(parent.id);
     setCategoryParentName(parent.name);
+    resetMessages();
+    setIsCategoryModalOpen(true);
+  };
+
+  const handleOpenEditCategoryModal = (cat: Category) => {
+    setEditingCategoryId(cat.id);
+    const isSub = Boolean(cat.parent_id);
+    setModalMode(isSub ? 'SUB' : 'MAIN');
+    setCategoryName(cat.name);
+    setCategoryType(cat.type);
+    setCategoryParentId(cat.parent_id || null);
+    const parentObj = isSub ? categories.find(c => c.id === cat.parent_id) : null;
+    setCategoryParentName(parentObj?.name || '');
     resetMessages();
     setIsCategoryModalOpen(true);
   };
@@ -320,11 +341,101 @@ function SettingsContent() {
     try {
       const user = await getAuthenticatedUser();
       if (!user?.id) throw new Error('Usuário não autenticado');
+      const trimmedName = categoryName.trim();
+
+      if (editingCategoryId) {
+        const updatePayload: Record<string, any> = {
+          name: trimmedName,
+          type: categoryType,
+          parent_id: modalMode === 'SUB' ? categoryParentId : null,
+        };
+
+        let updated = false;
+        try {
+          const { error } = await supabase
+            .from('categories')
+            .update(updatePayload)
+            .eq('id', editingCategoryId)
+            .eq('user_id', user.id);
+          if (!error) updated = true;
+        } catch {}
+
+        if (!updated) {
+          const res = await fetch('/api/db', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'update',
+              table: 'categories',
+              id: editingCategoryId,
+              payload: updatePayload,
+            }),
+          });
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error || 'Erro ao atualizar categoria');
+          }
+        }
+
+        // Se for categoria principal e mudou o tipo, sincroniza as subcategorias filhas
+        if (modalMode === 'MAIN') {
+          const children = categories.filter(c => c.parent_id === editingCategoryId && c.type !== categoryType);
+          for (const child of children) {
+            try {
+              const { error } = await supabase
+                .from('categories')
+                .update({ type: categoryType })
+                .eq('id', child.id)
+                .eq('user_id', user.id);
+              if (error) {
+                await fetch('/api/db', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'update',
+                    table: 'categories',
+                    id: child.id,
+                    payload: { type: categoryType },
+                  }),
+                });
+              }
+            } catch {}
+          }
+        }
+
+        setCategories(prev => {
+          const next = prev.map(c => {
+            if (c.id === editingCategoryId) {
+              return {
+                ...c,
+                name: trimmedName,
+                type: categoryType,
+                parent_id: modalMode === 'SUB' ? categoryParentId : null,
+              };
+            }
+            if (modalMode === 'MAIN' && c.parent_id === editingCategoryId) {
+              return { ...c, type: categoryType };
+            }
+            return c;
+          });
+          saveCachedCategories(next);
+          return next;
+        });
+
+        setSuccessMsg('Categoria atualizada!');
+        setCategoryName('');
+        setEditingCategoryId(null);
+        setIsCategoryModalOpen(false);
+        fetchData();
+        notifyDashboardRefresh();
+        return;
+      }
+
       const newId = generateUuid();
       const payload = {
         id: newId,
         user_id: user.id,
-        name: categoryName.trim(),
+        name: trimmedName,
         type: categoryType,
         parent_id: categoryParentId,
       };
@@ -788,126 +899,255 @@ function SettingsContent() {
       {/* ======================================================== */}
       {/* --- ABA CATEGORIAS --- */}
       {/* ======================================================== */}
-      {activeTab === 'CATEGORIAS' && (
-        <section className="kaxxa-reveal">
-          {parentCategories.length === 0 ? (
-            <div className="kaxxa-card p-10 text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
-                <Tag size={20} />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-[var(--kaxxa-ink)]">Nenhuma categoria cadastrada</p>
-                <p className="text-xs text-[var(--kaxxa-muted)] mt-1">
-                  Crie categorias personalizadas para classificar seu extrato.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleOpenMainCategoryModal}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold kaxxa-btn-primary"
-              >
-                <Plus size={13} />
-                <span>Criar categoria</span>
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {parentCategories.map(parent => {
-                const subs = categories.filter(c => c.parent_id === parent.id);
-                const isIncome = parent.type === 'INCOME';
+      {activeTab === 'CATEGORIAS' && (() => {
+        const expenseParentsCount = parentCategories.filter(c => c.type !== 'INCOME').length;
+        const incomeParentsCount = parentCategories.filter(c => c.type === 'INCOME').length;
+        const totalSubsCount = categories.filter(c => Boolean(c.parent_id)).length;
+        const q = categorySearch.trim().toLowerCase();
 
-                return (
-                  <div key={parent.id} className="kaxxa-card overflow-hidden">
-                    <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                            isIncome ? 'bg-[var(--kaxxa-accent)]' : 'bg-rose-500'
-                          }`}
-                        />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-semibold text-[var(--kaxxa-ink)] truncate">
-                              {parent.name}
-                            </span>
-                            <span
-                              className={`text-[10.5px] font-medium px-2.5 py-0.5 rounded-full ${
-                                isIncome
-                                  ? 'kaxxa-accent-bg-soft'
-                                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
-                              }`}
-                            >
-                              {isIncome ? 'Receita' : 'Despesa'}
-                            </span>
-                          </div>
-                          <span className="text-xs text-[var(--kaxxa-muted)]">
-                            {subs.length === 0
-                              ? 'Sem subcategorias'
-                              : `${subs.length} ${subs.length === 1 ? 'subcategoria' : 'subcategorias'}`}
-                          </span>
-                        </div>
-                      </div>
+        const filteredParents = parentCategories
+          .filter(parent => {
+            if (categoryFilterType === 'EXPENSE' && parent.type === 'INCOME') return false;
+            if (categoryFilterType === 'INCOME' && parent.type !== 'INCOME') return false;
+            if (!q) return true;
+            if (parent.name.toLowerCase().includes(q)) return true;
+            const subs = categories.filter(c => c.parent_id === parent.id);
+            return subs.some(s => s.name.toLowerCase().includes(q));
+          })
+          .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenSubCategoryModal(parent)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] hover:bg-[var(--kaxxa-accent-soft)] text-[var(--kaxxa-accent)] text-xs font-medium transition-colors"
-                        >
-                          <Plus size={12} />
-                          <span>Subcategoria</span>
-                        </button>
+        return (
+          <section className="space-y-4 kaxxa-reveal">
+            {/* Barra de Filtros + Busca de Categorias */}
+            {parentCategories.length > 0 && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 self-start">
+                  {(
+                    [
+                      ['ALL', `Todas (${parentCategories.length})`],
+                      ['EXPENSE', `Despesas (${expenseParentsCount})`],
+                      ['INCOME', `Receitas (${incomeParentsCount})`],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setCategoryFilterType(key)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all ${
+                        categoryFilterType === key
+                          ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
+                          : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDeleteTarget({
-                              type: 'CATEGORY',
-                              id: parent.id,
-                              name: parent.name,
-                              subWarning:
-                                subs.length > 0
-                                  ? `Esta categoria possui ${subs.length} subcategoria(s) vinculada(s) que também serão removidas.`
-                                  : undefined,
-                            })
-                          }
-                          className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                          title="Excluir categoria"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </div>
-
-                    {subs.length > 0 && (
-                      <div className="bg-[var(--kaxxa-surface-muted)] border-t border-[var(--kaxxa-border)] px-5 py-3.5">
-                        <div className="flex flex-wrap gap-2">
-                          {subs.map(sub => (
-                            <div
-                              key={sub.id}
-                              className="inline-flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] text-xs text-[var(--kaxxa-ink)] font-medium"
-                            >
-                              <span>{sub.name}</span>
-                              <button
-                                type="button"
-                                onClick={() => setDeleteTarget({ type: 'CATEGORY', id: sub.id, name: sub.name })}
-                                className="w-5 h-5 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                                title="Excluir subcategoria"
-                              >
-                                <X size={11} />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                <div className="flex items-center gap-3">
+                  <span className="hidden md:inline-block text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
+                    {totalSubsCount} {totalSubsCount === 1 ? 'subcategoria' : 'subcategorias'}
+                  </span>
+                  <div className="relative flex-1 sm:w-64">
+                    <Search
+                      size={14}
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none"
+                    />
+                    <input
+                      type="text"
+                      value={categorySearch}
+                      onChange={e => setCategorySearch(e.target.value)}
+                      placeholder="Buscar categoria ou subcategoria..."
+                      className="w-full rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] pl-9 pr-8 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    />
+                    {categorySearch && (
+                      <button
+                        type="button"
+                        onClick={() => setCategorySearch('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
+                      >
+                        <X size={13} />
+                      </button>
                     )}
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
+                </div>
+              </div>
+            )}
+
+            {parentCategories.length === 0 ? (
+              <div className="kaxxa-card p-10 text-center space-y-3">
+                <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
+                  <Tag size={20} />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-[var(--kaxxa-ink)]">Nenhuma categoria cadastrada</p>
+                  <p className="text-xs text-[var(--kaxxa-muted)] mt-1">
+                    Crie categorias personalizadas para classificar seu extrato.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenMainCategoryModal}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold kaxxa-btn-primary"
+                >
+                  <Plus size={13} />
+                  <span>Criar categoria</span>
+                </button>
+              </div>
+            ) : filteredParents.length === 0 ? (
+              <div className="kaxxa-card p-8 text-center text-xs text-[var(--kaxxa-muted)]">
+                Nenhuma categoria encontrada para o filtro atual.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                {filteredParents.map(parent => {
+                  const subs = categories
+                    .filter(c => c.parent_id === parent.id)
+                    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+                  const isIncome = parent.type === 'INCOME';
+
+                  return (
+                    <div
+                      key={parent.id}
+                      className="kaxxa-card overflow-hidden flex flex-col justify-between"
+                    >
+                      {/* Cabeçalho da Categoria Principal */}
+                      <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 ${
+                              isIncome
+                                ? 'kaxxa-accent-bg-soft'
+                                : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {isIncome ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
+                          </div>
+
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-semibold text-[var(--kaxxa-ink)] truncate">
+                                {parent.name}
+                              </span>
+                              <span
+                                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                                  isIncome
+                                    ? 'kaxxa-accent-bg-soft'
+                                    : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                                }`}
+                              >
+                                {isIncome ? 'Receita' : 'Despesa'}
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-[var(--kaxxa-muted)] block mt-0.5">
+                              {subs.length === 0
+                                ? 'Sem subcategorias'
+                                : `${subs.length} ${subs.length === 1 ? 'subcategoria' : 'subcategorias'}`}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSubCategoryModal(parent)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] hover:bg-[var(--kaxxa-accent-soft)] text-[var(--kaxxa-accent)] text-[11px] font-semibold transition-colors"
+                            title="Adicionar subcategoria"
+                          >
+                            <Plus size={12} />
+                            <span className="hidden sm:inline">Sub</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditCategoryModal(parent)}
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                            title="Editar categoria"
+                          >
+                            <Pencil size={13} />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDeleteTarget({
+                                type: 'CATEGORY',
+                                id: parent.id,
+                                name: parent.name,
+                                subWarning:
+                                  subs.length > 0
+                                    ? `Esta categoria possui ${subs.length} subcategoria(s) vinculada(s) que também serão removidas.`
+                                    : undefined,
+                              })
+                            }
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                            title="Excluir categoria"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Área de Subcategorias (Visual hierárquico limpo com edição inline) */}
+                      <div className="bg-[var(--kaxxa-surface-muted)]/70 border-t border-[var(--kaxxa-border)] px-4 sm:px-5 py-3 flex-1">
+                        {subs.length === 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSubCategoryModal(parent)}
+                            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-accent)] transition-colors"
+                          >
+                            <Plus size={11} />
+                            <span>Adicionar primeira subcategoria</span>
+                          </button>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {subs.map(sub => {
+                              const isHighlighted = q && sub.name.toLowerCase().includes(q);
+                              return (
+                                <div
+                                  key={sub.id}
+                                  className={`group/sub inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-full bg-[var(--kaxxa-surface)] border text-xs text-[var(--kaxxa-ink)] font-medium transition-colors ${
+                                    isHighlighted
+                                      ? 'border-[var(--kaxxa-accent)] ring-1 ring-[var(--kaxxa-accent)]/30'
+                                      : 'border-[var(--kaxxa-border)] hover:border-[var(--kaxxa-accent)]/50'
+                                  }`}
+                                >
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                      isIncome ? 'bg-[var(--kaxxa-accent)]' : 'bg-rose-400'
+                                    }`}
+                                  />
+                                  <span className="pr-0.5">{sub.name}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenEditCategoryModal(sub)}
+                                    className="w-5 h-5 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                                    title="Editar subcategoria"
+                                  >
+                                    <Pencil size={10} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteTarget({ type: 'CATEGORY', id: sub.id, name: sub.name })}
+                                    className="w-5 h-5 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                                    title="Excluir subcategoria"
+                                  >
+                                    <X size={11} />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {/* ======================================================== */}
       {/* --- ABA TERCEIROS / PESSOAS --- */}
@@ -1005,17 +1245,28 @@ function SettingsContent() {
       {/* --- POPUPS / MODAIS NO PADRÃO KAXXA --- */}
       {/* ======================================================== */}
 
-      {/* Modal Categoria */}
+      {/* Modal Nova / Editar Categoria e Subcategoria */}
       {isCategoryModalOpen && (
         <KaxxaModal
-          title={modalMode === 'MAIN' ? 'Nova categoria' : 'Nova subcategoria'}
+          title={
+            editingCategoryId
+              ? modalMode === 'MAIN'
+                ? 'Editar categoria'
+                : 'Editar subcategoria'
+              : modalMode === 'MAIN'
+                ? 'Nova categoria'
+                : 'Nova subcategoria'
+          }
           subtitle={
             modalMode === 'SUB' && categoryParentName
               ? `Vinculada à categoria ${categoryParentName}`
               : 'Agrupe suas receitas e despesas no extrato'
           }
-          icon={<Tag size={17} />}
-          onClose={() => setIsCategoryModalOpen(false)}
+          icon={editingCategoryId ? <Pencil size={16} /> : <Tag size={17} />}
+          onClose={() => {
+            setIsCategoryModalOpen(false);
+            setEditingCategoryId(null);
+          }}
         >
           <form onSubmit={handleSaveCategory} className="space-y-4">
             <Alerts error={errorMsg} success={successMsg} />
@@ -1048,6 +1299,33 @@ function SettingsContent() {
                 </div>
               </div>
             )}
+            {modalMode === 'SUB' && editingCategoryId && (
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                  Categoria principal
+                </label>
+                <select
+                  value={categoryParentId || ''}
+                  onChange={e => {
+                    const nextParent = parentCategories.find(p => p.id === e.target.value);
+                    setCategoryParentId(e.target.value || null);
+                    if (nextParent) {
+                      setCategoryParentName(nextParent.name);
+                      setCategoryType(nextParent.type);
+                    }
+                  }}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                >
+                  {parentCategories
+                    .filter(p => p.type === categoryType)
+                    .map(p => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
             <FieldInput
               label={modalMode === 'MAIN' ? 'Nome da categoria' : 'Nome da subcategoria'}
               value={categoryName}
@@ -1055,8 +1333,17 @@ function SettingsContent() {
               placeholder={modalMode === 'MAIN' ? 'Ex: Alimentação, Moradia, Salário...' : 'Ex: Supermercado, Delivery...'}
             />
             <ModalFooter
-              onCancel={() => setIsCategoryModalOpen(false)}
-              submitLabel={modalMode === 'MAIN' ? 'Salvar categoria' : 'Salvar subcategoria'}
+              onCancel={() => {
+                setIsCategoryModalOpen(false);
+                setEditingCategoryId(null);
+              }}
+              submitLabel={
+                editingCategoryId
+                  ? 'Salvar alterações'
+                  : modalMode === 'MAIN'
+                    ? 'Salvar categoria'
+                    : 'Salvar subcategoria'
+              }
               loading={isSubmitting}
             />
           </form>

@@ -225,10 +225,23 @@ export default function MinhasFaturasPage() {
   const [formDate, setFormDate] = useState(() => getTodayParts().isoDate);
   const [formCategory, setFormCategory] = useState('');
   const [formIsInstallment, setFormIsInstallment] = useState(false);
+  const [formInstallmentValueMode, setFormInstallmentValueMode] = useState<'TOTAL' | 'INSTALLMENT'>('TOTAL');
   const [formInstallments, setFormInstallments] = useState('3');
   const [formCurrentInstallment, setFormCurrentInstallment] = useState('1');
   const [formIsThirdParty, setFormIsThirdParty] = useState(false);
   const [formThirdPartyName, setFormThirdPartyName] = useState('');
+
+  // Edição em massa de parcelas
+  const [bulkEditScope, setBulkEditScope] = useState<'SINGLE' | 'NEXT' | 'ALL'>('SINGLE');
+  const [bulkReplicateFields, setBulkReplicateFields] = useState({
+    amount: true,
+    description: true,
+    category: true,
+    responsible: true,
+    dayOfDate: true,
+    card: true,
+  });
+  const [actionToast, setActionToast] = useState<string | null>(null);
 
   // Form Novo Cartão
   const [newCardName, setNewCardName] = useState('');
@@ -868,6 +881,36 @@ export default function MinhasFaturasPage() {
     [timelineMonths]
   );
 
+  const showActionToast = (msg: string) => {
+    setActionToast(msg);
+    setTimeout(() => setActionToast(null), 3500);
+  };
+
+  // Parcelas irmãs da compra em edição (para replicação em massa)
+  const editingInstallmentSiblings = useMemo(() => {
+    if (!editingExpense || !editingExpense.isInstallment || (editingExpense.totalInstallments || 1) <= 1) {
+      return { all: [] as CardExpense[], next: [] as CardExpense[], othersCount: 0 };
+    }
+    const targetDesc = editingExpense.description.trim().toLowerCase();
+    const targetTotal = editingExpense.totalInstallments || 1;
+    const all = expenses
+      .filter(
+        e =>
+          e.cardId === editingExpense.cardId &&
+          (e.totalInstallments || 1) === targetTotal &&
+          e.description.trim().toLowerCase() === targetDesc
+      )
+      .sort((a, b) => (a.currentInstallment || 1) - (b.currentInstallment || 1));
+
+    const curInst = editingExpense.currentInstallment || 1;
+    const next = all.filter(e => (e.currentInstallment || 1) >= curInst);
+    return {
+      all,
+      next,
+      othersCount: Math.max(0, all.length - 1),
+    };
+  }, [editingExpense, expenses]);
+
   // Abertura para Novo Lançamento
   const handleOpenNewExpense = () => {
     setEditingExpense(null);
@@ -877,10 +920,12 @@ export default function MinhasFaturasPage() {
     setFormDate(new Date().toISOString().split('T')[0]);
     setFormCategory(categoriesList[0]?.name || '');
     setFormIsInstallment(false);
+    setFormInstallmentValueMode('TOTAL');
     setFormInstallments('3');
     setFormCurrentInstallment('1');
     setFormIsThirdParty(false);
     setFormThirdPartyName('');
+    setBulkEditScope('SINGLE');
     setIsNewExpenseModalOpen(true);
   };
 
@@ -893,68 +938,127 @@ export default function MinhasFaturasPage() {
     setFormDate(exp.date);
     setFormCategory(exp.category);
     setFormIsInstallment(exp.isInstallment);
+    setFormInstallmentValueMode('INSTALLMENT');
     setFormInstallments(exp.totalInstallments ? exp.totalInstallments.toString() : '1');
     setFormCurrentInstallment(exp.currentInstallment ? exp.currentInstallment.toString() : '1');
     setFormIsThirdParty(!!exp.isThirdParty);
     setFormThirdPartyName(exp.thirdPartyName || '');
+    setBulkEditScope('SINGLE');
+    setBulkReplicateFields({
+      amount: true,
+      description: true,
+      category: true,
+      responsible: true,
+      dayOfDate: true,
+      card: true,
+    });
     setIsNewExpenseModalOpen(true);
   };
 
-  // Salvar Compra / Edição
+  // Salvar Compra / Edição (com suporte a Total vs Parcela e Edição em Massa)
   const handleSaveExpense = async () => {
     const parsedAmount = parseFloat(formAmount.replace(',', '.')) || 0;
     if (!formDesc.trim() || parsedAmount <= 0 || !formCategory) return;
 
     const targetCard = cards.find(c => c.id === formCardId) || cards[0];
+    if (!targetCard) return;
     const instCount = parseInt(formInstallments, 10) || 1;
     const currentInstallment = Math.min(Math.max(parseInt(formCurrentInstallment, 10) || 1, 1), instCount);
 
     if (editingExpense) {
-      try {
-        await cardsService.updateCardExpense(editingExpense.id, {
-          credit_card_id: targetCard.id,
-          description: formDesc.trim(),
-          amount: parsedAmount,
-          date: formDate,
-          category_name: formCategory,
-          third_party_name: formIsThirdParty ? formThirdPartyName : undefined,
-        });
-      } catch (e) {
-        console.error('Erro ao atualizar despesa no Supabase:', e);
-      }
+      const targetItems =
+        bulkEditScope === 'ALL' && editingInstallmentSiblings.all.length > 1
+          ? editingInstallmentSiblings.all
+          : bulkEditScope === 'NEXT' && editingInstallmentSiblings.next.length > 1
+            ? editingInstallmentSiblings.next
+            : [editingExpense];
 
-      setExpenses(prev => prev.map(e => {
-        if (e.id === editingExpense.id) {
-          return {
-            ...e,
-            cardId: targetCard.id,
-            cardName: targetCard.name,
-            description: formDesc.trim(),
-            amount: parsedAmount,
-            date: formDate,
-            category: formCategory,
-            month: formDate.substring(0, 7),
-            isThirdParty: formIsThirdParty,
-            thirdPartyName: formIsThirdParty ? formThirdPartyName : undefined
+      const newDayNum = parseInt(formDate.split('-')[2] || '10', 10) || 10;
+      const updatedMap = new Map<string, CardExpense>();
+
+      await Promise.all(
+        targetItems.map(async item => {
+          const isPrimary = item.id === editingExpense.id;
+          const nextCardId = isPrimary || bulkReplicateFields.card ? targetCard.id : item.cardId;
+          const nextCardName = isPrimary || bulkReplicateFields.card ? targetCard.name : item.cardName;
+          const nextDesc = isPrimary || bulkReplicateFields.description ? formDesc.trim() : item.description;
+          const nextAmount = isPrimary || bulkReplicateFields.amount ? parsedAmount : item.amount;
+          const nextCategory = isPrimary || bulkReplicateFields.category ? formCategory : item.category;
+          const nextIsThirdParty = isPrimary || bulkReplicateFields.responsible ? formIsThirdParty : !!item.isThirdParty;
+          const nextThirdPartyName =
+            isPrimary || bulkReplicateFields.responsible
+              ? formIsThirdParty
+                ? formThirdPartyName
+                : undefined
+              : item.thirdPartyName;
+
+          let nextDate = item.date;
+          if (isPrimary) {
+            nextDate = formDate;
+          } else if (bulkReplicateFields.dayOfDate && item.date) {
+            const [iy, im] = item.date.split('-').map(n => parseInt(n, 10));
+            if (iy && im) {
+              const maxDay = new Date(iy, im, 0).getDate();
+              const clampedDay = String(Math.min(newDayNum, maxDay)).padStart(2, '0');
+              nextDate = `${iy}-${String(im).padStart(2, '0')}-${clampedDay}`;
+            }
+          }
+
+          const updatedItem: CardExpense = {
+            ...item,
+            cardId: nextCardId,
+            cardName: nextCardName,
+            description: nextDesc,
+            amount: nextAmount,
+            date: nextDate,
+            category: nextCategory,
+            month: nextDate.substring(0, 7),
+            isThirdParty: nextIsThirdParty,
+            thirdPartyName: nextThirdPartyName,
           };
-        }
-        return e;
-      }));
+          updatedMap.set(item.id, updatedItem);
+
+          try {
+            await cardsService.updateCardExpense(item.id, {
+              credit_card_id: nextCardId,
+              description: nextDesc,
+              amount: nextAmount,
+              date: nextDate,
+              category_name: nextCategory,
+              third_party_name: nextIsThirdParty ? nextThirdPartyName : '',
+            });
+          } catch (e) {
+            console.error('Erro ao atualizar despesa no Supabase:', e);
+          }
+        })
+      );
+
+      setExpenses(prev => prev.map(e => updatedMap.get(e.id) || e));
+      showActionToast(
+        targetItems.length > 1
+          ? `${targetItems.length} parcelas atualizadas em massa com sucesso!`
+          : 'Lançamento atualizado com sucesso!'
+      );
     } else {
       if (formIsInstallment && instCount > 1) {
-        const baseDate = new Date(formDate);
+        const [baseY, baseM, baseD] = formDate.split('-').map(n => parseInt(n, 10));
         const newItems: CardExpense[] = [];
-        const instAmount = parsedAmount / instCount;
+        const instAmount =
+          formInstallmentValueMode === 'INSTALLMENT'
+            ? parsedAmount
+            : Number((parsedAmount / instCount).toFixed(2));
 
-        for (let i = currentInstallment - 1; i < instCount; i++) {
-          const d = new Date(baseDate);
-          d.setMonth(d.getMonth() + i);
-          const y = d.getFullYear();
-          const m = String(d.getMonth() + 1).padStart(2, '0');
-          const day = String(d.getDate()).padStart(2, '0');
+        for (let instNum = currentInstallment; instNum <= instCount; instNum++) {
+          const offset = instNum - currentInstallment;
+          const targetDateObj = new Date(baseY, baseM - 1 + offset, 1);
+          const y = targetDateObj.getFullYear();
+          const mNum = targetDateObj.getMonth() + 1;
+          const maxDay = new Date(y, mNum, 0).getDate();
+          const m = String(mNum).padStart(2, '0');
+          const day = String(Math.min(baseD || 10, maxDay)).padStart(2, '0');
 
           newItems.push({
-            id: `exp-${Date.now()}-${i}`,
+            id: `exp-${Date.now()}-${instNum}`,
             cardId: targetCard.id,
             cardName: targetCard.name,
             description: formDesc.trim(),
@@ -963,29 +1067,34 @@ export default function MinhasFaturasPage() {
             category: formCategory,
             month: `${y}-${m}`,
             isInstallment: true,
-            currentInstallment: i + 1,
+            currentInstallment: instNum,
             totalInstallments: instCount,
             isThirdParty: formIsThirdParty,
-            thirdPartyName: formIsThirdParty ? formThirdPartyName : undefined
+            thirdPartyName: formIsThirdParty ? formThirdPartyName : undefined,
           });
         }
 
         try {
-          await cardsService.createCardExpenseBatch(newItems.map(item => ({
-            credit_card_id: item.cardId,
-            description: item.description,
-            amount: item.amount,
-            date: item.date,
-            category_name: item.category,
-            installments: item.totalInstallments,
-            current_installment: item.currentInstallment,
-            third_party_name: item.thirdPartyName,
-          })));
+          await cardsService.createCardExpenseBatch(
+            newItems.map(item => ({
+              credit_card_id: item.cardId,
+              description: item.description,
+              amount: item.amount,
+              date: item.date,
+              category_name: item.category,
+              installments: item.totalInstallments,
+              current_installment: item.currentInstallment,
+              third_party_name: item.thirdPartyName,
+            }))
+          );
         } catch (e) {
           console.error('Erro ao salvar parcelas no Supabase:', e);
         }
 
         setExpenses(prev => [...newItems, ...prev]);
+        showActionToast(
+          `${newItems.length} parcelas de R$ ${instAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} lançadas!`
+        );
       } else {
         let createdId = `exp-${Date.now()}`;
         try {
@@ -1340,6 +1449,23 @@ export default function MinhasFaturasPage() {
             </button>
           </div>
         </header>
+
+        {/* TOAST DE FEEDBACK */}
+        {actionToast && (
+          <div className="kaxxa-reveal px-4 py-3 rounded-2xl kaxxa-accent-bg-soft border border-[var(--kaxxa-border)] flex items-center justify-between text-xs font-medium">
+            <span className="inline-flex items-center gap-2">
+              <CheckCheck size={15} />
+              <span>{actionToast}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setActionToast(null)}
+              className="opacity-70 hover:opacity-100"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
 
         {/* =========================================================================
             2. RESUMO EXECUTIVO EM 3 CARDS EQUILIBRADOS
@@ -2418,14 +2544,22 @@ export default function MinhasFaturasPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Valor (R$)</label>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                      {!editingExpense && formIsInstallment
+                        ? formInstallmentValueMode === 'INSTALLMENT'
+                          ? 'Valor da parcela (R$)'
+                          : 'Valor total (R$)'
+                        : editingExpense?.isInstallment
+                          ? 'Valor da parcela (R$)'
+                          : 'Valor (R$)'}
+                    </label>
                     <input
                       type="number"
                       step="0.01"
                       value={formAmount}
                       onChange={e => setFormAmount(e.target.value)}
                       placeholder="0,00"
-                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm font-semibold text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm font-semibold text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)] tabular-nums"
                     />
                   </div>
                   <div>
@@ -2454,49 +2588,185 @@ export default function MinhasFaturasPage() {
                   </select>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] space-y-3">
-                  <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[var(--kaxxa-ink)]">
-                    <input
-                      type="checkbox"
-                      checked={formIsInstallment}
-                      onChange={e => setFormIsInstallment(e.target.checked)}
-                      className="rounded accent-[#0F6E4A]"
-                    />
-                    <span>Compra parcelada</span>
-                  </label>
+                {/* Parcelamento (apenas para nova compra) */}
+                {!editingExpense && (
+                  <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] space-y-3">
+                    <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[var(--kaxxa-ink)]">
+                      <input
+                        type="checkbox"
+                        checked={formIsInstallment}
+                        onChange={e => setFormIsInstallment(e.target.checked)}
+                        className="rounded accent-[#0F6E4A]"
+                      />
+                      <span>Compra parcelada</span>
+                    </label>
 
-                  {formIsInstallment && (
-                    <div className="space-y-2 pt-1">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[11px] text-[var(--kaxxa-muted)] mb-1">Parcela atual</label>
-                          <input
-                            type="number"
-                            min="1"
-                            max={formInstallments || '72'}
-                            value={formCurrentInstallment}
-                            onChange={e => setFormCurrentInstallment(e.target.value)}
-                            className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs font-semibold text-[var(--kaxxa-ink)]"
-                          />
+                    {formIsInstallment && (() => {
+                      const rawAmt = parseFloat(formAmount.replace(',', '.')) || 0;
+                      const totInst = Math.max(2, parseInt(formInstallments, 10) || 2);
+                      const curInst = Math.min(Math.max(1, parseInt(formCurrentInstallment, 10) || 1), totInst);
+                      const monthsToCreate = totInst - curInst + 1;
+                      const perInst =
+                        formInstallmentValueMode === 'INSTALLMENT' ? rawAmt : rawAmt / totInst;
+                      const fullTotal =
+                        formInstallmentValueMode === 'INSTALLMENT' ? rawAmt * totInst : rawAmt;
+
+                      return (
+                        <div className="space-y-3 pt-1">
+                          {/* Modo do valor: Total (dividir) vs Parcela (replicar) */}
+                          <div>
+                            <label className="block text-[11px] text-[var(--kaxxa-muted)] mb-1.5">
+                              O valor digitado acima corresponde a:
+                            </label>
+                            <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
+                              <button
+                                type="button"
+                                onClick={() => setFormInstallmentValueMode('TOTAL')}
+                                className={`py-1.5 px-2.5 rounded-full text-[11px] font-semibold transition-all ${
+                                  formInstallmentValueMode === 'TOTAL'
+                                    ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white shadow-xs'
+                                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                                }`}
+                              >
+                                Valor total (dividir)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setFormInstallmentValueMode('INSTALLMENT')}
+                                className={`py-1.5 px-2.5 rounded-full text-[11px] font-semibold transition-all ${
+                                  formInstallmentValueMode === 'INSTALLMENT'
+                                    ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white shadow-xs'
+                                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                                }`}
+                              >
+                                Valor da parcela (replicar)
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-[11px] text-[var(--kaxxa-muted)] mb-1">Parcela atual</label>
+                              <input
+                                type="number"
+                                min="1"
+                                max={formInstallments || '72'}
+                                value={formCurrentInstallment}
+                                onChange={e => setFormCurrentInstallment(e.target.value)}
+                                className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs font-semibold text-[var(--kaxxa-ink)] tabular-nums"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] text-[var(--kaxxa-muted)] mb-1">Total parcelas</label>
+                              <input
+                                type="number"
+                                min="2"
+                                max="72"
+                                value={formInstallments}
+                                onChange={e => setFormInstallments(e.target.value)}
+                                className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs font-semibold text-[var(--kaxxa-ink)] tabular-nums"
+                              />
+                            </div>
+                          </div>
+
+                          {rawAmt > 0 && (
+                            <div className="p-2.5 rounded-xl kaxxa-accent-bg-soft text-[11px] font-medium tabular-nums flex items-center justify-between gap-2">
+                              <span>
+                                {monthsToCreate}x de <strong>R$ {formatCurrency(perInst)}</strong>/mês
+                              </span>
+                              <span className="opacity-80">Total R$ {formatCurrency(fullTotal)}</span>
+                            </div>
+                          )}
                         </div>
-                        <div>
-                          <label className="block text-[11px] text-[var(--kaxxa-muted)] mb-1">Total parcelas</label>
-                          <input
-                            type="number"
-                            min="2"
-                            max="72"
-                            value={formInstallments}
-                            onChange={e => setFormInstallments(e.target.value)}
-                            className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs font-semibold text-[var(--kaxxa-ink)]"
-                          />
+                      );
+                    })()}
+                  </div>
+                )}
+
+                {/* Replicação em Massa ao Editar Compra Parcelada */}
+                {editingExpense && editingInstallmentSiblings.othersCount > 0 && (
+                  <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)]/40 space-y-3">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-7 h-7 rounded-xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0 mt-0.5">
+                        <Layers size={14} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[var(--kaxxa-ink)]">
+                          Replicar edição nas demais parcelas?
+                        </p>
+                        <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5">
+                          Encontramos mais {editingInstallmentSiblings.othersCount}{' '}
+                          {editingInstallmentSiblings.othersCount === 1 ? 'parcela' : 'parcelas'} desta mesma compra (
+                          {editingExpense.currentInstallment}/{editingExpense.totalInstallments}).
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Escopo da replicação */}
+                    <div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
+                      {(
+                        [
+                          ['SINGLE', 'Só esta'],
+                          ['NEXT', `Próximas (${editingInstallmentSiblings.next.length})`],
+                          ['ALL', `Todas (${editingInstallmentSiblings.all.length})`],
+                        ] as const
+                      ).map(([scopeKey, label]) => (
+                        <button
+                          key={scopeKey}
+                          type="button"
+                          onClick={() => setBulkEditScope(scopeKey)}
+                          className={`py-1.5 px-2 rounded-full text-[11px] font-semibold transition-all whitespace-nowrap ${
+                            bulkEditScope === scopeKey
+                              ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white shadow-xs'
+                              : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Escolha granular de campos a replicar */}
+                    {bulkEditScope !== 'SINGLE' && (
+                      <div className="space-y-1.5 pt-1">
+                        <span className="text-[10.5px] font-medium text-[var(--kaxxa-muted)] block">
+                          Quais campos replicar nas demais parcelas:
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(
+                            [
+                              ['amount', 'Valor'],
+                              ['description', 'Descrição'],
+                              ['category', 'Categoria'],
+                              ['responsible', 'Responsável'],
+                              ['dayOfDate', 'Dia da data'],
+                              ['card', 'Cartão'],
+                            ] as const
+                          ).map(([fieldKey, label]) => {
+                            const active = bulkReplicateFields[fieldKey];
+                            return (
+                              <button
+                                key={fieldKey}
+                                type="button"
+                                onClick={() =>
+                                  setBulkReplicateFields(prev => ({ ...prev, [fieldKey]: !prev[fieldKey] }))
+                                }
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all ${
+                                  active
+                                    ? 'kaxxa-accent-bg-soft border-[var(--kaxxa-accent)]'
+                                    : 'bg-[var(--kaxxa-surface)] border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)]'
+                                }`}
+                              >
+                                {active && <CheckCheck size={11} />}
+                                <span>{label}</span>
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
-                      <p className="text-[11px] text-[var(--kaxxa-muted)]">
-                        A parcela atual e as seguintes serão lançadas automaticamente nas próximas faturas.
-                      </p>
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] space-y-3">
                   <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[var(--kaxxa-ink)]">
@@ -2551,7 +2821,13 @@ export default function MinhasFaturasPage() {
                   disabled={!formDesc.trim() || (parseFloat(formAmount.replace(',', '.')) || 0) <= 0}
                   className="px-5 py-2.5 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-sm disabled:opacity-40"
                 >
-                  {editingExpense ? 'Salvar alterações' : 'Adicionar compra'}
+                  {editingExpense
+                    ? bulkEditScope === 'ALL' && editingInstallmentSiblings.all.length > 1
+                      ? `Atualizar ${editingInstallmentSiblings.all.length} parcelas`
+                      : bulkEditScope === 'NEXT' && editingInstallmentSiblings.next.length > 1
+                        ? `Atualizar ${editingInstallmentSiblings.next.length} parcelas`
+                        : 'Salvar alterações'
+                    : 'Adicionar compra'}
                 </button>
               </div>
             </div>
