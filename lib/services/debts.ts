@@ -128,6 +128,34 @@ export const debtsService = {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
+    const deletedIds = getDeletedDebtIds();
+    const mapRow = (debt: any) => ({
+      ...debt,
+      original_amount: Number(debt.original_amount || 0),
+      current_balance: Number(debt.current_balance || 0),
+      monthly_payment: Number(debt.monthly_payment || 0),
+      total_paid: Number(debt.total_paid || 0),
+      total_discounts: Number(debt.total_discounts || 0),
+      total_installments: Number(debt.total_installments || 0),
+      paid_installments: Number(debt.paid_installments || 0),
+      interest_numeric: Number(debt.interest_numeric || 0),
+    }) as DbDebt;
+
+    if (typeof window !== 'undefined') {
+      try {
+        const proxyRows = await dbProxySelect<any>('debts', user.id);
+        if (proxyRows !== null) {
+          const formatted = proxyRows
+            .filter(debt => debt && debt.id && !deletedIds.has(String(debt.id)))
+            .map(mapRow);
+          saveLocalDebts(user.id, formatted);
+          return formatted;
+        }
+      } catch (err) {
+        console.warn('Erro ao buscar dívidas via /api/db:', err);
+      }
+    }
+
     try {
       const client = supabaseAdmin || supabase;
       const { data, error } = await client
@@ -137,76 +165,11 @@ export const debtsService = {
         .order('created_at', { ascending: false });
 
       if (!error && data !== null) {
-        let rawList = [...data];
-        if (rawList.length === 0) {
-          const proxyRows = await dbProxySelect('debts', user.id);
-          if (proxyRows && proxyRows.length > 0) rawList = proxyRows;
-        }
-
-        const deletedIds = getDeletedDebtIds();
-        const formatted = rawList
-          .filter(debt => debt && !deletedIds.has(String(debt.id)))
-          .map(debt => ({
-            ...debt,
-            original_amount: Number(debt.original_amount || 0),
-            current_balance: Number(debt.current_balance || 0),
-            monthly_payment: Number(debt.monthly_payment || 0),
-            total_paid: Number(debt.total_paid || 0),
-            total_discounts: Number(debt.total_discounts || 0),
-            total_installments: Number(debt.total_installments || 0),
-            paid_installments: Number(debt.paid_installments || 0),
-            interest_numeric: Number(debt.interest_numeric || 0),
-          })) as DbDebt[];
-
-        const localItems = getLocalDebts(user.id);
-        const pendingLocal = localItems.filter(local =>
-          !deletedIds.has(String(local.id)) &&
-          !formatted.some(remote => remote.id === local.id)
-        );
-
-        const uninsertedPending: DbDebt[] = [];
-        if (pendingLocal.length > 0) {
-          const payloads = pendingLocal.map(item => {
-            const { user_id, amortizations, ...cleanItem } = item;
-            const newUuid = isValidUuid(item.id) ? item.id : generateUuid();
-            return {
-              ...cleanItem,
-              id: newUuid,
-              user_id: user.id,
-              monthly_payment: Number(cleanItem.monthly_payment || 0),
-              original_amount: Number(cleanItem.original_amount || 0),
-              current_balance: Number(cleanItem.current_balance || 0),
-            };
-          });
-          const syncedRows = await dbProxyBatchUpsert('debts', payloads);
-          if (syncedRows && syncedRows.length > 0) {
-            const syncedIds = new Set(syncedRows.map((r: any) => String(r.id)));
-            for (const row of syncedRows) {
-              formatted.unshift({
-                ...row,
-                original_amount: Number(row.original_amount || 0),
-                current_balance: Number(row.current_balance || 0),
-                monthly_payment: Number(row.monthly_payment || 0),
-                total_paid: Number(row.total_paid || 0),
-                total_discounts: Number(row.total_discounts || 0),
-                total_installments: Number(row.total_installments || 0),
-                paid_installments: Number(row.paid_installments || 0),
-                interest_numeric: Number(row.interest_numeric || 0),
-              } as DbDebt);
-            }
-            for (let i = 0; i < pendingLocal.length; i++) {
-              if (!syncedIds.has(String(payloads[i].id))) {
-                uninsertedPending.push(pendingLocal[i]);
-              }
-            }
-          } else {
-            uninsertedPending.push(...pendingLocal);
-          }
-        }
-
-        const mergedAll = [...formatted, ...uninsertedPending];
-        saveLocalDebts(user.id, mergedAll);
-        return mergedAll;
+        const formatted = data
+          .filter(debt => debt && debt.id && !deletedIds.has(String(debt.id)))
+          .map(mapRow);
+        saveLocalDebts(user.id, formatted);
+        return formatted;
       }
     } catch (err) {
       console.warn('Erro ao buscar dívidas do Supabase, usando backup local:', err);

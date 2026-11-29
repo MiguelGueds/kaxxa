@@ -293,7 +293,7 @@ export function syncAllLocalDataToCloud(force = false): Promise<void> {
 export function pullAllCloudDataToLocal(force = false): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
   if (pullInFlight) return pullInFlight;
-  if (!force && Date.now() - lastPullAt < 8_000) return Promise.resolve();
+  if (!force && Date.now() - lastPullAt < 5_000) return Promise.resolve();
 
   pullInFlight = (async () => {
     try {
@@ -434,6 +434,9 @@ export function pullAllCloudDataToLocal(force = false): Promise<void> {
         localStorage.setItem('kaxxa_third_party_debts_backup', JSON.stringify(mappedTpDebts));
       }
 
+      // Limpa snapshot antigo do dashboard para nunca exibir itens excluídos em outro dispositivo
+      localStorage.removeItem(`kaxxa_dash_snap_${uid}`);
+
       lastPullAt = Date.now();
       window.dispatchEvent(new Event('kaxxa_refresh_data'));
     } catch (e) {
@@ -447,6 +450,6 @@ export function pullAllCloudDataToLocal(force = false): Promise<void> {
 }
 
 export async function syncCloudBidirectional(force = false): Promise<void> {
-  await syncAllLocalDataToCloud(force);
+  // Nuvem é sempre a fonte única de verdade (nunca re-envia cache local antigo para não ressuscitar itens excluídos)
   await pullAllCloudDataToLocal(force);
 }

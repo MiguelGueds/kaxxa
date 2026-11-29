@@ -174,6 +174,26 @@ export const accountsService = {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
+    if (typeof window !== 'undefined') {
+      try {
+        await syncPendingAccountsToRemote(user.id);
+        const proxyRows = await dbProxySelect<any>('accounts', user.id);
+        if (proxyRows !== null) {
+          const formatted = proxyRows
+            .map(acc => ({
+              ...acc,
+              balance: Number(acc.balance ?? acc.initial_balance ?? 0),
+              initial_balance: Number(acc.initial_balance ?? 0),
+            }))
+            .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR')) as DbAccount[];
+          saveLocalAccounts(user.id, formatted);
+          return formatted;
+        }
+      } catch (err) {
+        console.warn('Erro ao buscar contas via /api/db:', err);
+      }
+    }
+
     try {
       const client = supabaseAdmin || supabase;
       const { data, error } = await client
@@ -183,98 +203,16 @@ export const accountsService = {
         .order('name', { ascending: true });
 
       if (!error && data !== null) {
-        let rawList = [...data];
-        if (rawList.length === 0) {
-          const proxyRows = await dbProxySelect('accounts', user.id);
-          if (proxyRows && proxyRows.length > 0) rawList = proxyRows;
-        }
-
-        const formatted = rawList.map(acc => ({
+        const formatted = data.map(acc => ({
           ...acc,
           balance: Number(acc.balance ?? acc.initial_balance ?? 0),
           initial_balance: Number(acc.initial_balance ?? 0),
         })) as DbAccount[];
-
-        await syncPendingAccountsToRemote(user.id);
-
-        // Sincroniza QUALQUER conta local que ainda não existe no Supabase (mesmo com UUID válido)
-        const localItems = getLocalAccounts(user.id);
-        const pendingLocal = localItems.filter(local =>
-          !formatted.some(remote => remote.id === local.id || remote.name.toLowerCase() === local.name.toLowerCase())
-        );
-
-        const uninsertedPending: DbAccount[] = [];
-        if (pendingLocal.length > 0) {
-          for (const item of pendingLocal) {
-            try {
-              const { user_id, ...cleanItem } = item;
-              const newUuid = isValidUuid(item.id) ? item.id : generateUuid();
-              const payloadToSync = {
-                id: newUuid,
-                user_id: user.id,
-                name: cleanItem.name,
-                type: cleanItem.type || 'CORRENTE',
-                initial_balance: Number(cleanItem.balance ?? cleanItem.initial_balance ?? 0),
-              };
-              let syncedRow = null;
-              const { data: inserted, error: insertErr } = await client
-                .from('accounts')
-                .upsert(payloadToSync, { onConflict: 'id' })
-                .select()
-                .single();
-              if (inserted && !insertErr) {
-                syncedRow = inserted;
-              } else {
-                syncedRow = await dbProxyUpsert('accounts', payloadToSync);
-              }
-              if (syncedRow) {
-                formatted.unshift({
-                  ...syncedRow,
-                  balance: Number(syncedRow.balance ?? syncedRow.initial_balance ?? 0),
-                  initial_balance: Number(syncedRow.initial_balance ?? 0),
-                  color: cleanItem.color || '#0F6E4A',
-                } as DbAccount);
-              } else {
-                uninsertedPending.push(item);
-              }
-            } catch (e) {
-              console.warn('Erro ao sincronizar conta pendente para o Supabase:', e);
-              uninsertedPending.push(item);
-            }
-          }
-        }
-
-        const mergedAll = [...formatted, ...uninsertedPending];
-        saveLocalAccounts(user.id, mergedAll);
-        return mergedAll;
+        saveLocalAccounts(user.id, formatted);
+        return formatted;
       }
     } catch (err) {
-      console.warn('Erro ao buscar contas do Supabase, tentando proxy /api/db:', err);
-    }
-
-    // Fallback via /api/db do mesmo domínio (à prova de adblock / falhas cliente)
-    if (typeof window !== 'undefined') {
-      try {
-        const res = await fetch('/api/db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'select', table: 'accounts', filters: { user_id: user.id } }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json?.data && Array.isArray(json.data)) {
-            const formatted = json.data.map((acc: any) => ({
-              ...acc,
-              balance: Number(acc.balance ?? acc.initial_balance ?? 0),
-              initial_balance: Number(acc.initial_balance ?? 0),
-            })) as DbAccount[];
-            saveLocalAccounts(user.id, formatted);
-            return formatted;
-          }
-        }
-      } catch (proxyErr) {
-        console.warn('Fallback /api/db para accounts falhou:', proxyErr);
-      }
+      console.warn('Erro ao buscar contas do Supabase, usando backup local:', err);
     }
 
     return getLocalAccounts(user.id);

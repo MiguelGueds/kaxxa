@@ -535,8 +535,13 @@ export default function InvestimentosPage() {
       }
     }
     loadPortfolio();
+    const handleRefresh = () => {
+      loadPortfolio();
+    };
+    window.addEventListener('kaxxa_refresh_data', handleRefresh);
     return () => {
       active = false;
+      window.removeEventListener('kaxxa_refresh_data', handleRefresh);
     };
   }, []);
 

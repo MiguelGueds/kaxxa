@@ -366,6 +366,13 @@ export default function MinhasFaturasPage() {
       }
     }
     loadData();
+    const handleRefresh = () => {
+      loadData();
+    };
+    window.addEventListener('kaxxa_refresh_data', handleRefresh);
+    return () => {
+      window.removeEventListener('kaxxa_refresh_data', handleRefresh);
+    };
   }, []);
 
   const autoCategorize = (desc: string): string => {

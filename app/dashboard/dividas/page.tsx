@@ -131,8 +131,13 @@ export default function DividasPage() {
       }
     }
     loadDebts();
+    const handleRefresh = () => {
+      loadDebts();
+    };
+    window.addEventListener('kaxxa_refresh_data', handleRefresh);
     return () => {
       active = false;
+      window.removeEventListener('kaxxa_refresh_data', handleRefresh);
     };
   }, []);
 

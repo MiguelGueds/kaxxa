@@ -190,6 +190,19 @@ export const thirdPartiesService = {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
+    if (typeof window !== 'undefined') {
+      try {
+        const proxyRows = await dbProxySelect<any>('third_party_debts', user.id);
+        if (proxyRows !== null) {
+          const formatted = proxyRows.map(d => mapDbThirdPartyDebtRow(d));
+          saveLocalDebts(user.id, formatted);
+          return formatted;
+        }
+      } catch (err) {
+        console.warn('Erro ao buscar débitos de terceiros via /api/db:', err);
+      }
+    }
+
     try {
       const client = supabaseAdmin || supabase;
       const { data, error } = await client
@@ -199,62 +212,15 @@ export const thirdPartiesService = {
         .order('created_at', { ascending: false });
 
       if (!error && data !== null) {
-        let rawList = [...data];
-        if (rawList.length === 0) {
-          const proxyRows = await dbProxySelect('third_party_debts', user.id);
-          if (proxyRows && proxyRows.length > 0) rawList = proxyRows;
-        }
-
-        const formatted = rawList.map(d => mapDbThirdPartyDebtRow(d));
-
-        // Sincroniza QUALQUER débito local que ainda não subiu para o Supabase
-        const localItems = getLocalDebts(user.id);
-        const pendingLocal = localItems.filter(local => 
-          !formatted.some(remote => remote.id === local.id || (remote.person_name === local.person_name && remote.description === local.description))
-        );
-
-        const uninsertedPending: DbThirdPartyDebt[] = [];
-        if (pendingLocal.length > 0) {
-          for (const item of pendingLocal) {
-            try {
-              const payloadToSync = buildDbThirdPartyDebtPayload(
-                user.id,
-                isValidUuid(item.id) ? item.id : generateUuid(),
-                item
-              );
-              let syncedRow = null;
-              const { data: inserted, error: insertErr } = await client
-                .from('third_party_debts')
-                .upsert(payloadToSync, { onConflict: 'id' })
-                .select()
-                .single();
-              if (inserted && !insertErr) {
-                syncedRow = inserted;
-              } else {
-                syncedRow = await dbProxyUpsert('third_party_debts', payloadToSync);
-              }
-              if (syncedRow) {
-                formatted.unshift(mapDbThirdPartyDebtRow(syncedRow));
-              } else {
-                uninsertedPending.push(item);
-              }
-            } catch (e) {
-              console.warn('Erro ao sincronizar débito de terceiro para o Supabase:', e);
-              uninsertedPending.push(item);
-            }
-          }
-        }
-
-        const mergedAll = [...formatted, ...uninsertedPending];
-        saveLocalDebts(user.id, mergedAll);
-        return mergedAll;
+        const formatted = data.map(d => mapDbThirdPartyDebtRow(d));
+        saveLocalDebts(user.id, formatted);
+        return formatted;
       }
     } catch (err) {
       console.warn('Supabase indisponível para busca de débitos, usando backup local:', err);
     }
 
-    const localData = getLocalDebts(user.id);
-    return localData;
+    return getLocalDebts(user.id);
   },
 
   async createDebt(debt: Omit<DbThirdPartyDebt, 'id' | 'user_id' | 'created_at'>): Promise<DbThirdPartyDebt | null> {

@@ -238,24 +238,31 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     setMobileMenuOpen(false);
   }, [pathname, searchParams]);
 
-  // Sincronização bidirecional instantânea (1 requisição paralela ~150ms) ao abrir e ao voltar para o app/aba (PC <-> Celular)
+  // Sincronização em tempo real (nuvem = fonte única de verdade) ao abrir, ao voltar para a aba/app e a cada 20s enquanto visível
   useEffect(() => {
     if (accessGranted !== true) return;
 
-    syncCloudBidirectional(true);
+    pullAllCloudDataToLocal(true);
 
     const handleResume = () => {
       if (document.visibilityState === 'visible') {
-        pullAllCloudDataToLocal(false);
+        pullAllCloudDataToLocal(true);
       }
     };
     const handleFocus = () => {
       pullAllCloudDataToLocal(false);
     };
 
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        pullAllCloudDataToLocal(false);
+      }
+    }, 20_000);
+
     document.addEventListener('visibilitychange', handleResume);
     window.addEventListener('focus', handleFocus);
     return () => {
+      window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleResume);
       window.removeEventListener('focus', handleFocus);
     };

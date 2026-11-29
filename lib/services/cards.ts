@@ -130,6 +130,25 @@ export const cardsService = {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
+    if (typeof window !== 'undefined') {
+      try {
+        const proxyRows = await dbProxySelect<any>('credit_cards', user.id);
+        if (proxyRows !== null) {
+          const formatted = proxyRows
+            .map(c => ({
+              ...c,
+              credit_limit: Number(c.credit_limit || 0),
+              limit_used: Number(c.limit_used || 0),
+            }))
+            .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR')) as DbCard[];
+          saveLocalCards(user.id, formatted);
+          return formatted;
+        }
+      } catch (err) {
+        console.warn('Erro ao buscar cartões via /api/db:', err);
+      }
+    }
+
     try {
       const client = supabaseAdmin || supabase;
       const { data, error } = await client
@@ -139,68 +158,13 @@ export const cardsService = {
         .order('name', { ascending: true });
 
       if (!error && data !== null) {
-        let rawList = [...data];
-        if (rawList.length === 0) {
-          const proxyRows = await dbProxySelect('credit_cards', user.id);
-          if (proxyRows && proxyRows.length > 0) rawList = proxyRows;
-        }
-
-        const formatted = rawList.map(c => ({
+        const formatted = data.map(c => ({
           ...c,
           credit_limit: Number(c.credit_limit || 0),
           limit_used: Number(c.limit_used || 0),
         })) as DbCard[];
-
-        const localItems = getLocalCards(user.id);
-        const pendingLocal = localItems.filter(local =>
-          !formatted.some(remote => remote.id === local.id || remote.name.toLowerCase() === local.name.toLowerCase())
-        );
-
-        const uninsertedPending: DbCard[] = [];
-        if (pendingLocal.length > 0) {
-          for (const item of pendingLocal) {
-            try {
-              const { user_id, ...cleanItem } = item;
-              const newUuid = isValidUuid(item.id) ? item.id : generateUuid();
-              const payloadToSync = {
-                id: newUuid,
-                user_id: user.id,
-                name: cleanItem.name,
-                credit_limit: Number(cleanItem.credit_limit || 0),
-                closing_day: Number(cleanItem.closing_day || 5),
-                due_day: Number(cleanItem.due_day || 12),
-              };
-              let syncedRow = null;
-              const { data: inserted, error: insertErr } = await client
-                .from('credit_cards')
-                .upsert(payloadToSync, { onConflict: 'id' })
-                .select()
-                .single();
-              if (inserted && !insertErr) {
-                syncedRow = inserted;
-              } else {
-                syncedRow = await dbProxyUpsert('credit_cards', payloadToSync);
-              }
-              if (syncedRow) {
-                formatted.unshift({
-                  ...cleanItem,
-                  ...syncedRow,
-                  credit_limit: Number(cleanItem.credit_limit || 0),
-                  limit_used: Number(cleanItem.limit_used || 0),
-                } as DbCard);
-              } else {
-                uninsertedPending.push(item);
-              }
-            } catch (e) {
-              console.warn('Erro ao sincronizar cartão pendente para o Supabase:', e);
-              uninsertedPending.push(item);
-            }
-          }
-        }
-
-        const mergedAll = [...formatted, ...uninsertedPending];
-        saveLocalCards(user.id, mergedAll);
-        return mergedAll;
+        saveLocalCards(user.id, formatted);
+        return formatted;
       }
     } catch (err) {
       console.warn('Erro ao buscar cartões do Supabase, usando backup local:', err);
@@ -332,6 +296,24 @@ export const cardsService = {
     if (!user) return null;
 
     let rawRows: any[] = [];
+    if (typeof window !== 'undefined') {
+      const proxyRows = await dbProxySelect('transactions', user.id);
+      if (proxyRows !== null) {
+        rawRows = proxyRows
+          .filter((r: any) => Boolean(r.credit_card_id) && (!cardId || r.credit_card_id === cardId))
+          .sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || '')));
+        return rawRows.map(e => {
+          const { meta } = unpackNotesWithMeta(e.notes);
+          return {
+            ...e,
+            amount: Number(e.amount || 0),
+            category_name: e.category_name || meta.category_name || undefined,
+            third_party_name: e.third_party_name || meta.third_party_name || undefined,
+          };
+        }) as DbCardExpense[];
+      }
+    }
+
     try {
       const client = supabaseAdmin || supabase;
       let query = client
@@ -346,20 +328,11 @@ export const cardsService = {
       }
 
       const { data, error } = await query;
-      if (!error && Array.isArray(data) && data.length > 0) {
+      if (!error && Array.isArray(data)) {
         rawRows = data;
       }
     } catch (err) {
       console.warn('Erro ao buscar despesas do cartão diretamente:', err);
-    }
-
-    if (rawRows.length === 0) {
-      const proxyRows = await dbProxySelect('transactions', user.id);
-      if (proxyRows && proxyRows.length > 0) {
-        rawRows = proxyRows
-          .filter((r: any) => Boolean(r.credit_card_id) && (!cardId || r.credit_card_id === cardId))
-          .sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || '')));
-      }
     }
 
     return rawRows.map(e => {

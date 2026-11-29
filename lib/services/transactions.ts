@@ -231,6 +231,33 @@ export const transactionsService = {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
+    const deletedIds = getDeletedTxIds();
+
+    // 1. No navegador, vai direto ao /api/db (1 única chamada rápida, imune a RLS e sem ressuscitar itens excluídos em outro aparelho)
+    if (typeof window !== 'undefined') {
+      try {
+        await syncPendingTransactionsToRemote(user.id);
+        const response = await fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'select', table: 'transactions', filters: { user_id: user.id } })
+        });
+        const result = await response.json().catch(() => null);
+        if (response.ok && Array.isArray(result?.data)) {
+          const formatted = result.data
+            .filter((t: any) => t && t.id && !deletedIds.has(String(t.id)))
+            .map((t: any) => mapDbTransactionRow(t))
+            .sort((a: DbTransaction, b: DbTransaction) => String(b.date || '').localeCompare(String(a.date || '')))
+            .slice(0, limit);
+          saveLocalTransactions(user.id, formatted);
+          return formatted;
+        }
+      } catch (err) {
+        console.warn('Erro ao buscar transações via /api/db, tentando fallback:', err);
+      }
+    }
+
+    // 2. Fallback servidor ou offline
     try {
       const client = supabaseAdmin || supabase;
       const { data, error } = await client
@@ -241,90 +268,17 @@ export const transactionsService = {
         .limit(limit);
 
       if (!error && data !== null) {
-        let rawList = [...data];
-
-        await syncPendingTransactionsToRemote(user.id);
-
-        if (rawList.length === 0 && typeof window !== 'undefined') {
-          try {
-            const response = await fetch('/api/db', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'select', table: 'transactions', filters: { user_id: user.id } })
-            });
-            const result = await response.json().catch(() => ({}));
-            if (response.ok && Array.isArray(result.data) && result.data.length > 0) {
-              rawList = result.data;
-            }
-          } catch (fallbackError) {
-            console.warn('Erro ao consultar transações pela API:', fallbackError);
-          }
-        }
-
-        const deletedIds = getDeletedTxIds();
-        const formatted = rawList
+        const formatted = data
           .filter(t => t && !deletedIds.has(String(t.id)))
           .map(t => mapDbTransactionRow(t));
-
-        // Sincroniza QUALQUER transação local não excluída que ainda não existe no Supabase (mesmo com UUID válido)
-        const localItems = getLocalTransactions(user.id);
-        const pendingLocal = localItems.filter(local =>
-          !deletedIds.has(String(local.id)) &&
-          !formatted.some(remote =>
-            remote.id === local.id ||
-            (remote.description === local.description && remote.date === local.date && Number(remote.amount) === Number(local.amount))
-          )
-        );
-
-        const uninsertedPending: DbTransaction[] = [];
-        if (pendingLocal.length > 0) {
-          const payloads = pendingLocal.map(item => {
-            const newUuid = isValidUuid(item.id) ? item.id : generateUuid();
-            return buildDbTransactionPayload(user.id, newUuid, item);
-          });
-          const syncedRows = await dbProxyBatchUpsert('transactions', payloads);
-          if (syncedRows && syncedRows.length > 0) {
-            const syncedIds = new Set(syncedRows.map((r: any) => String(r.id)));
-            for (const r of syncedRows) {
-              formatted.unshift(mapDbTransactionRow(r));
-            }
-            for (let i = 0; i < pendingLocal.length; i++) {
-              if (!syncedIds.has(String(payloads[i].id))) {
-                uninsertedPending.push(pendingLocal[i]);
-              }
-            }
-          } else {
-            uninsertedPending.push(...pendingLocal);
-          }
-        }
-
-        const mergedAll = [...formatted, ...uninsertedPending];
-        saveLocalTransactions(user.id, mergedAll);
-        return mergedAll;
+        saveLocalTransactions(user.id, formatted);
+        return formatted;
       }
     } catch (err) {
       console.warn('Erro ao buscar transações do Supabase, usando backup local:', err);
     }
 
-    const localItems = getLocalTransactions(user.id);
-    if (typeof window !== 'undefined') {
-      try {
-        const response = await fetch('/api/db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'select', table: 'transactions', filters: { user_id: user.id } })
-        });
-        const result = await response.json().catch(() => ({}));
-        if (response.ok && Array.isArray(result.data)) {
-          return [...result.data, ...localItems.filter(local =>
-            !result.data.some((remote: DbTransaction) => remote.id === local.id)
-          )] as DbTransaction[];
-        }
-      } catch (fallbackError) {
-        console.warn('Erro no fallback de leitura das transações:', fallbackError);
-      }
-    }
-    return localItems;
+    return getLocalTransactions(user.id);
   },
 
   async createTransaction(tx: Omit<DbTransaction, 'id' | 'user_id' | 'created_at'>): Promise<DbTransaction | null> {

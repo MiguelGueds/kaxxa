@@ -121,6 +121,32 @@ export const investmentsService = {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
+    const deletedIds = getDeletedInvestmentIds();
+    const mapRow = (inv: any) => ({
+      ...inv,
+      quantity: Number(inv.quantity || 0),
+      average_price: Number(inv.average_price || 0),
+      invested_amount: Number(inv.invested_amount || 0),
+      current_value: Number(inv.current_value || 0),
+      profitability_pct: Number(inv.profitability_pct || 0),
+      total_dividends_received: Number(inv.total_dividends_received || 0),
+    }) as DbInvestment;
+
+    if (typeof window !== 'undefined') {
+      try {
+        const proxyRows = await dbProxySelect<any>('investments', user.id);
+        if (proxyRows !== null) {
+          const formatted = proxyRows
+            .filter(inv => inv && inv.id && !deletedIds.has(String(inv.id)))
+            .map(mapRow);
+          saveLocalInvestments(user.id, formatted);
+          return formatted;
+        }
+      } catch (err) {
+        console.warn('Erro ao buscar investimentos via /api/db:', err);
+      }
+    }
+
     try {
       const client = supabaseAdmin || supabase;
       const { data, error } = await client
@@ -130,128 +156,19 @@ export const investmentsService = {
         .order('created_at', { ascending: false });
 
       if (!error && data !== null) {
-        let rawList = [...data];
-        if (rawList.length === 0) {
-          const proxyRows = await dbProxySelect('investments', user.id);
-          if (proxyRows && proxyRows.length > 0) rawList = proxyRows;
-        }
-
-        const formatted = rawList.map(inv => ({
-          ...inv,
-          quantity: Number(inv.quantity || 0),
-          average_price: Number(inv.average_price || 0),
-          invested_amount: Number(inv.invested_amount || 0),
-          current_value: Number(inv.current_value || 0),
-          profitability_pct: Number(inv.profitability_pct || 0),
-          total_dividends_received: Number(inv.total_dividends_received || 0),
-        })) as DbInvestment[];
-
-        // Purga apenas os IDs estáticos fictícios de demonstração antiga
-        const staticMockIds = new Set(['rf-1', 'rf-2', 'rf-3', 'rf-4', 'rf-5', 'rv-1', 'rv-2', 'rv-3', 'rv-4', 'rv-5']);
-        const deletedIds = getDeletedInvestmentIds();
-        const localItems = getLocalInvestments(user.id);
-        const realPendingLocal = localItems.filter(local => 
-          !staticMockIds.has(local.id) &&
-          !deletedIds.has(local.id) &&
-          !formatted.some(remote => remote.id === local.id)
-        );
-
-        const uninsertedPending: DbInvestment[] = [];
-        if (realPendingLocal.length > 0) {
-          for (const item of realPendingLocal) {
-            try {
-              const newUuid = isValidUuid(item.id) ? item.id : generateUuid();
-              const payloadToSync = {
-                id: newUuid,
-                user_id: user.id,
-                macro_type: item.macro_type || 'VARIAVEL',
-                category: item.category,
-                name: item.name,
-                ticker: item.ticker || null,
-                institution: item.institution || 'Corretora',
-                rate_or_yield: item.rate_or_yield || null,
-                liquidity: item.liquidity || null,
-                due_date: item.due_date || null,
-                quantity: Number(item.quantity || 0),
-                average_price: Number(item.average_price || 0),
-                invested_amount: Number(item.invested_amount || 0),
-                current_value: Number(item.current_value || 0),
-                profitability_pct: Number(item.profitability_pct || 0),
-                account_id: isValidUuid(item.account_id) ? item.account_id : null,
-                notes: item.notes || null,
-                created_at: item.created_at || new Date().toISOString(),
-              };
-              let syncedRow = null;
-              const { data: inserted, error: insertErr } = await client
-                .from('investments')
-                .upsert(payloadToSync, { onConflict: 'id' })
-                .select()
-                .single();
-              if (inserted && !insertErr) {
-                syncedRow = inserted;
-              } else {
-                syncedRow = await dbProxyUpsert('investments', payloadToSync);
-              }
-              if (syncedRow) {
-                formatted.unshift({
-                  ...syncedRow,
-                  quantity: Number(syncedRow.quantity || 0),
-                  average_price: Number(syncedRow.average_price || 0),
-                  invested_amount: Number(syncedRow.invested_amount || 0),
-                  current_value: Number(syncedRow.current_value || 0),
-                  profitability_pct: Number(syncedRow.profitability_pct || 0),
-                  total_dividends_received: Number(item.total_dividends_received || 0),
-                } as DbInvestment);
-              } else {
-                uninsertedPending.push(item);
-              }
-            } catch (e) {
-              console.warn('Erro ao sincronizar investimento pendente para o Supabase:', e);
-              uninsertedPending.push(item);
-            }
-          }
-        }
-
-        const mergedAll = [...formatted, ...uninsertedPending];
-        saveLocalInvestments(user.id, mergedAll);
-        return mergedAll;
+        const formatted = data
+          .filter(inv => inv && inv.id && !deletedIds.has(String(inv.id)))
+          .map(mapRow);
+        saveLocalInvestments(user.id, formatted);
+        return formatted;
       }
     } catch (err) {
-      console.warn('Supabase indisponível para busca de investimentos, tentando proxy /api/db:', err);
-    }
-
-    // Fallback via /api/db do mesmo domínio (à prova de adblock / falhas cliente)
-    if (typeof window !== 'undefined') {
-      try {
-        const res = await fetch('/api/db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'select', table: 'investments', filters: { user_id: user.id } }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json?.data && Array.isArray(json.data) && json.data.length > 0) {
-            const formatted = json.data.map((inv: any) => ({
-              ...inv,
-              quantity: Number(inv.quantity || 0),
-              average_price: Number(inv.average_price || 0),
-              invested_amount: Number(inv.invested_amount || 0),
-              current_value: Number(inv.current_value || 0),
-              profitability_pct: Number(inv.profitability_pct || 0),
-              total_dividends_received: Number(inv.total_dividends_received || 0),
-            })) as DbInvestment[];
-            saveLocalInvestments(user.id, formatted);
-            return formatted;
-          }
-        }
-      } catch (proxyErr) {
-        console.warn('Fallback /api/db para investimentos falhou:', proxyErr);
-      }
+      console.warn('Supabase indisponível para busca de investimentos, usando backup local:', err);
     }
 
     const staticMockIds = new Set(['rf-1', 'rf-2', 'rf-3', 'rf-4', 'rf-5', 'rv-1', 'rv-2', 'rv-3', 'rv-4', 'rv-5']);
     const localData = getLocalInvestments(user.id);
-    return localData.filter(i => !staticMockIds.has(i.id));
+    return localData.filter(i => !staticMockIds.has(i.id) && !deletedIds.has(String(i.id)));
   },
 
   async createInvestment(inv: Omit<DbInvestment, 'id' | 'user_id'> & { created_at?: string }): Promise<DbInvestment | null> {

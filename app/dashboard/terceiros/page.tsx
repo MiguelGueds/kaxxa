@@ -358,8 +358,13 @@ export default function TerceirosPage() {
       }
     }
     loadData();
+    const handleRefresh = () => {
+      loadData();
+    };
+    window.addEventListener('kaxxa_refresh_data', handleRefresh);
     return () => {
       active = false;
+      window.removeEventListener('kaxxa_refresh_data', handleRefresh);
     };
   }, []);
 
