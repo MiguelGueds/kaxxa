@@ -719,23 +719,65 @@ export default function InvestimentosPage() {
 
   // Dados para Gráfico 2: Aportes feitos no ano selecionado (Jan–Dez)
   const annualAportesData = useMemo(() => {
-    const months = MONTH_LABELS.map((label, monthIdx) => {
-      const total = investments
-        .filter(inv => {
-          if (!inv.createdAt) return false;
-          const dt = new Date(inv.createdAt);
-          return dt.getFullYear() === selectedAporteYear && dt.getMonth() === monthIdx;
-        })
-        .reduce((sum, inv) => sum + inv.totalInvested, 0);
-      return { label, monthIdx, total };
+    const FULL_MONTH_NAMES = [
+      'Janeiro',
+      'Fevereiro',
+      'Março',
+      'Abril',
+      'Maio',
+      'Junho',
+      'Julho',
+      'Agosto',
+      'Setembro',
+      'Outubro',
+      'Novembro',
+      'Dezembro',
+    ];
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth();
+
+    const rawMonths = MONTH_LABELS.map((label, monthIdx) => {
+      const monthItems = investments.filter(inv => {
+        if (!inv.createdAt) return false;
+        const dt = new Date(inv.createdAt);
+        return dt.getFullYear() === selectedAporteYear && dt.getMonth() === monthIdx;
+      });
+      const total = monthItems.reduce((sum, inv) => sum + inv.totalInvested, 0);
+      return {
+        label,
+        fullName: FULL_MONTH_NAMES[monthIdx],
+        monthIdx,
+        total,
+        count: monthItems.length,
+        isCurrentMonth: selectedAporteYear === curYear && monthIdx === curMonth,
+      };
     });
 
-    const yearTotal = months.reduce((s, m) => s + m.total, 0);
-    const activeMonths = months.filter(m => m.total > 0).length;
+    const yearTotal = rawMonths.reduce((s, m) => s + m.total, 0);
+    const activeMonths = rawMonths.filter(m => m.total > 0).length;
     const avgMonthly = activeMonths > 0 ? yearTotal / activeMonths : 0;
-    const maxMonth = Math.max(...months.map(m => m.total), 1);
+    const maxMonth = Math.max(...rawMonths.map(m => m.total), 1);
 
-    return { months, yearTotal, avgMonthly, maxMonth };
+    let bestMonthIdx = -1;
+    let bestVal = 0;
+    rawMonths.forEach((m, idx) => {
+      if (m.total > bestVal) {
+        bestVal = m.total;
+        bestMonthIdx = idx;
+      }
+    });
+
+    const months = rawMonths.map((m, idx) => ({
+      ...m,
+      sharePct: yearTotal > 0 ? (m.total / yearTotal) * 100 : 0,
+      isBest: idx === bestMonthIdx && m.total > 0,
+    }));
+
+    const bestMonth = bestMonthIdx >= 0 ? months[bestMonthIdx] : null;
+    const avgLinePct = maxMonth > 0 && avgMonthly > 0 ? Math.min(96, Math.max(8, (avgMonthly / maxMonth) * 100)) : 0;
+
+    return { months, yearTotal, activeMonths, avgMonthly, maxMonth, bestMonth, avgLinePct };
   }, [investments, selectedAporteYear]);
 
   // Dados para Gráfico 3: Donut de Composição da Carteira
@@ -1447,13 +1489,13 @@ export default function InvestimentosPage() {
   }, [modalTab, tdAmount, tdRate, tdName, rfAmount, rfRate, rfSubtype, rfName, market]);
 
   return (
-    <div className="w-full pb-14 space-y-6 font-sans">
+    <div className="w-full pb-12 space-y-4 sm:space-y-5 font-sans">
       {/* =========================================================================
           1. CABEÇALHO EDITORIAL + TAXAS OFICIAIS DO BANCO CENTRAL
       ========================================================================= */}
-      <header className="kaxxa-reveal flex flex-col lg:flex-row lg:items-end justify-between gap-4 pt-1">
+      <header className="kaxxa-reveal flex flex-col lg:flex-row lg:items-end justify-between gap-3 pt-0.5">
         <div>
-          <h1 className="text-3xl sm:text-[36px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
+          <h1 className="text-2xl sm:text-[30px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
             Investimentos
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
@@ -1535,11 +1577,11 @@ export default function InvestimentosPage() {
       )}
 
       {/* =========================================================================
-          2. 4 KPI CARDS EXECUTIVOS COM INDICATIVO CLARO DE VALOR APLICADO VS ATUAL
+          2. 4 KPI CARDS EXECUTIVOS COMPACTOS (VALOR APLICADO VS ATUAL)
       ========================================================================= */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Card 1 — HERO OBSIDIAN: PATRIMÔNIO ATUAL + ALTA/QUEDA */}
-        <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+        <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
           <div className="flex items-center justify-between gap-2 text-xs text-white/65 font-medium">
             <span className="flex items-center gap-2">
               {isPortfolioDown ? (
@@ -1551,7 +1593,7 @@ export default function InvestimentosPage() {
             </span>
             {totalInvestedGlobal > 0 && (
               <span
-                className={`inline-flex items-center gap-1 text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full tabular-nums ${
+                className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${
                   isPortfolioDown ? 'bg-rose-500/20 text-rose-300' : 'bg-[#22C55E]/20 text-[#34D399]'
                 }`}
               >
@@ -1561,7 +1603,7 @@ export default function InvestimentosPage() {
             )}
           </div>
 
-          <div className="my-2.5 text-2xl sm:text-[28px] font-semibold tracking-[-0.025em] text-white tabular-nums leading-none">
+          <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] text-white tabular-nums leading-none">
             R$ {formatCurrency(currentBalanceGlobal)}
           </div>
 
@@ -1576,7 +1618,7 @@ export default function InvestimentosPage() {
         </div>
 
         {/* Card 2 — GANHO / QUEDA DE CAPITAL (VARIAÇÃO REAL) */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
           <div className="flex items-center justify-between gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
             <span className="flex items-center gap-1.5">
               {isPortfolioDown ? (
@@ -1587,7 +1629,7 @@ export default function InvestimentosPage() {
               <span>Variação patrimonial</span>
             </span>
             <span
-              className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full ${
+              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                 isPortfolioDown ? 'bg-rose-500/10 text-rose-500' : 'kaxxa-accent-bg-soft'
               }`}
             >
@@ -1596,7 +1638,7 @@ export default function InvestimentosPage() {
           </div>
 
           <div
-            className={`my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] tabular-nums leading-none ${
+            className={`my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] tabular-nums leading-none ${
               isPortfolioDown ? 'text-rose-500' : 'kaxxa-accent-text'
             }`}
           >
@@ -1613,13 +1655,13 @@ export default function InvestimentosPage() {
         </div>
 
         {/* Card 3 — VALOR LÍQUIDO PÓS-IR */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
           <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
             <Shield size={14} className="kaxxa-accent-text" />
             <span>Líquido estimado (pós-IR)</span>
           </div>
 
-          <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums leading-none">
+          <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums leading-none">
             R$ {formatCurrency(totalNetBalance)}
           </div>
 
@@ -1630,13 +1672,13 @@ export default function InvestimentosPage() {
         </div>
 
         {/* Card 4 — RENDA MENSAL & PROVENTOS */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-4 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-4 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
           <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
             <Coins size={14} className="kaxxa-accent-text" />
             <span>Rendimento mensal est.</span>
           </div>
 
-          <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] kaxxa-accent-text tabular-nums leading-none">
+          <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] kaxxa-accent-text tabular-nums leading-none">
             +R$ {formatCurrency(totalMonthlyEstimatedIncome)}
           </div>
 
@@ -1704,10 +1746,10 @@ export default function InvestimentosPage() {
       ========================================================================= */}
       {activeView === 'CARTEIRA' && (
         <section className="space-y-5 kaxxa-reveal">
-          {/* BLOCO DE GRÁFICOS EXECUTIVOS (EVOLUÇÃO DO PATRIMÔNIO + APORTES DO ANO + DONUT) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            {/* Gráfico 1 (5 cols): Evolução do Patrimônio vs Valor Aplicado (12 meses) */}
-            <div className="lg:col-span-5 kaxxa-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+          {/* BLOCO DE GRÁFICOS EXECUTIVOS: LINHA 1 (EVOLUÇÃO + COMPOSIÇÃO) & LINHA 2 (APORTES NO ANO EM DESTAQUE) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+            {/* Gráfico 1 (8 cols): Evolução do Patrimônio vs Valor Aplicado (12 meses) */}
+            <div className="lg:col-span-8 kaxxa-card p-4 sm:p-5 flex flex-col justify-between gap-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
@@ -1715,7 +1757,7 @@ export default function InvestimentosPage() {
                     <span>Evolução do patrimônio</span>
                   </h2>
                   <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5">
-                    Valor atual vs total aplicado (12 meses)
+                    Valor atual vs total aplicado nos últimos 12 meses
                   </p>
                 </div>
                 {(() => {
@@ -1728,7 +1770,7 @@ export default function InvestimentosPage() {
                   return (
                     <div className="text-right tabular-nums">
                       <span className="text-[10.5px] text-[var(--kaxxa-muted)] block">{pt.label}</span>
-                      <span className={`text-xs font-semibold ${down ? 'text-rose-500' : 'kaxxa-accent-text'}`}>
+                      <span className={`text-sm font-semibold ${down ? 'text-rose-500' : 'kaxxa-accent-text'}`}>
                         R$ {formatCurrency(pt.equity)}
                       </span>
                     </div>
@@ -1737,7 +1779,7 @@ export default function InvestimentosPage() {
               </div>
 
               <div className="w-full">
-                <svg viewBox={`0 0 ${evolutionSvg.w} ${evolutionSvg.h}`} className="w-full h-36 overflow-visible">
+                <svg viewBox={`0 0 ${evolutionSvg.w} ${evolutionSvg.h}`} className="w-full h-40 overflow-visible">
                   <defs>
                     <linearGradient id="kaxxaEquityArea" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor={isPortfolioDown ? '#F43F5E' : '#10B981'} stopOpacity="0.22" />
@@ -1809,25 +1851,24 @@ export default function InvestimentosPage() {
                           stroke={pt.diff < -0.01 ? '#F43F5E' : '#10B981'}
                           strokeWidth="2"
                         />
-                        {idx % 2 === 1 && (
-                          <text
-                            x={pt.x}
-                            y={evolutionSvg.h - 2}
-                            textAnchor="middle"
-                            fill="var(--kaxxa-muted)"
-                            fontSize="9.5"
-                          >
-                            {pt.label.split('/')[0]}
-                          </text>
-                        )}
+                        <text
+                          x={pt.x}
+                          y={evolutionSvg.h - 2}
+                          textAnchor="middle"
+                          fill={hovered ? 'var(--kaxxa-ink)' : 'var(--kaxxa-muted)'}
+                          fontSize="9.5"
+                          fontWeight={hovered ? '600' : '400'}
+                        >
+                          {pt.label.split('/')[0]}
+                        </text>
                       </g>
                     );
                   })}
                 </svg>
               </div>
 
-              <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] pt-1 border-t border-[var(--kaxxa-border)]">
-                <div className="flex items-center gap-3">
+              <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] pt-2 border-t border-[var(--kaxxa-border)]">
+                <div className="flex items-center gap-4">
                   <span className="inline-flex items-center gap-1.5">
                     <span
                       className={`w-2.5 h-0.5 rounded-full ${isPortfolioDown ? 'bg-rose-500' : 'bg-[#10B981]'}`}
@@ -1841,114 +1882,21 @@ export default function InvestimentosPage() {
                 </div>
                 {hoveredEvolutionIdx !== null && evolutionSvg.pts[hoveredEvolutionIdx] && (
                   <span className="tabular-nums">
-                    Aplicado R$ {formatCurrency(evolutionSvg.pts[hoveredEvolutionIdx].applied)}
+                    Aplicado <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(evolutionSvg.pts[hoveredEvolutionIdx].applied)}</strong>
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Gráfico 2 (4 cols): Aportes feitos no ano (Jan a Dez com seletor de ano) */}
-            <div className="lg:col-span-4 kaxxa-card p-5 sm:p-6 flex flex-col justify-between gap-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
-                    <BarChart3 size={14} className="kaxxa-accent-text" />
-                    <span>Aportes em {selectedAporteYear}</span>
-                  </h2>
-                  <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5 tabular-nums">
-                    Total: <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(annualAportesData.yearTotal)}</strong>
-                  </p>
-                </div>
-
-                <div className="inline-flex items-center gap-1 rounded-full bg-[var(--kaxxa-surface-muted)] p-0.5 border border-[var(--kaxxa-border)]">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAporteYear(y => y - 1)}
-                    className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
-                    aria-label="Ano anterior"
-                  >
-                    <ChevronLeft size={13} />
-                  </button>
-                  <span className="text-[11px] font-semibold text-[var(--kaxxa-ink)] px-1 tabular-nums">
-                    {selectedAporteYear}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAporteYear(y => y + 1)}
-                    className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
-                    aria-label="Próximo ano"
-                  >
-                    <ChevronRight size={13} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-12 gap-1 items-end h-32 pt-2">
-                {annualAportesData.months.map((m, idx) => {
-                  const pct = m.total > 0 ? Math.max(14, (m.total / annualAportesData.maxMonth) * 100) : 7;
-                  const isHovered = hoveredAporteIdx === idx;
-                  return (
-                    <div
-                      key={m.label}
-                      onMouseEnter={() => setHoveredAporteIdx(idx)}
-                      onMouseLeave={() => setHoveredAporteIdx(null)}
-                      className="flex flex-col items-center gap-1.5 h-full justify-end cursor-pointer"
-                      title={`${m.label}/${selectedAporteYear}: R$ ${formatCurrency(m.total)}`}
-                    >
-                      <div className="w-full flex-1 flex items-end justify-center">
-                        <div
-                          className={`w-full max-w-[14px] rounded-full transition-all duration-300 ${
-                            m.total > 0
-                              ? isHovered
-                                ? 'bg-[#22C55E] scale-y-105'
-                                : 'bg-gradient-to-t from-[#0F6E4A] to-[#22C55E]'
-                              : 'bg-[var(--kaxxa-surface-muted)]'
-                          }`}
-                          style={{ height: `${pct}%` }}
-                        />
-                      </div>
-                      <span
-                        className={`text-[9.5px] ${
-                          isHovered ? 'text-[var(--kaxxa-ink)] font-semibold' : 'text-[var(--kaxxa-muted)]'
-                        }`}
-                      >
-                        {m.label[0]}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] pt-1 border-t border-[var(--kaxxa-border)] tabular-nums">
-                {hoveredAporteIdx !== null ? (
-                  <>
-                    <span className="font-semibold text-[var(--kaxxa-ink)]">
-                      {annualAportesData.months[hoveredAporteIdx].label}/{selectedAporteYear}
-                    </span>
-                    <span className="font-semibold kaxxa-accent-text">
-                      R$ {formatCurrency(annualAportesData.months[hoveredAporteIdx].total)}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span>Média nos meses com aporte</span>
-                    <strong className="text-[var(--kaxxa-ink)]">
-                      R$ {formatCurrency(annualAportesData.avgMonthly)}
-                    </strong>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Gráfico 3 (3 cols): Composição por Classe (Donut) */}
-            <div className="lg:col-span-3 kaxxa-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+            {/* Gráfico 2 (4 cols): Composição por Classe (Donut) */}
+            <div className="lg:col-span-4 kaxxa-card p-4 sm:p-5 flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
                   <PieChart size={14} className="kaxxa-accent-text" />
                   <span>Composição</span>
                 </h2>
                 <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-                  {consolidatedAssets.length} ativos
+                  {consolidatedAssets.length} {consolidatedAssets.length === 1 ? 'ativo' : 'ativos'}
                 </span>
               </div>
 
@@ -1958,7 +1906,7 @@ export default function InvestimentosPage() {
                 </div>
               ) : (
                 <div className="flex items-center gap-4">
-                  <svg viewBox="0 0 36 36" className="w-24 h-24 -rotate-90 shrink-0">
+                  <svg viewBox="0 0 36 36" className="w-28 h-28 -rotate-90 shrink-0">
                     <circle
                       cx="18"
                       cy="18"
@@ -1986,7 +1934,7 @@ export default function InvestimentosPage() {
                   </svg>
 
                   <div className="space-y-1.5 flex-1 min-w-0">
-                    {compositionDonut.slice(0, 5).map(seg => (
+                    {compositionDonut.slice(0, 6).map(seg => (
                       <button
                         key={seg.key}
                         type="button"
@@ -2008,8 +1956,218 @@ export default function InvestimentosPage() {
                 </div>
               )}
 
-              <div className="text-[11px] text-[var(--kaxxa-muted)] pt-1 border-t border-[var(--kaxxa-border)]">
-                Clique em uma classe para filtrar
+              <div className="text-[11px] text-[var(--kaxxa-muted)] pt-2 border-t border-[var(--kaxxa-border)]">
+                Clique em uma classe para filtrar a tabela
+              </div>
+            </div>
+
+            {/* Gráfico 3 (12 cols — LARGURA TOTAL): Aportes em YYYY com Jan–Dez completos, linha de média e KPIs */}
+            <div className="lg:col-span-12 kaxxa-card p-4 sm:p-5 flex flex-col gap-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
+                    <BarChart3 size={15} className="kaxxa-accent-text" />
+                    <span>Aportes em {selectedAporteYear}</span>
+                  </h2>
+                  <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5">
+                    Distribuição mensal de novos investimentos de Janeiro a Dezembro com linha de média mensal
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Resumo rápido do ano em pílulas compactas */}
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums">
+                    <span className="px-3 py-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)]">
+                      Total:{' '}
+                      <strong className="text-[var(--kaxxa-ink)]">
+                        R$ {formatCurrency(annualAportesData.yearTotal)}
+                      </strong>
+                    </span>
+                    <span className="px-3 py-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)]">
+                      Média:{' '}
+                      <strong className="kaxxa-accent-text">
+                        R$ {formatCurrency(annualAportesData.avgMonthly)}
+                      </strong>
+                    </span>
+                    {annualAportesData.bestMonth && (
+                      <span className="hidden sm:inline-flex px-3 py-1.5 rounded-full kaxxa-accent-bg-soft font-medium">
+                        Pico: {annualAportesData.bestMonth.label} · R$ {formatCurrency(annualAportesData.bestMonth.total)}
+                      </span>
+                    )}
+                    <span className="px-2.5 py-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)]">
+                      <strong className="text-[var(--kaxxa-ink)]">{annualAportesData.activeMonths}/12</strong> meses
+                    </span>
+                  </div>
+
+                  {/* Seletor de Ano */}
+                  <div className="inline-flex items-center gap-1 rounded-full bg-[var(--kaxxa-surface-muted)] p-0.5 border border-[var(--kaxxa-border)]">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAporteYear(y => y - 1)}
+                      className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
+                      aria-label="Ano anterior"
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+                    <span className="text-xs font-semibold text-[var(--kaxxa-ink)] px-2 tabular-nums">
+                      {selectedAporteYear}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAporteYear(y => y + 1)}
+                      className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
+                      aria-label="Próximo ano"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Área do Gráfico de Barras Ampliado (Jan a Dez completos) */}
+              <div className="overflow-x-auto pb-1">
+                <div className="relative min-w-[600px] pt-6">
+                  {/* Linhas de grade sutis + Linha horizontal de Média */}
+                  <div className="pointer-events-none absolute inset-x-0 top-6 bottom-8 flex flex-col justify-between">
+                    <div className="border-t border-dashed border-[var(--kaxxa-border)]" />
+                    <div className="border-t border-dashed border-[var(--kaxxa-border)]" />
+                    <div className="border-t border-[var(--kaxxa-border)]" />
+                  </div>
+
+                  {annualAportesData.avgLinePct > 0 && (
+                    <div
+                      className="pointer-events-none absolute inset-x-0 z-10 flex items-center"
+                      style={{ bottom: `calc(32px + ${annualAportesData.avgLinePct * 0.01} * 168px)` }}
+                    >
+                      <div className="w-full border-t border-dashed border-[#10B981]/60" />
+                      <span className="ml-2 px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface)] border border-[#10B981]/40 text-[9.5px] font-semibold kaxxa-accent-text whitespace-nowrap tabular-nums shadow-xs">
+                        Média R$ {formatCurrency(annualAportesData.avgMonthly)}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="relative z-20 grid grid-cols-12 gap-2.5 items-end h-[200px]">
+                    {annualAportesData.months.map((m, idx) => {
+                      const heightPct = m.total > 0 ? Math.max(10, (m.total / annualAportesData.maxMonth) * 100) : 4;
+                      const isHovered = hoveredAporteIdx === idx;
+                      const compactLabel =
+                        m.total >= 1000
+                          ? `R$ ${(m.total / 1000).toFixed(1).replace('.', ',')}k`
+                          : m.total > 0
+                            ? `R$ ${Math.round(m.total)}`
+                            : '';
+
+                      return (
+                        <div
+                          key={m.label}
+                          onMouseEnter={() => setHoveredAporteIdx(idx)}
+                          onMouseLeave={() => setHoveredAporteIdx(null)}
+                          className="flex flex-col items-center gap-1.5 h-full justify-end cursor-pointer group"
+                          title={`${m.fullName} de ${selectedAporteYear}: R$ ${formatCurrency(m.total)} (${m.count} ${m.count === 1 ? 'aporte' : 'aportes'})`}
+                        >
+                          {/* Valor acima da barra */}
+                          <span
+                            className={`text-[10px] tabular-nums whitespace-nowrap transition-all ${
+                              isHovered
+                                ? 'text-[var(--kaxxa-ink)] font-semibold -translate-y-0.5'
+                                : m.isBest
+                                  ? 'kaxxa-accent-text font-semibold'
+                                  : m.total > 0
+                                    ? 'text-[var(--kaxxa-muted)] font-medium'
+                                    : 'opacity-0'
+                            }`}
+                          >
+                            {compactLabel}
+                          </span>
+
+                          {/* Barra principal */}
+                          <div className="w-full h-[168px] flex items-end justify-center px-1">
+                            <div
+                              className={`w-full max-w-[38px] rounded-t-xl rounded-b-md transition-all duration-300 ${
+                                m.total > 0
+                                  ? m.isBest
+                                    ? 'bg-gradient-to-t from-[#064E3B] via-[#0F6E4A] to-[#34D399] shadow-md ring-2 ring-[#22C55E]/30'
+                                    : isHovered
+                                      ? 'bg-gradient-to-t from-[#0F6E4A] to-[#34D399] shadow-sm'
+                                      : 'bg-gradient-to-t from-[#0F6E4A]/90 to-[#22C55E]/90 group-hover:from-[#0F6E4A] group-hover:to-[#34D399]'
+                                  : 'bg-[var(--kaxxa-surface-muted)] border border-dashed border-[var(--kaxxa-border)]'
+                              }`}
+                              style={{ height: `${heightPct}%` }}
+                            />
+                          </div>
+
+                          {/* Sigla completa de 3 letras (Jan, Fev, Mar...) */}
+                          <div className="flex flex-col items-center leading-tight h-6 justify-start">
+                            <span
+                              className={`text-[11px] whitespace-nowrap transition-colors ${
+                                isHovered || m.isCurrentMonth
+                                  ? 'text-[var(--kaxxa-ink)] font-semibold'
+                                  : m.total > 0
+                                    ? 'text-[var(--kaxxa-ink)]/80 font-medium'
+                                    : 'text-[var(--kaxxa-muted)]'
+                              }`}
+                            >
+                              {m.label}
+                            </span>
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
+                                m.isCurrentMonth
+                                  ? 'bg-[#22C55E]'
+                                  : m.isBest
+                                    ? 'bg-[#0F6E4A] dark:bg-[#34D399]'
+                                    : 'bg-transparent'
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Rodapé interativo com detalhe do mês em foco */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[var(--kaxxa-muted)] pt-2.5 border-t border-[var(--kaxxa-border)] tabular-nums">
+                {hoveredAporteIdx !== null ? (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-[var(--kaxxa-ink)]">
+                        {annualAportesData.months[hoveredAporteIdx].fullName} de {selectedAporteYear}
+                      </span>
+                      <span>·</span>
+                      <span>
+                        {annualAportesData.months[hoveredAporteIdx].count}{' '}
+                        {annualAportesData.months[hoveredAporteIdx].count === 1 ? 'aporte' : 'aportes'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {annualAportesData.yearTotal > 0 && (
+                        <span>
+                          {annualAportesData.months[hoveredAporteIdx].sharePct.toFixed(1)}% do ano
+                        </span>
+                      )}
+                      <span className="font-semibold kaxxa-accent-text text-xs">
+                        R$ {formatCurrency(annualAportesData.months[hoveredAporteIdx].total)}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-4">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
+                        Mês atual
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-t from-[#064E3B] to-[#34D399]" />
+                        Maior aporte do ano
+                      </span>
+                    </div>
+                    <span>
+                      Passe o mouse em qualquer mês para ver o detalhamento de aportes
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>

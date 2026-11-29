@@ -848,9 +848,9 @@ export default function TerceirosPage() {
       {/* =========================================================================
           1. CABEÇALHO EDITORIAL KAXXA
       ========================================================================= */}
-      <header className="kaxxa-reveal flex flex-col gap-4 md:flex-row md:items-end md:justify-between pt-1">
+      <header className="kaxxa-reveal flex flex-col gap-3 md:flex-row md:items-end md:justify-between pt-0.5">
         <div>
-          <h1 className="text-3xl sm:text-[36px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
+          <h1 className="text-2xl sm:text-[30px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
             Acertos com Terceiros
           </h1>
           <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
@@ -910,9 +910,9 @@ export default function TerceirosPage() {
       {/* =========================================================================
           2. LINHA DE 4 KPI CARDS (HERO ESCURO + 3 CARDS MINIMALISTAS)
       ========================================================================= */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Card 1 — HERO OBSIDIAN */}
-        <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+        <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
           <div className="flex items-center justify-between gap-2 text-xs text-white/65 font-medium">
             <span className="flex items-center gap-2">
               <Users size={14} className="text-[var(--kaxxa-accent-bright)]" />
@@ -963,7 +963,7 @@ export default function TerceirosPage() {
         </div>
 
         {/* Card 2 — ORIGEM DO SALDO */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
           <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
             <BarChart3 size={14} className="kaxxa-accent-text" />
             <span>Origem do saldo</span>
@@ -1015,7 +1015,7 @@ export default function TerceirosPage() {
         </div>
 
         {/* Card 3 — MAIORES SALDOS */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
           <div className="flex items-center justify-between gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
             <span className="flex items-center gap-2">
               <UserCheck size={14} className="kaxxa-accent-text" />
@@ -1051,7 +1051,7 @@ export default function TerceirosPage() {
         </div>
 
         {/* Card 4 — PREVISÃO DE QUITAÇÃO */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-4 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-4 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
           <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
             <Clock size={14} />
             <span>Previsão de quitação</span>

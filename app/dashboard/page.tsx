@@ -369,7 +369,7 @@ export default function DashboardPage() {
   }, [transactions, query, txFilter]);
 
   return (
-    <div className="space-y-5 pb-8">
+    <div className="space-y-4 pb-8">
       {/* Indicador refinado de carregamento Kaxxa (exibido apenas na 1ª carga sem cache) */}
       {loading && (
         <div className="kaxxa-reveal flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-xs">
@@ -395,9 +395,9 @@ export default function DashboardPage() {
       {/* =========================================================================
           1. CABEÇALHO EDITORIAL GRANDE (EXATAMENTE COMO NA REFERÊNCIA)
       ========================================================================= */}
-      <header className="kaxxa-reveal flex flex-col gap-4 md:flex-row md:items-end md:justify-between pt-1">
+      <header className="kaxxa-reveal flex flex-col gap-3 md:flex-row md:items-end md:justify-between pt-0.5">
         <div>
-          <h1 className="text-3xl sm:text-[36px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
+          <h1 className="text-2xl sm:text-[30px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
             Visão Geral
           </h1>
           <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
@@ -447,11 +447,11 @@ export default function DashboardPage() {
       {/* =========================================================================
           2. LINHA DE 4 KPI CARDS (1º CARD ESCURO COM SPARKLINE + 3 BRANCOS)
       ========================================================================= */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Card 1 — DARK OBSIDIAN HERO CARD COM SPARKLINE */}
         <Link
           href="/dashboard/transacoes"
-          className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 sm:p-6 flex flex-col justify-between min-h-[152px] group"
+          className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-4 sm:p-5 flex flex-col justify-between min-h-[124px] group"
         >
           <div className="flex items-center gap-2 text-xs text-white/65 font-medium">
             <Wallet size={14} className="text-[var(--kaxxa-accent-bright)]" />
@@ -459,12 +459,12 @@ export default function DashboardPage() {
           </div>
 
           {loading ? (
-            <div className="my-3 flex items-center gap-2 text-sm font-medium text-white/60">
+            <div className="my-2 flex items-center gap-2 text-sm font-medium text-white/60">
               <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
               <span>Calculando...</span>
             </div>
           ) : (
-            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-white tabular-nums">
+            <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] text-white tabular-nums">
               R$ {formatCurrency(netWorth, isConcealed)}
             </div>
           )}
@@ -474,7 +474,7 @@ export default function DashboardPage() {
               {investSharePct}% alocado em investimentos
             </span>
             {/* Mini Sparkline minimalista (como no 1º card da referência) */}
-            <svg viewBox="0 0 64 22" className="w-16 h-6 shrink-0 overflow-visible">
+            <svg viewBox="0 0 64 22" className="w-14 h-5 shrink-0 overflow-visible">
               <path
                 d="M2 18 L14 14 L24 16 L36 8 L46 11 L62 3"
                 fill="none"
@@ -490,7 +490,7 @@ export default function DashboardPage() {
         {/* Card 2 — SALDO EM CONTAS COM MICRO-PÍLULAS */}
         <Link
           href="/dashboard/transacoes"
-          className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-2 p-5 sm:p-6 flex flex-col justify-between min-h-[152px]"
+          className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-2 p-4 sm:p-5 flex flex-col justify-between min-h-[124px]"
         >
           <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
             <Landmark size={14} />
@@ -498,21 +498,21 @@ export default function DashboardPage() {
           </div>
 
           {loading ? (
-            <div className="my-3 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
+            <div className="my-2 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
               <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)] animate-pulse" />
               <span>Carregando...</span>
             </div>
           ) : (
-            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
+            <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
               R$ {formatCurrency(reconciledAccountsTotal, isConcealed)}
             </div>
           )}
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)]">
+            <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)]">
               {accounts.length} {accounts.length === 1 ? 'conta' : 'contas'}
             </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium kaxxa-accent-bg-soft">
+            <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium kaxxa-accent-bg-soft">
               {pendingTxCount} pendentes
             </span>
           </div>
@@ -521,7 +521,7 @@ export default function DashboardPage() {
         {/* Card 3 — INVESTIMENTOS */}
         <Link
           href="/dashboard/investimentos"
-          className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-3 p-5 sm:p-6 flex flex-col justify-between min-h-[152px]"
+          className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-3 p-4 sm:p-5 flex flex-col justify-between min-h-[124px]"
         >
           <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
             <TrendingUp size={14} />
@@ -529,12 +529,12 @@ export default function DashboardPage() {
           </div>
 
           {loading ? (
-            <div className="my-3 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
+            <div className="my-2 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
               <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)] animate-pulse" />
               <span>Carregando...</span>
             </div>
           ) : (
-            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
+            <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
               R$ {formatCurrency(totalInvestments, isConcealed)}
             </div>
           )}
@@ -547,7 +547,7 @@ export default function DashboardPage() {
         {/* Card 4 — FATURAS DE CARTÃO */}
         <Link
           href="/dashboard/cartoes"
-          className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-4 p-5 sm:p-6 flex flex-col justify-between min-h-[152px]"
+          className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-4 p-4 sm:p-5 flex flex-col justify-between min-h-[124px]"
         >
           <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
             <CreditCard size={14} />
@@ -555,12 +555,12 @@ export default function DashboardPage() {
           </div>
 
           {loading ? (
-            <div className="my-3 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
+            <div className="my-2 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
               <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)] animate-pulse" />
               <span>Carregando...</span>
             </div>
           ) : (
-            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
+            <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
               R$ {formatCurrency(totalCardUsed, isConcealed)}
             </div>
           )}
@@ -574,9 +574,9 @@ export default function DashboardPage() {
       {/* =========================================================================
           3. GRID ASSIMÉTRICO PRINCIPAL (GRANDE CARD BRANCO + PAINEL ESCURO À DIREITA)
       ========================================================================= */}
-      <section className="grid grid-cols-1 lg:grid-cols-[1.78fr_1fr] gap-5 items-stretch">
+      <section className="grid grid-cols-1 lg:grid-cols-[1.78fr_1fr] gap-4 items-stretch">
         {/* PAINEL ESQUERDO BRANCO: FLUXO DE CAIXA + ÚLTIMAS MOVIMENTAÇÕES */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-6 sm:p-7 flex flex-col justify-between gap-7">
+        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-5 flex flex-col justify-between gap-5">
           {/* Topo do Card Branco */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-3">

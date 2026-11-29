@@ -1235,13 +1235,13 @@ export default function MinhasFaturasPage() {
 
   return (
     <>
-      <div className="w-full pb-14 space-y-6 font-sans">
+      <div className="w-full pb-12 space-y-4 sm:space-y-5 font-sans">
         {/* =========================================================================
             1. CABEÇALHO EDITORIAL COM SELETOR DE MÊS INTEGRADO
         ========================================================================= */}
-        <header className="kaxxa-reveal flex flex-col lg:flex-row lg:items-end justify-between gap-4 pt-1">
+        <header className="kaxxa-reveal flex flex-col lg:flex-row lg:items-end justify-between gap-3 pt-0.5">
           <div>
-            <h1 className="text-3xl sm:text-[36px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
+            <h1 className="text-2xl sm:text-[30px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
               Minhas Faturas
             </h1>
             <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)] tabular-nums">
@@ -1344,9 +1344,9 @@ export default function MinhasFaturasPage() {
         {/* =========================================================================
             2. RESUMO EXECUTIVO EM 3 CARDS EQUILIBRADOS
         ========================================================================= */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
           {/* Card 1 (4 cols) — HERO OBSIDIAN: FATURA DO MÊS */}
-          <div className="lg:col-span-4 kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 sm:p-6 flex flex-col justify-between min-h-[172px]">
+          <div className="lg:col-span-4 kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-4 sm:p-5 flex flex-col justify-between min-h-[140px]">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-white/65 font-medium flex items-center gap-2">
                 <CreditCard size={14} className="text-[var(--kaxxa-accent-bright)]" />
@@ -1402,7 +1402,7 @@ export default function MinhasFaturasPage() {
           {/* Card 2 (4 cols) — LIMITE DISPONÍVEL CONSOLIDADO */}
           <div
             onClick={() => setIsLimitPopupOpen(true)}
-            className="lg:col-span-4 kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-2 p-5 sm:p-6 flex flex-col justify-between min-h-[172px] cursor-pointer group"
+            className="lg:col-span-4 kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-2 p-4 sm:p-5 flex flex-col justify-between min-h-[140px] cursor-pointer group"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-[var(--kaxxa-muted)] font-medium">Limite disponível</span>
@@ -1430,7 +1430,7 @@ export default function MinhasFaturasPage() {
           </div>
 
           {/* Card 3 (4 cols) — PROJEÇÃO INTERATIVA DOS PRÓXIMOS 6 MESES */}
-          <div className="lg:col-span-4 kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-5 sm:p-6 flex flex-col justify-between min-h-[172px]">
+          <div className="lg:col-span-4 kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-4 sm:p-5 flex flex-col justify-between min-h-[140px]">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-[var(--kaxxa-muted)] font-medium flex items-center gap-1.5">
                 <Activity size={13} className="kaxxa-accent-text" />

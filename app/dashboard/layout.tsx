@@ -296,11 +296,25 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen w-full bg-luxury-atmosphere flex flex-col font-sans text-[var(--kaxxa-ink)] selection:bg-[var(--kaxxa-accent)] selection:text-white">
+    <div className="relative min-h-screen w-full bg-luxury-atmosphere flex flex-col font-sans text-[var(--kaxxa-ink)] selection:bg-[var(--kaxxa-accent)] selection:text-white overflow-x-clip">
+      {/* =========================================================================
+          0. FUNDO DINÂMICO SOFISTICADO (AURORA ESMERALDA + MALHA ARQUITETÔNICA)
+      ========================================================================= */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        {/* Malha arquitetônica pontilhada ultra-sutil */}
+        <div className="kaxxa-ambient-grid absolute inset-0 opacity-75 dark:opacity-60" />
+        {/* Orbe 1 — Topo Esquerdo (Esmeralda profunda) */}
+        <div className="kaxxa-ambient-orb-a absolute -top-40 -left-32 w-[560px] h-[560px] rounded-full blur-3xl" />
+        {/* Orbe 2 — Topo Direito (Jade luminoso) */}
+        <div className="kaxxa-ambient-orb-b absolute top-16 -right-36 w-[520px] h-[520px] rounded-full blur-3xl" />
+        {/* Orbe 3 — Base Central (Brilho orgânico suave) */}
+        <div className="kaxxa-ambient-orb-c absolute -bottom-48 left-1/3 w-[600px] h-[440px] rounded-full blur-3xl" />
+      </div>
+
       {/* =========================================================================
           1. BARRA FLUTUANTE EM CÁPSULA NO TOPO (ESTRUTURA MINIMALISTA EDITORIAL)
       ========================================================================= */}
-      <header className="sticky top-0 z-30 w-full px-4 sm:px-6 lg:px-8 pt-4 pb-3 bg-[var(--kaxxa-canvas)]/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 w-full px-4 sm:px-6 lg:px-8 pt-3.5 pb-2.5 bg-[var(--kaxxa-canvas)]/70 backdrop-blur-xl">
         <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-3">
           {/* ESQUERDA: Logo oficial L8 com animação sutil no Fluxo S */}
           <Link
@@ -577,10 +591,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       {/* =========================================================================
           2. CONTEÚDO PRINCIPAL (FULL-WIDTH EDITORIAL COM TRANSIÇÃO DE ROTA)
       ========================================================================= */}
-      <main className="flex-1 w-full pb-24 lg:pb-12">
+      <main className="relative z-10 flex-1 w-full pb-24 lg:pb-10">
         <div
           key={pathname}
-          className="dashboard-content kaxxa-page-enter w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-5"
+          className="dashboard-content kaxxa-page-enter w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-3.5"
         >
           {children}
         </div>
