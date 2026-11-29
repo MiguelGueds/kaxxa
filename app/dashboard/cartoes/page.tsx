@@ -1081,59 +1081,103 @@ export default function MinhasFaturasPage() {
           });
         }
 
-        try {
-          await cardsService.createCardExpenseBatch(
-            newItems.map(item => ({
-              credit_card_id: item.cardId,
-              description: item.description,
-              amount: item.amount,
-              date: item.date,
-              category_name: item.category,
-              installments: item.totalInstallments,
-              current_installment: item.currentInstallment,
-              third_party_name: item.thirdPartyName,
-            }))
-          );
-        } catch (e) {
-          console.error('Erro ao salvar parcelas no Supabase:', e);
+        const savedBatch = await cardsService.createCardExpenseBatch(
+          newItems.map(item => ({
+            credit_card_id: item.cardId,
+            description: item.description,
+            amount: item.amount,
+            date: item.date,
+            category_name: item.category,
+            installments: item.totalInstallments,
+            current_installment: item.currentInstallment,
+            third_party_name: item.thirdPartyName,
+          }))
+        );
+
+        if (!savedBatch || savedBatch.length === 0) {
+          showActionToast('Erro ao salvar parcelas na nuvem. Verifique o cartão selecionado e tente novamente.');
+          return;
         }
 
-        setExpenses(prev => [...newItems, ...prev]);
+        const persistedItems: CardExpense[] = savedBatch.map(r => ({
+          id: r.id,
+          cardId: r.credit_card_id || targetCard.id,
+          cardName: targetCard.name,
+          description: r.description,
+          amount: Number(r.amount || 0),
+          date: r.date,
+          category: r.category_name || formCategory,
+          month: r.date.substring(0, 7),
+          isInstallment: (r.installments || 1) > 1,
+          currentInstallment: r.current_installment,
+          totalInstallments: r.installments,
+          isThirdParty: !!r.third_party_name,
+          thirdPartyName: r.third_party_name,
+        }));
+
+        setExpenses(prev => [...persistedItems, ...prev]);
+        const firstMonth = persistedItems[0]?.month;
+        if (firstMonth && firstMonth !== selectedMonth) {
+          const [fy, fm] = firstMonth.split('-');
+          if (fy && fm) {
+            setSelectedYear(fy);
+            setSelectedMonthNum(fm);
+          }
+        }
+        if (selectedCardFilter !== 'ALL' && selectedCardFilter !== targetCard.id) {
+          setSelectedCardFilter(targetCard.id);
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('kaxxa_refresh_data'));
+        }
         showActionToast(
-          `${newItems.length} parcelas de R$ ${instAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} lançadas!`
+          `${persistedItems.length} parcelas de R$ ${instAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} lançadas em ${targetCard.name}!`
         );
       } else {
-        let createdId = `exp-${Date.now()}`;
-        try {
-          const created = await cardsService.createCardExpense({
-            credit_card_id: targetCard.id,
-            description: formDesc.trim(),
-            amount: parsedAmount,
-            date: formDate,
-            category_name: formCategory,
-            installments: 1,
-            current_installment: 1,
-            third_party_name: formIsThirdParty ? formThirdPartyName : undefined,
-          });
-          if (created) createdId = created.id;
-        } catch (e) {
-          console.error('Erro ao registrar despesa no Supabase:', e);
-        }
-
-        const newExp: CardExpense = {
-          id: createdId,
-          cardId: targetCard.id,
-          cardName: targetCard.name,
+        const created = await cardsService.createCardExpense({
+          credit_card_id: targetCard.id,
           description: formDesc.trim(),
           amount: parsedAmount,
           date: formDate,
-          category: formCategory,
-          month: formDate.substring(0, 7),
+          category_name: formCategory,
+          installments: 1,
+          current_installment: 1,
+          third_party_name: formIsThirdParty ? formThirdPartyName : undefined,
+        });
+
+        if (!created) {
+          showActionToast('Erro ao salvar compra na fatura. Verifique o cartão selecionado e tente novamente.');
+          return;
+        }
+
+        const newExp: CardExpense = {
+          id: created.id,
+          cardId: created.credit_card_id || targetCard.id,
+          cardName: targetCard.name,
+          description: created.description,
+          amount: Number(created.amount || parsedAmount),
+          date: created.date,
+          category: created.category_name || formCategory,
+          month: created.date.substring(0, 7),
           isInstallment: false,
-          isThirdParty: formIsThirdParty,
-          thirdPartyName: formIsThirdParty ? formThirdPartyName : undefined
+          isThirdParty: !!created.third_party_name,
+          thirdPartyName: created.third_party_name,
         };
         setExpenses(prev => [newExp, ...prev]);
+        if (newExp.month !== selectedMonth) {
+          const [ny, nm] = newExp.month.split('-');
+          if (ny && nm) {
+            setSelectedYear(ny);
+            setSelectedMonthNum(nm);
+          }
+        }
+        if (selectedCardFilter !== 'ALL' && selectedCardFilter !== targetCard.id) {
+          setSelectedCardFilter(targetCard.id);
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('kaxxa_refresh_data'));
+        }
+        showActionToast(`Compra lançada na fatura de ${targetCard.name}!`);
       }
     }
 

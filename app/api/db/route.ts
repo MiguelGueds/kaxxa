@@ -59,7 +59,8 @@ function sanitizePayload(table: string, payload: any): Record<string, any> {
   return out;
 }
 
-const FK_COLUMNS = ['account_id', 'credit_card_id', 'category_id', 'third_party_id', 'parent_id', 'debt_id'];
+// Nunca anula credit_card_id nem account_id (evita compra de cartão virar lançamento órfão sem fatura)
+const FK_COLUMNS = ['category_id', 'third_party_id', 'parent_id'];
 
 function stripViolatedFk(row: Record<string, any>, error: any): Record<string, any> | null {
   if (!error || error.code !== '23503') return null;

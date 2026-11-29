@@ -1,7 +1,7 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { transactionsService } from './transactions';
-import { dbProxyUpsert, dbProxySelect, dbProxyUpdate, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
+import { dbProxyUpsert, dbProxyBatchUpsert, dbProxySelect, dbProxyUpdate, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
 
 export interface DbCard {
   id: string;
@@ -376,61 +376,38 @@ export const cardsService = {
       is_paid: true,
     };
 
-    let insertedData = null;
+    let insertedData: any = null;
 
-    try {
-      const { data, error } = await supabase
-        .from('transactions')
-        .insert(payload)
-        .select()
-        .single();
+    if (typeof window !== 'undefined') {
+      insertedData = await dbProxyUpsert('transactions', payload);
+    }
 
-      if (!error && data) {
-        insertedData = data;
-      } else if (supabaseAdmin) {
-        const { data: adminData } = await supabaseAdmin
+    if (!insertedData) {
+      try {
+        const client = supabaseAdmin || supabase;
+        const { data, error } = await client
           .from('transactions')
           .insert(payload)
           .select()
           .single();
-
-        if (adminData) insertedData = adminData;
+        if (!error && data) insertedData = data;
+      } catch (err) {
+        console.warn('Erro ao inserir despesa do cartão no Supabase:', err);
       }
-    } catch (err) {
-      console.warn('Erro ao inserir despesa do cartão no Supabase:', err);
     }
 
     if (insertedData) {
+      const { meta } = unpackNotesWithMeta(insertedData.notes);
       return {
         ...insertedData,
+        credit_card_id: insertedData.credit_card_id || expense.credit_card_id,
         amount: Number(insertedData.amount || 0),
+        category_name: insertedData.category_name || meta.category_name || expense.category_name,
+        third_party_name: insertedData.third_party_name || meta.third_party_name || expense.third_party_name,
       } as DbCardExpense;
     }
 
-    const fallback = await transactionsService.createTransaction({
-      description: expense.description,
-      amount: Number(expense.amount || 0),
-      date: expense.date,
-      type: 'EXPENSE',
-      credit_card_id: expense.credit_card_id,
-      category_name: expense.category_name,
-      third_party_name: expense.third_party_name,
-      installments: expense.installments || 1,
-      current_installment: expense.current_installment || 1,
-      is_paid: true,
-    });
-
-    return fallback ? {
-      id: fallback.id,
-      credit_card_id: expense.credit_card_id,
-      description: fallback.description,
-      amount: Number(fallback.amount || 0),
-      date: fallback.date,
-      category_name: fallback.category_name,
-      installments: fallback.installments,
-      current_installment: fallback.current_installment,
-      third_party_name: fallback.third_party_name,
-    } : null;
+    return null;
   },
 
   async createCardExpenseBatch(expenses: Array<{
@@ -463,44 +440,41 @@ export const cardsService = {
       is_paid: true,
     }));
 
+    if (typeof window !== 'undefined') {
+      const batchSaved = await dbProxyBatchUpsert<any>('transactions', rows);
+      if (batchSaved && batchSaved.length > 0) {
+        return batchSaved.map((r: any) => {
+          const { meta } = unpackNotesWithMeta(r.notes);
+          return {
+            ...r,
+            amount: Number(r.amount || 0),
+            category_name: r.category_name || meta.category_name || undefined,
+            third_party_name: r.third_party_name || meta.third_party_name || undefined,
+          };
+        }) as DbCardExpense[];
+      }
+    }
+
     const client = supabaseAdmin || supabase;
     const { data, error } = await client
       .from('transactions')
       .insert(rows)
       .select();
 
-    if (error) {
-      console.error('Erro ao registrar lote de despesas no cartão:', error);
-      const fallback = await Promise.all(expenses.map(expense => transactionsService.createTransaction({
-        description: expense.description,
-        amount: Number(expense.amount || 0),
-        date: expense.date,
-        type: 'EXPENSE',
-        credit_card_id: expense.credit_card_id,
-        category_name: expense.category_name,
-        third_party_name: expense.third_party_name,
-        installments: expense.installments || 1,
-        current_installment: expense.current_installment || 1,
-        is_paid: true,
-      })));
-
-      return fallback.filter(Boolean).map(item => ({
-        id: item!.id,
-        credit_card_id: item!.credit_card_id!,
-        description: item!.description,
-        amount: Number(item!.amount || 0),
-        date: item!.date,
-        category_name: item!.category_name,
-        installments: item!.installments,
-        current_installment: item!.current_installment,
-        third_party_name: item!.third_party_name,
-      }));
+    if (!error && Array.isArray(data) && data.length > 0) {
+      return data.map((d: any) => {
+        const { meta } = unpackNotesWithMeta(d.notes);
+        return {
+          ...d,
+          amount: Number(d.amount || 0),
+          category_name: d.category_name || meta.category_name || undefined,
+          third_party_name: d.third_party_name || meta.third_party_name || undefined,
+        };
+      }) as DbCardExpense[];
     }
 
-    return (data || []).map(d => ({
-      ...d,
-      amount: Number(d.amount || 0),
-    })) as DbCardExpense[];
+    console.error('Erro ao registrar lote de despesas no cartão:', error);
+    return null;
   },
 
   async updateCardExpense(id: string, expense: {
