@@ -9,6 +9,7 @@ import { parseB3PortfolioFile, B3ImportCandidate } from '@/lib/utils/b3Importer'
 import type { MarketIndicatorsResponse, TreasuryBondInfo } from '@/app/api/market/route';
 import {
   TrendingUp,
+  TrendingDown,
   Plus,
   Activity,
   X,
@@ -16,7 +17,6 @@ import {
   Sparkles,
   Trash2,
   Landmark,
-  Building2,
   Shield,
   Coins,
   Pencil,
@@ -29,7 +29,10 @@ import {
   FileSpreadsheet,
   SlidersHorizontal,
   ArrowUpRight,
-  PiggyBank,
+  ChevronLeft,
+  ChevronRight,
+  PieChart,
+  BarChart3,
 } from 'lucide-react';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
@@ -76,6 +79,20 @@ const ASSET_DATABASE: Record<string, string[]> = {
     'BNB - Binance Coin', 'XRP - Ripple', 'ADA - Cardano', 'LINK - Chainlink',
   ],
 };
+
+// Units de Ações brasileiras (terminam em 11 mas NÃO são FIIs!)
+const KNOWN_STOCK_UNITS = new Set([
+  'TAEE11', 'SANB11', 'KLBN11', 'BPAC11', 'SAPR11', 'IGTI11', 'ALUP11',
+  'ENGI11', 'SULA11', 'BIDI11', 'RNEW11', 'PPLA11', 'VAMO11', 'UNIT11',
+]);
+
+const KNOWN_ETFS = new Set([
+  'BOVA11', 'IVVB11', 'SMAL11', 'HASH11', 'QBTC11', 'QETH11', 'GOLD11',
+  'XINA11', 'NASD11', 'SPXI11', 'WRLD11', 'DIVO11', 'NDIV11', 'B5P211',
+  'IMAB11', 'LFTB11', 'IRFM11', 'FIXA11', 'BOVV11', 'BOVB11', 'FIND11',
+]);
+
+const KNOWN_CRYPTO = new Set(['BTC', 'ETH', 'SOL', 'USDT', 'BNB', 'XRP', 'ADA', 'AVAX', 'LINK', 'DOGE', 'POL', 'DOT', 'NEAR']);
 
 export type AssetCategory =
   | 'CAIXINHA_PORQUINHO'
@@ -136,10 +153,58 @@ const DEFAULT_MARKET: MarketIndicatorsResponse = {
   treasuryBonds: [],
 };
 
+const MONTH_LABELS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
 function notifyDashboardRefresh() {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('kaxxa_refresh_data'));
   }
+}
+
+/**
+ * Corrige automaticamente classificações inconsistentes (ex: ações terminadas em 3/4/5/6 ou Units 11
+ * como TAEE11/KLBN11/SANB11/BPAC11/SAPR11 que foram salvas por engano como FIIS).
+ */
+function resolveCorrectAssetCategory(
+  rawCategory: string,
+  macroType: 'FIXA' | 'VARIAVEL',
+  ticker?: string,
+  name?: string
+): { macroType: 'FIXA' | 'VARIAVEL'; category: AssetCategory } {
+  const cleanTicker = (ticker || '').trim().toUpperCase().replace(/F$/, '');
+  const upperName = (name || '').trim().toUpperCase();
+
+  if (macroType === 'FIXA' || rawCategory === 'TESOURO_DIRETO' || rawCategory === 'CAIXINHA_PORQUINHO' || rawCategory === 'CDB_LCI_LCA') {
+    if (upperName.includes('TESOURO') || rawCategory === 'TESOURO_DIRETO') {
+      return { macroType: 'FIXA', category: 'TESOURO_DIRETO' };
+    }
+    if (rawCategory === 'CAIXINHA_PORQUINHO' || upperName.includes('CAIXINHA') || upperName.includes('PORQUINHO')) {
+      return { macroType: 'FIXA', category: 'CAIXINHA_PORQUINHO' };
+    }
+    return { macroType: 'FIXA', category: 'CDB_LCI_LCA' };
+  }
+
+  if (cleanTicker) {
+    if (KNOWN_CRYPTO.has(cleanTicker)) return { macroType: 'VARIAVEL', category: 'CRIPTO' };
+    if (KNOWN_ETFS.has(cleanTicker)) return { macroType: 'VARIAVEL', category: 'ETFS' };
+    if (KNOWN_STOCK_UNITS.has(cleanTicker)) return { macroType: 'VARIAVEL', category: 'ACOES' };
+    if (/(34|35|39)$/.test(cleanTicker)) return { macroType: 'VARIAVEL', category: 'BDRS_STOCKS' };
+    // Ações brasileiras terminam em 3, 4, 5 ou 6 (ex: PETR4, VALE3, ITUB4, CPLE6, USIM5) -> nunca são FIIs!
+    if (/^[A-Z]{4}[3456]$/.test(cleanTicker)) return { macroType: 'VARIAVEL', category: 'ACOES' };
+  }
+
+  const valid: AssetCategory[] = [
+    'CAIXINHA_PORQUINHO',
+    'TESOURO_DIRETO',
+    'CDB_LCI_LCA',
+    'ACOES',
+    'FIIS',
+    'BDRS_STOCKS',
+    'CRIPTO',
+    'ETFS',
+  ];
+  const fallbackCat = valid.includes(rawCategory as AssetCategory) ? (rawCategory as AssetCategory) : 'ACOES';
+  return { macroType: 'VARIAVEL', category: fallbackCat };
 }
 
 function isTaxExemptFixedIncome(name: string, rateOrYield?: string): boolean {
@@ -192,7 +257,6 @@ function calculateFixedIncomeReal(
 
   const monthlyRate = Math.pow(1 + annualRate / 100, 1 / 12) - 1;
   const monthlyGain = amount * monthlyRate;
-  const yearlyGain = amount * (annualRate / 100);
 
   let daysElapsed = 0;
   let accruedGross = 0;
@@ -213,9 +277,7 @@ function calculateFixedIncomeReal(
 
   return {
     annualRate,
-    monthlyRatePct: monthlyRate * 100,
     monthlyGain,
-    yearlyGain,
     daysElapsed,
     accruedGross,
     accruedNet,
@@ -246,6 +308,32 @@ function getCategoryLabel(cat: AssetCategory): string {
   }
 }
 
+function mapDbToItem(i: any): InvestmentItem {
+  const resolved = resolveCorrectAssetCategory(i.category, i.macro_type, i.ticker, i.name);
+  const qty = Number(i.quantity || 0);
+  const invested = Number(i.invested_amount || 0);
+  const current = Number(i.current_value || invested || 0);
+  return {
+    id: i.id,
+    macroType: resolved.macroType,
+    category: resolved.category,
+    name: i.name,
+    ticker: i.ticker,
+    institution: i.institution || '',
+    rateOrYield: i.rate_or_yield,
+    liquidity: (i.liquidity as any) || 'DIARIA',
+    dueDate: i.due_date,
+    quantity: qty,
+    averagePrice: Number(i.average_price || (qty > 0 ? invested / qty : invested)),
+    currentPrice: qty > 0 ? current / qty : Number(i.average_price || current),
+    totalInvested: invested,
+    currentBalance: current,
+    totalDividendsReceived: Number(i.total_dividends_received || 0),
+    isFgcProtected: resolved.category === 'CDB_LCI_LCA' || resolved.category === 'CAIXINHA_PORQUINHO',
+    createdAt: i.created_at,
+  };
+}
+
 export default function InvestimentosPage() {
   const { isConcealed } = usePrivacy();
 
@@ -254,30 +342,12 @@ export default function InvestimentosPage() {
   const [loadingMarket, setLoadingMarket] = useState(true);
   const [refreshingQuotes, setRefreshingQuotes] = useState(false);
 
-  // Carteira de investimentos (hidratação 0ms via cache)
+  // Carteira de investimentos (hidratação 0ms via cache com auto-correção de classes)
   const [investments, setInvestments] = useState<InvestmentItem[]>(() => {
     if (typeof window === 'undefined') return [];
     const cached = investmentsService.getCachedInvestments();
     if (!cached || cached.length === 0) return [];
-    return cached.map(i => ({
-      id: i.id,
-      macroType: i.macro_type as 'FIXA' | 'VARIAVEL',
-      category: i.category as AssetCategory,
-      name: i.name,
-      ticker: i.ticker,
-      institution: i.institution || '',
-      rateOrYield: i.rate_or_yield,
-      liquidity: (i.liquidity as any) || 'DIARIA',
-      dueDate: i.due_date,
-      quantity: Number(i.quantity || 0),
-      averagePrice: Number(i.average_price || 0),
-      currentPrice: i.quantity && i.quantity > 0 ? Number(i.current_value || 0) / Number(i.quantity) : Number(i.average_price || 0),
-      totalInvested: Number(i.invested_amount || 0),
-      currentBalance: Number(i.current_value || i.invested_amount || 0),
-      totalDividendsReceived: Number(i.total_dividends_received || 0),
-      isFgcProtected: i.category === 'CDB_LCI_LCA' || i.category === 'CAIXINHA_PORQUINHO',
-      createdAt: i.created_at,
-    }));
+    return cached.map(mapDbToItem);
   });
 
   const [transactionDividends, setTransactionDividends] = useState<number>(() => {
@@ -297,17 +367,19 @@ export default function InvestimentosPage() {
     }
   });
 
-  // Navegação principal
-  const [activeView, setActiveView] = useState<'CARTEIRA' | 'TESOURO' | 'METAS' | 'LANCAMENTOS'>('CARTEIRA');
+  // Navegação limpa: apenas Carteira | Metas & Proventos | Lançamentos
+  const [activeView, setActiveView] = useState<'CARTEIRA' | 'METAS' | 'LANCAMENTOS'>('CARTEIRA');
   const [classFilter, setClassFilter] = useState<
     'ALL' | 'TESOURO' | 'RENDA_FIXA' | 'FIIS' | 'ACOES' | 'EXTERIOR' | 'CRIPTO'
   >('ALL');
-  const [treasuryFilter, setTreasuryFilter] = useState<'ALL' | TreasuryBondInfo['category']>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [historyDateSortOrder, setHistoryDateSortOrder] = useState<'desc' | 'asc'>('desc');
+  const [selectedAporteYear, setSelectedAporteYear] = useState(() => new Date().getFullYear());
+  const [hoveredEvolutionIdx, setHoveredEvolutionIdx] = useState<number | null>(null);
+  const [hoveredAporteIdx, setHoveredAporteIdx] = useState<number | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // Metas de alocação (persistidas em localStorage)
+  // Metas de alocação
   const [allocationTargets, setAllocationTargets] = useState<AllocationTarget>(() => {
     if (typeof window === 'undefined') return DEFAULT_TARGETS;
     try {
@@ -321,10 +393,11 @@ export default function InvestimentosPage() {
 
   // Modal Novo Aporte / Edição (3 abas: TESOURO | FIXA | VARIAVEL)
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalTab, setModalTab] = useState<'TESOURO' | 'FIXA' | 'VARIAVEL'>('TESOURO');
+  const [modalTab, setModalTab] = useState<'TESOURO' | 'FIXA' | 'VARIAVEL'>('VARIAVEL');
   const [editingInvestment, setEditingInvestment] = useState<InvestmentItem | null>(null);
 
-  // Form Tesouro Direto
+  // Form Tesouro Direto (catálogo ao vivo exclusivamente aqui dentro de Novo Aporte!)
+  const [tdCategoryFilter, setTdCategoryFilter] = useState<'ALL' | TreasuryBondInfo['category']>('ALL');
   const [tdSelectedCode, setTdSelectedCode] = useState('');
   const [tdName, setTdName] = useState('');
   const [tdRate, setTdRate] = useState('');
@@ -379,9 +452,7 @@ export default function InvestimentosPage() {
     fetch('/api/market')
       .then(res => (res.ok ? res.json() : null))
       .then((data: MarketIndicatorsResponse | null) => {
-        if (active && data) {
-          setMarket(data);
-        }
+        if (active && data) setMarket(data);
       })
       .catch(() => {})
       .finally(() => {
@@ -392,7 +463,6 @@ export default function InvestimentosPage() {
     };
   }, []);
 
-  // Carrega carteira e atualiza cotações ao vivo
   const syncQuotesForList = async (items: InvestmentItem[]) => {
     const varTickers = Array.from(
       new Set(items.filter(i => i.macroType === 'VARIAVEL' && i.ticker).map(i => i.ticker!))
@@ -445,27 +515,16 @@ export default function InvestimentosPage() {
         }
 
         if (dbInvs) {
-          const mapped: InvestmentItem[] = dbInvs.map(i => ({
-            id: i.id,
-            macroType: i.macro_type as 'FIXA' | 'VARIAVEL',
-            category: i.category as AssetCategory,
-            name: i.name,
-            ticker: i.ticker,
-            institution: i.institution || '',
-            rateOrYield: i.rate_or_yield,
-            liquidity: (i.liquidity as any) || 'DIARIA',
-            dueDate: i.due_date,
-            quantity: Number(i.quantity || 0),
-            averagePrice: Number(i.average_price || 0),
-            currentPrice:
-              i.quantity && i.quantity > 0 ? Number(i.current_value || 0) / Number(i.quantity) : Number(i.average_price || 0),
-            totalInvested: Number(i.invested_amount || 0),
-            currentBalance: Number(i.current_value || i.invested_amount || 0),
-            totalDividendsReceived: Number(i.total_dividends_received || 0),
-            isFgcProtected: i.category === 'CDB_LCI_LCA' || i.category === 'CAIXINHA_PORQUINHO',
-            createdAt: i.created_at,
-          }));
+          const mapped: InvestmentItem[] = dbInvs.map(mapDbToItem);
           setInvestments(mapped);
+
+          // Corrige silenciosamente no banco qualquer ativo que estava classificado errado (ex: ação em FIIS)
+          dbInvs.forEach((raw, idx) => {
+            const fixed = mapped[idx];
+            if (fixed && raw.category !== fixed.category) {
+              investmentsService.updateInvestment(raw.id, { category: fixed.category }).catch(() => {});
+            }
+          });
 
           const withQuotes = await syncQuotesForList(mapped);
           if (active) setInvestments(withQuotes);
@@ -485,7 +544,7 @@ export default function InvestimentosPage() {
     try {
       const updated = await syncQuotesForList(investments);
       setInvestments(updated);
-      showToast('Cotações de mercado atualizadas.');
+      showToast('Cotações atualizadas em tempo real.');
     } finally {
       setRefreshingQuotes(false);
     }
@@ -496,7 +555,7 @@ export default function InvestimentosPage() {
     return val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
-  // Enriquecimento da carteira com cálculo real (CDI/Selic/IPCA do BCB + IR Regressivo)
+  // Enriquecimento da carteira com cálculo real + IR Regressivo
   const enrichedInvestments = useMemo(() => {
     return investments.map(item => {
       if (item.macroType === 'FIXA') {
@@ -565,36 +624,18 @@ export default function InvestimentosPage() {
     () => enrichedInvestments.reduce((sum, i) => sum + i.monthlyEst, 0),
     [enrichedInvestments]
   );
-  const taxExemptCount = useMemo(
-    () => enrichedInvestments.filter(i => i.taxExempt).length,
-    [enrichedInvestments]
-  );
 
   const dividendsReceivedTotal = useMemo(() => {
     const fromAssets = enrichedInvestments.reduce((acc, i) => acc + (i.totalDividendsReceived || 0), 0);
     return fromAssets + Math.max(0, transactionDividends - fromAssets);
   }, [enrichedInvestments, transactionDividends]);
 
+  // Variação de Patrimônio (Valor Atual - Valor Aplicado) -> mostra claramente queda ou alta!
   const capitalGainTotal = currentBalanceGlobal - totalInvestedGlobal;
-  const totalProfitConsolidated = capitalGainTotal + dividendsReceivedTotal;
-  const profitPctTotal = totalInvestedGlobal > 0 ? (totalProfitConsolidated / totalInvestedGlobal) * 100 : 0;
-  const yieldOnCostPct =
-    totalInvestedGlobal > 0 ? ((totalMonthlyEstimatedIncome * 12) / totalInvestedGlobal) * 100 : 0;
+  const capitalGainPct = totalInvestedGlobal > 0 ? (capitalGainTotal / totalInvestedGlobal) * 100 : 0;
+  const isPortfolioDown = capitalGainTotal < -0.01;
 
-  // Comparativo anualizado estimado vs CDI
-  const estimatedPortfolioAnnualRate = useMemo(() => {
-    if (currentBalanceGlobal <= 0) return 0;
-    const weighted = enrichedInvestments.reduce((acc, i) => {
-      const weight = i.effectiveBalance / currentBalanceGlobal;
-      const rate = i.macroType === 'FIXA' ? i.annualRate : Math.max(0, i.annualRate);
-      return acc + weight * rate;
-    }, 0);
-    return weighted;
-  }, [enrichedInvestments, currentBalanceGlobal]);
-
-  const pctOfCdi = market.cdi > 0 && currentBalanceGlobal > 0 ? (estimatedPortfolioAnnualRate / market.cdi) * 100 : 0;
-
-  // Subtotais por classe (6 classes oficiais)
+  // Subtotais por classe
   const classTotals = useMemo(() => {
     const sums = {
       TESOURO: 0,
@@ -614,6 +655,116 @@ export default function InvestimentosPage() {
     });
     return sums;
   }, [enrichedInvestments]);
+
+  // Dados para Gráfico 1: Evolução do Patrimônio (12 meses — Patrimônio vs Total Aplicado)
+  const equityEvolutionSeries = useMemo(() => {
+    const now = new Date();
+    const series: { label: string; applied: number; equity: number; diff: number }[] = [];
+
+    for (let i = 11; i >= 0; i--) {
+      const refEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
+      const label = `${MONTH_LABELS[refEnd.getMonth()]}/${String(refEnd.getFullYear()).slice(-2)}`;
+
+      let appliedCum = 0;
+      let equityCum = 0;
+
+      enrichedInvestments.forEach(item => {
+        const created = item.createdAt ? new Date(item.createdAt) : new Date(0);
+        if (created <= refEnd) {
+          appliedCum += item.totalInvested;
+          if (i === 0) {
+            equityCum += item.effectiveBalance;
+          } else {
+            // Interpolação linear realista entre valor aplicado na compra e valor atual hoje
+            const totalSpan = Math.max(1, now.getTime() - created.getTime());
+            const elapsed = Math.max(0, Math.min(totalSpan, refEnd.getTime() - created.getTime()));
+            const ratio = elapsed / totalSpan;
+            const estVal = item.totalInvested + (item.effectiveBalance - item.totalInvested) * ratio;
+            equityCum += estVal;
+          }
+        }
+      });
+
+      series.push({
+        label,
+        applied: Number(appliedCum.toFixed(2)),
+        equity: Number(equityCum.toFixed(2)),
+        diff: Number((equityCum - appliedCum).toFixed(2)),
+      });
+    }
+
+    return series;
+  }, [enrichedInvestments]);
+
+  const evolutionSvg = useMemo(() => {
+    const w = 640;
+    const h = 150;
+    const padX = 18;
+    const padY = 18;
+    const maxVal = Math.max(...equityEvolutionSeries.flatMap(s => [s.equity, s.applied]), 1);
+
+    const pts = equityEvolutionSeries.map((s, idx) => {
+      const x = padX + (idx / Math.max(1, equityEvolutionSeries.length - 1)) * (w - padX * 2);
+      const yEquity = h - padY - (s.equity / maxVal) * (h - padY * 2);
+      const yApplied = h - padY - (s.applied / maxVal) * (h - padY * 2);
+      return { x, yEquity, yApplied, ...s };
+    });
+
+    const equityLine = pts.reduce((acc, p, i) => (i === 0 ? `M ${p.x},${p.yEquity}` : `${acc} L ${p.x},${p.yEquity}`), '');
+    const appliedLine = pts.reduce((acc, p, i) => (i === 0 ? `M ${p.x},${p.yApplied}` : `${acc} L ${p.x},${p.yApplied}`), '');
+    const equityArea = `${equityLine} L ${pts[pts.length - 1].x},${h - padY} L ${pts[0].x},${h - padY} Z`;
+
+    return { w, h, padX, padY, pts, equityLine, appliedLine, equityArea };
+  }, [equityEvolutionSeries]);
+
+  // Dados para Gráfico 2: Aportes feitos no ano selecionado (Jan–Dez)
+  const annualAportesData = useMemo(() => {
+    const months = MONTH_LABELS.map((label, monthIdx) => {
+      const total = investments
+        .filter(inv => {
+          if (!inv.createdAt) return false;
+          const dt = new Date(inv.createdAt);
+          return dt.getFullYear() === selectedAporteYear && dt.getMonth() === monthIdx;
+        })
+        .reduce((sum, inv) => sum + inv.totalInvested, 0);
+      return { label, monthIdx, total };
+    });
+
+    const yearTotal = months.reduce((s, m) => s + m.total, 0);
+    const activeMonths = months.filter(m => m.total > 0).length;
+    const avgMonthly = activeMonths > 0 ? yearTotal / activeMonths : 0;
+    const maxMonth = Math.max(...months.map(m => m.total), 1);
+
+    return { months, yearTotal, avgMonthly, maxMonth };
+  }, [investments, selectedAporteYear]);
+
+  // Dados para Gráfico 3: Donut de Composição da Carteira
+  const compositionDonut = useMemo(() => {
+    const items: { key: 'TESOURO' | 'RENDA_FIXA' | 'FIIS' | 'ACOES' | 'EXTERIOR' | 'CRIPTO'; label: string; value: number; color: string }[] = [
+      { key: 'TESOURO', label: 'Tesouro Direto', value: classTotals.TESOURO, color: '#064E3B' },
+      { key: 'RENDA_FIXA', label: 'Renda Fixa', value: classTotals.RENDA_FIXA, color: '#0F6E4A' },
+      { key: 'FIIS', label: 'FIIs', value: classTotals.FIIS, color: '#10B981' },
+      { key: 'ACOES', label: 'Ações B3', value: classTotals.ACOES, color: '#22C55E' },
+      { key: 'EXTERIOR', label: 'Exterior & ETFs', value: classTotals.EXTERIOR, color: '#6EE7B7' },
+      { key: 'CRIPTO', label: 'Cripto', value: classTotals.CRIPTO, color: '#F59E0B' },
+    ];
+
+    const total = currentBalanceGlobal || 1;
+    let accPct = 0;
+    return items
+      .filter(i => i.value > 0)
+      .map(i => {
+        const pct = (i.value / total) * 100;
+        const dashOffset = -accPct;
+        accPct += pct;
+        return {
+          ...i,
+          pct,
+          dashArray: `${pct} ${Math.max(0, 100 - pct)}`,
+          dashOffset,
+        };
+      });
+  }, [classTotals, currentBalanceGlobal]);
 
   // Consolidação por ativo/ticker
   const consolidatedAssets = useMemo(() => {
@@ -719,22 +870,6 @@ export default function InvestimentosPage() {
     });
   }, [consolidatedAssets, classFilter, searchQuery]);
 
-  // Títulos do Tesouro Direto filtrados na aba dedicada
-  const filteredTreasuryCatalog = useMemo(() => {
-    return market.treasuryBonds.filter(b => {
-      if (treasuryFilter !== 'ALL' && b.category !== treasuryFilter) return false;
-      if (searchQuery.trim()) {
-        return b.name.toLowerCase().includes(searchQuery.toLowerCase().trim());
-      }
-      return true;
-    });
-  }, [market.treasuryBonds, treasuryFilter, searchQuery]);
-
-  const myTreasuryAssets = useMemo(
-    () => consolidatedAssets.filter(a => a.category === 'TESOURO_DIRETO'),
-    [consolidatedAssets]
-  );
-
   // Rebalanceamento (Atual vs Meta)
   const rebalanceRows = useMemo(() => {
     const defs: { key: keyof AllocationTarget; label: string; current: number }[] = [
@@ -761,32 +896,6 @@ export default function InvestimentosPage() {
     return sorted[0] && sorted[0].diffPct > 0.5 ? sorted[0] : null;
   }, [rebalanceRows]);
 
-  // Histórico de aportes dos últimos 12 meses
-  const historyAportes = useMemo(() => {
-    const monthsNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-    const now = new Date();
-    const list: { label: string; key: string; total: number }[] = [];
-
-    for (let i = 11; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const y = d.getFullYear();
-      const m = d.getMonth();
-      const key = `${y}-${String(m + 1).padStart(2, '0')}`;
-      const total = investments
-        .filter(inv => {
-          if (!inv.createdAt) return false;
-          const dt = new Date(inv.createdAt);
-          return dt.getFullYear() === y && dt.getMonth() === m;
-        })
-        .reduce((sum, inv) => sum + inv.totalInvested, 0);
-      list.push({ label: monthsNames[m], key, total });
-    }
-    return list;
-  }, [investments]);
-
-  const maxMonthlyAporte = useMemo(() => Math.max(...historyAportes.map(h => h.total), 1), [historyAportes]);
-
-  // Lista de lançamentos individuais
   const sortedEntries = useMemo(() => {
     return investments
       .filter(item => {
@@ -805,7 +914,6 @@ export default function InvestimentosPage() {
       });
   }, [investments, searchQuery, historyDateSortOrder]);
 
-  // Autocomplete Renda Variável
   const filteredAutocomplete = useMemo(() => {
     const list = ASSET_DATABASE[rvCategory] || [];
     if (!rvSearchTicker.trim()) return list.slice(0, 10);
@@ -813,7 +921,12 @@ export default function InvestimentosPage() {
     return list.filter(a => a.toLowerCase().includes(q)).slice(0, 10);
   }, [rvCategory, rvSearchTicker]);
 
-  // Cotação ao vivo no modal RV
+  // Catálogo do Tesouro Direto filtrado DENTRO do modal Novo Aporte
+  const modalTreasuryBonds = useMemo(() => {
+    if (tdCategoryFilter === 'ALL') return market.treasuryBonds;
+    return market.treasuryBonds.filter(b => b.category === tdCategoryFilter);
+  }, [market.treasuryBonds, tdCategoryFilter]);
+
   const fetchQuoteForTicker = async (ticker: string) => {
     const clean = ticker.split(' - ')[0].trim().toUpperCase();
     if (!clean || clean.length < 2) return;
@@ -833,7 +946,6 @@ export default function InvestimentosPage() {
     }
   };
 
-  // Handlers de abertura de modal
   const handleSelectTreasuryBond = (bond: TreasuryBondInfo) => {
     setTdSelectedCode(bond.code);
     setTdName(bond.name);
@@ -842,18 +954,19 @@ export default function InvestimentosPage() {
     setTdUnitPrice(String(bond.unitPrice));
   };
 
-  const handleOpenNewInvestment = (initialTab: 'TESOURO' | 'FIXA' | 'VARIAVEL' = 'TESOURO', preselectedBond?: TreasuryBondInfo) => {
+  const handleOpenNewInvestment = (initialTab: 'TESOURO' | 'FIXA' | 'VARIAVEL' = 'VARIAVEL') => {
     setEditingInvestment(null);
     setModalTab(initialTab);
+    setTdCategoryFilter('ALL');
     setAporteDate(new Date().toISOString().split('T')[0]);
 
-    const bond = preselectedBond || market.treasuryBonds[0];
+    const bond = market.treasuryBonds[0];
     if (bond) {
       handleSelectTreasuryBond(bond);
     } else {
       setTdSelectedCode('');
       setTdName('Tesouro Selic 2028');
-      setTdRate(`SELIC + 0,06% a.a.`);
+      setTdRate('SELIC + 0,06% a.a.');
       setTdDueDate('01/03/2028');
       setTdUnitPrice('');
     }
@@ -930,7 +1043,6 @@ export default function InvestimentosPage() {
     setIsModalOpen(true);
   };
 
-  // Salvar Aporte (Tesouro | Renda Fixa | Renda Variável)
   const handleSaveInvestment = async () => {
     const selectedIsoDate = aporteDate ? new Date(`${aporteDate}T12:00:00Z`).toISOString() : new Date().toISOString();
 
@@ -1018,7 +1130,7 @@ export default function InvestimentosPage() {
 
       notifyDashboardRefresh();
       setIsModalOpen(false);
-      showToast(editingInvestment ? 'Título atualizado com sucesso.' : 'Título do Tesouro Direto adicionado.');
+      showToast(editingInvestment ? 'Título atualizado.' : 'Título do Tesouro Direto adicionado.');
       return;
     }
 
@@ -1028,7 +1140,9 @@ export default function InvestimentosPage() {
 
       const finalCategory: AssetCategory = rfSubtype === 'CAIXINHA_PORQUINHO' ? 'CAIXINHA_PORQUINHO' : 'CDB_LCI_LCA';
       const normalizedRate =
-        rfSubtype === 'LCI_LCA' && !/isent/i.test(rfRate) ? `${rfRate.trim()} (Isento IR)` : rfRate.trim() || '100% do CDI';
+        rfSubtype === 'LCI_LCA' && !/isent/i.test(rfRate)
+          ? `${rfRate.trim()} (Isento IR)`
+          : rfRate.trim() || '100% do CDI';
       const dueStr = rfLiquidity === 'DIARIA' ? 'Liquidez diária (D+0)' : rfDueDate.trim() || 'No vencimento';
 
       if (editingInvestment) {
@@ -1120,15 +1234,17 @@ export default function InvestimentosPage() {
     const curBal = Number((q * cp).toFixed(2));
     const profitPct = totalInv > 0 ? ((curBal - totalInv) / totalInv) * 100 : 0;
 
-    let cat: AssetCategory = 'ACOES';
-    if (rvCategory === 'FIIs') cat = 'FIIS';
-    else if (rvCategory === 'ETFs') cat = 'ETFS';
-    else if (rvCategory === 'BDRs' || rvCategory === 'Stocks') cat = 'BDRS_STOCKS';
-    else if (rvCategory === 'Criptomoedas') cat = 'CRIPTO';
+    let rawCat: AssetCategory = 'ACOES';
+    if (rvCategory === 'FIIs') rawCat = 'FIIS';
+    else if (rvCategory === 'ETFs') rawCat = 'ETFS';
+    else if (rvCategory === 'BDRs' || rvCategory === 'Stocks') rawCat = 'BDRS_STOCKS';
+    else if (rvCategory === 'Criptomoedas') rawCat = 'CRIPTO';
+
+    const { category: finalCat } = resolveCorrectAssetCategory(rawCat, 'VARIAVEL', tickerSymbol, assetFullName);
 
     if (editingInvestment) {
       await investmentsService.updateInvestment(editingInvestment.id, {
-        category: cat,
+        category: finalCat,
         name: assetFullName,
         ticker: tickerSymbol,
         institution: rvInstitution.trim(),
@@ -1148,7 +1264,7 @@ export default function InvestimentosPage() {
             ? {
                 ...inv,
                 macroType: 'VARIAVEL',
-                category: cat,
+                category: finalCat,
                 name: assetFullName,
                 ticker: tickerSymbol,
                 institution: rvInstitution.trim(),
@@ -1167,7 +1283,7 @@ export default function InvestimentosPage() {
     } else {
       const created = await investmentsService.createInvestment({
         macro_type: 'VARIAVEL',
-        category: cat,
+        category: finalCat,
         name: assetFullName,
         ticker: tickerSymbol,
         institution: rvInstitution.trim(),
@@ -1184,7 +1300,7 @@ export default function InvestimentosPage() {
       const newItem: InvestmentItem = {
         id: created?.id || generateUuid(),
         macroType: 'VARIAVEL',
-        category: cat,
+        category: finalCat,
         name: assetFullName,
         ticker: tickerSymbol,
         institution: rvInstitution.trim(),
@@ -1205,7 +1321,6 @@ export default function InvestimentosPage() {
     showToast(editingInvestment ? 'Ativo atualizado.' : `${tickerSymbol} adicionado à carteira.`);
   };
 
-  // Excluir
   const handleConfirmDelete = async () => {
     if (!deleteCandidate) return;
     await investmentsService.deleteInvestment(deleteCandidate.id);
@@ -1215,7 +1330,6 @@ export default function InvestimentosPage() {
     showToast('Ativo removido da carteira.');
   };
 
-  // Importador B3 (.xlsx / .csv)
   const handleProcessB3File = async (file: File) => {
     setB3Parsing(true);
     setB3Error('');
@@ -1248,14 +1362,15 @@ export default function InvestimentosPage() {
       const nowIso = new Date().toISOString();
 
       for (const item of selected) {
+        const resolved = resolveCorrectAssetCategory(item.category, item.macroType, item.ticker, item.name);
         const created = await investmentsService.createInvestment({
-          macro_type: item.macroType,
-          category: item.category,
+          macro_type: resolved.macroType,
+          category: resolved.category,
           name: item.name,
           ticker: item.ticker,
           institution: item.institution,
           rate_or_yield: item.rateOrYield,
-          liquidity: item.category === 'TESOURO_DIRETO' ? 'D+1' : 'DIARIA',
+          liquidity: resolved.category === 'TESOURO_DIRETO' ? 'D+1' : 'DIARIA',
           due_date: item.dueDate,
           quantity: item.quantity,
           average_price: item.averagePrice,
@@ -1268,13 +1383,13 @@ export default function InvestimentosPage() {
 
         createdItems.push({
           id: created?.id || generateUuid(),
-          macroType: item.macroType,
-          category: item.category,
+          macroType: resolved.macroType,
+          category: resolved.category,
           name: item.name,
           ticker: item.ticker,
           institution: item.institution,
           rateOrYield: item.rateOrYield,
-          liquidity: item.category === 'TESOURO_DIRETO' ? 'D+1' : 'DIARIA',
+          liquidity: resolved.category === 'TESOURO_DIRETO' ? 'D+1' : 'DIARIA',
           dueDate: item.dueDate,
           quantity: item.quantity,
           averagePrice: item.averagePrice,
@@ -1282,7 +1397,7 @@ export default function InvestimentosPage() {
           totalInvested: item.totalInvested,
           currentBalance: item.currentBalance,
           totalDividendsReceived: 0,
-          isFgcProtected: item.category === 'CDB_LCI_LCA' || item.category === 'CAIXINHA_PORQUINHO',
+          isFgcProtected: resolved.category === 'CDB_LCI_LCA' || resolved.category === 'CAIXINHA_PORQUINHO',
           createdAt: created?.created_at || nowIso,
         });
       }
@@ -1298,7 +1413,6 @@ export default function InvestimentosPage() {
     }
   };
 
-  // Salvar Metas de Alocação
   const draftTargetsSum =
     draftTargets.TESOURO +
     draftTargets.RENDA_FIXA +
@@ -1317,7 +1431,6 @@ export default function InvestimentosPage() {
     showToast('Metas de alocação atualizadas.');
   };
 
-  // Preview de rendimento dentro do modal Tesouro / Renda Fixa
   const modalPreviewFixed = useMemo(() => {
     if (modalTab === 'TESOURO') {
       const amt = parseFloat(tdAmount.replace(',', '.')) || 0;
@@ -1336,7 +1449,7 @@ export default function InvestimentosPage() {
   return (
     <div className="w-full pb-14 space-y-6 font-sans">
       {/* =========================================================================
-          1. CABEÇALHO EDITORIAL + FAIXA DE TAXAS OFICIAIS DO BANCO CENTRAL
+          1. CABEÇALHO EDITORIAL + TAXAS OFICIAIS DO BANCO CENTRAL
       ========================================================================= */}
       <header className="kaxxa-reveal flex flex-col lg:flex-row lg:items-end justify-between gap-4 pt-1">
         <div>
@@ -1399,7 +1512,7 @@ export default function InvestimentosPage() {
 
           <button
             type="button"
-            onClick={() => handleOpenNewInvestment('TESOURO')}
+            onClick={() => handleOpenNewInvestment('VARIAVEL')}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-sm"
           >
             <Plus size={14} strokeWidth={2.2} />
@@ -1422,24 +1535,28 @@ export default function InvestimentosPage() {
       )}
 
       {/* =========================================================================
-          2. 4 KPI CARDS EXECUTIVOS
+          2. 4 KPI CARDS EXECUTIVOS COM INDICATIVO CLARO DE VALOR APLICADO VS ATUAL
       ========================================================================= */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1 — HERO OBSIDIAN */}
-        <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 sm:p-6 flex flex-col justify-between min-h-[156px]">
+        {/* Card 1 — HERO OBSIDIAN: PATRIMÔNIO ATUAL + ALTA/QUEDA */}
+        <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
           <div className="flex items-center justify-between gap-2 text-xs text-white/65 font-medium">
             <span className="flex items-center gap-2">
-              <TrendingUp size={14} className="text-[var(--kaxxa-accent-bright)]" />
-              <span>Patrimônio investido</span>
+              {isPortfolioDown ? (
+                <TrendingDown size={14} className="text-rose-400" />
+              ) : (
+                <TrendingUp size={14} className="text-[var(--kaxxa-accent-bright)]" />
+              )}
+              <span>Valor atual</span>
             </span>
             {totalInvestedGlobal > 0 && (
               <span
-                className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${
-                  totalProfitConsolidated >= 0 ? 'bg-[#22C55E]/20 text-[#34D399]' : 'bg-rose-500/20 text-rose-300'
+                className={`inline-flex items-center gap-1 text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full tabular-nums ${
+                  isPortfolioDown ? 'bg-rose-500/20 text-rose-300' : 'bg-[#22C55E]/20 text-[#34D399]'
                 }`}
               >
-                {totalProfitConsolidated >= 0 ? '+' : ''}
-                {profitPctTotal.toFixed(1)}%
+                {isPortfolioDown ? '▼' : '▲'} {capitalGainPct >= 0 ? '+' : ''}
+                {capitalGainPct.toFixed(2)}%
               </span>
             )}
           </div>
@@ -1448,58 +1565,75 @@ export default function InvestimentosPage() {
             R$ {formatCurrency(currentBalanceGlobal)}
           </div>
 
-          <div className="flex items-end justify-between gap-2">
-            <span className="text-[11px] text-white/55 tabular-nums truncate">
-              Aplicado: R$ {formatCurrency(totalInvestedGlobal)}
+          <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+            <span className="text-white/55">
+              Aplicado: <strong className="text-white/85">R$ {formatCurrency(totalInvestedGlobal)}</strong>
             </span>
-            <svg viewBox="0 0 64 22" className="w-16 h-6 shrink-0 overflow-visible">
-              <path
-                d="M2 18 L14 14 L26 15 L38 9 L50 10 L62 3"
-                fill="none"
-                stroke="var(--kaxxa-accent-bright)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <span className={`font-semibold ${isPortfolioDown ? 'text-rose-300' : 'text-[#34D399]'}`}>
+              {capitalGainTotal >= 0 ? '+' : '-'}R$ {formatCurrency(Math.abs(capitalGainTotal))}
+            </span>
           </div>
         </div>
 
-        {/* Card 2 — VALOR LÍQUIDO PÓS-IR */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-5 sm:p-6 flex flex-col justify-between min-h-[156px]">
+        {/* Card 2 — GANHO / QUEDA DE CAPITAL (VARIAÇÃO REAL) */}
+        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
+            <span className="flex items-center gap-1.5">
+              {isPortfolioDown ? (
+                <TrendingDown size={14} className="text-rose-500" />
+              ) : (
+                <TrendingUp size={14} className="kaxxa-accent-text" />
+              )}
+              <span>Variação patrimonial</span>
+            </span>
+            <span
+              className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full ${
+                isPortfolioDown ? 'bg-rose-500/10 text-rose-500' : 'kaxxa-accent-bg-soft'
+              }`}
+            >
+              {isPortfolioDown ? 'Em queda' : 'Em alta'}
+            </span>
+          </div>
+
+          <div
+            className={`my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] tabular-nums leading-none ${
+              isPortfolioDown ? 'text-rose-500' : 'kaxxa-accent-text'
+            }`}
+          >
+            {capitalGainTotal >= 0 ? '+' : '-'}R$ {formatCurrency(Math.abs(capitalGainTotal))}
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
+            <span>Aplicado R$ {formatCurrency(totalInvestedGlobal)}</span>
+            <span className={`font-semibold ${isPortfolioDown ? 'text-rose-500' : 'kaxxa-accent-text'}`}>
+              {capitalGainPct >= 0 ? '+' : ''}
+              {capitalGainPct.toFixed(2)}%
+            </span>
+          </div>
+        </div>
+
+        {/* Card 3 — VALOR LÍQUIDO PÓS-IR */}
+        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
           <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
             <Shield size={14} className="kaxxa-accent-text" />
-            <span>Valor líquido (pós-IR)</span>
+            <span>Líquido estimado (pós-IR)</span>
           </div>
 
           <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums leading-none">
             R$ {formatCurrency(totalNetBalance)}
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] tabular-nums">
-              IR est.: R$ {formatCurrency(totalEstimatedTax)}
-            </span>
-            {taxExemptCount > 0 && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium kaxxa-accent-bg-soft">
-                {taxExemptCount} isentos
-              </span>
-            )}
+          <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
+            <span>IR regressivo est.</span>
+            <span className="font-semibold text-[var(--kaxxa-ink)]">R$ {formatCurrency(totalEstimatedTax)}</span>
           </div>
         </div>
 
-        {/* Card 3 — RENDA PASSIVA / PROVENTOS */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-5 sm:p-6 flex flex-col justify-between min-h-[156px]">
-          <div className="flex items-center justify-between gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-            <span className="flex items-center gap-1.5">
-              <Coins size={14} className="kaxxa-accent-text" />
-              <span>Rendimento mensal est.</span>
-            </span>
-            {yieldOnCostPct > 0 && (
-              <span className="text-[10.5px] font-semibold kaxxa-accent-text tabular-nums">
-                {yieldOnCostPct.toFixed(1)}% a.a.
-              </span>
-            )}
+        {/* Card 4 — RENDA MENSAL & PROVENTOS */}
+        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-4 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+          <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
+            <Coins size={14} className="kaxxa-accent-text" />
+            <span>Rendimento mensal est.</span>
           </div>
 
           <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] kaxxa-accent-text tabular-nums leading-none">
@@ -1510,36 +1644,16 @@ export default function InvestimentosPage() {
             Proventos recebidos: <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(dividendsReceivedTotal)}</strong>
           </span>
         </div>
-
-        {/* Card 4 — COMPARATIVO VS CDI */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-4 p-5 sm:p-6 flex flex-col justify-between min-h-[156px]">
-          <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-            <Activity size={14} className="kaxxa-accent-text" />
-            <span>Carteira vs CDI</span>
-          </div>
-
-          <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums leading-none">
-            {currentBalanceGlobal > 0 ? `${pctOfCdi.toFixed(0)}% do CDI` : '—'}
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-            <span className="px-2.5 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-medium">
-              {consolidatedAssets.length} {consolidatedAssets.length === 1 ? 'ativo' : 'ativos'}
-            </span>
-            <span>CDI real {market.cdi.toFixed(2).replace('.', ',')}%</span>
-          </div>
-        </div>
       </section>
 
       {/* =========================================================================
-          3. SELETOR DE VISÕES EM CÁPSULA + BUSCA
+          3. SELETOR DE VISÕES LIMPO (CARTEIRA | METAS & PROVENTOS | LANÇAMENTOS)
       ========================================================================= */}
       <section className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 self-start overflow-x-auto max-w-full">
           {(
             [
               ['CARTEIRA', 'Carteira'],
-              ['TESOURO', 'Tesouro Direto'],
               ['METAS', 'Metas & Proventos'],
               ['LANCAMENTOS', 'Lançamentos'],
             ] as const
@@ -1559,7 +1673,7 @@ export default function InvestimentosPage() {
           ))}
         </div>
 
-        {(activeView === 'CARTEIRA' || activeView === 'TESOURO' || activeView === 'LANCAMENTOS') && (
+        {(activeView === 'CARTEIRA' || activeView === 'LANCAMENTOS') && (
           <div className="relative w-full md:w-64">
             <Search
               size={14}
@@ -1569,7 +1683,7 @@ export default function InvestimentosPage() {
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder={activeView === 'TESOURO' ? 'Buscar título do Tesouro...' : 'Buscar ativo, ticker ou banco...'}
+              placeholder="Buscar ativo, ticker ou banco..."
               className="w-full rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] pl-9 pr-8 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
             />
             {searchQuery && (
@@ -1586,11 +1700,321 @@ export default function InvestimentosPage() {
       </section>
 
       {/* =========================================================================
-          VISÃO 1: CARTEIRA CONSOLIDADA
+          VISÃO 1: CARTEIRA + 3 GRÁFICOS EXECUTIVOS
       ========================================================================= */}
       {activeView === 'CARTEIRA' && (
-        <section className="space-y-4 kaxxa-reveal">
-          {/* Chips de Classe */}
+        <section className="space-y-5 kaxxa-reveal">
+          {/* BLOCO DE GRÁFICOS EXECUTIVOS (EVOLUÇÃO DO PATRIMÔNIO + APORTES DO ANO + DONUT) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Gráfico 1 (5 cols): Evolução do Patrimônio vs Valor Aplicado (12 meses) */}
+            <div className="lg:col-span-5 kaxxa-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
+                    <Activity size={14} className="kaxxa-accent-text" />
+                    <span>Evolução do patrimônio</span>
+                  </h2>
+                  <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5">
+                    Valor atual vs total aplicado (12 meses)
+                  </p>
+                </div>
+                {(() => {
+                  const pt =
+                    hoveredEvolutionIdx !== null
+                      ? evolutionSvg.pts[hoveredEvolutionIdx]
+                      : evolutionSvg.pts[evolutionSvg.pts.length - 1];
+                  if (!pt) return null;
+                  const down = pt.diff < -0.01;
+                  return (
+                    <div className="text-right tabular-nums">
+                      <span className="text-[10.5px] text-[var(--kaxxa-muted)] block">{pt.label}</span>
+                      <span className={`text-xs font-semibold ${down ? 'text-rose-500' : 'kaxxa-accent-text'}`}>
+                        R$ {formatCurrency(pt.equity)}
+                      </span>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="w-full">
+                <svg viewBox={`0 0 ${evolutionSvg.w} ${evolutionSvg.h}`} className="w-full h-36 overflow-visible">
+                  <defs>
+                    <linearGradient id="kaxxaEquityArea" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={isPortfolioDown ? '#F43F5E' : '#10B981'} stopOpacity="0.22" />
+                      <stop offset="100%" stopColor={isPortfolioDown ? '#F43F5E' : '#10B981'} stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+
+                  <line
+                    x1={evolutionSvg.padX}
+                    y1={evolutionSvg.padY}
+                    x2={evolutionSvg.w - evolutionSvg.padX}
+                    y2={evolutionSvg.padY}
+                    stroke="var(--kaxxa-border)"
+                    strokeDasharray="3 4"
+                  />
+                  <line
+                    x1={evolutionSvg.padX}
+                    y1={evolutionSvg.h / 2}
+                    x2={evolutionSvg.w - evolutionSvg.padX}
+                    y2={evolutionSvg.h / 2}
+                    stroke="var(--kaxxa-border)"
+                    strokeDasharray="3 4"
+                  />
+                  <line
+                    x1={evolutionSvg.padX}
+                    y1={evolutionSvg.h - evolutionSvg.padY}
+                    x2={evolutionSvg.w - evolutionSvg.padX}
+                    y2={evolutionSvg.h - evolutionSvg.padY}
+                    stroke="var(--kaxxa-border)"
+                  />
+
+                  <path d={evolutionSvg.equityArea} fill="url(#kaxxaEquityArea)" />
+
+                  {/* Linha tracejada: Total Aplicado */}
+                  <path
+                    d={evolutionSvg.appliedLine}
+                    fill="none"
+                    stroke="var(--kaxxa-muted)"
+                    strokeWidth="1.6"
+                    strokeDasharray="4 4"
+                    strokeLinecap="round"
+                  />
+
+                  {/* Linha principal: Patrimônio Atual */}
+                  <path
+                    d={evolutionSvg.equityLine}
+                    fill="none"
+                    stroke={isPortfolioDown ? '#F43F5E' : '#10B981'}
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+
+                  {evolutionSvg.pts.map((pt, idx) => {
+                    const hovered = hoveredEvolutionIdx === idx;
+                    return (
+                      <g
+                        key={pt.label}
+                        className="cursor-pointer"
+                        onMouseEnter={() => setHoveredEvolutionIdx(idx)}
+                        onMouseLeave={() => setHoveredEvolutionIdx(null)}
+                      >
+                        <circle cx={pt.x} cy={pt.yEquity} r="14" fill="transparent" />
+                        <circle
+                          cx={pt.x}
+                          cy={pt.yEquity}
+                          r={hovered || idx === evolutionSvg.pts.length - 1 ? 4.5 : 2.5}
+                          fill="var(--kaxxa-surface)"
+                          stroke={pt.diff < -0.01 ? '#F43F5E' : '#10B981'}
+                          strokeWidth="2"
+                        />
+                        {idx % 2 === 1 && (
+                          <text
+                            x={pt.x}
+                            y={evolutionSvg.h - 2}
+                            textAnchor="middle"
+                            fill="var(--kaxxa-muted)"
+                            fontSize="9.5"
+                          >
+                            {pt.label.split('/')[0]}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] pt-1 border-t border-[var(--kaxxa-border)]">
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className={`w-2.5 h-0.5 rounded-full ${isPortfolioDown ? 'bg-rose-500' : 'bg-[#10B981]'}`}
+                    />
+                    Patrimônio
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 border-t border-dashed border-[var(--kaxxa-muted)]" />
+                    Aplicado
+                  </span>
+                </div>
+                {hoveredEvolutionIdx !== null && evolutionSvg.pts[hoveredEvolutionIdx] && (
+                  <span className="tabular-nums">
+                    Aplicado R$ {formatCurrency(evolutionSvg.pts[hoveredEvolutionIdx].applied)}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Gráfico 2 (4 cols): Aportes feitos no ano (Jan a Dez com seletor de ano) */}
+            <div className="lg:col-span-4 kaxxa-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
+                    <BarChart3 size={14} className="kaxxa-accent-text" />
+                    <span>Aportes em {selectedAporteYear}</span>
+                  </h2>
+                  <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5 tabular-nums">
+                    Total: <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(annualAportesData.yearTotal)}</strong>
+                  </p>
+                </div>
+
+                <div className="inline-flex items-center gap-1 rounded-full bg-[var(--kaxxa-surface-muted)] p-0.5 border border-[var(--kaxxa-border)]">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAporteYear(y => y - 1)}
+                    className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
+                    aria-label="Ano anterior"
+                  >
+                    <ChevronLeft size={13} />
+                  </button>
+                  <span className="text-[11px] font-semibold text-[var(--kaxxa-ink)] px-1 tabular-nums">
+                    {selectedAporteYear}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAporteYear(y => y + 1)}
+                    className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
+                    aria-label="Próximo ano"
+                  >
+                    <ChevronRight size={13} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-12 gap-1 items-end h-32 pt-2">
+                {annualAportesData.months.map((m, idx) => {
+                  const pct = m.total > 0 ? Math.max(14, (m.total / annualAportesData.maxMonth) * 100) : 7;
+                  const isHovered = hoveredAporteIdx === idx;
+                  return (
+                    <div
+                      key={m.label}
+                      onMouseEnter={() => setHoveredAporteIdx(idx)}
+                      onMouseLeave={() => setHoveredAporteIdx(null)}
+                      className="flex flex-col items-center gap-1.5 h-full justify-end cursor-pointer"
+                      title={`${m.label}/${selectedAporteYear}: R$ ${formatCurrency(m.total)}`}
+                    >
+                      <div className="w-full flex-1 flex items-end justify-center">
+                        <div
+                          className={`w-full max-w-[14px] rounded-full transition-all duration-300 ${
+                            m.total > 0
+                              ? isHovered
+                                ? 'bg-[#22C55E] scale-y-105'
+                                : 'bg-gradient-to-t from-[#0F6E4A] to-[#22C55E]'
+                              : 'bg-[var(--kaxxa-surface-muted)]'
+                          }`}
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span
+                        className={`text-[9.5px] ${
+                          isHovered ? 'text-[var(--kaxxa-ink)] font-semibold' : 'text-[var(--kaxxa-muted)]'
+                        }`}
+                      >
+                        {m.label[0]}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] pt-1 border-t border-[var(--kaxxa-border)] tabular-nums">
+                {hoveredAporteIdx !== null ? (
+                  <>
+                    <span className="font-semibold text-[var(--kaxxa-ink)]">
+                      {annualAportesData.months[hoveredAporteIdx].label}/{selectedAporteYear}
+                    </span>
+                    <span className="font-semibold kaxxa-accent-text">
+                      R$ {formatCurrency(annualAportesData.months[hoveredAporteIdx].total)}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span>Média nos meses com aporte</span>
+                    <strong className="text-[var(--kaxxa-ink)]">
+                      R$ {formatCurrency(annualAportesData.avgMonthly)}
+                    </strong>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Gráfico 3 (3 cols): Composição por Classe (Donut) */}
+            <div className="lg:col-span-3 kaxxa-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
+                  <PieChart size={14} className="kaxxa-accent-text" />
+                  <span>Composição</span>
+                </h2>
+                <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
+                  {consolidatedAssets.length} ativos
+                </span>
+              </div>
+
+              {compositionDonut.length === 0 ? (
+                <div className="flex-1 flex items-center justify-center text-xs text-[var(--kaxxa-muted)] py-6">
+                  Sem ativos ainda
+                </div>
+              ) : (
+                <div className="flex items-center gap-4">
+                  <svg viewBox="0 0 36 36" className="w-24 h-24 -rotate-90 shrink-0">
+                    <circle
+                      cx="18"
+                      cy="18"
+                      r="14"
+                      fill="none"
+                      stroke="var(--kaxxa-surface-muted)"
+                      strokeWidth="4.2"
+                    />
+                    {compositionDonut.map(seg => (
+                      <circle
+                        key={seg.key}
+                        cx="18"
+                        cy="18"
+                        r="14"
+                        fill="none"
+                        stroke={seg.color}
+                        strokeWidth="4.2"
+                        strokeDasharray={seg.dashArray}
+                        strokeDashoffset={seg.dashOffset}
+                        pathLength={100}
+                        className="cursor-pointer transition-opacity hover:opacity-80"
+                        onClick={() => setClassFilter(classFilter === seg.key ? 'ALL' : seg.key)}
+                      />
+                    ))}
+                  </svg>
+
+                  <div className="space-y-1.5 flex-1 min-w-0">
+                    {compositionDonut.slice(0, 5).map(seg => (
+                      <button
+                        key={seg.key}
+                        type="button"
+                        onClick={() => setClassFilter(classFilter === seg.key ? 'ALL' : seg.key)}
+                        className="w-full flex items-center justify-between gap-1.5 text-[11px] text-left group"
+                      >
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
+                          <span className="text-[var(--kaxxa-muted)] group-hover:text-[var(--kaxxa-ink)] truncate">
+                            {seg.label}
+                          </span>
+                        </span>
+                        <span className="font-semibold text-[var(--kaxxa-ink)] tabular-nums shrink-0">
+                          {seg.pct.toFixed(0)}%
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="text-[11px] text-[var(--kaxxa-muted)] pt-1 border-t border-[var(--kaxxa-border)]">
+                Clique em uma classe para filtrar
+              </div>
+            </div>
+          </div>
+
+          {/* Chips de Classe da Carteira (somente o que o usuário possui!) */}
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
@@ -1617,7 +2041,9 @@ export default function InvestimentosPage() {
                 >
                   <span>{label}</span>
                   {totalVal > 0 && (
-                    <span className={`text-[10.5px] tabular-nums ${active ? 'text-white/80' : 'text-[var(--kaxxa-muted)]'}`}>
+                    <span
+                      className={`text-[10.5px] tabular-nums ${active ? 'text-white/80' : 'text-[var(--kaxxa-muted)]'}`}
+                    >
                       R$ {formatCurrency(totalVal)}
                     </span>
                   )}
@@ -1639,7 +2065,7 @@ export default function InvestimentosPage() {
                 </h3>
                 <p className="text-xs text-[var(--kaxxa-muted)] mt-1 max-w-md mx-auto">
                   {investments.length === 0
-                    ? 'Adicione títulos do Tesouro Direto, CDBs, Ações ou FIIs — ou importe sua Posição Consolidada direto da B3 em segundos.'
+                    ? 'Adicione ações, FIIs, CDBs ou títulos do Tesouro Direto em "+ Novo aporte" — ou importe sua planilha da B3.'
                     : 'Limpe a busca ou selecione outra classe de ativos.'}
                 </p>
               </div>
@@ -1658,7 +2084,7 @@ export default function InvestimentosPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleOpenNewInvestment('TESOURO')}
+                    onClick={() => handleOpenNewInvestment('VARIAVEL')}
                     className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-sm"
                   >
                     <Plus size={14} />
@@ -1675,10 +2101,10 @@ export default function InvestimentosPage() {
                     <tr className="border-b border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] text-[11px] font-semibold text-[var(--kaxxa-muted)]">
                       <th className="py-3.5 px-5">Ativo</th>
                       <th className="py-3.5 px-4">Classe</th>
-                      <th className="py-3.5 px-4">Taxa / Preço</th>
-                      <th className="py-3.5 px-4 text-right">Aplicado</th>
-                      <th className="py-3.5 px-4 text-right">Saldo atual</th>
-                      <th className="py-3.5 px-4 text-right">Resultado</th>
+                      <th className="py-3.5 px-4">PM → Atual / Taxa</th>
+                      <th className="py-3.5 px-4 text-right">Valor aplicado</th>
+                      <th className="py-3.5 px-4 text-right">Valor atual</th>
+                      <th className="py-3.5 px-4 text-right">Ganho / Queda</th>
                       <th className="py-3.5 px-4 text-right">Peso</th>
                       <th className="py-3.5 px-5 text-right">Ações</th>
                     </tr>
@@ -1686,6 +2112,7 @@ export default function InvestimentosPage() {
                   <tbody className="divide-y divide-[var(--kaxxa-border)]">
                     {filteredConsolidated.map(asset => {
                       const primaryItem = asset.items[0];
+                      const isDown = asset.profit < -0.01;
                       return (
                         <tr key={asset.key} className="hover:bg-[var(--kaxxa-surface-muted)] transition-colors group">
                           <td className="py-3.5 px-5">
@@ -1704,7 +2131,7 @@ export default function InvestimentosPage() {
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
                                   <span className="font-semibold text-[var(--kaxxa-ink)] truncate">
-                                    {asset.ticker ? `${asset.ticker}` : asset.name}
+                                    {asset.ticker ? asset.ticker : asset.name}
                                   </span>
                                   {asset.taxExempt && (
                                     <span className="text-[9.5px] px-1.5 py-0.5 rounded-full kaxxa-accent-bg-soft font-semibold shrink-0">
@@ -1729,10 +2156,14 @@ export default function InvestimentosPage() {
                             {asset.macroType === 'FIXA' ? (
                               <span>{asset.rateOrYield || '100% do CDI'}</span>
                             ) : (
-                              <span>
-                                {asset.totalQuantity.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} un · R${' '}
-                                {formatCurrency(asset.latestPrice)}
-                              </span>
+                              <div>
+                                <span className="block text-[var(--kaxxa-ink)] font-medium">
+                                  R$ {formatCurrency(asset.averagePrice)} → R$ {formatCurrency(asset.latestPrice)}
+                                </span>
+                                <span className="text-[10.5px] text-[var(--kaxxa-muted)]">
+                                  {asset.totalQuantity.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} un
+                                </span>
+                              </div>
                             )}
                           </td>
                           <td className="py-3.5 px-4 text-right text-[var(--kaxxa-muted)] whitespace-nowrap tabular-nums">
@@ -1742,14 +2173,19 @@ export default function InvestimentosPage() {
                             R$ {formatCurrency(asset.currentBalance)}
                           </td>
                           <td className="py-3.5 px-4 text-right whitespace-nowrap tabular-nums">
-                            <span
-                              className={`font-semibold ${
-                                asset.profit >= 0 ? 'kaxxa-accent-text' : 'text-rose-500'
+                            <div
+                              className={`inline-flex flex-col items-end ${
+                                isDown ? 'text-rose-500' : 'kaxxa-accent-text'
                               }`}
                             >
-                              {asset.profit >= 0 ? '+' : ''}
-                              {asset.profitPct.toFixed(1)}%
-                            </span>
+                              <span className="font-semibold">
+                                {isDown ? '▼ -' : '▲ +'}R$ {formatCurrency(Math.abs(asset.profit))}
+                              </span>
+                              <span className="text-[10.5px] opacity-90">
+                                {asset.profitPct >= 0 ? '+' : ''}
+                                {asset.profitPct.toFixed(2)}%
+                              </span>
+                            </div>
                           </td>
                           <td className="py-3.5 px-4 text-right text-[var(--kaxxa-muted)] whitespace-nowrap tabular-nums">
                             {asset.portfolioPct.toFixed(1)}%
@@ -1786,175 +2222,10 @@ export default function InvestimentosPage() {
       )}
 
       {/* =========================================================================
-          VISÃO 2: TESOURO DIRETO (CARTEIRA + CATÁLOGO OFICIAL DO DIA)
-      ========================================================================= */}
-      {activeView === 'TESOURO' && (
-        <section className="space-y-5 kaxxa-reveal">
-          {/* Meus Títulos Públicos */}
-          {myTreasuryAssets.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Seus títulos públicos</h2>
-                <span className="text-xs font-semibold kaxxa-accent-text tabular-nums">
-                  Total: R$ {formatCurrency(classTotals.TESOURO)}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {myTreasuryAssets.map(asset => (
-                  <div key={asset.key} className="kaxxa-card p-5 flex flex-col justify-between gap-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
-                          <Landmark size={17} />
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="text-sm font-semibold text-[var(--kaxxa-ink)] truncate">{asset.name}</h3>
-                          <p className="text-xs text-[var(--kaxxa-muted)] truncate">
-                            {asset.rateOrYield} · Venc. {asset.dueDate || '—'}
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleEditInvestment(asset.items[0])}
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:bg-[var(--kaxxa-surface-muted)]"
-                      >
-                        <Pencil size={13} />
-                      </button>
-                    </div>
-
-                    <div className="pt-3 border-t border-[var(--kaxxa-border)] flex items-baseline justify-between gap-2 tabular-nums">
-                      <div>
-                        <span className="text-[11px] text-[var(--kaxxa-muted)] block">Saldo atualizado</span>
-                        <span className="text-lg font-semibold text-[var(--kaxxa-ink)]">
-                          R$ {formatCurrency(asset.currentBalance)}
-                        </span>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-[11px] text-[var(--kaxxa-muted)] block">Líquido pós-IR</span>
-                        <span className="text-xs font-semibold kaxxa-accent-text">
-                          R$ {formatCurrency(asset.netBalance)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Catálogo Oficial de Títulos do Tesouro Direto */}
-          <div className="kaxxa-card overflow-hidden">
-            <div className="p-5 border-b border-[var(--kaxxa-border)] flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">
-                  Títulos do Tesouro Direto disponíveis
-                </h2>
-                <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
-                  Taxas calibradas com Selic ({market.selic.toFixed(2).replace('.', ',')}%) e IPCA (
-                  {market.ipca12m.toFixed(2).replace('.', ',')}%) · Clique em Aportar para registrar em 1 clique
-                </p>
-              </div>
-
-              <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 self-start overflow-x-auto max-w-full">
-                {(
-                  [
-                    ['ALL', 'Todos'],
-                    ['SELIC', 'Selic'],
-                    ['IPCA', 'IPCA+'],
-                    ['PREFIXADO', 'Prefixado'],
-                    ['RENDA_MAIS', 'RendA+'],
-                    ['EDUCA_MAIS', 'Educa+'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setTreasuryFilter(key)}
-                    className={`px-3 py-1 rounded-full text-xs whitespace-nowrap transition-all ${
-                      treasuryFilter === key
-                        ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
-                        : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] text-[11px] font-semibold text-[var(--kaxxa-muted)]">
-                    <th className="py-3.5 px-5">Título público</th>
-                    <th className="py-3.5 px-4">Rentabilidade anual</th>
-                    <th className="py-3.5 px-4">Vencimento</th>
-                    <th className="py-3.5 px-4 text-right">Preço unitário</th>
-                    <th className="py-3.5 px-4 text-right">Invest. mínimo</th>
-                    <th className="py-3.5 px-5 text-right">Ação</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--kaxxa-border)]">
-                  {filteredTreasuryCatalog.map(bond => (
-                    <tr key={bond.code} className="hover:bg-[var(--kaxxa-surface-muted)] transition-colors">
-                      <td className="py-3.5 px-5">
-                        <div className="flex items-center gap-2.5">
-                          <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)] shrink-0" />
-                          <div>
-                            <span className="font-semibold text-[var(--kaxxa-ink)] block">{bond.name}</span>
-                            <span className="text-[10.5px] text-[var(--kaxxa-muted)]">
-                              {bond.category === 'SELIC'
-                                ? 'Reserva e liquidez D+1'
-                                : bond.category === 'IPCA'
-                                  ? 'Proteção contra inflação'
-                                  : bond.category === 'RENDA_MAIS'
-                                    ? 'Aposentadoria complementar'
-                                    : bond.category === 'EDUCA_MAIS'
-                                      ? 'Planejamento educacional'
-                                      : 'Taxa travada até o vencimento'}
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 font-semibold kaxxa-accent-text whitespace-nowrap tabular-nums">
-                        {bond.rateLabel}
-                      </td>
-                      <td className="py-3.5 px-4 text-[var(--kaxxa-muted)] whitespace-nowrap tabular-nums">
-                        {bond.maturityDate}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-medium text-[var(--kaxxa-ink)] whitespace-nowrap tabular-nums">
-                        R$ {formatCurrency(bond.unitPrice)}
-                      </td>
-                      <td className="py-3.5 px-4 text-right text-[var(--kaxxa-muted)] whitespace-nowrap tabular-nums">
-                        R$ {formatCurrency(bond.minInvestment)}
-                      </td>
-                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenNewInvestment('TESOURO', bond)}
-                          className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full kaxxa-btn-primary text-[11px] font-semibold"
-                        >
-                          <Plus size={12} />
-                          <span>Aportar</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* =========================================================================
-          VISÃO 3: METAS DE ALOCAÇÃO (REBALANCEAMENTO) & PROVENTOS
+          VISÃO 2: METAS DE ALOCAÇÃO & PROVENTOS
       ========================================================================= */}
       {activeView === 'METAS' && (
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 kaxxa-reveal">
-          {/* Coluna Esquerda (7 cols): Rebalanceamento Inteligente */}
           <div className="lg:col-span-7 kaxxa-card p-6 space-y-5">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -2028,7 +2299,7 @@ export default function InvestimentosPage() {
                           {row.diffAmount > 1
                             ? `+R$ ${formatCurrency(row.diffAmount)}`
                             : row.diffAmount < -1
-                              ? `Acima`
+                              ? 'Acima'
                               : 'Na meta'}
                         </span>
                       </div>
@@ -2053,43 +2324,7 @@ export default function InvestimentosPage() {
             </div>
           </div>
 
-          {/* Coluna Direita (5 cols): Aportes dos Últimos 12 Meses + Proventos */}
           <div className="lg:col-span-5 space-y-5">
-            <div className="kaxxa-card p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Ritmo de aportes (12 meses)</h2>
-                  <p className="text-xs text-[var(--kaxxa-muted)]">Evolução mensal do capital investido</p>
-                </div>
-                <Calendar size={15} className="text-[var(--kaxxa-muted)]" />
-              </div>
-
-              <div className="grid grid-cols-12 gap-1.5 items-end h-32 pt-3">
-                {historyAportes.map(slot => {
-                  const pct = slot.total > 0 ? Math.max(14, (slot.total / maxMonthlyAporte) * 100) : 8;
-                  return (
-                    <div
-                      key={slot.key}
-                      className="flex flex-col items-center gap-1.5 h-full justify-end group"
-                      title={`${slot.label}: R$ ${formatCurrency(slot.total)}`}
-                    >
-                      <div className="w-full flex-1 flex items-end justify-center">
-                        <div
-                          className={`w-full max-w-[14px] rounded-full transition-all ${
-                            slot.total > 0
-                              ? 'bg-gradient-to-t from-[#0F6E4A] to-[#22C55E]'
-                              : 'bg-[var(--kaxxa-surface-muted)]'
-                          }`}
-                          style={{ height: `${pct}%` }}
-                        />
-                      </div>
-                      <span className="text-[9.5px] text-[var(--kaxxa-muted)]">{slot.label[0]}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
             <div className="kaxxa-hero-card p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-white/65 font-medium">Projeção de renda passiva anual</span>
@@ -2100,12 +2335,33 @@ export default function InvestimentosPage() {
               </div>
               <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-3 text-xs tabular-nums">
                 <div>
-                  <span className="text-white/55 block text-[11px]">Média mensal</span>
+                  <span className="text-white/55 block text-[11px]">Média mensal est.</span>
                   <strong className="text-[#34D399]">R$ {formatCurrency(totalMonthlyEstimatedIncome)}</strong>
                 </div>
                 <div>
-                  <span className="text-white/55 block text-[11px]">Dividendos acumulados</span>
+                  <span className="text-white/55 block text-[11px]">Proventos recebidos</span>
                   <strong className="text-white">R$ {formatCurrency(dividendsReceivedTotal)}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="kaxxa-card p-6 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Resumo tributário</h3>
+                <Shield size={14} className="kaxxa-accent-text" />
+              </div>
+              <div className="space-y-2 text-xs tabular-nums">
+                <div className="flex justify-between">
+                  <span className="text-[var(--kaxxa-muted)]">Saldo bruto</span>
+                  <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(currentBalanceGlobal)}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--kaxxa-muted)]">IR regressivo estimado</span>
+                  <strong className="text-rose-500">-R$ {formatCurrency(totalEstimatedTax)}</strong>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-[var(--kaxxa-border)]">
+                  <span className="font-semibold text-[var(--kaxxa-ink)]">Saldo líquido de resgate</span>
+                  <strong className="kaxxa-accent-text">R$ {formatCurrency(totalNetBalance)}</strong>
                 </div>
               </div>
             </div>
@@ -2114,7 +2370,7 @@ export default function InvestimentosPage() {
       )}
 
       {/* =========================================================================
-          VISÃO 4: EXTRATO DE LANÇAMENTOS
+          VISÃO 3: LANÇAMENTOS / HISTÓRICO DE APORTES
       ========================================================================= */}
       {activeView === 'LANCAMENTOS' && (
         <section className="kaxxa-card overflow-hidden kaxxa-reveal">
@@ -2144,13 +2400,14 @@ export default function InvestimentosPage() {
                   <th className="py-3.5 px-4">Classe</th>
                   <th className="py-3.5 px-4">Instituição</th>
                   <th className="py-3.5 px-4 text-right">Valor aplicado</th>
+                  <th className="py-3.5 px-4 text-right">Valor atual</th>
                   <th className="py-3.5 px-5 text-right">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--kaxxa-border)]">
                 {sortedEntries.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="text-center py-10 text-[var(--kaxxa-muted)]">
+                    <td colSpan={7} className="text-center py-10 text-[var(--kaxxa-muted)]">
                       Nenhum aporte registrado ainda.
                     </td>
                   </tr>
@@ -2169,8 +2426,11 @@ export default function InvestimentosPage() {
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-[var(--kaxxa-muted)]">{item.institution || '—'}</td>
-                      <td className="py-3.5 px-4 text-right font-semibold text-[var(--kaxxa-ink)] tabular-nums whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-right text-[var(--kaxxa-muted)] tabular-nums whitespace-nowrap">
                         R$ {formatCurrency(item.totalInvested)}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-semibold text-[var(--kaxxa-ink)] tabular-nums whitespace-nowrap">
+                        R$ {formatCurrency(item.currentBalance)}
                       </td>
                       <td className="py-3.5 px-5 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1">
@@ -2200,12 +2460,12 @@ export default function InvestimentosPage() {
       )}
 
       {/* =========================================================================
-          MODAL 1: NOVO APORTE / EDITAR (TESOURO DIRETO | RENDA FIXA | VARIÁVEL)
+          MODAL 1: NOVO APORTE / EDITAR (COM CATÁLOGO TESOURO DIRETO AQUI DENTRO!)
       ========================================================================= */}
       {isModalOpen && (
         <InvestModalShell
           title={editingInvestment ? 'Editar investimento' : 'Novo aporte'}
-          subtitle="Registre Tesouro Direto, Renda Fixa ou Renda Variável"
+          subtitle="Escolha entre Renda Variável, Renda Fixa ou Tesouro Direto"
           icon={<TrendingUp size={17} />}
           maxWidth="max-w-lg"
           onClose={() => setIsModalOpen(false)}
@@ -2229,14 +2489,13 @@ export default function InvestimentosPage() {
           }
         >
           <div className="space-y-4">
-            {/* Abas do Modal */}
             {!editingInvestment && (
               <div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
                 {(
                   [
-                    ['TESOURO', 'Tesouro Direto'],
-                    ['FIXA', 'Renda Fixa'],
                     ['VARIAVEL', 'Renda Variável'],
+                    ['FIXA', 'Renda Fixa'],
+                    ['TESOURO', 'Tesouro Direto'],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -2255,44 +2514,80 @@ export default function InvestimentosPage() {
               </div>
             )}
 
-            {/* === ABA TESOURO DIRETO === */}
+            {/* === ABA TESOURO DIRETO (CATÁLOGO OFICIAL INTEGRADO AQUI) === */}
             {modalTab === 'TESOURO' && (
               <div className="space-y-4">
                 {market.treasuryBonds.length > 0 && (
-                  <div>
-                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
-                      Escolha o título oficial do Tesouro
-                    </label>
-                    <select
-                      value={tdSelectedCode}
-                      onChange={e => {
-                        const found = market.treasuryBonds.find(b => b.code === e.target.value);
-                        if (found) handleSelectTreasuryBond(found);
-                      }}
-                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                    >
-                      <option value="">Selecionar título do catálogo...</option>
-                      {market.treasuryBonds.map(b => (
-                        <option key={b.code} value={b.code}>
-                          {b.name} — {b.rateLabel} (Venc. {b.maturityDate})
-                        </option>
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          ['ALL', 'Todos'],
+                          ['SELIC', 'Selic'],
+                          ['IPCA', 'IPCA+'],
+                          ['PREFIXADO', 'Prefixado'],
+                          ['RENDA_MAIS', 'RendA+'],
+                          ['EDUCA_MAIS', 'Educa+'],
+                        ] as const
+                      ).map(([k, lbl]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => setTdCategoryFilter(k)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                            tdCategoryFilter === k
+                              ? 'border-[var(--kaxxa-accent)] kaxxa-accent-bg-soft'
+                              : 'border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
+                          }`}
+                        >
+                          {lbl}
+                        </button>
                       ))}
-                    </select>
+                    </div>
+
+                    <div className="max-h-40 overflow-y-auto custom-scrollbar space-y-1.5 pr-1">
+                      {modalTreasuryBonds.map(bond => {
+                        const selected = tdSelectedCode === bond.code;
+                        return (
+                          <button
+                            key={bond.code}
+                            type="button"
+                            onClick={() => handleSelectTreasuryBond(bond)}
+                            className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all ${
+                              selected
+                                ? 'border-[var(--kaxxa-accent)] kaxxa-accent-bg-soft'
+                                : 'border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] hover:border-[var(--kaxxa-accent)]'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <span className="text-xs font-semibold text-[var(--kaxxa-ink)] block truncate">
+                                {bond.name}
+                              </span>
+                              <span className="text-[11px] text-[var(--kaxxa-muted)]">
+                                Venc. {bond.maturityDate} · Mín. R$ {formatCurrency(bond.minInvestment)}
+                              </span>
+                            </div>
+                            <span className="text-xs font-semibold kaxxa-accent-text shrink-0 tabular-nums">
+                              {bond.rateLabel}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
 
-                <div>
-                  <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Nome do título</label>
-                  <input
-                    type="text"
-                    value={tdName}
-                    onChange={e => setTdName(e.target.value)}
-                    placeholder="Ex: Tesouro IPCA+ 2035"
-                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Título</label>
+                    <input
+                      type="text"
+                      value={tdName}
+                      onChange={e => setTdName(e.target.value)}
+                      placeholder="Ex: Tesouro Selic 2028"
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    />
+                  </div>
                   <div>
                     <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Taxa contratada</label>
                     <input
@@ -2300,17 +2595,7 @@ export default function InvestimentosPage() {
                       value={tdRate}
                       onChange={e => setTdRate(e.target.value)}
                       placeholder="Ex: IPCA + 7,15% a.a."
-                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Vencimento</label>
-                    <input
-                      type="text"
-                      value={tdDueDate}
-                      onChange={e => setTdDueDate(e.target.value)}
-                      placeholder="Ex: 15/05/2035"
-                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
                     />
                   </div>
                 </div>
@@ -2340,17 +2625,27 @@ export default function InvestimentosPage() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
-                    Corretora / Banco (opcional)
-                  </label>
-                  <input
-                    type="text"
-                    value={tdInstitution}
-                    onChange={e => setTdInstitution(e.target.value)}
-                    placeholder="Ex: Nubank, XP, BTG, Inter..."
-                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Vencimento</label>
+                    <input
+                      type="text"
+                      value={tdDueDate}
+                      onChange={e => setTdDueDate(e.target.value)}
+                      placeholder="Ex: 15/05/2035"
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Corretora</label>
+                    <input
+                      type="text"
+                      value={tdInstitution}
+                      onChange={e => setTdInstitution(e.target.value)}
+                      placeholder="Ex: Nubank, XP, BTG"
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)]"
+                    />
+                  </div>
                 </div>
               </div>
             )}
@@ -2393,7 +2688,9 @@ export default function InvestimentosPage() {
                       type="text"
                       value={rfName}
                       onChange={e => setRfName(e.target.value)}
-                      placeholder={rfSubtype === 'CAIXINHA_PORQUINHO' ? 'Ex: Reserva de emergência' : 'Ex: CDB Banco Inter 110%'}
+                      placeholder={
+                        rfSubtype === 'CAIXINHA_PORQUINHO' ? 'Ex: Reserva de emergência' : 'Ex: CDB Banco Inter 110%'
+                      }
                       className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
                     />
                   </div>
@@ -2486,7 +2783,6 @@ export default function InvestimentosPage() {
               </div>
             )}
 
-            {/* Preview de rendimento real (Tesouro & Renda Fixa) */}
             {modalPreviewFixed && (modalTab === 'TESOURO' || modalTab === 'FIXA') && (
               <div className="p-4 rounded-2xl kaxxa-accent-bg-soft border border-[var(--kaxxa-border)] grid grid-cols-3 gap-2 text-center tabular-nums">
                 <div>
@@ -2516,8 +2812,10 @@ export default function InvestimentosPage() {
                       type="button"
                       onClick={() => {
                         setRvCategory(cat);
-                        setRvSearchTicker('');
-                        setLiveQuoteInfo(null);
+                        if (!editingInvestment) {
+                          setRvSearchTicker('');
+                          setLiveQuoteInfo(null);
+                        }
                       }}
                       className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
                         rvCategory === cat
@@ -2667,11 +2965,8 @@ export default function InvestimentosPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (b3Step === 2) {
-                      setB3Step(1);
-                    } else {
-                      setIsB3ModalOpen(false);
-                    }
+                    if (b3Step === 2) setB3Step(1);
+                    else setIsB3ModalOpen(false);
                   }}
                   className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--kaxxa-muted)] hover:bg-[var(--kaxxa-surface-muted)]"
                 >
@@ -2684,9 +2979,7 @@ export default function InvestimentosPage() {
                     onClick={handleConfirmB3Import}
                     className="px-5 py-2.5 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-sm disabled:opacity-40"
                   >
-                    {b3Importing
-                      ? 'Importando...'
-                      : `Importar ${b3Candidates.filter(c => c.checked).length} ativos`}
+                    {b3Importing ? 'Importando...' : `Importar ${b3Candidates.filter(c => c.checked).length} ativos`}
                   </button>
                 )}
               </div>
@@ -2714,12 +3007,12 @@ export default function InvestimentosPage() {
                 <div className="p-3.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] space-y-1">
                   <span className="text-[10.5px] font-semibold kaxxa-accent-text">Passo 2</span>
                   <p className="font-semibold text-[var(--kaxxa-ink)]">Baixe Posição Consolidada</p>
-                  <p className="text-[11px] text-[var(--kaxxa-muted)]">Em Relatórios → Posição → Exportar em Excel (.xlsx).</p>
+                  <p className="text-[11px] text-[var(--kaxxa-muted)]">Relatórios → Posição → Exportar em Excel (.xlsx).</p>
                 </div>
                 <div className="p-3.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] space-y-1">
                   <span className="text-[10.5px] font-semibold kaxxa-accent-text">Passo 3</span>
                   <p className="font-semibold text-[var(--kaxxa-ink)]">Arraste para o Kaxxa</p>
-                  <p className="text-[11px] text-[var(--kaxxa-muted)]">Reconhecemos todas as abas automaticamente.</p>
+                  <p className="text-[11px] text-[var(--kaxxa-muted)]">Classificamos todas as abas automaticamente.</p>
                 </div>
               </div>
 
@@ -2745,7 +3038,7 @@ export default function InvestimentosPage() {
                   {b3Parsing ? 'Lendo abas da planilha...' : 'Clique ou arraste sua planilha da B3'}
                 </h3>
                 <p className="text-xs text-[var(--kaxxa-muted)] mt-1 mb-4">
-                  Processamento 100% privado no seu navegador · Suporta .xlsx, .xls e .csv
+                  Processamento privado no seu navegador · Suporta .xlsx, .xls e .csv
                 </p>
                 <button
                   type="button"
