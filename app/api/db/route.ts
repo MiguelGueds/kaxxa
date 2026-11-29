@@ -91,12 +91,49 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { action, table, payload, rows, id, filters } = body;
+    const client = supabaseAdmin || supabase;
+
+    // Leitura consolidada de todas as tabelas em 1 única requisição paralela (~150ms)
+    if (action === 'select_all') {
+      const rawUid = filters?.user_id;
+      if (!rawUid) {
+        return NextResponse.json({ error: 'user_id é obrigatório para select_all.' }, { status: 400 });
+      }
+      const targetId = UNIFIED_USER_IDS.includes(rawUid)
+        ? 'b0a91108-2b2f-4e43-86a8-260969705b7f'
+        : rawUid;
+
+      const [accounts, credit_cards, transactions, investments, debts, third_parties, third_party_debts, categories] =
+        await Promise.all([
+          client.from('accounts').select('*').eq('user_id', targetId).order('name', { ascending: true }),
+          client.from('credit_cards').select('*').eq('user_id', targetId).order('name', { ascending: true }),
+          client.from('transactions').select('*').eq('user_id', targetId).order('date', { ascending: false }).limit(500),
+          client.from('investments').select('*').eq('user_id', targetId).order('created_at', { ascending: false }),
+          client.from('debts').select('*').eq('user_id', targetId).order('created_at', { ascending: false }),
+          client.from('third_parties').select('*').eq('user_id', targetId).order('name', { ascending: true }),
+          client.from('third_party_debts').select('*').eq('user_id', targetId).order('created_at', { ascending: false }),
+          client.from('categories').select('*').eq('user_id', targetId).order('name', { ascending: true }),
+        ]);
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          accounts: accounts.data || [],
+          credit_cards: credit_cards.data || [],
+          transactions: transactions.data || [],
+          investments: investments.data || [],
+          debts: debts.data || [],
+          third_parties: third_parties.data || [],
+          third_party_debts: third_party_debts.data || [],
+          categories: categories.data || [],
+        },
+      });
+    }
 
     if (!table || !ALLOWED_TABLES.has(table)) {
       return NextResponse.json({ error: 'Tabela inválida ou não permitida.' }, { status: 400 });
     }
 
-    const client = supabaseAdmin || supabase;
     const safePayload = sanitizePayload(table, payload);
 
     if (action === 'insert') {

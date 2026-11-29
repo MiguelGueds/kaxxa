@@ -294,6 +294,13 @@ export default function SaldoExtratoPage() {
       }
     }
     loadData();
+    const handleRefresh = () => {
+      loadData();
+    };
+    window.addEventListener('kaxxa_refresh_data', handleRefresh);
+    return () => {
+      window.removeEventListener('kaxxa_refresh_data', handleRefresh);
+    };
   }, []);
 
   // Simulação de Importação
@@ -321,6 +328,46 @@ export default function SaldoExtratoPage() {
 
   const netBalance = totalIncome - totalExpense;
 
+  const [accountError, setAccountError] = useState('');
+  const [isQuickAccountOpen, setIsQuickAccountOpen] = useState(false);
+  const [quickAccountName, setQuickAccountName] = useState('');
+  const [quickAccountType, setQuickAccountType] = useState('CHECKING');
+  const [quickAccountBalance, setQuickAccountBalance] = useState('0');
+  const [creatingQuickAccount, setCreatingQuickAccount] = useState(false);
+
+  // Criar conta rapidamente dentro do próprio popup de lançamento
+  const handleQuickCreateAccount = async () => {
+    const cleanName = quickAccountName.trim();
+    if (!cleanName || creatingQuickAccount) return;
+    setCreatingQuickAccount(true);
+    try {
+      const parsedBal = parseFloat(quickAccountBalance.replace(',', '.')) || 0;
+      const created = await accountsService.createAccount({
+        name: cleanName,
+        type: quickAccountType,
+        balance: parsedBal,
+      });
+      if (created) {
+        setBanks(prev => [
+          ...prev.filter(b => b.id !== created.id),
+          { id: created.id, name: created.name, balance: Number(created.balance ?? parsedBal) },
+        ]);
+        setSelectedBank(created.name);
+        setAccountError('');
+        setQuickAccountName('');
+        setQuickAccountBalance('0');
+        setIsQuickAccountOpen(false);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('kaxxa_refresh_data'));
+        }
+      }
+    } catch (err) {
+      console.error('Erro ao criar conta rápida:', err);
+    } finally {
+      setCreatingQuickAccount(false);
+    }
+  };
+
   // Abertura para Novo Lançamento
   const handleOpenNewTransaction = () => {
     setEditingTransaction(null);
@@ -328,7 +375,11 @@ export default function SaldoExtratoPage() {
     setDescription('');
     setAmount('');
     setDate(new Date().toISOString().split('T')[0]);
-    setSelectedBank('Nubank');
+    setSelectedBank('');
+    setAccountError('');
+    setIsQuickAccountOpen(banks.length === 0);
+    setQuickAccountName('');
+    setQuickAccountBalance('0');
     selectCategory(expenseCategories[0]?.name || '', expenseCategories);
     setIsThirdParty(false);
     setThirdPartyName(registeredThirdParties[0] || '');
@@ -342,7 +393,9 @@ export default function SaldoExtratoPage() {
     setDescription(tx.name);
     setAmount(Math.abs(tx.amount).toString());
     setDate(tx.rawDate || new Date().toISOString().split('T')[0]);
-    setSelectedBank(tx.bank);
+    setSelectedBank(banks.some(b => b.name === tx.bank) ? tx.bank : '');
+    setAccountError('');
+    setIsQuickAccountOpen(false);
     selectCategory(tx.category, tx.type === 'EXPENSE' ? expenseCategories : incomeCategories);
     setIsThirdParty(!!tx.isThirdParty);
     setThirdPartyName(tx.thirdPartyName || registeredThirdParties[0] || '');
@@ -354,11 +407,23 @@ export default function SaldoExtratoPage() {
     const parsedAmount = parseFloat(amount.replace(',', '.')) || 0;
     if (parsedAmount <= 0 || !selectedCategory) return;
 
+    const matchedBank = banks.find(bank => bank.name === selectedBank);
+    if (!selectedBank || !matchedBank) {
+      setAccountError(
+        banks.length === 0
+          ? 'Você ainda não possui nenhuma conta cadastrada. Crie uma conta abaixo antes de salvar.'
+          : 'Selecione obrigatoriamente uma conta bancária para este lançamento.'
+      );
+      if (banks.length === 0) setIsQuickAccountOpen(true);
+      return;
+    }
+    setAccountError('');
+
     const finalAmount = transactionType === 'EXPENSE' ? -parsedAmount : parsedAmount;
     const categoryName = selectedCategory;
 
     if (editingTransaction) {
-      const accountId = banks.find(bank => bank.name === selectedBank)?.id;
+      const accountId = matchedBank.id;
       const saved = await transactionsService.updateTransaction(editingTransaction.id.toString(), {
         description: description.trim() || (transactionType === 'INCOME' ? 'Entrada Avulsa' : 'Saída Avulsa'),
         amount: parsedAmount,
@@ -406,19 +471,11 @@ export default function SaldoExtratoPage() {
         return { ...b, balance: newBal };
       }));
     } else {
-      let bankAccount = banks.find(b => b.name === selectedBank) || banks[0];
+      const bankAccount = matchedBank;
       let newId: string | number = Date.now();
 
       const saveTx = async () => {
-        let accountId = bankAccount?.id;
-        if (!accountId) {
-          const newAcc = await accountsService.createAccount({
-            name: selectedBank || 'Conta Principal',
-            type: 'CHECKING',
-            balance: 0,
-          });
-          if (newAcc) accountId = newAcc.id;
-        }
+        const accountId = bankAccount.id;
 
         const saved = await transactionsService.createTransaction({
           description: description.trim() || (transactionType === 'INCOME' ? 'Entrada Avulsa' : 'Saída Avulsa'),
@@ -1261,18 +1318,92 @@ export default function SaldoExtratoPage() {
                 </select>
               </div>
 
-              {/* Conta Bancária */}
-              <div>
-                <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Conta Bancária</label>
-                <select 
-                  value={selectedBank}
-                  onChange={(e) => setSelectedBank(e.target.value)}
-                  className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium"
-                >
-                  {banks.map(b => (
-                    <option key={b.id} value={b.name}>{b.name}</option>
-                  ))}
-                </select>
+              {/* Conta Bancária (obrigatória + criação rápida no próprio popup) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[11px] text-[#64748B] font-bold">
+                    Conta Bancária <span className="text-rose-500">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setIsQuickAccountOpen(v => !v)}
+                    className="text-[10.5px] font-semibold text-[#0F6E4A] dark:text-emerald-400 hover:underline flex items-center gap-1"
+                  >
+                    <Plus size={11} />
+                    {isQuickAccountOpen ? 'Fechar criação' : 'Criar conta'}
+                  </button>
+                </div>
+
+                {banks.length > 0 ? (
+                  <select
+                    value={selectedBank}
+                    onChange={(e) => {
+                      setSelectedBank(e.target.value);
+                      if (e.target.value) setAccountError('');
+                    }}
+                    className={`w-full bg-[#F1F3F7] border rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium ${
+                      accountError ? 'border-rose-500 ring-1 ring-rose-500/30' : 'border-[#E5E7EB]'
+                    }`}
+                  >
+                    <option value="">Selecione a conta bancária...</option>
+                    {banks.map(b => (
+                      <option key={b.id} value={b.name}>{b.name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-[11px] text-amber-800 dark:text-amber-300 font-medium leading-relaxed">
+                    Você ainda não tem nenhuma conta bancária cadastrada. Crie uma conta abaixo para poder registrar este lançamento.
+                  </div>
+                )}
+
+                {accountError && (
+                  <p className="text-[11px] font-semibold text-rose-500">{accountError}</p>
+                )}
+
+                {isQuickAccountOpen && (
+                  <div className="rounded-2xl border border-[#0F6E4A]/25 bg-[var(--kaxxa-surface-muted)] p-3 space-y-2.5">
+                    <p className="text-[11px] font-semibold text-[var(--kaxxa-ink)]">
+                      Nova conta bancária rápida
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={quickAccountName}
+                        onChange={(e) => setQuickAccountName(e.target.value)}
+                        placeholder="Nome (ex: Itaú, Inter, Caixa...)"
+                        className="w-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-xl py-1.5 px-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
+                      />
+                      <select
+                        value={quickAccountType}
+                        onChange={(e) => setQuickAccountType(e.target.value)}
+                        className="w-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-xl py-1.5 px-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
+                      >
+                        <option value="CHECKING">Conta Corrente</option>
+                        <option value="SAVINGS">Poupança</option>
+                        <option value="INVESTMENT">Corretora</option>
+                        <option value="WALLET">Carteira / Dinheiro</option>
+                      </select>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={quickAccountBalance}
+                        onChange={(e) => setQuickAccountBalance(e.target.value)}
+                        placeholder="Saldo inicial (R$)"
+                        className="flex-1 bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-xl py-1.5 px-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
+                      />
+                      <button
+                        type="button"
+                        disabled={creatingQuickAccount || !quickAccountName.trim()}
+                        onClick={handleQuickCreateAccount}
+                        className="px-3.5 py-1.5 rounded-xl bg-[#0F6E4A] hover:bg-[#0B563A] disabled:opacity-50 text-white text-xs font-semibold shrink-0 transition-colors"
+                      >
+                        {creatingQuickAccount ? 'Criando...' : 'Salvar conta'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Toggle de Terceiros (apenas se for despesa) */}

@@ -34,7 +34,7 @@ import { useTheme } from '@/app/contexts/ThemeContext';
 import { KaxxaLogo } from '@/app/components/KaxxaLogo';
 import { subscriptionService, getTrialRemainingText } from '@/lib/services/subscription';
 import { userProfileService } from '@/lib/services/userProfile';
-import { syncAllLocalDataToCloud } from '@/lib/services/cloudSync';
+import { syncCloudBidirectional, pullAllCloudDataToLocal } from '@/lib/services/cloudSync';
 import { isAdminEmail } from '@/lib/admin';
 import { CommandPalette } from '@/app/components/CommandPalette';
 
@@ -238,13 +238,27 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     setMobileMenuOpen(false);
   }, [pathname, searchParams]);
 
-  // Sincroniza dados locais -> nuvem em segundo plano (1x por sessão, ordenado por FK, sem travar a UI)
+  // Sincronização bidirecional instantânea (1 requisição paralela ~150ms) ao abrir e ao voltar para o app/aba (PC <-> Celular)
   useEffect(() => {
     if (accessGranted !== true) return;
-    const timer = window.setTimeout(() => {
-      syncAllLocalDataToCloud();
-    }, 600);
-    return () => window.clearTimeout(timer);
+
+    syncCloudBidirectional(true);
+
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') {
+        pullAllCloudDataToLocal(false);
+      }
+    };
+    const handleFocus = () => {
+      pullAllCloudDataToLocal(false);
+    };
+
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleFocus);
+    };
   }, [accessGranted]);
 
   const isAdmin = isAdminEmail(userInfo.email);

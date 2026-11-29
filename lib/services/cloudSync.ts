@@ -1,9 +1,11 @@
 import { getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
-import { dbProxyBatchUpsert, dbProxySelect, packNotesWithMeta } from './dbSyncHelper';
+import { dbProxyBatchUpsert, dbProxySelect, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
 
 let syncInFlight: Promise<void> | null = null;
+let pullInFlight: Promise<void> | null = null;
 let lastSyncAt = 0;
+let lastPullAt = 0;
 
 async function getRemoteIdSet(table: string, uid: string): Promise<Set<string>> {
   const rows = await dbProxySelect<{ id: string }>(table, uid);
@@ -281,4 +283,170 @@ export function syncAllLocalDataToCloud(force = false): Promise<void> {
   })();
 
   return syncInFlight;
+}
+
+/**
+ * Baixa TODOS os dados da nuvem em 1 única requisição paralela (~150ms) e hidrata o cache local,
+ * disparando kaxxa_refresh_data e kaxxa_avatar_updated para manter PC e celular 100% sincronizados
+ * sem precisar sair da conta nem recarregar a página.
+ */
+export function pullAllCloudDataToLocal(force = false): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if (pullInFlight) return pullInFlight;
+  if (!force && Date.now() - lastPullAt < 8_000) return Promise.resolve();
+
+  pullInFlight = (async () => {
+    try {
+      const user = await getAuthenticatedUser();
+      if (!user?.id) return;
+      const uid = user.id;
+
+      const res = await fetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'select_all', table: 'all', filters: { user_id: uid } }),
+      });
+      if (!res.ok) return;
+      const json = await res.json().catch(() => null);
+      const data = json?.data;
+      if (!data) return;
+
+      const deletedTxIds = readIdSet('kaxxa_deleted_transaction_ids');
+      const deletedInvIds = readIdSet('kaxxa_deleted_investment_ids');
+      const deletedDebtIds = readIdSet('kaxxa_deleted_debt_ids');
+
+      // 1. Contas
+      if (Array.isArray(data.accounts)) {
+        const mappedAccounts = data.accounts.map((a: any) => ({
+          ...a,
+          balance: Number(a.balance ?? a.initial_balance ?? 0),
+          initial_balance: Number(a.initial_balance ?? 0),
+        }));
+        localStorage.setItem(`kaxxa_accounts_backup_${uid}`, JSON.stringify(mappedAccounts));
+        localStorage.setItem('kaxxa_accounts_backup', JSON.stringify(mappedAccounts));
+      }
+
+      // 2. Cartões
+      if (Array.isArray(data.credit_cards)) {
+        const mappedCards = data.credit_cards.map((c: any) => ({
+          ...c,
+          credit_limit: Number(c.credit_limit || 0),
+          limit_used: Number(c.limit_used || 0),
+        }));
+        localStorage.setItem(`kaxxa_cards_backup_${uid}`, JSON.stringify(mappedCards));
+        localStorage.setItem('kaxxa_cards_backup', JSON.stringify(mappedCards));
+      }
+
+      // 3. Transações
+      if (Array.isArray(data.transactions)) {
+        const mappedTxs = data.transactions
+          .filter((t: any) => t && t.id && !deletedTxIds.has(String(t.id)))
+          .map((t: any) => {
+            const { cleanNotes, meta } = unpackNotesWithMeta(t.notes);
+            return {
+              ...t,
+              amount: Number(t.amount || 0),
+              category_name: t.category_name || meta.category_name || undefined,
+              third_party_name: t.third_party_name || meta.third_party_name || undefined,
+              notes: cleanNotes,
+            };
+          });
+        localStorage.setItem(`kaxxa_transactions_backup_${uid}`, JSON.stringify(mappedTxs));
+        localStorage.setItem('kaxxa_transactions_backup', JSON.stringify(mappedTxs));
+      }
+
+      // 4. Investimentos
+      if (Array.isArray(data.investments)) {
+        const mappedInvs = data.investments
+          .filter((i: any) => i && i.id && !deletedInvIds.has(String(i.id)))
+          .map((i: any) => ({
+            ...i,
+            quantity: Number(i.quantity || 0),
+            average_price: Number(i.average_price || 0),
+            invested_amount: Number(i.invested_amount || 0),
+            current_value: Number(i.current_value || 0),
+            profitability_pct: Number(i.profitability_pct || 0),
+          }));
+        localStorage.setItem(`kaxxa_investments_backup_${uid}`, JSON.stringify(mappedInvs));
+        localStorage.setItem('kaxxa_investments_backup', JSON.stringify(mappedInvs));
+      }
+
+      // 5. Dívidas
+      if (Array.isArray(data.debts)) {
+        const mappedDebts = data.debts
+          .filter((d: any) => d && d.id && !deletedDebtIds.has(String(d.id)))
+          .map((d: any) => ({
+            ...d,
+            original_amount: Number(d.original_amount || 0),
+            current_balance: Number(d.current_balance || 0),
+            monthly_payment: Number(d.monthly_payment || 0),
+            total_paid: Number(d.total_paid || 0),
+            total_discounts: Number(d.total_discounts || 0),
+            total_installments: Number(d.total_installments || 0),
+            paid_installments: Number(d.paid_installments || 0),
+            interest_numeric: Number(d.interest_numeric || 0),
+          }));
+        localStorage.setItem(`kaxxa_debts_backup_${uid}`, JSON.stringify(mappedDebts));
+        localStorage.setItem('kaxxa_debts_backup', JSON.stringify(mappedDebts));
+      }
+
+      // 6. Pessoas / Terceiros + Perfil do Usuário (__KAXXA_USER_PROFILE__)
+      if (Array.isArray(data.third_parties)) {
+        const profileRows = data.third_parties
+          .filter((p: any) => p && p.name === '__KAXXA_USER_PROFILE__' && p.contact_info)
+          .sort((a: any, b: any) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+        if (profileRows[0]?.contact_info) {
+          try {
+            const prof = JSON.parse(profileRows[0].contact_info);
+            const serialized = JSON.stringify(prof);
+            localStorage.setItem(`kaxxa_user_profile_${uid}`, serialized);
+            localStorage.setItem('kaxxa_user_profile', serialized);
+            if (prof.avatar) {
+              localStorage.setItem(`kaxxa_user_avatar_${uid}`, prof.avatar);
+              localStorage.setItem('kaxxa_user_avatar', prof.avatar);
+              window.dispatchEvent(new CustomEvent('kaxxa_avatar_updated', { detail: prof.avatar }));
+            } else if (prof.avatar === null) {
+              localStorage.setItem(`kaxxa_user_avatar_${uid}`, 'none');
+              localStorage.setItem('kaxxa_user_avatar', 'none');
+              window.dispatchEvent(new CustomEvent('kaxxa_avatar_updated', { detail: null }));
+            }
+          } catch {}
+        }
+
+        const peopleOnly = data.third_parties.filter((p: any) => p && p.name && !p.name.startsWith('__'));
+        localStorage.setItem(`kaxxa_third_parties_backup_${uid}`, JSON.stringify(peopleOnly));
+        localStorage.setItem('kaxxa_third_parties_backup', JSON.stringify(peopleOnly));
+      }
+
+      // 7. Dívidas de Terceiros
+      if (Array.isArray(data.third_party_debts)) {
+        const mappedTpDebts = data.third_party_debts.map((d: any) => {
+          const { cleanNotes, meta } = unpackNotesWithMeta(d.notes);
+          return {
+            ...d,
+            total_amount: Number(d.total_amount || 0),
+            paid_amount: meta.paid_amount !== undefined ? Number(meta.paid_amount) : Number(d.paid_amount || 0),
+            installments_total: Number(d.installments_total ?? d.installments ?? 1),
+            notes: cleanNotes,
+          };
+        });
+        localStorage.setItem(`kaxxa_third_party_debts_backup_${uid}`, JSON.stringify(mappedTpDebts));
+        localStorage.setItem('kaxxa_third_party_debts_backup', JSON.stringify(mappedTpDebts));
+      }
+
+      lastPullAt = Date.now();
+      window.dispatchEvent(new Event('kaxxa_refresh_data'));
+    } catch (e) {
+      console.warn('Falha silenciosa ao puxar dados da nuvem:', e);
+    } finally {
+      pullInFlight = null;
+    }
+  })();
+
+  return pullInFlight;
+}
+
+export async function syncCloudBidirectional(force = false): Promise<void> {
+  await syncAllLocalDataToCloud(force);
+  await pullAllCloudDataToLocal(force);
 }
