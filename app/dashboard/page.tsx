@@ -11,6 +11,7 @@ import {
   Landmark,
   Plus,
   Search,
+  Trash2,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
@@ -102,6 +103,8 @@ export default function DashboardPage() {
   const [txFilter, setTxFilter] = useState<TxTypeFilter>('ALL');
   const [query, setQuery] = useState('');
   const [hoveredBucketKey, setHoveredBucketKey] = useState<string | null>(null);
+  const [deleteTxTarget, setDeleteTxTarget] = useState<DbTransaction | null>(null);
+  const [deletingTx, setDeletingTx] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -365,8 +368,67 @@ export default function DashboardPage() {
         if (normalized && !tx.description.toLowerCase().includes(normalized)) return false;
         return true;
       })
-      .slice(0, 6);
+      .slice(0, normalized ? 20 : 6);
   }, [transactions, query, txFilter]);
+
+  const relatedDeleteTransactions = useMemo(() => {
+    if (!deleteTxTarget) return [];
+    const targetDesc = deleteTxTarget.description.trim().toLowerCase();
+    const targetCard = deleteTxTarget.credit_card_id || '';
+    return transactions.filter(
+      tx =>
+        tx.description.trim().toLowerCase() === targetDesc &&
+        tx.type === deleteTxTarget.type &&
+        (tx.credit_card_id || '') === targetCard
+    );
+  }, [deleteTxTarget, transactions]);
+
+  const handleConfirmDeleteTransaction = async (mode: 'SINGLE' | 'ALL') => {
+    if (!deleteTxTarget || deletingTx) return;
+    setDeletingTx(true);
+    try {
+      const idsToDelete =
+        mode === 'ALL' && relatedDeleteTransactions.length > 1
+          ? relatedDeleteTransactions.map(t => t.id)
+          : [deleteTxTarget.id];
+
+      await Promise.all(idsToDelete.map(id => transactionsService.deleteTransaction(id)));
+
+      const idSet = new Set(idsToDelete);
+      setTransactions(prev => {
+        const nextTxs = prev.filter(t => !idSet.has(t.id));
+        const currentUserId = getCurrentCachedUserId();
+        if (memoryDashboardSnapshot) {
+          memoryDashboardSnapshot = {
+            ...memoryDashboardSnapshot,
+            transactions: nextTxs,
+            updatedAt: Date.now(),
+          };
+        }
+        if (currentUserId && memoryDashboardSnapshot) {
+          try {
+            localStorage.setItem(
+              `kaxxa_dash_snap_${currentUserId}`,
+              JSON.stringify({
+                ...memoryDashboardSnapshot,
+                transactions: nextTxs.slice(0, 120),
+              })
+            );
+          } catch {}
+        }
+        return nextTxs;
+      });
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('kaxxa_refresh_data'));
+      }
+      setDeleteTxTarget(null);
+    } catch (err) {
+      console.error('Erro ao excluir lançamento da Visão Geral:', err);
+    } finally {
+      setDeletingTx(false);
+    }
+  };
 
   return (
     <div className="space-y-4 pb-8">
@@ -741,7 +803,15 @@ export default function DashboardPage() {
               ) : (
                 visibleTransactions.map(tx => {
                   const isIncome = tx.type === 'INCOME';
-                  const accountName = accounts.find(a => a.id === tx.account_id)?.name || 'Conta';
+                  const isCardTx = Boolean(tx.credit_card_id);
+                  const linkedCard = isCardTx ? cards.find(c => c.id === tx.credit_card_id) : null;
+                  const sourceLabel = isCardTx
+                    ? `Cartão · ${linkedCard?.name || 'Cartão removido'}`
+                    : accounts.find(a => a.id === tx.account_id)?.name || 'Conta';
+                  const installmentLabel =
+                    (tx.installments || 1) > 1
+                      ? ` · ${tx.current_installment || 1}/${tx.installments}`
+                      : '';
 
                   return (
                     <div
@@ -753,20 +823,29 @@ export default function DashboardPage() {
                           className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                             isIncome
                               ? 'kaxxa-accent-bg-soft'
+                              : isCardTx
+                              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                               : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)]'
                           }`}
                         >
-                          {isIncome ? <ArrowDownLeft size={14} /> : <ArrowUpRight size={14} />}
+                          {isIncome ? (
+                            <ArrowDownLeft size={14} />
+                          ) : isCardTx ? (
+                            <CreditCard size={14} />
+                          ) : (
+                            <ArrowUpRight size={14} />
+                          )}
                         </span>
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-[var(--kaxxa-ink)] truncate">{tx.description}</p>
                           <p className="text-[11px] text-[var(--kaxxa-muted)] truncate">
-                            {accountName} · {new Date(`${tx.date}T12:00:00`).toLocaleDateString('pt-BR')}
+                            {sourceLabel} · {new Date(`${tx.date}T12:00:00`).toLocaleDateString('pt-BR')}
+                            {installmentLabel}
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
                         <span
                           className={`hidden sm:inline-flex px-2.5 py-0.5 rounded-full text-[10.5px] font-medium ${
                             tx.is_paid === false
@@ -783,6 +862,15 @@ export default function DashboardPage() {
                         >
                           {isIncome ? '+' : '−'} R$ {formatCurrency(Math.abs(Number(tx.amount || 0)), isConcealed)}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTxTarget(tx)}
+                          title="Excluir lançamento"
+                          aria-label={`Excluir ${tx.description}`}
+                          className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] opacity-75 sm:opacity-40 sm:group-hover:opacity-100 hover:text-rose-500 hover:bg-rose-500/10 transition-all"
+                        >
+                          <Trash2 size={13.5} />
+                        </button>
                       </div>
                     </div>
                   );
@@ -921,6 +1009,91 @@ export default function DashboardPage() {
           </div>
         </aside>
       </section>
+
+      {/* Modal de confirmação de exclusão de lançamento direto da Visão Geral */}
+      {deleteTxTarget && (
+        <div
+          className="fixed inset-0 z-[9999] bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => !deletingTx && setDeleteTxTarget(null)}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            className="w-full max-w-sm rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl p-6 space-y-4 text-center kaxxa-reveal"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
+              <Trash2 size={20} />
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-base font-semibold text-[var(--kaxxa-ink)]">Excluir lançamento</h3>
+              <p className="text-xs text-[var(--kaxxa-muted)] leading-relaxed">
+                Deseja remover{' '}
+                <strong className="text-[var(--kaxxa-ink)]">{deleteTxTarget.description}</strong> (R${' '}
+                {formatCurrency(Math.abs(Number(deleteTxTarget.amount || 0)), false)} em{' '}
+                {new Date(`${deleteTxTarget.date}T12:00:00`).toLocaleDateString('pt-BR')})?
+              </p>
+              {relatedDeleteTransactions.length > 1 && (
+                <p className="mt-2 px-3 py-2 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11px] font-medium leading-snug">
+                  Encontramos <strong>{relatedDeleteTransactions.length} lançamentos/parcelas</strong> com
+                  este mesmo nome. Você pode remover apenas este ou limpar todos de uma vez.
+                </p>
+              )}
+            </div>
+
+            {relatedDeleteTransactions.length > 1 ? (
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  disabled={deletingTx}
+                  onClick={() => handleConfirmDeleteTransaction('ALL')}
+                  className="w-full py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold text-xs shadow-sm transition-colors"
+                >
+                  {deletingTx
+                    ? 'Excluindo...'
+                    : `Excluir todos (${relatedDeleteTransactions.length} parcelas)`}
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={deletingTx}
+                    onClick={() => setDeleteTxTarget(null)}
+                    className="flex-1 py-2.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold text-xs hover:opacity-85 transition-opacity"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingTx}
+                    onClick={() => handleConfirmDeleteTransaction('SINGLE')}
+                    className="flex-1 py-2.5 rounded-full border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 disabled:opacity-50 font-semibold text-xs transition-colors"
+                  >
+                    Só este
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  disabled={deletingTx}
+                  onClick={() => setDeleteTxTarget(null)}
+                  className="flex-1 py-2.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold text-xs hover:opacity-85 transition-opacity"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingTx}
+                  onClick={() => handleConfirmDeleteTransaction('SINGLE')}
+                  className="flex-1 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold text-xs shadow-sm transition-colors"
+                >
+                  {deletingTx ? 'Excluindo...' : 'Excluir'}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

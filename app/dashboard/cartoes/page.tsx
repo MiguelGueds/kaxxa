@@ -1278,14 +1278,27 @@ export default function MinhasFaturasPage() {
     setCustomPaymentAmount('');
   };
 
-  // Excluir Lançamento
-  const handleDeleteExpense = async (id: string) => {
+  // Excluir Lançamento (individual ou todas as parcelas relacionadas)
+  const handleDeleteExpense = async (id: string, deleteAllRelated = false) => {
+    const target = expenses.find(e => e.id === id);
+    const idsToDelete =
+      deleteAllRelated && target
+        ? expenses
+            .filter(
+              e =>
+                e.cardId === target.cardId &&
+                e.description.trim().toLowerCase() === target.description.trim().toLowerCase()
+            )
+            .map(e => e.id)
+        : [id];
+
     try {
-      await cardsService.deleteCardExpense(id);
+      await Promise.all(idsToDelete.map(eid => cardsService.deleteCardExpense(eid)));
     } catch (e) {
       console.error('Erro ao excluir despesa do cartão no Supabase:', e);
     }
-    setExpenses(prev => prev.filter(e => e.id !== id));
+    const idSet = new Set(idsToDelete);
+    setExpenses(prev => prev.filter(e => !idSet.has(e.id)));
     setDeleteCandidate(null);
   };
 
@@ -3199,47 +3212,88 @@ export default function MinhasFaturasPage() {
       {/* =========================================================================
           MODAL: CONFIRMAR EXCLUSÃO (PADRÃO KAXXA)
       ========================================================================= */}
-      {deleteCandidate && (
-        <PortalModal>
-          <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
-            onClick={() => setDeleteCandidate(null)}
-          >
-            <div
-              onClick={e => e.stopPropagation()}
-              className="w-full max-w-sm rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl p-6 space-y-5 text-center my-auto kaxxa-reveal shrink-0"
-            >
-              <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
-                <Trash2 size={20} />
-              </div>
-              <div className="space-y-1.5">
-                <h3 className="text-base font-semibold text-[var(--kaxxa-ink)]">Remover lançamento</h3>
-                <p className="text-xs text-[var(--kaxxa-muted)] leading-relaxed">
-                  Deseja excluir <strong className="text-[var(--kaxxa-ink)]">{deleteCandidate.description}</strong> (R${' '}
-                  {formatCurrency(deleteCandidate.amount)})?
-                </p>
-              </div>
+      {deleteCandidate && (() => {
+        const relatedCount = expenses.filter(
+          e =>
+            e.cardId === deleteCandidate.cardId &&
+            e.description.trim().toLowerCase() === deleteCandidate.description.trim().toLowerCase()
+        ).length;
 
-              <div className="flex gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setDeleteCandidate(null)}
-                  className="flex-1 py-2.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold text-xs hover:opacity-85 transition-opacity"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteExpense(deleteCandidate.id)}
-                  className="flex-1 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs shadow-sm transition-colors"
-                >
-                  Excluir
-                </button>
+        return (
+          <PortalModal>
+            <div
+              className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+              onClick={() => setDeleteCandidate(null)}
+            >
+              <div
+                onClick={e => e.stopPropagation()}
+                className="w-full max-w-sm rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl p-6 space-y-5 text-center my-auto kaxxa-reveal shrink-0"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
+                  <Trash2 size={20} />
+                </div>
+                <div className="space-y-1.5">
+                  <h3 className="text-base font-semibold text-[var(--kaxxa-ink)]">Remover lançamento</h3>
+                  <p className="text-xs text-[var(--kaxxa-muted)] leading-relaxed">
+                    Deseja excluir <strong className="text-[var(--kaxxa-ink)]">{deleteCandidate.description}</strong> (R${' '}
+                    {formatCurrency(deleteCandidate.amount)})?
+                  </p>
+                  {relatedCount > 1 && (
+                    <p className="mt-2 px-3 py-2 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11px] font-medium leading-snug">
+                      Existem <strong>{relatedCount} parcelas/ocorrências</strong> com este nome neste cartão.
+                    </p>
+                  )}
+                </div>
+
+                {relatedCount > 1 ? (
+                  <div className="flex flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteExpense(deleteCandidate.id, true)}
+                      className="w-full py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs shadow-sm transition-colors"
+                    >
+                      Excluir todas ({relatedCount} parcelas)
+                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDeleteCandidate(null)}
+                        className="flex-1 py-2.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold text-xs hover:opacity-85 transition-opacity"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteExpense(deleteCandidate.id, false)}
+                        className="flex-1 py-2.5 rounded-full border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 font-semibold text-xs transition-colors"
+                      >
+                        Só esta
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setDeleteCandidate(null)}
+                      className="flex-1 py-2.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold text-xs hover:opacity-85 transition-opacity"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteExpense(deleteCandidate.id, false)}
+                      className="flex-1 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs shadow-sm transition-colors"
+                    >
+                      Excluir
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
-        </PortalModal>
-      )}
+          </PortalModal>
+        );
+      })()}
     </>
   );
 }
