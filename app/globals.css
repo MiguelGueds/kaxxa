@@ -7,20 +7,50 @@
 :root {
   color-scheme: light dark;
   supported-color-schemes: light dark;
-  --luxury-ink: #172033;
-  --luxury-muted: #778195;
-  --luxury-line: rgba(35, 54, 86, 0.12);
-  --luxury-accent: #315b9d;
+  /* =========================================================================
+     PALETA OFICIAL KAXXA — ESMERALDA EXECUTIVA
+  ========================================================================= */
+  --kaxxa-canvas: #EFF1EE;
+  --kaxxa-surface: #FFFFFF;
+  --kaxxa-surface-muted: #F4F6F3;
+  --kaxxa-ink: #0D1410;
+  --kaxxa-muted: #647169;
+  --kaxxa-border: rgba(9, 20, 15, 0.08);
+  --kaxxa-dark: #09140F;
+  --kaxxa-dark-elevated: #112119;
+  --kaxxa-accent: #0F6E4A;
+  --kaxxa-accent-hover: #0C5A3C;
+  --kaxxa-accent-bright: #22C55E;
+  --kaxxa-accent-soft: #E3F5EC;
+  --luxury-ink: #0D1410;
+  --luxury-muted: #647169;
+  --luxury-line: rgba(9, 20, 15, 0.08);
+  --luxury-accent: #0F6E4A;
+}
+
+html.dark {
+  --kaxxa-canvas: #080D0A;
+  --kaxxa-surface: #101914;
+  --kaxxa-surface-muted: #16231C;
+  --kaxxa-ink: #F3F5F3;
+  --kaxxa-muted: #92A399;
+  --kaxxa-border: rgba(255, 255, 255, 0.08);
+  --kaxxa-dark: #060B08;
+  --kaxxa-dark-elevated: #122018;
+  --kaxxa-accent: #10B981;
+  --kaxxa-accent-hover: #22C55E;
+  --kaxxa-accent-bright: #34D399;
+  --kaxxa-accent-soft: rgba(16, 185, 129, 0.14);
 }
 
 html {
   scroll-behavior: smooth;
-  background-color: #F5F6F9;
+  background-color: var(--kaxxa-canvas);
 }
 
 body {
-  background-color: #F5F6F9;
-  color: #181B22;
+  background-color: var(--kaxxa-canvas);
+  color: var(--kaxxa-ink);
   font-family: 'Manrope', sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
@@ -29,10 +59,10 @@ body {
 
 .landing-atmosphere {
   background-image:
-    linear-gradient(rgba(26, 68, 200, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(26, 68, 200, 0.035) 1px, transparent 1px),
-    radial-gradient(circle at 75% 18%, rgba(0, 163, 255, 0.1), transparent 26%),
-    radial-gradient(circle at 18% 12%, rgba(26, 68, 200, 0.07), transparent 24%);
+    linear-gradient(rgba(15, 110, 74, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 110, 74, 0.035) 1px, transparent 1px),
+    radial-gradient(circle at 75% 18%, rgba(34, 197, 94, 0.09), transparent 26%),
+    radial-gradient(circle at 18% 12%, rgba(15, 110, 74, 0.07), transparent 24%);
   background-size: 48px 48px, 48px 48px, auto, auto;
 }
 
@@ -89,12 +119,12 @@ html:not(.dark) .bg-white {
 /* Modo Escuro Global */
 html.dark {
   color-scheme: dark;
-  background-color: #0B0E14;
+  background-color: var(--kaxxa-canvas);
 }
 
 html.dark body {
-  background-color: #0B0E14;
-  color: #F8FAFC;
+  background-color: var(--kaxxa-canvas);
+  color: var(--kaxxa-ink);
 }
 
 html.dark .bg-\[\#F5F6F9\],
@@ -151,14 +181,14 @@ html.dark .text-slate-400 {
 html.dark input:not([type="checkbox"]):not([type="radio"]),
 html.dark select,
 html.dark textarea {
-  background-color: #181E2C !important;
-  color: #F8FAFC !important;
-  border-color: #1E293B !important;
+  background-color: var(--kaxxa-surface-muted) !important;
+  color: var(--kaxxa-ink) !important;
+  border-color: var(--kaxxa-border) !important;
 }
 
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: #64748B !important;
+  color: var(--kaxxa-muted) !important;
 }
 
 html.dark .hover\:bg-\[\#F8FAFC\]:hover,
@@ -169,7 +199,7 @@ html.dark .hover\:bg-gray-50:hover {
 }
 
 ::selection {
-  background-color: #1A44C8;
+  background-color: #0F6E4A;
   color: #FFFFFF;
 }
 
@@ -389,7 +419,7 @@ html, body {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #1A44C8;
+  background: #0F6E4A;
 }
 
 /* Tipografia Financeira de Alta Precisão (Swiss Luxury) */
@@ -434,49 +464,54 @@ html, body {
   transform: translateY(-2px);
 }
 
-/* Floating Luxury Cards with Satin Degradê and Micro-Highlights */
+/* Architectural Floating Cards (Unified across Extrato, Investimentos, Cartões, Dívidas, Terceiros) */
 .card-luxury-float {
   position: relative;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(35, 54, 86, 0.12);
-  box-shadow: 
-    0 12px 30px -16px rgba(32, 48, 75, 0.32),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(16px);
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.075);
+  border-radius: 18px !important;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.025),
+    0 8px 24px -16px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .card-luxury-float:hover {
   transform: translateY(-2px);
-  box-shadow: 0 18px 36px -18px rgba(32, 48, 75, 0.42), inset 0 1px 0 0 #FFFFFF;
-  border-color: rgba(49, 91, 157, 0.34);
+  border-color: rgba(15, 110, 74, 0.2);
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.04),
+    0 16px 32px -16px rgba(15, 110, 74, 0.14);
 }
 
 html.dark .card-luxury-float {
-  background: rgba(16, 20, 32, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 
-    0 14px 45px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+  background: #0F141E;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 10px 28px -16px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 html.dark .card-luxury-float:hover {
-  border-color: rgba(0, 71, 255, 0.5);
-  box-shadow: 
-    0 22px 60px rgba(0, 0, 0, 0.8),
-    0 0 35px rgba(0, 71, 255, 0.2),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
+  border-color: rgba(96, 165, 250, 0.28);
+  box-shadow:
+    0 16px 36px -14px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(96, 165, 250, 0.12);
 }
 
 /* Luxury Sapphire Navigation Rail Glow */
 @keyframes navBeaconPulse {
   0%, 100% {
     opacity: 0.8;
-    box-shadow: 0 0 10px rgba(0, 71, 255, 0.6);
+    box-shadow: 0 0 10px rgba(15, 110, 74, 0.6);
   }
   50% {
     opacity: 1;
-    box-shadow: 0 0 16px rgba(0, 71, 255, 0.95);
+    box-shadow: 0 0 16px rgba(15, 110, 74, 0.95);
   }
 }
 
@@ -484,149 +519,760 @@ html.dark .card-luxury-float:hover {
   animation: navBeaconPulse 2.4s ease-in-out infinite;
 }
 
-/* Atmospheric Background Lighting with Deep Contrast & Luxury Aurora */
+/* =========================================================================
+   KAXXA TALMO-INSPIRED MINIMALIST ARCHITECTURE (STONE + OBSIDIAN + GREEN)
+========================================================================= */
 .bg-luxury-atmosphere {
-  background-color: #F4F6F8;
-  background-image: 
-    linear-gradient(rgba(35, 54, 86, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(35, 54, 86, 0.025) 1px, transparent 1px);
-  background-size: 48px 48px;
+  background-color: var(--kaxxa-canvas);
+  background-image: none;
 }
 
 html.dark .bg-luxury-atmosphere {
-  background-color: #05070B;
-  background-image: 
-    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
-  background-size: 48px 48px;
+  background-color: var(--kaxxa-canvas);
+  background-image: none;
 }
 
-/* Luxury Pill Tabs Micro-Glow */
+/* Top Floating Pill Capsule */
+.kaxxa-pill-bar {
+  background: var(--kaxxa-surface);
+  border: 1px solid var(--kaxxa-border);
+  box-shadow: 0 2px 14px -4px rgba(17, 20, 18, 0.06), 0 1px 2px rgba(17, 20, 18, 0.03);
+}
+
+html.dark .kaxxa-pill-bar {
+  background: var(--kaxxa-surface);
+  border-color: var(--kaxxa-border);
+  box-shadow: 0 6px 24px -8px rgba(0, 0, 0, 0.55);
+}
+
+/* Active & Inactive Pill Navigation */
 .nav-pill-luxury-active {
-  background: #233f6b;
-  color: #ffffff;
-  box-shadow: 0 5px 14px rgba(35, 63, 107, 0.22);
+  background: var(--kaxxa-dark);
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px -2px rgba(13, 17, 14, 0.25);
+}
+
+html.dark .nav-pill-luxury-active {
+  background: var(--kaxxa-accent);
+  color: #FFFFFF;
+  box-shadow: 0 4px 14px -4px rgba(22, 163, 74, 0.4);
 }
 
 .nav-pill-luxury-inactive {
-  color: #64748B;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  color: var(--kaxxa-muted);
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+              color 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .nav-pill-luxury-inactive:hover {
-  color: #0F172A;
-  background: rgba(0, 71, 255, 0.06);
+  color: var(--kaxxa-ink);
+  background: var(--kaxxa-surface-muted);
 }
 
-/* Navegacao principal no estilo claro do dashboard de referencia. */
-.dashboard-sidebar {
-  background: #f8fafc !important;
-  background-image: none !important;
-  border-color: #e2e8f0 !important;
+/* Pure White Rounded Editorial Card (24px) */
+.kaxxa-card {
+  background: var(--kaxxa-surface);
+  border: 1px solid var(--kaxxa-border);
+  border-radius: 24px;
+  box-shadow: 0 1px 3px rgba(17, 20, 18, 0.03), 0 10px 30px -20px rgba(17, 20, 18, 0.07);
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.dashboard-sidebar::after {
+.kaxxa-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(20, 83, 45, 0.2);
+  box-shadow: 0 4px 12px -4px rgba(17, 20, 18, 0.06), 0 18px 36px -20px rgba(17, 20, 18, 0.12);
+}
+
+html.dark .kaxxa-card {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+html.dark .kaxxa-card-interactive:hover {
+  border-color: rgba(74, 222, 128, 0.28);
+  box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.7);
+}
+
+/* Matte Obsidian / Deep Forest Accent Card (like Talmo dark cards) */
+.kaxxa-hero-card,
+.kaxxa-dark-card {
+  background: var(--kaxxa-dark);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 24px;
+  box-shadow: 0 14px 36px -18px rgba(13, 17, 14, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kaxxa-hero-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 44px -18px rgba(13, 17, 14, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.kaxxa-dark-inner {
+  background: var(--kaxxa-dark-elevated);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+}
+
+/* Brand Accent Utility Classes (driven by --kaxxa-accent) */
+.kaxxa-btn-primary {
+  background: var(--kaxxa-dark);
+  color: #FFFFFF;
+  transition: background-color 180ms ease, transform 150ms ease, box-shadow 180ms ease;
+}
+.kaxxa-btn-primary:hover {
+  background: var(--kaxxa-accent);
+}
+.kaxxa-btn-primary:active {
+  transform: scale(0.98);
+}
+
+html.dark .kaxxa-btn-primary {
+  background: var(--kaxxa-accent);
+}
+html.dark .kaxxa-btn-primary:hover {
+  background: var(--kaxxa-accent-hover);
+}
+
+.kaxxa-accent-text {
+  color: var(--kaxxa-accent);
+}
+.kaxxa-accent-bg-soft {
+  background: var(--kaxxa-accent-soft);
+  color: var(--kaxxa-accent);
+}
+
+/* Harmonize all internal subpage cards automatically into 24px minimalist stone style */
+.dashboard-content {
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-content .card-luxury-float,
+.dashboard-content .bg-white.rounded-2xl,
+.dashboard-content .bg-white.rounded-3xl,
+.dashboard-content .bg-\[\#FFFFFF\].rounded-2xl,
+.dashboard-content .bg-\[\#FFFFFF\].rounded-3xl {
+  background-color: var(--kaxxa-surface);
+  border-color: var(--kaxxa-border);
+  border-radius: 24px !important;
+  box-shadow: 0 1px 3px rgba(17, 20, 18, 0.03), 0 10px 30px -20px rgba(17, 20, 18, 0.07);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.dark .dashboard-content .card-luxury-float,
+html.dark .dashboard-content .bg-white.rounded-2xl,
+html.dark .dashboard-content .bg-white.rounded-3xl,
+html.dark .dashboard-content .bg-\[\#FFFFFF\].rounded-2xl,
+html.dark .dashboard-content .bg-\[\#FFFFFF\].rounded-3xl {
+  background-color: var(--kaxxa-surface) !important;
+  border-color: var(--kaxxa-border) !important;
+  box-shadow: 0 4px 20px -10px rgba(0, 0, 0, 0.6);
+}
+
+.dashboard-content input:not([type="checkbox"]):not([type="radio"]):focus,
+.dashboard-content select:focus,
+.dashboard-content textarea:focus {
+  outline: none;
+  border-color: var(--kaxxa-accent) !important;
+  box-shadow: 0 0 0 3px rgba(20, 83, 45, 0.14);
+}
+
+html.dark .dashboard-content input:not([type="checkbox"]):not([type="radio"]):focus,
+html.dark .dashboard-content select:focus,
+html.dark .dashboard-content textarea:focus {
+  border-color: var(--kaxxa-accent-bright) !important;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.18);
+}
+
+/* Smooth Route & Staggered Card Reveal Animations */
+@keyframes kaxxaPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kaxxa-page-enter {
+  animation: kaxxaPageEnter 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes kaxxaFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kaxxa-reveal {
+  animation: kaxxaFadeUp 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.kaxxa-reveal-1 { animation-delay: 40ms; }
+.kaxxa-reveal-2 { animation-delay: 80ms; }
+.kaxxa-reveal-3 { animation-delay: 120ms; }
+.kaxxa-reveal-4 { animation-delay: 160ms; }
+.kaxxa-reveal-5 { animation-delay: 200ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kaxxa-reveal,
+  .kaxxa-page-enter,
+  .kaxxa-flow-line,
+  .kaxxa-flow-line-slow,
+  .kaxxa-curve-draw,
+  .kaxxa-marquee-track,
+  .kaxxa-float-slow,
+  .kaxxa-float-reverse,
+  .kaxxa-beam-sweep,
+  .kaxxa-pulse-ring,
+  .kaxxa-tab-progress,
+  .kaxxa-logo-stroke,
+  .kaxxa-logo-s-glint,
+  .kaxxa-logo-s-loop,
+  .kaxxa-icon-curve-draw,
+  .kaxxa-icon-dot-pop,
+  .kaxxa-stage-in,
+  .kaxxa-bar-grow,
+  .kaxxa-mesh-drift {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+/* =========================================================================
+   SIGNATURE LOGO ANIMATION (L8 FLUXO S + BR2 CURVA EXPONENCIAL)
+========================================================================= */
+@keyframes kaxxaStrokeDraw {
+  from {
+    stroke-dashoffset: 1.02;
+    opacity: 0.25;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.kaxxa-logo-stroke {
+  stroke-dasharray: 1.02;
+  stroke-dashoffset: 1.02;
+  animation: kaxxaStrokeDraw 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kaxxa-logo-d1 { animation-delay: 40ms; }
+.kaxxa-logo-d2 { animation-delay: 110ms; }
+.kaxxa-logo-d3 { animation-delay: 180ms; }
+.kaxxa-logo-d4 { animation-delay: 260ms; }
+.kaxxa-logo-s  { animation-delay: 300ms; animation-duration: 720ms; }
+.kaxxa-logo-d5 { animation-delay: 380ms; }
+.kaxxa-logo-d6 { animation-delay: 450ms; }
+
+@keyframes kaxxaSCurveGlint {
+  0% {
+    stroke-dashoffset: 1.05;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  75% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -1.05;
+    opacity: 0;
+  }
+}
+
+.kaxxa-logo-s-glint {
+  stroke-dasharray: 0.36 1.2;
+  stroke-dashoffset: 1.05;
+  animation: kaxxaSCurveGlint 1.15s cubic-bezier(0.22, 1, 0.36, 1) 280ms forwards;
+}
+
+@keyframes kaxxaSCurveLoop {
+  0%, 15% {
+    stroke-dashoffset: 1.1;
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.95;
+  }
+  65% {
+    stroke-dashoffset: -1.1;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: -1.1;
+    opacity: 0;
+  }
+}
+
+.kaxxa-logo-s-loop {
+  stroke-dasharray: 0.28 1.3;
+  stroke-dashoffset: 1.1;
+  animation: kaxxaSCurveLoop 4.8s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+}
+
+@keyframes kaxxaIconSettle {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kaxxa-icon-block-top {
+  animation: kaxxaIconSettle 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.kaxxa-icon-block-bottom {
+  animation: kaxxaIconSettle 480ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+}
+
+.kaxxa-icon-curve-draw {
+  stroke-dasharray: 1.02;
+  stroke-dashoffset: 1.02;
+  animation: kaxxaStrokeDraw 650ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
+}
+
+@keyframes kaxxaDotPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.kaxxa-icon-dot-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: kaxxaDotPop 420ms cubic-bezier(0.16, 1, 0.3, 1) 620ms forwards;
+}
+
+/* =========================================================================
+   CHOREOGRAPHED STAGE REVEALS, BARS & SPOTLIGHT CARDS
+========================================================================= */
+@keyframes kaxxaStageIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.kaxxa-stage-in {
+  animation: kaxxaStageIn 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.kaxxa-stage-d1 { animation-delay: 80ms; }
+.kaxxa-stage-d2 { animation-delay: 170ms; }
+.kaxxa-stage-d3 { animation-delay: 260ms; }
+.kaxxa-stage-d4 { animation-delay: 360ms; }
+
+@keyframes kaxxaBarGrow {
+  from {
+    transform: scaleY(0);
+    opacity: 0.25;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.kaxxa-bar-grow {
+  transform-origin: bottom center;
+  animation: kaxxaBarGrow 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes kaxxaMeshDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-18px, 14px, 0) scale(1.05);
+  }
+}
+
+.kaxxa-mesh-drift {
+  animation: kaxxaMeshDrift 14s ease-in-out infinite;
+}
+
+/* Scroll-triggered fluid reveal */
+.kaxxa-scroll-item {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0);
+  filter: blur(4px);
+  transition: opacity 640ms cubic-bezier(0.16, 1, 0.3, 1),
+              transform 640ms cubic-bezier(0.16, 1, 0.3, 1),
+              filter 640ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kaxxa-scroll-item.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  filter: blur(0);
+}
+
+/* Interactive cursor spotlight card */
+.kaxxa-spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.kaxxa-spotlight-card::before {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(110deg, rgba(29, 78, 216, 0.04), transparent 42%);
+  opacity: 0;
+  transition: opacity 280ms ease;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(16, 185, 129, 0.13),
+    transparent 65%
+  );
+}
+
+.kaxxa-spotlight-card:hover::before {
   opacity: 1;
 }
 
-.dashboard-sidebar > * {
-  position: relative;
-  z-index: 1;
+/* =========================================================================
+   EDITORIAL FLUTED LIGHT & LUMINOUS HORIZON (CINEMATIC MINIMALISM)
+========================================================================= */
+.kaxxa-fluted-rays {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(16, 185, 129, 0.055) 0px,
+    rgba(16, 185, 129, 0.055) 1px,
+    transparent 1px,
+    transparent 9px
+  );
 }
 
-.dashboard-sidebar .nav-pill-luxury-inactive {
-  color: #64748b;
+html.dark .kaxxa-fluted-rays {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(52, 211, 153, 0.075) 0px,
+    rgba(52, 211, 153, 0.075) 1px,
+    transparent 1px,
+    transparent 9px
+  );
 }
 
-.dashboard-sidebar .nav-pill-luxury-inactive:hover {
-  color: #0f172a;
-  background: #eef2f7;
-  transform: translateX(3px);
-}
-
-.dashboard-sidebar .nav-pill-luxury-active {
-  background: #e9f0ff;
-  color: #1d4ed8;
-  border: 1px solid #dbe7ff;
-  box-shadow: 0 5px 14px rgba(29, 78, 216, 0.08);
-}
-
-.dashboard-content > .max-w-7xl,
-.dashboard-content > .max-w-\[1720px\] {
-  max-width: none !important;
-  margin-left: 0 !important;
-  margin-right: 0 !important;
-}
-
-.dashboard-content h1,
-.dashboard-content h2,
-.dashboard-content h3,
-.dashboard-content h4 {
-  font-weight: 500;
-}
-
-.dashboard-content .font-bold {
-  font-weight: 500;
-}
-
-.dashboard-content .font-semibold {
-  font-weight: 500;
-}
-
-.dashboard-content .font-extrabold,
-.dashboard-content .font-black {
-  font-weight: 600;
-}
-
-.dashboard-sidebar .absolute.top-0.left-full {
-  color: #334155;
-}
-
-.dashboard-sidebar .absolute.top-0.left-full .text-slate-600,
-.dashboard-sidebar .absolute.top-0.left-full .text-slate-900 {
-  color: #475569 !important;
-}
-
-.dashboard-sidebar .absolute.top-0.left-full .hover\:text-slate-900:hover {
-  color: #0f172a !important;
-}
-
-.dashboard-sidebar nav > * {
-  animation: sidebarNavReveal 0.5s both;
-}
-
-.dashboard-sidebar nav > .relative {
-  display: none;
-}
-
-.dashboard-sidebar nav > *:nth-child(2) { animation-delay: 0.04s; }
-.dashboard-sidebar nav > *:nth-child(3) { animation-delay: 0.08s; }
-.dashboard-sidebar nav > *:nth-child(4) { animation-delay: 0.12s; }
-.dashboard-sidebar nav > *:nth-child(5) { animation-delay: 0.16s; }
-
-@keyframes sidebarNavReveal {
-  from { opacity: 0; transform: translateX(-10px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-@media (max-width: 1023px) {
-  .dashboard-sidebar {
-    background-image: none !important;
+@keyframes kaxxaHorizonBreathe {
+  0%, 100% {
+    opacity: 0.78;
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.03);
   }
 }
 
-html.dark .nav-pill-luxury-inactive {
-  color: #94A3B8;
+.kaxxa-horizon-glow {
+  animation: kaxxaHorizonBreathe 8s ease-in-out infinite;
 }
 
-html.dark .nav-pill-luxury-inactive:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.07);
+@keyframes kaxxaPinTwinkle {
+  0%, 100% {
+    opacity: 0.28;
+  }
+  50% {
+    opacity: 0.88;
+  }
+}
+
+.kaxxa-pin-twinkle {
+  animation: kaxxaPinTwinkle 4.2s ease-in-out infinite;
+}
+
+/* Kinetic masked line rise (Apple / Linear feel) */
+@keyframes kaxxaLineRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 105%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.kaxxa-line-rise {
+  display: inline-block;
+  animation: kaxxaLineRise 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.kaxxa-line-rise-2 {
+  display: inline-block;
+  animation: kaxxaLineRise 760ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+/* Subtle shimmering top border beam for executive cards */
+@keyframes kaxxaShimmerX {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.kaxxa-shimmer-x {
+  animation: kaxxaShimmerX 4.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Subtle continuous mini bar wave inside feature cards */
+@keyframes kaxxaMiniWave {
+  0%, 100% {
+    transform: scaleY(0.75);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.kaxxa-mini-wave {
+  transform-origin: bottom center;
+  animation: kaxxaMiniWave 2.8s ease-in-out infinite;
+}
+
+/* Flowing animated emerald gradient text */
+@keyframes kaxxaGradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.kaxxa-gradient-text {
+  background-image: linear-gradient(95deg, #064E3B 0%, #0F6E4A 32%, #10B981 64%, #059669 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: kaxxaGradientShift 6.5s ease-in-out infinite;
+}
+
+html.dark .kaxxa-gradient-text {
+  background-image: linear-gradient(95deg, #6EE7B7 0%, #22C55E 35%, #10B981 68%, #A7F3D0 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: kaxxaGradientShift 6.5s ease-in-out infinite;
+}
+
+/* Animated scroll-down filament at bottom of centered Hero */
+@keyframes kaxxaScrollDrop {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(220%);
+    opacity: 0;
+  }
+}
+
+.kaxxa-scroll-drop {
+  animation: kaxxaScrollDrop 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* CTA button diagonal light sheen on hover */
+.kaxxa-btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.kaxxa-btn-sheen::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -60%;
+  width: 45%;
+  height: 200%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: skewX(-24deg);
+  transition: left 620ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.kaxxa-btn-sheen:hover::after {
+  left: 130%;
+}
+
+/* =========================================================================
+   LANDING PAGE — DYNAMIC MINIMALIST FLOW ANIMATIONS (GPU ACCELERATED)
+========================================================================= */
+@keyframes kaxxaFlowDash {
+  0% {
+    stroke-dashoffset: 620;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.kaxxa-flow-line {
+  stroke-dasharray: 120 500;
+  animation: kaxxaFlowDash 7.5s linear infinite;
+}
+
+.kaxxa-flow-line-slow {
+  stroke-dasharray: 90 530;
+  animation: kaxxaFlowDash 11s linear infinite reverse;
+}
+
+@keyframes kaxxaCurveDraw {
+  from {
+    stroke-dashoffset: 420;
+    opacity: 0.4;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.kaxxa-curve-draw {
+  stroke-dasharray: 420;
+  animation: kaxxaCurveDraw 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes kaxxaMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.kaxxa-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: kaxxaMarquee 32s linear infinite;
+}
+
+.kaxxa-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+@keyframes kaxxaFloatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+.kaxxa-float-slow {
+  animation: kaxxaFloatSlow 6.5s ease-in-out infinite;
+}
+
+.kaxxa-float-reverse {
+  animation: kaxxaFloatSlow 7.8s ease-in-out infinite reverse;
+}
+
+@keyframes kaxxaBeamSweep {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(350%);
+    opacity: 0;
+  }
+}
+
+.kaxxa-beam-sweep {
+  animation: kaxxaBeamSweep 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes kaxxaPulseRing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+.kaxxa-pulse-ring {
+  animation: kaxxaPulseRing 2.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes kaxxaTabProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.kaxxa-tab-progress {
+  transform-origin: left center;
+  animation: kaxxaTabProgress 5.5s linear forwards;
 }
 
 /* Hide scrollbar utility */

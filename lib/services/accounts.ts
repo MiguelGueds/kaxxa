@@ -76,7 +76,7 @@ async function syncPendingAccountsToRemote(userId: string) {
           ...data,
           balance: Number(data.balance ?? data.initial_balance ?? 0),
           initial_balance: Number(data.initial_balance ?? 0),
-          color: item.color || '#1A44C8',
+          color: item.color || '#0F6E4A',
         } as DbAccount;
         saveLocalAccounts(user.id, [saved, ...currentLocal.filter(a => a.id !== saved.id && a.name.toLowerCase() !== saved.name.toLowerCase())]);
       } else {
@@ -216,7 +216,7 @@ export const accountsService = {
                   ...inserted,
                   balance: Number(inserted.initial_balance ?? 0),
                   initial_balance: Number(inserted.initial_balance ?? 0),
-                  color: cleanItem.color || '#1A44C8',
+                  color: cleanItem.color || '#0F6E4A',
                 } as DbAccount);
               } else {
                 uninsertedPending.push(item);

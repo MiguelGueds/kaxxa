@@ -189,37 +189,39 @@ export default function AdminDashboardPage() {
   });
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto animate-fade-in-up w-full space-y-6">
-      
-      {/* Header com Identificação Admin */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-6 pb-8">
+      {/* Header Editorial Admin */}
+      <header className="kaxxa-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 text-[9px] font-black uppercase tracking-wider bg-[#1A44C8] text-white rounded-md shadow-sm">
+            <span className="px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] kaxxa-accent-bg-soft rounded-full">
               Administração
             </span>
-            <span className="text-xs text-[#64748B] font-medium">{currentUserEmail || 'Admin Kaxxa'}</span>
+            <span className="text-xs text-[var(--kaxxa-muted)]">{currentUserEmail || 'Admin Kaxxa'}</span>
           </div>
-          <h1 className="text-xl font-extrabold text-[#181B22] mt-1">Gestão Kaxxa</h1>
-          <p className="text-xs text-[#64748B]">Monitore usuários cadastrados, receita recorrente e pedidos de estorno em tempo real.</p>
+          <h1 className="text-3xl sm:text-[34px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] mt-1">
+            Gestão de Usuários
+          </h1>
+          <p className="text-xs sm:text-[13px] text-[var(--kaxxa-muted)] mt-0.5">
+            Acompanhe assinantes ativos, receita recorrente e solicitações de estorno em tempo real.
+          </p>
         </div>
 
-        {/* Ações Rápidas */}
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => router.push('/dashboard/admin/cupons')}
-            className="py-2 px-3.5 bg-white hover:bg-blue-50 border border-[#E5E7EB] hover:border-[#1A44C8]/40 rounded-xl text-xs font-bold text-[#1A44C8] shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:scale-[1.02] transition-all active:scale-95"
           >
-            <Ticket size={13} />
-            <span>Gerenciar Cupons</span>
-            <ChevronRight size={12} className="text-slate-400" />
+            <Ticket size={14} className="kaxxa-accent-text" />
+            <span>Cupons</span>
+            <ChevronRight size={13} className="opacity-50" />
           </button>
 
           <button
             type="button"
             onClick={loadAllData}
-            className="py-2 px-3.5 bg-white hover:bg-slate-50 border border-[#E5E7EB] rounded-xl text-xs font-bold text-[#181B22] shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full kaxxa-btn-primary text-xs font-semibold"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
             <span>Atualizar</span>
@@ -227,304 +229,263 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      {/* 4 Cards de Métricas Principais */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        {/* Total Usuários */}
-        <div className="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-3 min-w-0">
+      {/* 4 Cards Executivos de Métricas */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 sm:p-6 text-white flex flex-col justify-between min-h-[144px]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] truncate">
-              Total de Usuários
+            <span className="text-xs font-medium text-white/65">Receita Mensal (MRR)</span>
+            <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
+              <DollarSign size={15} className="text-[var(--kaxxa-accent-bright)]" />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#1A44C8] flex items-center justify-center shrink-0">
-              <Users size={16} className="shrink-0" />
-            </div>
           </div>
-          <div>
-            <h3 className="text-2xl font-black text-[#181B22] truncate">{metrics.totalUsers}</h3>
-            <p className="text-[10px] text-[#64748B] mt-0.5">Cadastrados no ecossistema</p>
+          <div className="mt-4">
+            <h3 className="text-2xl font-semibold tracking-tight tabular-nums">
+              R$ {formatCurrency(metrics.mrr)}
+            </h3>
+            <p className="text-[11px] text-white/55 mt-1">Faturamento mensal recorrente</p>
           </div>
         </div>
 
-        {/* Assinantes Pagantes */}
-        <div className="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-3 min-w-0">
+        <div className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-2 p-5 sm:p-6 flex flex-col justify-between min-h-[144px]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] truncate">
-              Assinantes Ativos
+            <span className="text-xs font-medium text-[var(--kaxxa-muted)]">Total de Usuários</span>
+            <span className="w-8 h-8 rounded-full kaxxa-accent-bg-soft flex items-center justify-center">
+              <Users size={15} />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <ShieldCheck size={16} className="shrink-0" />
-            </div>
           </div>
-          <div>
-            <h3 className="text-2xl font-black text-emerald-600 truncate">{metrics.activePaying}</h3>
-            <p className="text-[10px] text-emerald-700 font-medium mt-0.5">Planos pagos em dia</p>
+          <div className="mt-4">
+            <h3 className="text-2xl font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+              {metrics.totalUsers}
+            </h3>
+            <p className="text-[11px] text-[var(--kaxxa-muted)] mt-1">Cadastrados no ecossistema</p>
           </div>
         </div>
 
-        {/* Período Gratuito / Trial */}
-        <div className="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-3 min-w-0">
+        <div className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-3 p-5 sm:p-6 flex flex-col justify-between min-h-[144px]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] truncate">
-              Em Degustação
+            <span className="text-xs font-medium text-[var(--kaxxa-muted)]">Assinantes Ativos</span>
+            <span className="w-8 h-8 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <ShieldCheck size={15} />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <Sparkles size={16} className="shrink-0" />
-            </div>
           </div>
-          <div>
-            <h3 className="text-2xl font-black text-amber-600 truncate">{metrics.trialUsers}</h3>
-            <p className="text-[10px] text-amber-700 font-medium mt-0.5">Degustação ativa</p>
+          <div className="mt-4">
+            <h3 className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+              {metrics.activePaying}
+            </h3>
+            <p className="text-[11px] text-[var(--kaxxa-muted)] mt-1">Planos pagos em dia</p>
           </div>
         </div>
 
-        {/* Receita Mensal Recorrente (MRR) */}
-        <div className="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-3 min-w-0">
+        <div className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-4 p-5 sm:p-6 flex flex-col justify-between min-h-[144px]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] truncate">
-              Receita Mensal (MRR)
+            <span className="text-xs font-medium text-[var(--kaxxa-muted)]">Em Degustação</span>
+            <span className="w-8 h-8 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <Sparkles size={15} />
             </span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 text-[#1A44C8] flex items-center justify-center shrink-0">
-              <DollarSign size={16} className="shrink-0" />
-            </div>
           </div>
-          <div>
-            <h3 className="text-2xl font-black text-[#1A44C8] truncate">R$ {formatCurrency(metrics.mrr)}</h3>
-            <p className="text-[10px] text-[#64748B] mt-0.5">Faturamento mensal recorrente</p>
+          <div className="mt-4">
+            <h3 className="text-2xl font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
+              {metrics.trialUsers}
+            </h3>
+            <p className="text-[11px] text-[var(--kaxxa-muted)] mt-1">Período gratuito ativo</p>
           </div>
         </div>
+      </section>
 
+      {/* Aviso Discreto de Privacidade */}
+      <div className="kaxxa-reveal kaxxa-reveal-3 px-4 py-3.5 rounded-2xl kaxxa-accent-bg-soft border border-[var(--kaxxa-border)] flex items-start gap-3 text-xs">
+        <Lock size={15} className="kaxxa-accent-text shrink-0 mt-0.5" />
+        <p className="text-[var(--kaxxa-ink)]/80 text-[11.5px] leading-relaxed">
+          <strong className="font-semibold text-[var(--kaxxa-ink)]">Privacidade por design:</strong> este painel
+          exibe apenas dados contratuais de assinatura. Os dados financeiros pessoais dos clientes permanecem isolados por RLS.
+        </p>
       </div>
 
-      {/* Banner de Garantia de Privacidade */}
-      <div className="p-4 bg-blue-50/70 border border-blue-200/70 rounded-2xl flex items-start gap-3 text-xs">
-        <Lock size={16} className="text-[#1A44C8] shrink-0 mt-0.5" />
-        <div className="space-y-0.5">
-          <strong className="text-[#181B22] block font-bold">Privacidade Absoluta Garantida por Design</strong>
-          <span className="text-[#64748B] text-[11px] leading-relaxed">
-            Este painel exibe estritamente dados contratuais e comerciais de assinatura (plano, forma de pagamento, cupom e status). As informações financeiras pessoais são isoladas por RLS no banco e <strong>100% inacessíveis</strong> pelo painel de gestão.
-          </span>
-        </div>
-      </div>
-
-      {/* Navegação de Abas do Admin */}
-      <div className="flex items-center gap-3 border-b border-[#E5E7EB] pt-2">
+      {/* Navegação de Abas em Pílulas */}
+      <div className="inline-flex items-center p-1 rounded-full kaxxa-pill-bar">
         <button
           type="button"
           onClick={() => setAdminTab('USERS')}
-          className={`pb-3 px-3 text-xs font-bold transition-all border-b-2 flex items-center gap-2 ${
+          className={`px-4 py-2 rounded-full text-xs font-semibold transition-all flex items-center gap-2 ${
             adminTab === 'USERS'
-              ? 'border-[#1A44C8] text-[#1A44C8]'
-              : 'border-transparent text-[#64748B] hover:text-[#181B22]'
+              ? 'nav-pill-luxury-active'
+              : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
           }`}
         >
           <Users size={14} />
-          <span>Assinantes & Clientes ({users.length})</span>
+          <span>Assinantes ({users.length})</span>
         </button>
 
         <button
           type="button"
           onClick={() => setAdminTab('REFUNDS')}
-          className={`pb-3 px-3 text-xs font-bold transition-all border-b-2 flex items-center gap-2 ${
+          className={`px-4 py-2 rounded-full text-xs font-semibold transition-all flex items-center gap-2 ${
             adminTab === 'REFUNDS'
-              ? 'border-[#1A44C8] text-[#1A44C8]'
-              : 'border-transparent text-[#64748B] hover:text-[#181B22]'
+              ? 'nav-pill-luxury-active'
+              : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
           }`}
         >
           <ArrowDownLeft size={14} />
-          <span>Solicitações de Reembolso</span>
+          <span>Reembolsos</span>
           {pendingRefundsCount > 0 ? (
-            <span className="bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-xs">
-              {pendingRefundsCount} pendente{pendingRefundsCount > 1 ? 's' : ''}
+            <span className="bg-rose-500 text-white text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
+              {pendingRefundsCount}
             </span>
           ) : (
-            <span className="text-[10px] text-slate-400 font-normal">({refunds.length})</span>
+            <span className="text-[11px] opacity-65">({refunds.length})</span>
           )}
         </button>
       </div>
 
-      {/* CONTEÚDO DA ABA 1: USUÁRIOS E ASSINATURAS */}
+      {/* ABA 1: USUÁRIOS E ASSINATURAS */}
       {adminTab === 'USERS' && (
-        <div className="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-sm space-y-4 animate-fade-in-up">
-          
-          {/* Barra de Filtros e Busca */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5E7EB]">
-            
-            {/* Campo de Busca */}
+        <div className="kaxxa-card kaxxa-reveal p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-sm">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 placeholder="Buscar por e-mail, plano ou cupom..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-[#E5E7EB] rounded-xl text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] transition-all"
+                onChange={e => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 bg-[#F5F6FA] dark:bg-white/[0.04] border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl text-xs text-slate-900 dark:text-white transition-all"
               />
             </div>
 
-            {/* Filtros de Status */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-              <button
-                type="button"
-                onClick={() => setStatusFilter('ALL')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  statusFilter === 'ALL'
-                    ? 'bg-[#181B22] text-white shadow-sm'
-                    : 'bg-slate-50 hover:bg-slate-100 text-[#64748B]'
-                }`}
-              >
-                Todos ({users.length})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setStatusFilter('ACTIVE')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  statusFilter === 'ACTIVE'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'bg-slate-50 hover:bg-slate-100 text-[#64748B]'
-                }`}
-              >
-                Ativos ({metrics.activePaying})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setStatusFilter('TRIAL')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  statusFilter === 'TRIAL'
-                    ? 'bg-amber-600 text-white shadow-sm'
-                    : 'bg-slate-50 hover:bg-slate-100 text-[#64748B]'
-                }`}
-              >
-                Degustação ({metrics.trialUsers})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setStatusFilter('CANCELED')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  statusFilter === 'CANCELED'
-                    ? 'bg-rose-600 text-white shadow-sm'
-                    : 'bg-slate-50 hover:bg-slate-100 text-[#64748B]'
-                }`}
-              >
-                Cancelados
-              </button>
+            <div className="inline-flex items-center p-1 rounded-xl bg-[#F5F6FA] dark:bg-white/[0.04] border border-slate-900/[0.07] dark:border-white/[0.07] overflow-x-auto">
+              {(
+                [
+                  ['ALL', `Todos (${users.length})`],
+                  ['ACTIVE', `Ativos (${metrics.activePaying})`],
+                  ['TRIAL', `Degustação (${metrics.trialUsers})`],
+                  ['CANCELED', 'Cancelados'],
+                ] as ['ALL' | 'ACTIVE' | 'TRIAL' | 'CANCELED', string][]
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setStatusFilter(key)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+                    statusFilter === key
+                      ? 'bg-white dark:bg-[#1B2436] text-slate-900 dark:text-white shadow-2xs font-semibold'
+                      : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-
           </div>
 
-          {/* Tabela de Assinantes */}
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto -mx-2 px-2">
             {loading ? (
               <div className="py-12 flex flex-col items-center justify-center gap-2">
-                <RefreshCw size={24} className="animate-spin text-[#1A44C8]" />
-                <span className="text-xs text-[#64748B]">Carregando base de clientes...</span>
+                <RefreshCw size={20} className="animate-spin text-[#0F6E4A] dark:text-emerald-400" />
+                <span className="text-xs text-slate-400">Carregando base de clientes...</span>
               </div>
             ) : filteredUsers.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[#64748B]">
+              <div className="py-12 text-center text-xs text-slate-400 dark:text-zinc-500">
                 Nenhum usuário encontrado com os filtros selecionados.
               </div>
             ) : (
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#E5E7EB] text-[#64748B] text-[10px] uppercase font-bold tracking-wider">
-                    <th className="py-3 px-4">Usuário</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Método</th>
-                    <th className="py-3 px-4">Tipo</th>
-                    <th className="py-3 px-4">Cupom</th>
-                    <th className="py-3 px-4 text-right">Valor / Mês</th>
+                  <tr className="border-b border-slate-100 dark:border-white/[0.06] text-slate-400 dark:text-zinc-500 text-[10.5px] uppercase tracking-[0.08em]">
+                    <th className="py-3 pr-4 font-medium">Usuário</th>
+                    <th className="py-3 px-4 font-medium">Status</th>
+                    <th className="py-3 px-4 font-medium">Método</th>
+                    <th className="py-3 px-4 font-medium">Recorrência</th>
+                    <th className="py-3 px-4 font-medium">Cupom</th>
+                    <th className="py-3 pl-4 text-right font-medium">Valor / Mês</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F5F9]">
-                  {filteredUsers.map((user) => {
+                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                  {filteredUsers.map(user => {
                     const isTrial = user.isTrial || user.status === 'TRIAL';
                     const isPaying = user.status === 'ACTIVE' && user.amount > 0;
                     const isCanceled = user.status === 'CANCELED';
 
                     return (
-                      <tr key={user.id} className="hover:bg-slate-50/70 transition-colors">
-                        {/* Identificação do Usuário */}
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-xs uppercase border border-slate-200">
+                      <tr
+                        key={user.id}
+                        className="hover:bg-[#F5F6FA] dark:hover:bg-white/[0.025] transition-colors"
+                      >
+                        <td className="py-3.5 pr-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-xl bg-[#E3F5EC] dark:bg-emerald-500/15 text-[#0F6E4A] dark:text-emerald-300 flex items-center justify-center font-semibold text-xs uppercase shrink-0">
                               {user.email.charAt(0)}
                             </div>
-                            <div>
-                              <strong className="text-xs font-bold text-[#181B22] block">{user.email}</strong>
-                              <span className="text-[10px] text-[#94A3B8] font-mono">ID: {user.id.slice(0, 8)}...</span>
+                            <div className="min-w-0">
+                              <strong className="text-xs font-semibold text-slate-900 dark:text-white block truncate">
+                                {user.email}
+                              </strong>
+                              <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono">
+                                {user.id.slice(0, 8)}
+                              </span>
                             </div>
                           </div>
                         </td>
 
-                        {/* Status da Assinatura */}
                         <td className="py-3.5 px-4">
                           {isPaying ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              <ShieldCheck size={11} /> Ativo Pagante
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                              Ativo
                             </span>
                           ) : isTrial ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                              <Sparkles size={11} /> Degustação
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                              Degustação
                             </span>
                           ) : isCanceled ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                              <Clock size={11} /> Cancelado
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                              Cancelado
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-zinc-400">
                               Inativo
                             </span>
                           )}
                         </td>
 
-                        {/* Método de Pagamento */}
                         <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-1.5">
-                            {user.paymentMethod === 'PIX' ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-lg">
-                                Pix
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-lg">
-                                <CreditCard size={11} /> Cartão
-                              </span>
-                            )}
-                          </div>
+                          {user.paymentMethod === 'PIX' ? (
+                            <span className="inline-flex items-center text-[11px] font-medium text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 px-2.5 py-0.5 rounded-lg">
+                              Pix
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0F6E4A] dark:text-emerald-300 bg-[#E3F5EC] dark:bg-emerald-500/15 px-2.5 py-0.5 rounded-lg">
+                              <CreditCard size={11} /> Cartão
+                            </span>
+                          )}
                         </td>
 
-                        {/* Tipo: Recorrente vs Avulso */}
-                        <td className="py-3.5 px-4">
-                          <span className="text-[11px] font-medium text-[#181B22]">
-                            {user.isRecurring ? (
-                              <span className="text-emerald-700 font-bold">Recorrente Mensal</span>
-                            ) : (
-                              <span className="text-[#64748B]">Ciclo Avulso</span>
-                            )}
-                          </span>
+                        <td className="py-3.5 px-4 text-slate-600 dark:text-zinc-300">
+                          {user.isRecurring ? 'Recorrente mensal' : 'Ciclo avulso'}
                         </td>
 
-                        {/* Cupom Aplicado */}
                         <td className="py-3.5 px-4">
                           {user.couponCode ? (
                             <div className="flex items-center gap-1.5">
-                              <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[#181B22]">
+                              <span className="font-mono text-[10.5px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.06] text-slate-800 dark:text-slate-100">
                                 {user.couponCode}
                               </span>
-                              <span className="text-[10px] text-[#64748B]">
+                              <span className="text-[10.5px] text-slate-400 dark:text-zinc-500">
                                 {user.discountLabel}
                               </span>
                             </div>
                           ) : (
-                            <span className="text-[11px] text-slate-400">—</span>
+                            <span className="text-slate-300 dark:text-zinc-600">—</span>
                           )}
                         </td>
 
-                        {/* Valor Gerado (MRR) */}
-                        <td className="py-3.5 px-4 text-right">
-                          <strong className={`font-black text-xs ${isPaying ? 'text-[#181B22]' : 'text-slate-400'}`}>
+                        <td className="py-3.5 pl-4 text-right tabular-nums">
+                          <strong
+                            className={`font-semibold ${
+                              isPaying ? 'text-slate-900 dark:text-white' : 'text-slate-400 dark:text-zinc-500'
+                            }`}
+                          >
                             {user.amount > 0 ? `R$ ${formatCurrency(user.amount)}/mês` : 'R$ 0,00'}
                           </strong>
                         </td>
@@ -535,42 +496,46 @@ export default function AdminDashboardPage() {
               </table>
             )}
           </div>
-
         </div>
       )}
 
-      {/* CONTEÚDO DA ABA 2: SOLICITAÇÕES DE REEMBOLSO */}
+      {/* ABA 2: SOLICITAÇÕES DE REEMBOLSO */}
       {adminTab === 'REFUNDS' && (
-        <div className="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-sm space-y-4 animate-fade-in-up">
-          
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5E7EB]">
+        <div className="kaxxa-card kaxxa-reveal p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-white/[0.06]">
             <div>
-              <h2 className="text-sm font-bold text-[#181B22]">Solicitações de Reembolso (Garantia de 7 Dias)</h2>
-              <p className="text-[11px] text-[#64748B]">
-                Pedidos de cancelamento dentro do prazo legal de 7 dias com dados para estorno.
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Solicitações de Reembolso (Garantia de 7 dias)
+              </h2>
+              <p className="text-xs text-slate-400 dark:text-zinc-500 mt-0.5">
+                Pedidos de cancelamento dentro do prazo legal com dados para devolução.
               </p>
             </div>
-            <span className="text-xs text-[#64748B] font-medium">
-              {pendingRefundsCount} pendente(s) • Total: {refunds.length}
+            <span className="text-xs text-slate-500 dark:text-zinc-400 font-medium">
+              {pendingRefundsCount} pendente(s) · Total: {refunds.length}
             </span>
           </div>
 
           {loading ? (
             <div className="py-12 flex flex-col items-center justify-center gap-2">
-              <RefreshCw size={24} className="animate-spin text-[#1A44C8]" />
-              <span className="text-xs text-[#64748B]">Buscando solicitações...</span>
+              <RefreshCw size={20} className="animate-spin text-[#0F6E4A] dark:text-emerald-400" />
+              <span className="text-xs text-slate-400">Buscando solicitações...</span>
             </div>
           ) : refunds.length === 0 ? (
             <div className="py-12 text-center space-y-2">
-              <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
                 <CheckCircle2 size={20} />
               </div>
-              <h4 className="text-xs font-bold text-[#181B22]">Nenhuma solicitação de reembolso</h4>
-              <p className="text-[11px] text-[#64748B]">Nenhum cliente solicitou cancelamento com estorno nas últimas semanas.</p>
+              <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Nenhuma solicitação de reembolso
+              </h4>
+              <p className="text-xs text-slate-400 dark:text-zinc-500">
+                Tudo em dia — nenhum pedido de estorno registrado.
+              </p>
             </div>
           ) : (
-            <div className="divide-y divide-[#F1F5F9] border border-[#E5E7EB] rounded-xl overflow-hidden">
-              {refunds.map((req) => {
+            <div className="space-y-3">
+              {refunds.map(req => {
                 const isPending = req.status === 'PENDING';
                 const isProcessing = processingRefundId === req.id;
                 const formattedDate = new Date(req.created_at).toLocaleDateString('pt-BR', {
@@ -578,100 +543,91 @@ export default function AdminDashboardPage() {
                   month: '2-digit',
                   year: 'numeric',
                   hour: '2-digit',
-                  minute: '2-digit'
+                  minute: '2-digit',
                 });
 
                 return (
-                  <div key={req.id} className="p-4 hover:bg-slate-50/60 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    
-                    <div className="space-y-1.5 min-w-0 flex-1">
+                  <div
+                    key={req.id}
+                    className="p-4 rounded-2xl bg-[#F5F6FA] dark:bg-white/[0.025] border border-slate-900/[0.06] dark:border-white/[0.06] flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  >
+                    <div className="space-y-2 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <strong className="text-xs font-bold text-[#181B22]">{req.user_email}</strong>
-                        <span className="text-[10px] font-mono text-[#94A3B8]">({formattedDate})</span>
-                        
-                        {isPending ? (
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                            Pendente
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Estornado / Concluído
-                          </span>
-                        )}
-
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-[#181B22]">
+                        <strong className="text-xs font-semibold text-slate-900 dark:text-white">
+                          {req.user_email}
+                        </strong>
+                        <span className="text-[11px] font-mono text-slate-400 dark:text-zinc-500">
+                          {formattedDate}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                            isPending
+                              ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          }`}
+                        >
+                          {isPending ? 'Pendente' : 'Estornado'}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white dark:bg-white/[0.06] text-slate-800 dark:text-slate-100 tabular-nums">
                           R$ {formatCurrency(req.amount)}
                         </span>
                       </div>
 
-                      {/* Motivo informado */}
                       {req.reason && (
-                        <p className="text-[11px] text-[#64748B] bg-slate-50 p-2 rounded-lg border border-slate-100">
-                          <span className="font-semibold text-[#181B22]">Motivo:</span> &quot;{req.reason}&quot;
+                        <p className="text-xs text-slate-600 dark:text-zinc-300 bg-white dark:bg-white/[0.03] p-2.5 rounded-xl border border-slate-900/[0.05] dark:border-white/[0.05]">
+                          <span className="font-semibold text-slate-800 dark:text-white">Motivo:</span> &quot;{req.reason}&quot;
                         </p>
                       )}
 
-                      {/* Dados para devolução */}
-                      <div className="flex flex-wrap items-center gap-3 text-xs pt-1">
-                        <span className="text-[11px] text-[#64748B]">
-                          Forma de Pagamento: <strong className="text-[#181B22]">{req.payment_method === 'PIX' ? 'Pix' : 'Cartão de Crédito'}</strong>
+                      <div className="flex flex-wrap items-center gap-3 text-xs">
+                        <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                          Pagamento:{' '}
+                          <strong className="text-slate-800 dark:text-slate-100">
+                            {req.payment_method === 'PIX' ? 'Pix' : 'Cartão de Crédito'}
+                          </strong>
                         </span>
 
                         {req.payment_method === 'PIX' && req.pix_key && (
-                          <div className="flex items-center gap-1.5 bg-teal-50 border border-teal-200 px-2 py-1 rounded-lg text-teal-900">
-                            <span className="text-[10px] font-bold">Chave Pix:</span>
-                            <span className="font-mono text-[11px] select-all font-semibold">{req.pix_key}</span>
+                          <div className="flex items-center gap-1.5 bg-teal-50 dark:bg-teal-500/15 px-2.5 py-1 rounded-lg text-teal-800 dark:text-teal-200">
+                            <span className="text-[10.5px] font-semibold">Chave Pix:</span>
+                            <span className="font-mono text-[11px] select-all">{req.pix_key}</span>
                             <button
                               type="button"
                               onClick={() => handleCopyPix(req.id, req.pix_key!)}
-                              className="text-teal-700 hover:text-teal-900 p-0.5"
+                              className="hover:opacity-80 p-0.5"
                               title="Copiar Chave Pix"
                             >
-                              {copiedId === req.id ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                              {copiedId === req.id ? <Check size={12} /> : <Copy size={12} />}
                             </button>
                           </div>
-                        )}
-
-                        {req.payment_method === 'CREDIT_CARD' && (
-                          <span className="text-[10px] text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
-                            Estorno realizado diretamente na fatura do cartão via Mercado Pago
-                          </span>
                         )}
                       </div>
                     </div>
 
-                    {/* Ações */}
-                    <div className="shrink-0 flex items-center gap-2">
+                    <div className="shrink-0">
                       {isPending ? (
                         <button
                           type="button"
                           disabled={isProcessing}
                           onClick={() => handleMarkRefunded(req.id)}
-                          className="py-2 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
+                          className="py-2 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-[0.98] disabled:opacity-50"
                         >
-                          {isProcessing ? (
-                            <RefreshCw size={12} className="animate-spin" />
-                          ) : (
-                            <Check size={12} />
-                          )}
+                          {isProcessing ? <RefreshCw size={12} className="animate-spin" /> : <Check size={12} />}
                           <span>Marcar como Estornado</span>
                         </button>
                       ) : (
-                        <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1 px-3 py-1.5 bg-emerald-50 rounded-xl border border-emerald-200">
-                          <CheckCircle2 size={12} /> Devolvido
+                        <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-500/15 rounded-xl">
+                          <CheckCircle2 size={13} /> Devolvido
                         </span>
                       )}
                     </div>
-
                   </div>
                 );
               })}
             </div>
           )}
-
         </div>
       )}
-
     </div>
   );
 }

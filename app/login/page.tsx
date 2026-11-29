@@ -2,13 +2,16 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ShieldCheck, Mail, Lock, User, Eye, EyeOff } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { ArrowLeft, ArrowUpRight, Eye, EyeOff, Lock, Mail, Moon, ShieldCheck, Sun, User } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { KaxxaKLogo, KaxxaWordmark } from '@/app/components/KaxxaLogo';
+import { KaxxaKLogo, KaxxaLogo } from '@/app/components/KaxxaLogo';
+import { KaxxaFlowCanvas } from '@/app/components/KaxxaFlowCanvas';
+import { useTheme } from '@/app/contexts/ThemeContext';
 
 export default function LoginPage() {
   const router = useRouter();
+  const { toggleTheme } = useTheme();
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -57,7 +60,6 @@ export default function LoginPage() {
       setSuccessMsg('');
 
       if (isSignUp) {
-        // Criar Nova Conta (salvando nome nos metadados do usuário)
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -65,15 +67,18 @@ export default function LoginPage() {
             data: {
               full_name: name.trim(),
               name: name.trim(),
-            }
-          }
+            },
+          },
         });
 
         if (error) throw error;
 
         if (data.session?.user) {
           if (typeof window !== 'undefined') {
-            localStorage.setItem('kaxxa_user_cache', JSON.stringify({ id: data.session.user.id, email: data.session.user.email }));
+            localStorage.setItem(
+              'kaxxa_user_cache',
+              JSON.stringify({ id: data.session.user.id, email: data.session.user.email })
+            );
           }
           const pendingCoupon = typeof window !== 'undefined' ? localStorage.getItem('kaxxa_pending_coupon') : null;
           if (pendingCoupon) {
@@ -86,7 +91,6 @@ export default function LoginPage() {
           setIsSignUp(false);
         }
       } else {
-        // Fazer Login com E-mail e Senha
         const { data, error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
@@ -96,7 +100,10 @@ export default function LoginPage() {
 
         if (data.session?.user) {
           if (typeof window !== 'undefined') {
-            localStorage.setItem('kaxxa_user_cache', JSON.stringify({ id: data.session.user.id, email: data.session.user.email }));
+            localStorage.setItem(
+              'kaxxa_user_cache',
+              JSON.stringify({ id: data.session.user.id, email: data.session.user.email })
+            );
           }
           const pendingCoupon = typeof window !== 'undefined' ? localStorage.getItem('kaxxa_pending_coupon') : null;
           if (pendingCoupon) {
@@ -123,166 +130,214 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#181B22] relative flex items-center justify-center font-sans overflow-hidden selection:bg-[#1A44C8]/20 selection:text-[#1A44C8]">
-      
-      {/* Grid Tecnológico Pontilhado Sutil */}
-      <div 
-        className="absolute inset-0 opacity-40 pointer-events-none"
-        style={{
-          backgroundImage: `radial-gradient(#CBD5E1 1px, transparent 1px)`,
-          backgroundSize: '24px 24px'
-        }}
-      />
+    <div className="min-h-screen bg-[var(--kaxxa-canvas)] text-[var(--kaxxa-ink)] relative flex flex-col justify-between overflow-hidden selection:bg-[#0F6E4A] selection:text-white">
+      {/* FUNDO ANIMADO 60FPS EM CANVAS (SEDA ESMERALDA LIMPA NO CLARO E ESCURO) */}
+      <KaxxaFlowCanvas />
 
-      {/* Orbes de Luz Vivas, Esferas 3D de Cristal e Partículas Flutuantes */}
-      <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
-        {/* Glowing Orbs */}
-        <div className="absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] bg-gradient-to-tr from-[#1A44C8]/25 via-[#00A3FF]/20 to-transparent rounded-full blur-[100px] animate-aurora-glow" />
-        <div className="absolute bottom-1/4 right-1/4 translate-x-1/3 translate-y-1/3 w-[600px] h-[600px] bg-gradient-to-bl from-[#6366F1]/20 via-[#38BDF8]/20 to-transparent rounded-full blur-[110px] animate-[pulse_8s_ease-in-out_infinite_2s]" />
+      {/* BARRA SUPERIOR MINIMALISTA SEM FUNDO */}
+      <header className="relative z-20 w-full max-w-5xl mx-auto px-5 sm:px-6 pt-5 flex items-center justify-between bg-transparent">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors group"
+        >
+          <ArrowLeft className="w-4 h-4 text-[var(--kaxxa-accent)] transition-transform group-hover:-translate-x-0.5" />
+          <span>Voltar ao início</span>
+        </Link>
 
-        {/* Esferas de Cristal 3D */}
-        <div 
-          className="absolute top-[10%] left-[8%] w-[180px] h-[180px] rounded-full pointer-events-none animate-crystal-orb-1 border border-white/60 backdrop-blur-xs shadow-[0_20px_50px_rgba(5,150,105,0.14)]"
-          style={{
-            background: 'radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.9) 0%, rgba(59, 108, 240, 0.3) 35%, rgba(26, 68, 200, 0.12) 70%, transparent 95%)',
-          }}
-        />
-        <div 
-          className="absolute bottom-[12%] right-[8%] w-[200px] h-[200px] rounded-full pointer-events-none animate-crystal-orb-2 border border-white/50 backdrop-blur-xs shadow-[0_20px_45px_rgba(52,211,153,0.18)]"
-          style={{
-            background: 'radial-gradient(circle at 40% 40%, rgba(255, 255, 255, 0.85) 0%, rgba(59, 108, 240, 0.35) 40%, rgba(26, 68, 200, 0.1) 75%, transparent 95%)',
-          }}
-        />
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label="Alternar tema claro e escuro"
+          title="Alternar tema"
+          className="p-1.5 inline-flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors"
+        >
+          <Moon className="w-4 h-4 dark:hidden" />
+          <Sun className="w-4 h-4 hidden dark:block text-[#34D399]" />
+        </button>
+      </header>
 
-        {/* Partículas Spark Flutuantes */}
-        <div className="absolute top-[20%] right-[25%] w-2 h-2 rounded-full bg-[#1A44C8] shadow-[0_0_10px_#1A44C8] animate-float-spark-1" />
-        <div className="absolute bottom-[30%] left-[20%] w-2.5 h-2.5 rounded-full bg-[#60A5FA] shadow-[0_0_12px_#60A5FA] animate-float-spark-2" />
-        <div className="absolute top-[65%] right-[18%] w-1.5 h-1.5 rounded-full bg-[#059669] shadow-[0_0_8px_#059669] animate-float-spark-3" />
-      </div>
+      {/* CONTAINER CENTRAL SPLIT ARREDONDADO NO PADRÃO DO SISTEMA */}
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-6 py-8">
+        <div className="w-full max-w-[900px] rounded-[28px] overflow-hidden border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] shadow-[0_32px_85px_-28px_rgba(6,15,10,0.42)] dark:shadow-[0_32px_85px_-24px_rgba(0,0,0,0.82)] grid grid-cols-1 lg:grid-cols-12 kaxxa-stage-in">
+          {/* ESQUERDA: PAINEL OBSIDIANA ESTRIADO (DESKTOP) */}
+          <div className="hidden lg:flex lg:col-span-5 bg-[#07100B] text-[#F3F5F3] p-9 flex-col justify-between relative overflow-hidden border-r border-white/[0.06]">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 kaxxa-fluted-rays opacity-60" />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-72 h-52 rounded-full blur-[80px] opacity-40"
+              style={{ background: 'radial-gradient(circle, #22C55E 0%, transparent 72%)' }}
+            />
 
-      {/* Botão Voltar para Início */}
-      <Link
-        href="/"
-        className="absolute top-6 left-6 sm:top-8 sm:left-8 flex items-center gap-2 text-xs font-bold text-[#64748B] hover:text-[#181B22] transition-colors z-20 px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white border border-[#E2E8F0] backdrop-blur-md shadow-xs group"
-      >
-        <ArrowLeft className="w-4 h-4 text-[#1A44C8] transition-transform group-hover:-translate-x-0.5" />
-        <span>Voltar ao início</span>
-      </Link>
+            {/* Logo L8 animada no topo */}
+            <div className="relative">
+              <KaxxaLogo size={22} textColor="text-[#F3F5F3]" animated accentPulse />
+            </div>
 
-      {/* Card Central */}
-      <div className="w-full max-w-[420px] z-10 px-4 py-8 animate-in fade-in zoom-in-95 duration-500">
-        
-        <div className="relative p-[1px] rounded-3xl bg-gradient-to-b from-blue-200/70 via-slate-200/60 to-emerald-200/50 shadow-[0_20px_50px_-15px_rgba(26,68,200,0.12),0_4px_12px_rgba(0,0,0,0.03)] backdrop-blur-xl">
-          
-          <div className="bg-white rounded-[23px] p-7 sm:p-9 relative overflow-hidden">
-            
-            {/* Brilho Superior Interno */}
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#00A3FF] via-[#1A44C8] to-[#059669]" />
-            
-            {/* Logo Kaxxa */}
-            <div className="flex justify-center mb-4">
-              <div className="relative p-[2px] rounded-2xl bg-gradient-to-tr from-[#1A44C8] via-[#00A3FF] to-[#059669] shadow-lg shadow-[#1A44C8]/25">
-                <div className="w-14 h-14 rounded-[14px] bg-white flex items-center justify-center">
-                  <KaxxaKLogo size={30} className="text-[#1A44C8]" />
-                </div>
+            {/* Centro editorial + Ícone BR2 */}
+            <div className="relative my-8">
+              <div className="relative w-11 h-11 rounded-xl bg-[#0F2219] border border-emerald-400/25 flex items-center justify-center mb-6">
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-xl border border-[#22C55E]/35 kaxxa-pulse-ring"
+                />
+                <KaxxaKLogo size={24} fgColor="#F3F5F3" accentColor="#22C55E" animated />
+              </div>
+
+              <h2 className="text-[27px] font-medium tracking-[-0.035em] leading-[1.12] text-[#F3F5F3]">
+                Seu caixa organizado.
+                <br />
+                <span className="text-[#34D399]">Acesso imediato.</span>
+              </h2>
+              <p className="mt-3 text-[13.5px] leading-relaxed text-[#9BB2A6]">
+                Contas, cartões, investimentos, dívidas e valores de terceiros organizados em um só painel.
+              </p>
+            </div>
+
+            {/* Rodapé do painel obsidiana */}
+            <div className="relative rounded-xl bg-[#0D1B14]/90 border border-white/[0.08] p-4 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.12em] text-[#34D399] font-semibold">
+                  Ambiente seguro
+                </p>
+                <p className="text-[12px] text-[#CBE2D5] mt-0.5">Criptografia direta · LGPD</p>
+              </div>
+              <div className="flex items-end gap-1 h-7" aria-hidden="true">
+                {[42, 68, 56, 86, 100].map((h, i) => (
+                  <span
+                    key={i}
+                    style={{ height: `${h}%`, animationDelay: `${i * 75}ms` }}
+                    className="w-1.5 rounded-t-sm bg-gradient-to-t from-[#0F6E4A] to-[#22C55E] kaxxa-bar-grow"
+                  />
+                ))}
               </div>
             </div>
-            
-            {/* Título e Subtítulo */}
-            <div className="text-center mb-6">
-              <div className="flex justify-center mb-1.5">
-                <KaxxaWordmark size={24} />
+          </div>
+
+          {/* DIREITA: FORMULÁRIO DE AUTENTICAÇÃO */}
+          <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-center">
+            {/* Cabeçalho mobile */}
+            <div className="flex flex-col items-center lg:hidden mb-6">
+              <div className="w-12 h-12 rounded-2xl bg-[#09140F] border border-emerald-400/20 flex items-center justify-center mb-3">
+                <KaxxaKLogo size={26} fgColor="#F3F5F3" accentColor="#22C55E" animated />
               </div>
-              <p className="text-xs text-[#64748B] font-medium leading-relaxed">
-                {isSignUp ? 'Crie sua conta no Kaxxa em instantes' : 'Acesse sua conta financeira com segurança'}
+              <KaxxaLogo size={22} animated />
+            </div>
+
+            {/* Título */}
+            <div className="text-center lg:text-left mb-6">
+              <h1 className="text-[24px] sm:text-[26px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)]">
+                {isSignUp ? 'Crie sua conta no Kaxxa' : 'Entrar na sua conta'}
+              </h1>
+              <p className="mt-1.5 text-[13.5px] text-[var(--kaxxa-muted)]">
+                {isSignUp
+                  ? 'Preencha seus dados para liberar seu painel financeiro.'
+                  : 'Informe suas credenciais para acessar seu caixa.'}
               </p>
             </div>
 
             {/* Alternador Entrar vs Criar Conta */}
-            <div className="flex rounded-xl bg-slate-100 p-1 mb-5 text-xs font-bold text-slate-600">
+            <div className="grid grid-cols-2 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] p-1 mb-6">
               <button
                 type="button"
-                onClick={() => { setIsSignUp(false); setErrorMsg(''); setSuccessMsg(''); }}
-                className={`flex-1 py-2 rounded-lg transition-all ${!isSignUp ? 'bg-white text-[#1A44C8] shadow-xs' : 'hover:text-slate-900'}`}
+                onClick={() => {
+                  setIsSignUp(false);
+                  setErrorMsg('');
+                  setSuccessMsg('');
+                }}
+                className={`py-2 rounded-full text-[13px] font-semibold transition-all ${
+                  !isSignUp
+                    ? 'bg-[var(--kaxxa-surface)] text-[var(--kaxxa-ink)] shadow-sm'
+                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                }`}
               >
                 Entrar
               </button>
               <button
                 type="button"
-                onClick={() => { setIsSignUp(true); setErrorMsg(''); setSuccessMsg(''); }}
-                className={`flex-1 py-2 rounded-lg transition-all ${isSignUp ? 'bg-white text-[#1A44C8] shadow-xs' : 'hover:text-slate-900'}`}
+                onClick={() => {
+                  setIsSignUp(true);
+                  setErrorMsg('');
+                  setSuccessMsg('');
+                }}
+                className={`py-2 rounded-full text-[13px] font-semibold transition-all ${
+                  isSignUp
+                    ? 'bg-[var(--kaxxa-surface)] text-[var(--kaxxa-ink)] shadow-sm'
+                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                }`}
               >
                 Criar Conta
               </button>
             </div>
 
             {errorMsg && (
-              <div className="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs text-center font-bold animate-in fade-in">
+              <div className="mb-5 p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-300 text-[12.5px] text-center font-medium kaxxa-reveal">
                 {errorMsg}
               </div>
             )}
 
             {successMsg && (
-              <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs text-center font-bold animate-in fade-in">
+              <div className="mb-5 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[12.5px] text-center font-medium kaxxa-reveal">
                 {successMsg}
               </div>
             )}
 
-            {/* Formulário de Autenticação */}
+            {/* Formulário */}
             <form onSubmit={handleAuth} className="space-y-4">
-              
-              {/* Campo Nome Completo (exibido apenas ao Criar Conta) */}
-              {/* Campo Nome (exibido apenas ao Criar Conta) */}
               {isSignUp && (
-                <div className="animate-in fade-in duration-200">
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">Nome</label>
+                <div className="kaxxa-reveal">
+                  <label className="block text-[12.5px] font-medium text-[var(--kaxxa-ink)] mb-1.5">
+                    Nome
+                  </label>
                   <div className="relative">
-                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--kaxxa-muted)]" />
                     <input
                       type="text"
                       required={isSignUp}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="Seu nome"
-                      className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-[#1A44C8] focus:ring-2 focus:ring-[#1A44C8]/20 outline-none text-xs text-slate-900 font-medium transition-all"
+                      placeholder="Seu nome completo"
+                      className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[13.5px] text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
                     />
                   </div>
                 </div>
               )}
 
-              {/* Campo E-mail */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">E-mail</label>
+                <label className="block text-[12.5px] font-medium text-[var(--kaxxa-ink)] mb-1.5">
+                  E-mail
+                </label>
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--kaxxa-muted)]" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="seuemail@exemplo.com"
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-[#1A44C8] focus:ring-2 focus:ring-[#1A44C8]/20 outline-none text-xs text-slate-900 font-medium transition-all"
+                    className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[13.5px] text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
                   />
                 </div>
               </div>
 
-              {/* Campo Senha */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Senha</label>
+                <label className="block text-[12.5px] font-medium text-[var(--kaxxa-ink)] mb-1.5">
+                  Senha
+                </label>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--kaxxa-muted)]" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Sua senha secreta"
-                    className="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-300 focus:border-[#1A44C8] focus:ring-2 focus:ring-[#1A44C8]/20 outline-none text-xs text-slate-900 font-medium transition-all"
+                    placeholder="Sua senha"
+                    className="w-full pl-10 pr-11 py-3 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[13.5px] text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                    aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors"
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -292,30 +347,37 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3.5 px-5 bg-[#1A44C8] hover:bg-[#1537A5] text-white rounded-xl font-bold text-xs transition-all duration-200 shadow-md hover:shadow-lg flex items-center justify-center gap-2 active:scale-98 disabled:opacity-50 mt-2"
+                className="kaxxa-btn-sheen group w-full py-3.5 px-5 rounded-full font-semibold text-[14px] bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#05140C] flex items-center justify-center gap-2 disabled:opacity-50 mt-2 shadow-[0_12px_26px_-10px_rgba(16,185,129,0.45)] transition-all"
               >
                 {loading ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 ) : (
-                  <span>{isSignUp ? 'Criar Minha Conta Grátis' : 'Entrar no Kaxxa'}</span>
+                  <>
+                    <span>{isSignUp ? 'Criar minha conta' : 'Entrar no Kaxxa'}</span>
+                    <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </>
                 )}
               </button>
             </form>
 
-            {/* Selo de Proteção */}
-            <div className="mt-6 pt-4 border-t border-[#F1F5F9] text-center">
-              <div className="text-[11px] text-[#64748B] flex items-center justify-center gap-1.5 font-medium">
-                <ShieldCheck size={14} className="text-[#059669]" />
-                <span>Autenticação direta criptografada LGPD</span>
+            {/* Rodapé do formulário */}
+            <div className="mt-6 pt-5 border-t border-[var(--kaxxa-border)] flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[var(--kaxxa-muted)]">
+              <div className="flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-[var(--kaxxa-accent)]" />
+                <span>Acesso criptografado LGPD</span>
               </div>
+              <Link href="/planos" className="font-medium text-[var(--kaxxa-accent)] hover:underline">
+                Conhecer plano completo
+              </Link>
             </div>
-
           </div>
-
         </div>
+      </main>
 
-      </div>
-
+      {/* Espaçador sutil inferior */}
+      <footer className="relative z-10 py-4 text-center text-[11.5px] text-[var(--kaxxa-muted)]">
+        © 2026 Kaxxa. Controle financeiro inteligente.
+      </footer>
     </div>
   );
 }

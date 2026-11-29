@@ -136,7 +136,7 @@ export function CommandPalette({ isOpen, onClose, userEmail }: CommandPalettePro
       <div className="relative w-full max-w-xl bg-white border border-[#E5E7EB] rounded-2xl shadow-2xl overflow-hidden z-10 flex flex-col max-h-[80vh] animate-scale-up">
         {/* Header com Barra de Busca */}
         <div className="flex items-center px-4 py-3.5 border-b border-[#E5E7EB] gap-3 bg-[#F8FAFC]">
-          <Search size={18} className="text-[#1A44C8] shrink-0" />
+          <Search size={18} className="text-[#0F6E4A] shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -182,13 +182,13 @@ export function CommandPalette({ isOpen, onClose, userEmail }: CommandPalettePro
                   onMouseEnter={() => setSelectedIndex(index)}
                   className={`flex items-center justify-between p-3 rounded-xl cursor-pointer transition-all ${
                     isSelected 
-                      ? 'bg-blue-50/80 border border-blue-200 text-[#181B22] shadow-sm' 
+                      ? 'bg-emerald-50/80 border border-emerald-200 text-[#181B22] shadow-sm' 
                       : 'hover:bg-slate-50 border border-transparent text-[#64748B]'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                      isSelected ? 'bg-[#1A44C8] text-white shadow-sm' : 'bg-slate-100 text-[#1A44C8]'
+                      isSelected ? 'bg-[#0F6E4A] text-white shadow-sm' : 'bg-slate-100 text-[#0F6E4A]'
                     }`}>
                       <Icon size={16} />
                     </div>
@@ -201,7 +201,7 @@ export function CommandPalette({ isOpen, onClose, userEmail }: CommandPalettePro
                           item.category === 'Administração'
                             ? 'bg-purple-100 text-purple-700'
                             : item.category === 'Configurações'
-                              ? 'bg-blue-100 text-[#1A44C8]'
+                              ? 'bg-emerald-100 text-[#0F6E4A]'
                               : item.category === 'Ações Rápidas'
                                 ? 'bg-emerald-100 text-emerald-700'
                                 : 'bg-slate-100 text-slate-600'
@@ -215,7 +215,7 @@ export function CommandPalette({ isOpen, onClose, userEmail }: CommandPalettePro
                     </div>
                   </div>
 
-                  <ArrowRight size={14} className={`shrink-0 transition-transform ${isSelected ? 'text-[#1A44C8] translate-x-0.5' : 'text-slate-300'}`} />
+                  <ArrowRight size={14} className={`shrink-0 transition-transform ${isSelected ? 'text-[#0F6E4A] translate-x-0.5' : 'text-slate-300'}`} />
                 </div>
               );
             })
@@ -228,7 +228,7 @@ export function CommandPalette({ isOpen, onClose, userEmail }: CommandPalettePro
             <span><kbd className="px-1 py-0.5 bg-white border border-[#E5E7EB] rounded font-mono font-bold text-[9px] shadow-sm">↑</kbd> <kbd className="px-1 py-0.5 bg-white border border-[#E5E7EB] rounded font-mono font-bold text-[9px] shadow-sm">↓</kbd> navegar</span>
             <span><kbd className="px-1.5 py-0.5 bg-white border border-[#E5E7EB] rounded font-mono font-bold text-[9px] shadow-sm">↵</kbd> abrir</span>
           </div>
-          <span className="font-semibold text-[#1A44C8]">Kaxxa Global Search</span>
+          <span className="font-semibold text-[#0F6E4A]">Kaxxa Global Search</span>
         </div>
       </div>
     </div>

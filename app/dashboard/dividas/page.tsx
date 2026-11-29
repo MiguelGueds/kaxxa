@@ -199,10 +199,10 @@ const INITIAL_DEBTS: DebtItem[] = [
 ];
 
 const CATEGORY_MAP: Record<string, { label: string; color: string }> = {
-  'IMOBILIARIO': { label: 'Imobiliário', color: 'text-indigo-400' },
+  'IMOBILIARIO': { label: 'Imobiliário', color: 'text-emerald-400' },
   'VEICULO': { label: 'Veicular', color: 'text-cyan-400' },
   'EMPRESTIMO': { label: 'Empréstimo Pessoal', color: 'text-amber-400' },
-  'CONSIGNADO': { label: 'Consignado', color: 'text-blue-400' },
+  'CONSIGNADO': { label: 'Consignado', color: 'text-emerald-400' },
   'RENEGOCIACAO': { label: 'Renegociação', color: 'text-pink-400' },
   'OUTROS': { label: 'Outros Passivos', color: 'text-purple-400' }
 };
@@ -577,7 +577,15 @@ export default function DividasPage() {
 
   return (
     <>
-      <div className="w-full max-w-7xl mx-auto pb-12 space-y-3.5">
+      <div className="w-full pb-12 space-y-5">
+        <header className="kaxxa-reveal">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
+            Passivos & Quitação Estratégica
+          </p>
+          <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
+            Dívidas e Empréstimos
+          </h1>
+        </header>
 
         {/* =========================================================================
             1. BENTO GRID KPIS (ORGANIZADOS, COM PADDING E SEM OVERFLOW)
@@ -624,18 +632,18 @@ export default function DividasPage() {
             <div>
               <div className="flex justify-between items-center mb-2.5">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-sm shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-[#0F6E4A] dark:text-emerald-400 shadow-sm shrink-0">
                     <CheckCircle2 size={15} />
                   </div>
                   <span className="text-xs text-slate-500 dark:text-zinc-400 font-bold uppercase tracking-wider truncate">
                     Total Já Quitado
                   </span>
                 </div>
-                <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
+                <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-[#0F6E4A] dark:text-emerald-400 border border-emerald-500/20 shrink-0">
                   {overallProgressPct.toFixed(0)}% Pago
                 </span>
               </div>
-              <h3 className="text-xl sm:text-2xl font-black text-blue-600 dark:text-blue-400 my-2 tracking-tight truncate flex items-baseline" title={`+R$ ${formatCurrency(totalPaidSum)}`}>
+              <h3 className="text-xl sm:text-2xl font-black text-[#0F6E4A] dark:text-emerald-400 my-2 tracking-tight truncate flex items-baseline" title={`+R$ ${formatCurrency(totalPaidSum)}`}>
                 <span className="text-xs opacity-75 font-bold mr-1">+R$</span>
                 {formatCurrency(totalPaidSum)}
               </h3>
@@ -707,7 +715,7 @@ export default function DividasPage() {
         <div className="w-full card-luxury-float rounded-2xl p-3.5 sm:p-4 shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-[#F1F3F7] gap-2">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-[#1A44C8]/10 text-[#1A44C8] flex items-center justify-center shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-[#0F6E4A]/10 text-[#0F6E4A] flex items-center justify-center shrink-0">
                 <Activity size={14} />
               </div>
               <div>
@@ -722,9 +730,9 @@ export default function DividasPage() {
 
             <div className="flex items-center gap-2.5">
               <span className="text-[10px] text-[#64748B] font-medium hidden sm:inline">
-                Redução: <strong className="text-[#1A44C8] font-bold">-R$ {formatCurrency(totalPaidSum)}</strong>
+                Redução: <strong className="text-[#0F6E4A] font-bold">-R$ {formatCurrency(totalPaidSum)}</strong>
               </span>
-              <span className="text-[9px] font-bold px-2.5 py-0.5 rounded-full bg-[#1A44C8]/10 text-[#1A44C8] border border-[#1A44C8]/20 flex items-center gap-1 shrink-0">
+              <span className="text-[9px] font-bold px-2.5 py-0.5 rounded-full bg-[#0F6E4A]/10 text-[#0F6E4A] border border-[#0F6E4A]/20 flex items-center gap-1 shrink-0">
                 <ShieldCheck size={11} />
                 Quitação: Jul/2028
               </span>
@@ -736,13 +744,13 @@ export default function DividasPage() {
               <defs>
                 <linearGradient id="declineGrad" x1="0%" y1="0%" x2="0%" y2="100%">
                   <stop offset="0%" stopColor="rgba(239,68,68,0.12)" />
-                  <stop offset="50%" stopColor="rgba(26,68,200,0.04)" />
-                  <stop offset="100%" stopColor="rgba(26,68,200,0)" />
+                  <stop offset="50%" stopColor="rgba(15, 110, 74,0.04)" />
+                  <stop offset="100%" stopColor="rgba(15, 110, 74,0)" />
                 </linearGradient>
                 <linearGradient id="declineStroke" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#EF4444" />
                   <stop offset="40%" stopColor="#F59E0B" />
-                  <stop offset="100%" stopColor="#1A44C8" />
+                  <stop offset="100%" stopColor="#0F6E4A" />
                 </linearGradient>
               </defs>
 
@@ -763,7 +771,7 @@ export default function DividasPage() {
                       cx={pt.x} 
                       cy={pt.y} 
                       r={isCurrent ? 5 : isFinal ? 4.5 : 3.5} 
-                      fill={isFinal ? '#1A44C8' : isCurrent ? '#F59E0B' : '#FFFFFF'} 
+                      fill={isFinal ? '#0F6E4A' : isCurrent ? '#F59E0B' : '#FFFFFF'} 
                       stroke={isFinal ? '#FFFFFF' : isCurrent ? '#FFFFFF' : '#EF4444'} 
                       strokeWidth={isCurrent || isFinal ? 2 : 1.5}
                       className="transition-all duration-200 group-hover:r-6 shadow-sm"
@@ -797,7 +805,7 @@ export default function DividasPage() {
                       x={pt.x} 
                       y={svgH - 3} 
                       textAnchor="middle" 
-                      fill={isCurrent ? '#B45309' : isFinal ? '#1A44C8' : '#94A3B8'} 
+                      fill={isCurrent ? '#B45309' : isFinal ? '#0F6E4A' : '#94A3B8'} 
                       fontSize="8.5" 
                       fontWeight={isCurrent || isFinal ? 'bold' : 'normal'}
                     >
@@ -824,7 +832,7 @@ export default function DividasPage() {
                   onClick={() => setFilterStatus(tab)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     filterStatus === tab 
-                      ? 'bg-[#1A44C8] text-white shadow-sm' 
+                      ? 'bg-[#0F6E4A] text-white shadow-sm' 
                       : 'text-[#64748B] hover:text-[#181B22] hover:bg-[#F1F3F7]'
                   }`}
                 >
@@ -848,7 +856,7 @@ export default function DividasPage() {
                 placeholder="Buscar contrato ou credor..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl pl-8 pr-3 py-1.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#1A44C8] transition-colors shadow-sm font-medium"
+                className="w-full bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl pl-8 pr-3 py-1.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] transition-colors shadow-sm font-medium"
               />
               {searchQuery && (
                 <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#181B22]">
@@ -861,14 +869,14 @@ export default function DividasPage() {
             <div className="flex items-center bg-[#FFFFFF] p-1 rounded-xl border border-[#E5E7EB] shadow-sm shrink-0">
               <button
                 onClick={() => setViewMode('GRID')}
-                className={`p-1.5 rounded-lg text-xs transition-colors ${viewMode === 'GRID' ? 'bg-[#1A44C8]/10 text-[#1A44C8]' : 'text-[#94A3B8] hover:text-[#181B22]'}`}
+                className={`p-1.5 rounded-lg text-xs transition-colors ${viewMode === 'GRID' ? 'bg-[#0F6E4A]/10 text-[#0F6E4A]' : 'text-[#94A3B8] hover:text-[#181B22]'}`}
                 title="Visualização em Cards"
               >
                 <LayoutGrid size={14} />
               </button>
               <button
                 onClick={() => setViewMode('TABLE')}
-                className={`p-1.5 rounded-lg text-xs transition-colors ${viewMode === 'TABLE' ? 'bg-[#1A44C8]/10 text-[#1A44C8]' : 'text-[#94A3B8] hover:text-[#181B22]'}`}
+                className={`p-1.5 rounded-lg text-xs transition-colors ${viewMode === 'TABLE' ? 'bg-[#0F6E4A]/10 text-[#0F6E4A]' : 'text-[#94A3B8] hover:text-[#181B22]'}`}
                 title="Visualização em Tabela"
               >
                 <FileSpreadsheet size={14} />
@@ -878,7 +886,7 @@ export default function DividasPage() {
             {/* Botão de Nova Dívida */}
             <button
               onClick={handleOpenNewDebt}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1A44C8] hover:bg-[#1538A5] text-white text-xs font-semibold transition-all shadow-sm active:scale-95 shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-xs font-semibold transition-all shadow-sm active:scale-95 shrink-0"
             >
               <Plus size={13} strokeWidth={2.5} />
               <span>Nova Dívida</span>
@@ -904,7 +912,7 @@ export default function DividasPage() {
               <button
                 type="button"
                 onClick={() => setIsNewDebtModalOpen(true)}
-                className="px-4 py-2 bg-[#1A44C8] hover:bg-[#1538A5] text-white text-xs font-bold rounded-xl transition-all shadow-sm inline-flex items-center gap-2"
+                className="px-4 py-2 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-xs font-bold rounded-xl transition-all shadow-sm inline-flex items-center gap-2"
               >
                 <Plus size={14} />
                 <span>Cadastrar Financiamento ou Dívida</span>
@@ -922,9 +930,9 @@ export default function DividasPage() {
                 <div 
                   key={debt.id} 
                   onClick={() => setViewingHistoryDebt(debt)}
-                  className={`bg-[#FFFFFF] border rounded-xl p-3.5 flex flex-col justify-between transition-all duration-200 hover:shadow-md hover:border-[#1A44C8]/40 shadow-sm relative overflow-hidden group cursor-pointer min-w-0 ${
+                  className={`bg-[#FFFFFF] border rounded-xl p-3.5 flex flex-col justify-between transition-all duration-200 hover:shadow-md hover:border-[#0F6E4A]/40 shadow-sm relative overflow-hidden group cursor-pointer min-w-0 ${
                     isPaidOff 
-                      ? 'border-[#1A44C8]/20 bg-gradient-to-b from-[#FFFFFF] to-[#1A44C8]/[0.02]' 
+                      ? 'border-[#0F6E4A]/20 bg-gradient-to-b from-[#FFFFFF] to-[#0F6E4A]/[0.02]' 
                       : isHighPriority 
                         ? 'border-amber-500/30' 
                         : 'border-[#E5E7EB]'
@@ -935,7 +943,7 @@ export default function DividasPage() {
                     <div className="flex justify-between items-start gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         {isPerson ? (
-                          <div className="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+                          <div className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-[#0F6E4A] shrink-0">
                             <User size={13} />
                           </div>
                         ) : (
@@ -945,7 +953,7 @@ export default function DividasPage() {
                         )}
 
                         <div className="min-w-0">
-                          <h4 className="text-xs font-bold text-[#181B22] group-hover:text-[#1A44C8] transition-colors truncate">
+                          <h4 className="text-xs font-bold text-[#181B22] group-hover:text-[#0F6E4A] transition-colors truncate">
                             {debt.name}
                           </h4>
                           <p className="text-[9.5px] text-[#64748B] truncate">
@@ -956,7 +964,7 @@ export default function DividasPage() {
 
                       <span className={`text-[8.5px] font-bold px-1.5 py-0.2 rounded-full border shrink-0 ${
                         isPaidOff 
-                          ? 'bg-[#1A44C8]/10 text-[#1A44C8] border-[#1A44C8]/20' 
+                          ? 'bg-[#0F6E4A]/10 text-[#0F6E4A] border-[#0F6E4A]/20' 
                           : isHighPriority
                             ? 'bg-amber-50 text-amber-700 border-amber-200'
                             : 'bg-slate-50 text-slate-700 border-slate-200'
@@ -971,7 +979,7 @@ export default function DividasPage() {
                         <span className="text-xs text-[#64748B]">
                           Saldo: <strong className="text-sm font-extrabold text-[#181B22]">R$ {formatCurrency(debt.currentBalance)}</strong>
                         </span>
-                        <span className="text-[9px] font-bold text-[#1A44C8]">
+                        <span className="text-[9px] font-bold text-[#0F6E4A]">
                           {progress.toFixed(0)}% pago
                         </span>
                       </div>
@@ -981,8 +989,8 @@ export default function DividasPage() {
                         <div 
                           className={`h-full rounded-full transition-all duration-500 ${
                             isPaidOff 
-                              ? 'bg-[#1A44C8]' 
-                              : 'bg-gradient-to-r from-[#1A44C8] to-[#00A3FF]'
+                              ? 'bg-[#0F6E4A]' 
+                              : 'bg-gradient-to-r from-[#0F6E4A] to-[#22C55E]'
                           }`}
                           style={{ width: `${progress}%` }}
                         ></div>
@@ -1000,7 +1008,7 @@ export default function DividasPage() {
                       <span className="text-slate-300">•</span>
                       <span>Dia {debt.dueDay}</span>
                       <span className="text-slate-300">•</span>
-                      <span className={`font-semibold ${debt.interestNumeric === 0 ? 'text-[#1A44C8]' : 'text-amber-700'}`}>{debt.interestRate}</span>
+                      <span className={`font-semibold ${debt.interestNumeric === 0 ? 'text-[#0F6E4A]' : 'text-amber-700'}`}>{debt.interestRate}</span>
                     </div>
                   </div>
 
@@ -1013,19 +1021,19 @@ export default function DividasPage() {
                           setSelectedDebtForAmortize(debt);
                           setIsAmortizeModalOpen(true);
                         }}
-                        className="py-0.5 px-2 rounded-lg bg-[#1A44C8] hover:bg-[#1538A5] text-white font-semibold text-[10.5px] transition-all flex items-center gap-1 shadow-sm active:scale-95 shrink-0"
+                        className="py-0.5 px-2 rounded-lg bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-semibold text-[10.5px] transition-all flex items-center gap-1 shadow-sm active:scale-95 shrink-0"
                       >
                         <Zap size={10} strokeWidth={2.5} />
                         Pagar
                       </button>
                     ) : (
-                      <span className="text-[9.5px] text-[#1A44C8] font-bold flex items-center gap-0.5">
+                      <span className="text-[9.5px] text-[#0F6E4A] font-bold flex items-center gap-0.5">
                         <CheckCheck size={11} /> Quitado
                       </span>
                     )}
 
                     <div className="flex items-center gap-1">
-                      <span className="text-[10px] text-[#64748B] group-hover:text-[#1A44C8] transition-colors flex items-center gap-0.5 font-semibold mr-0.5">
+                      <span className="text-[10px] text-[#64748B] group-hover:text-[#0F6E4A] transition-colors flex items-center gap-0.5 font-semibold mr-0.5">
                         <FileSpreadsheet size={10} />
                         Planilha
                       </span>
@@ -1092,7 +1100,7 @@ export default function DividasPage() {
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-2.5">
                               {isPerson ? (
-                                <div className="w-7 h-7 rounded-full bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-600 shrink-0">
+                                <div className="w-7 h-7 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#0F6E4A] shrink-0">
                                   <User size={12} />
                                 </div>
                               ) : (
@@ -1121,7 +1129,7 @@ export default function DividasPage() {
                           </td>
                           <td className="py-3 px-4 text-center">
                             {isPaidOff ? (
-                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#1A44C8]/10 text-[#1A44C8] border border-[#1A44C8]/20">
+                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#0F6E4A]/10 text-[#0F6E4A] border border-[#0F6E4A]/20">
                                 Quitada
                               </span>
                             ) : (
@@ -1138,7 +1146,7 @@ export default function DividasPage() {
                                     setSelectedDebtForAmortize(debt);
                                     setIsAmortizeModalOpen(true);
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-[#1A44C8] hover:bg-[#1538A5] text-white text-[10px] font-semibold transition-all shadow-sm"
+                                  className="px-2.5 py-1 rounded-lg bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-[10px] font-semibold transition-all shadow-sm"
                                 >
                                   Pagar
                                 </button>
@@ -1187,7 +1195,7 @@ export default function DividasPage() {
               
               <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex justify-between items-center bg-[#F8FAFC] shrink-0">
                 <h2 className="text-sm font-bold text-[#181B22] flex items-center gap-2">
-                  <Landmark size={15} className="text-[#1A44C8]" />
+                  <Landmark size={15} className="text-[#0F6E4A]" />
                   {editingDebt ? 'Editar Contrato de Dívida' : 'Cadastrar Dívida ou Empréstimo Pessoal'}
                 </h2>
               </div>
@@ -1206,8 +1214,8 @@ export default function DividasPage() {
                       }}
                       className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                         formCreditorType === 'PERSON'
-                          ? 'border-[#1A44C8] bg-[#1A44C8]/10 text-[#1A44C8]'
-                          : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B] hover:border-[#1A44C8]/40'
+                          ? 'border-[#0F6E4A] bg-[#0F6E4A]/10 text-[#0F6E4A]'
+                          : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B] hover:border-[#0F6E4A]/40'
                       }`}
                     >
                       <User size={14} />
@@ -1222,8 +1230,8 @@ export default function DividasPage() {
                       }}
                       className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                         formCreditorType === 'BANK'
-                          ? 'border-[#1A44C8] bg-[#1A44C8]/10 text-[#1A44C8]'
-                          : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B] hover:border-[#1A44C8]/40'
+                          ? 'border-[#0F6E4A] bg-[#0F6E4A]/10 text-[#0F6E4A]'
+                          : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B] hover:border-[#0F6E4A]/40'
                       }`}
                     >
                       <Landmark size={14} />
@@ -1240,7 +1248,7 @@ export default function DividasPage() {
                     placeholder="Ex: Empréstimo Reforma, Financiamento Carro..." 
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#1A44C8] transition-colors font-medium"
+                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] transition-colors font-medium"
                   />
                 </div>
 
@@ -1254,7 +1262,7 @@ export default function DividasPage() {
                     placeholder={formCreditorType === 'PERSON' ? 'Ex: Lucas Ferreira (Amigo), Tio Carlos...' : 'Ex: Caixa Econômica, Santander, Nubank...'} 
                     value={formCreditorName}
                     onChange={(e) => setFormCreditorName(e.target.value)}
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#1A44C8] transition-colors font-medium"
+                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] transition-colors font-medium"
                   />
                 </div>
 
@@ -1264,7 +1272,7 @@ export default function DividasPage() {
                   <select 
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value as any)}
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-medium"
+                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
                   >
                     <option value="EMPRESTIMO">Empréstimo Pessoal</option>
                     <option value="IMOBILIARIO">Financiamento Imobiliário</option>
@@ -1287,7 +1295,7 @@ export default function DividasPage() {
                         setFormOriginalAmount(e.target.value);
                         if (!formCurrentBalance) setFormCurrentBalance(e.target.value);
                       }}
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-medium"
+                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
                     />
                   </div>
 
@@ -1298,7 +1306,7 @@ export default function DividasPage() {
                       placeholder="0,00" 
                       value={formCurrentBalance}
                       onChange={(e) => setFormCurrentBalance(e.target.value)}
-                      className="w-full bg-[#F1F3F7] border border-[#1A44C8] rounded-xl px-3 py-2 text-xs text-[#1A44C8] font-extrabold focus:outline-none"
+                      className="w-full bg-[#F1F3F7] border border-[#0F6E4A] rounded-xl px-3 py-2 text-xs text-[#0F6E4A] font-extrabold focus:outline-none"
                     />
                   </div>
                 </div>
@@ -1312,7 +1320,7 @@ export default function DividasPage() {
                       placeholder="0,00" 
                       value={formMonthlyPayment}
                       onChange={(e) => setFormMonthlyPayment(e.target.value)}
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-medium"
+                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
                     />
                   </div>
 
@@ -1323,7 +1331,7 @@ export default function DividasPage() {
                       placeholder="12" 
                       value={formTotalInstallments}
                       onChange={(e) => setFormTotalInstallments(e.target.value)}
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-medium"
+                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
                     />
                   </div>
 
@@ -1334,7 +1342,7 @@ export default function DividasPage() {
                       placeholder="0" 
                       value={formPaidInstallments}
                       onChange={(e) => setFormPaidInstallments(e.target.value)}
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-medium"
+                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
                     />
                   </div>
                 </div>
@@ -1348,7 +1356,7 @@ export default function DividasPage() {
                         type="checkbox" 
                         checked={formIsZeroInterest} 
                         onChange={(e) => setFormIsZeroInterest(e.target.checked)}
-                        className="rounded bg-[#F1F3F7] border-[#E5E7EB] accent-[#1A44C8]"
+                        className="rounded bg-[#F1F3F7] border-[#E5E7EB] accent-[#0F6E4A]"
                       />
                       <span>Sem Juros (0%)</span>
                     </label>
@@ -1359,7 +1367,7 @@ export default function DividasPage() {
                       placeholder="Ex: 1.5% a.m. ou 9.4% a.a." 
                       value={formInterestRate}
                       onChange={(e) => setFormInterestRate(e.target.value)}
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-medium"
+                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
                     />
                   )}
                 </div>
@@ -1402,7 +1410,7 @@ export default function DividasPage() {
                 <button 
                   type="button" 
                   onClick={handleSaveDebt}
-                  className="px-5 py-2 rounded-xl bg-[#1A44C8] hover:bg-[#1538A5] text-white text-xs font-semibold transition-all shadow-md active:scale-95"
+                  className="px-5 py-2 rounded-xl bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-xs font-semibold transition-all shadow-md active:scale-95"
                 >
                   {editingDebt ? 'Salvar Alterações' : 'Cadastrar Dívida'}
                 </button>
@@ -1430,7 +1438,7 @@ export default function DividasPage() {
               <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex justify-between items-center bg-[#F8FAFC] shrink-0">
                 <div>
                   <h2 className="text-sm font-bold text-[#181B22] flex items-center gap-2">
-                    <Zap size={15} className="text-[#1A44C8]" />
+                    <Zap size={15} className="text-[#0F6E4A]" />
                     Registrar Pagamento
                   </h2>
                   <p className="text-[10px] text-[#64748B] mt-0.5 font-medium">{selectedDebtForAmortize.name}</p>
@@ -1452,7 +1460,7 @@ export default function DividasPage() {
                     onClick={() => setAmortizeType('EXTRAORDINARY')}
                     className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                       amortizeType === 'EXTRAORDINARY'
-                        ? 'border-[#1A44C8] bg-[#1A44C8]/10 text-[#1A44C8]'
+                        ? 'border-[#0F6E4A] bg-[#0F6E4A]/10 text-[#0F6E4A]'
                         : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B]'
                     }`}
                   >
@@ -1464,7 +1472,7 @@ export default function DividasPage() {
                     onClick={() => setAmortizeType('REGULAR')}
                     className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                       amortizeType === 'REGULAR'
-                        ? 'border-[#1A44C8] bg-[#1A44C8]/10 text-[#1A44C8]'
+                        ? 'border-[#0F6E4A] bg-[#0F6E4A]/10 text-[#0F6E4A]'
                         : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B]'
                     }`}
                   >
@@ -1481,7 +1489,7 @@ export default function DividasPage() {
                     placeholder="0,00" 
                     value={amortizeAmount}
                     onChange={(e) => setAmortizeAmount(e.target.value)}
-                    className="w-full bg-[#F1F3F7] border border-[#1A44C8] rounded-xl px-3 py-2 text-xs text-[#1A44C8] font-extrabold focus:outline-none"
+                    className="w-full bg-[#F1F3F7] border border-[#0F6E4A] rounded-xl px-3 py-2 text-xs text-[#0F6E4A] font-extrabold focus:outline-none"
                   />
                 </div>
 
@@ -1493,7 +1501,7 @@ export default function DividasPage() {
                     placeholder="0,00 (Opcional)" 
                     value={amortizeDiscount}
                     onChange={(e) => setAmortizeDiscount(e.target.value)}
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-medium"
+                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
                   />
                   <span className="text-[9.5px] text-[#64748B] mt-1 block">O desconto somado ao valor pago reduz diretamente o saldo devedor principal.</span>
                 </div>
@@ -1506,7 +1514,7 @@ export default function DividasPage() {
                     placeholder="Ex: Pagamento com FGTS, 13º Salário, PIX direto..." 
                     value={amortizeNotes}
                     onChange={(e) => setAmortizeNotes(e.target.value)}
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-medium"
+                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
                   />
                 </div>
 
@@ -1523,7 +1531,7 @@ export default function DividasPage() {
                 <button 
                   type="button" 
                   onClick={handleConfirmAmortization}
-                  className="px-5 py-2 rounded-xl bg-[#1A44C8] hover:bg-[#1538A5] text-white text-xs font-semibold transition-all shadow-md active:scale-95"
+                  className="px-5 py-2 rounded-xl bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-xs font-semibold transition-all shadow-md active:scale-95"
                 >
                   Confirmar Pagamento
                 </button>
@@ -1551,7 +1559,7 @@ export default function DividasPage() {
               {/* Cabeçalho Compacto */}
               <div className="px-4 py-3 border-b border-[#E5E7EB] bg-[#F8FAFC] flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-[#1A44C8]/10 border border-[#1A44C8]/20 flex items-center justify-center text-[#1A44C8] shrink-0 shadow-sm">
+                  <div className="w-8 h-8 rounded-lg bg-[#0F6E4A]/10 border border-[#0F6E4A]/20 flex items-center justify-center text-[#0F6E4A] shrink-0 shadow-sm">
                     <FileSpreadsheet size={15} />
                   </div>
                   <div className="min-w-0">
@@ -1579,7 +1587,7 @@ export default function DividasPage() {
                         setSelectedDebtForAmortize(debtToAmortize);
                         setIsAmortizeModalOpen(true);
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-[#1A44C8] hover:bg-[#1538A5] text-white text-[11px] font-semibold transition-all flex items-center gap-1 shadow-sm active:scale-95"
+                      className="px-2.5 py-1 rounded-lg bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-[11px] font-semibold transition-all flex items-center gap-1 shadow-sm active:scale-95"
                     >
                       <Zap size={11} strokeWidth={2.5} />
                       Pagar
@@ -1599,7 +1607,7 @@ export default function DividasPage() {
               <div className="grid grid-cols-3 gap-2 p-3 bg-[#F8FAFC] border-b border-[#E5E7EB] shrink-0">
                 <div className="bg-[#FFFFFF] p-2.5 rounded-xl border border-[#E5E7EB] shadow-sm">
                   <span className="text-[9px] text-[#64748B] font-semibold uppercase block">Total Já Pago</span>
-                  <span className="text-sm font-extrabold text-[#1A44C8] tracking-tight block">
+                  <span className="text-sm font-extrabold text-[#0F6E4A] tracking-tight block">
                     R$ {formatCurrency(viewingHistoryDebt.totalPaid)}
                   </span>
                   <span className="text-[9px] text-[#94A3B8] block mt-0.5">
@@ -1609,7 +1617,7 @@ export default function DividasPage() {
 
                 <div className="bg-[#FFFFFF] p-2.5 rounded-xl border border-[#E5E7EB] shadow-sm">
                   <span className="text-[9px] text-[#64748B] font-semibold uppercase block">Descontos Obtidos</span>
-                  <span className="text-sm font-extrabold text-[#00A3FF] tracking-tight block">
+                  <span className="text-sm font-extrabold text-[#22C55E] tracking-tight block">
                     R$ {formatCurrency(viewingHistoryDebt.totalDiscounts)}
                   </span>
                   <span className="text-[9px] text-emerald-600 font-medium block mt-0.5">
@@ -1660,7 +1668,7 @@ export default function DividasPage() {
                                 <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${
                                   am.type === 'EXTRAORDINARY'
                                     ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                    : 'bg-[#1A44C8]/10 text-[#1A44C8] border-[#1A44C8]/20'
+                                    : 'bg-[#0F6E4A]/10 text-[#0F6E4A] border-[#0F6E4A]/20'
                                 }`}>
                                   {am.type === 'EXTRAORDINARY' ? 'Extra' : 'Parcela'}
                                 </span>
@@ -1670,7 +1678,7 @@ export default function DividasPage() {
                               </td>
                               <td className="py-2 px-2.5 text-right whitespace-nowrap">
                                 {am.discountOrSavedInterest > 0 ? (
-                                  <span className="text-[10px] font-bold text-[#00A3FF] bg-[#00A3FF]/10 px-1.5 py-0.5 rounded border border-[#00A3FF]/20">
+                                  <span className="text-[10px] font-bold text-[#22C55E] bg-[#22C55E]/10 px-1.5 py-0.5 rounded border border-[#22C55E]/20">
                                     -R$ {formatCurrency(am.discountOrSavedInterest)}
                                   </span>
                                 ) : (
@@ -1692,7 +1700,7 @@ export default function DividasPage() {
                           <td className="py-2 px-2.5 text-right text-[#181B22] font-black">
                             R$ {formatCurrency(viewingHistoryDebt.amortizations.reduce((acc, a) => acc + a.amountPaid, 0))}
                           </td>
-                          <td className="py-2 px-2.5 text-right text-[#00A3FF] font-black">
+                          <td className="py-2 px-2.5 text-right text-[#22C55E] font-black">
                             -R$ {formatCurrency(viewingHistoryDebt.amortizations.reduce((acc, a) => acc + a.discountOrSavedInterest, 0))}
                           </td>
                           <td></td>

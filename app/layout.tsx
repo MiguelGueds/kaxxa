@@ -33,8 +33,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#F5F6F9' },
-    { media: '(prefers-color-scheme: dark)', color: '#0B0E14' },
+    { media: '(prefers-color-scheme: light)', color: '#EFF1EE' },
+    { media: '(prefers-color-scheme: dark)', color: '#080D0A' },
   ],
   colorScheme: 'light dark',
 };
@@ -46,7 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <meta name="color-scheme" content="light dark" />
         <meta name="supported-color-schemes" content="light dark" />
       </head>
-      <body className="bg-[#F5F6F9] text-[#181B22] font-sans antialiased selection:bg-[#1A44C8] selection:text-white">
+      <body className="bg-[#EFF1EE] text-[#0D1410] font-sans antialiased selection:bg-[#0F6E4A] selection:text-white">
         <ThemeProvider>
           {children}
         </ThemeProvider>

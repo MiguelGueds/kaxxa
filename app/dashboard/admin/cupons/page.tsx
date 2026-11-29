@@ -182,35 +182,38 @@ export default function AdminCouponsPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto animate-fade-in-up w-full space-y-6">
-      
-      {/* Header */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-6 pb-8">
+      {/* Header Editorial */}
+      <header className="kaxxa-reveal flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 text-[9px] font-black uppercase tracking-wider bg-[#1A44C8] text-white rounded-md shadow-sm">
+            <span className="px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] kaxxa-accent-bg-soft rounded-full">
               Administração
             </span>
-            <span className="text-xs text-[#64748B] font-medium">{adminEmail || 'Admin Kaxxa'}</span>
+            <span className="text-xs text-[var(--kaxxa-muted)]">{adminEmail || 'Admin Kaxxa'}</span>
           </div>
-          <h1 className="text-xl font-extrabold text-[#181B22] mt-1">Cupons</h1>
-          <p className="text-xs text-[#64748B]">Crie cupons de degustação gratuita ou descontos promocionais para seus clientes.</p>
+          <h1 className="text-3xl sm:text-[34px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] mt-1">
+            Cupons de Desconto
+          </h1>
+          <p className="text-xs sm:text-[13px] text-[var(--kaxxa-muted)] mt-0.5">
+            Crie cupons de degustação gratuita ou descontos promocionais compartilháveis por link.
+          </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => router.push('/dashboard/admin')}
-            className="py-2 px-3 bg-white hover:bg-slate-50 border border-[#E5E7EB] rounded-xl text-xs font-bold text-[#64748B] shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full kaxxa-pill-bar text-xs font-medium text-[var(--kaxxa-ink)] transition-all active:scale-95"
           >
             <ArrowLeft size={13} />
-            <span>Voltar para Gestão</span>
+            <span>Usuários</span>
           </button>
 
           <button
             type="button"
             onClick={loadCoupons}
-            className="py-2 px-3 bg-white hover:bg-slate-50 border border-[#E5E7EB] rounded-xl text-xs font-bold text-[#181B22] shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full kaxxa-btn-primary text-xs font-semibold"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
             <span>Atualizar</span>
@@ -219,48 +222,47 @@ export default function AdminCouponsPage() {
       </header>
 
       {/* Formulário de Criação de Cupom */}
-      <div className="bg-white border border-[#E5E7EB] rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
-        <div className="flex items-center gap-2 pb-2 border-b border-[#F1F5F9]">
-          <div className="w-7 h-7 rounded-lg bg-blue-50 text-[#1A44C8] flex items-center justify-center shrink-0">
-            <Plus size={14} />
+      <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-1 p-6 space-y-5">
+        <div className="flex items-center gap-3 pb-4 border-b border-[var(--kaxxa-border)]">
+          <div className="w-9 h-9 rounded-full kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
+            <Plus size={16} />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-[#181B22]">Gerar Novo Cupom</h2>
-            <p className="text-[11px] text-[#64748B]">Defina o código, o benefício concedido e a quantidade de utilizações.</p>
+            <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Gerar Novo Cupom</h2>
+            <p className="text-xs text-[var(--kaxxa-muted)]">
+              Defina o código, o benefício concedido e o limite de utilizações.
+            </p>
           </div>
         </div>
 
-        <form onSubmit={handleCreateCoupon} className="space-y-4 pt-1">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            
-            {/* Código do Cupom */}
+        <form onSubmit={handleCreateCoupon} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div>
-              <label className="block text-[10px] font-bold text-[#64748B] uppercase tracking-wider mb-1">
+              <label className="block text-[10.5px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-[0.08em] mb-1.5">
                 Código do Cupom
               </label>
-              <div className="flex gap-1.5">
+              <div className="flex gap-2">
                 <input
                   type="text"
                   value={newCouponCode}
                   onChange={e => setNewCouponCode(e.target.value.toUpperCase())}
-                  placeholder="Ex: DEGUSTA2DIAS"
-                  className="flex-1 bg-white border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs font-mono font-bold text-[#181B22] uppercase focus:outline-none focus:border-[#1A44C8]"
+                  placeholder="Ex: DEGUSTA7DIAS"
+                  className="flex-1 bg-[#F5F6FA] dark:bg-white/[0.04] border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs font-mono font-semibold text-slate-900 dark:text-white uppercase transition-all"
                 />
                 <button
                   type="button"
                   onClick={generateRandomCouponCode}
-                  className="px-2.5 py-2 bg-slate-50 hover:bg-slate-100 border border-[#E5E7EB] rounded-xl text-[10px] font-bold text-[#1A44C8] shrink-0"
+                  className="px-3 py-2.5 bg-[#E3F5EC] dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 rounded-xl text-[11px] font-semibold text-[#0F6E4A] dark:text-emerald-300 shrink-0 transition-colors"
                   title="Gerar código aleatório"
                 >
-                  <Sparkles size={12} className="inline mr-1" />
-                  Aleatório
+                  <Sparkles size={13} className="inline mr-1" />
+                  Gerar
                 </button>
               </div>
             </div>
 
-            {/* Tipo de Benefício */}
             <div>
-              <label className="block text-[10px] font-bold text-[#64748B] uppercase tracking-wider mb-1">
+              <label className="block text-[10.5px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-[0.08em] mb-1.5">
                 Tipo de Benefício
               </label>
               <select
@@ -272,7 +274,7 @@ export default function AdminCouponsPage() {
                   if (t === 'PERCENT') setNewCouponValue(20);
                   if (t === 'FIXED') setNewCouponValue(10);
                 }}
-                className="w-full bg-white border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs font-semibold text-[#181B22] focus:outline-none focus:border-[#1A44C8]"
+                className="w-full bg-[#F5F6FA] dark:bg-white/[0.04] border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-900 dark:text-white transition-all"
               >
                 <option value="TRIAL_DAYS">Dias de Teste Grátis (Degustação)</option>
                 <option value="PERCENT">Desconto Percentual (%)</option>
@@ -280,23 +282,26 @@ export default function AdminCouponsPage() {
               </select>
             </div>
 
-            {/* Valor do Benefício */}
             <div>
-              <label className="block text-[10px] font-bold text-[#64748B] uppercase tracking-wider mb-1">
-                {newCouponType === 'TRIAL_DAYS' ? 'Dias de Degustação' : newCouponType === 'PERCENT' ? 'Porcentagem de Desconto (%)' : 'Valor do Desconto (R$)'}
+              <label className="block text-[10.5px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-[0.08em] mb-1.5">
+                {newCouponType === 'TRIAL_DAYS'
+                  ? 'Dias de Degustação'
+                  : newCouponType === 'PERCENT'
+                  ? 'Porcentagem (%)'
+                  : 'Valor do Desconto (R$)'}
               </label>
               {newCouponType === 'TRIAL_DAYS' ? (
                 <select
                   value={newCouponValue}
                   onChange={e => setNewCouponValue(Number(e.target.value))}
-                  className="w-full bg-white border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs font-bold text-[#181B22] focus:outline-none focus:border-[#1A44C8]"
+                  className="w-full bg-[#F5F6FA] dark:bg-white/[0.04] border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-900 dark:text-white transition-all"
                 >
-                  <option value={1}>1 Dia de Degustação</option>
-                  <option value={2}>2 Dias (Recomendado)</option>
-                  <option value={3}>3 Dias</option>
-                  <option value={7}>7 Dias</option>
-                  <option value={14}>14 Dias</option>
-                  <option value={30}>30 Dias</option>
+                  <option value={1}>1 dia de degustação</option>
+                  <option value={2}>2 dias (Recomendado)</option>
+                  <option value={3}>3 dias</option>
+                  <option value={7}>7 dias</option>
+                  <option value={14}>14 dias</option>
+                  <option value={30}>30 dias</option>
                 </select>
               ) : (
                 <input
@@ -305,60 +310,57 @@ export default function AdminCouponsPage() {
                   max={newCouponType === 'PERCENT' ? '100' : '39.90'}
                   value={newCouponValue}
                   onChange={e => setNewCouponValue(Number(e.target.value))}
-                  className="w-full bg-white border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs font-bold text-[#181B22] focus:outline-none focus:border-[#1A44C8]"
+                  className="w-full bg-[#F5F6FA] dark:bg-white/[0.04] border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-900 dark:text-white transition-all"
                 />
               )}
             </div>
-
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            {/* Limite de Usos */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
-              <label className="block text-[10px] font-bold text-[#64748B] uppercase tracking-wider mb-1">
+              <label className="block text-[10.5px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-[0.08em] mb-1.5">
                 Limite de Utilizações
               </label>
               <select
                 value={newCouponMaxUses}
                 onChange={e => setNewCouponMaxUses(Number(e.target.value))}
-                className="w-full bg-white border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs font-semibold text-[#181B22] focus:outline-none focus:border-[#1A44C8]"
+                className="w-full bg-[#F5F6FA] dark:bg-white/[0.04] border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-900 dark:text-white transition-all"
               >
-                <option value={1}>1 Uso (Descartável - Uso Único)</option>
-                <option value={2}>2 Usos</option>
-                <option value={5}>5 Usos</option>
-                <option value={10}>10 Usos</option>
+                <option value={1}>1 uso (Uso único)</option>
+                <option value={2}>2 usos</option>
+                <option value={5}>5 usos</option>
+                <option value={10}>10 usos</option>
                 <option value={999999}>Ilimitado</option>
               </select>
             </div>
 
-            {/* Duração se for desconto */}
             {newCouponType !== 'TRIAL_DAYS' && (
               <div>
-                <label className="block text-[10px] font-bold text-[#64748B] uppercase tracking-wider mb-1">
+                <label className="block text-[10.5px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-[0.08em] mb-1.5">
                   Validade do Desconto
                 </label>
                 <select
                   value={newCouponDurationMonths}
                   onChange={e => setNewCouponDurationMonths(Number(e.target.value))}
-                  className="w-full bg-white border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs font-semibold text-[#181B22] focus:outline-none focus:border-[#1A44C8]"
+                  className="w-full bg-[#F5F6FA] dark:bg-white/[0.04] border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-900 dark:text-white transition-all"
                 >
                   <option value={1}>Apenas no 1º mês</option>
                   <option value={2}>Nos 2 primeiros meses</option>
                   <option value={3}>Nos 3 primeiros meses</option>
-                  <option value={0}>Todos os meses (Recorrência Contínua)</option>
+                  <option value={0}>Todos os meses (Vitalício)</option>
                 </select>
               </div>
             )}
           </div>
 
           {errorMsg && (
-            <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 p-2.5 rounded-xl font-bold">
+            <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/25 p-3 rounded-xl font-medium">
               {errorMsg}
             </p>
           )}
 
           {successMsg && (
-            <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl font-bold">
+            <p className="text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/25 p-3 rounded-xl font-medium">
               {successMsg}
             </p>
           )}
@@ -367,9 +369,9 @@ export default function AdminCouponsPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2.5 bg-[#1A44C8] hover:bg-[#1538A5] text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
+              className="px-5 py-2.5 kaxxa-btn-primary rounded-full text-xs font-semibold shadow-xs flex items-center gap-1.5 disabled:opacity-50"
             >
-              <Plus size={13} />
+              <Plus size={14} />
               <span>{isSubmitting ? 'Gerando...' : 'Criar Cupom'}</span>
             </button>
           </div>
@@ -377,67 +379,94 @@ export default function AdminCouponsPage() {
       </div>
 
       {/* Lista de Cupons Existentes */}
-      <div className="space-y-3">
+      <div className="space-y-3.5 kaxxa-reveal kaxxa-reveal-2">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold text-[#181B22] uppercase tracking-wider">
+          <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200 uppercase tracking-[0.08em]">
             Cupons Cadastrados ({coupons.length})
           </h3>
-          <span className="text-[11px] text-[#64748B]">
-            Cada cupom pode ser enviado como código ou link direto
+          <span className="text-xs text-slate-400 dark:text-zinc-500">
+            Compartilhe como código ou link direto
           </span>
         </div>
 
         {coupons.length === 0 ? (
-          <div className="bg-white p-8 border border-dashed border-[#E5E7EB] rounded-2xl text-center space-y-1.5">
-            <Ticket size={24} className="mx-auto text-slate-300" />
-            <p className="text-xs text-[#64748B] font-bold">Nenhum cupom gerado ainda</p>
-            <p className="text-[11px] text-slate-400">Gere seu primeiro cupom de teste para liberar acesso ao Kaxxa.</p>
+          <div className="kaxxa-card p-10 border-dashed text-center space-y-2">
+            <Ticket size={26} className="mx-auto text-slate-300 dark:text-zinc-600" />
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Nenhum cupom gerado ainda</p>
+            <p className="text-xs text-slate-400 dark:text-zinc-500">
+              Gere seu primeiro cupom acima para liberar acesso ou desconto no Kaxxa.
+            </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {coupons.map(coupon => {
               const isExhausted = coupon.used_count >= coupon.max_uses;
               const isCodeCopied = copiedCouponId === coupon.id;
               const isLinkCopied = copiedLinkId === coupon.id;
+              const isUnlimited = (coupon.max_uses || 1) >= 999999;
+              const usagePct = isUnlimited
+                ? 0
+                : Math.min(100, Math.round(((coupon.used_count || 0) / (coupon.max_uses || 1)) * 100));
 
-              let benefitLabel = `${coupon.value} Dias Grátis`;
+              let benefitLabel = `${coupon.value} dias grátis`;
               if (coupon.type === 'PERCENT') {
-                const dur = coupon.discount_duration_months === 0 ? 'Vitalício' : coupon.discount_duration_months === 1 ? '1º mês' : `${coupon.discount_duration_months} meses`;
-                benefitLabel = `${coupon.value}% OFF (${dur})`;
+                const dur =
+                  coupon.discount_duration_months === 0
+                    ? 'Vitalício'
+                    : coupon.discount_duration_months === 1
+                    ? '1º mês'
+                    : `${coupon.discount_duration_months} meses`;
+                benefitLabel = `${coupon.value}% OFF · ${dur}`;
               } else if (coupon.type === 'FIXED') {
-                const dur = coupon.discount_duration_months === 0 ? 'Vitalício' : coupon.discount_duration_months === 1 ? '1º mês' : `${coupon.discount_duration_months} meses`;
-                benefitLabel = `R$ ${Number(coupon.value).toFixed(2).replace('.', ',')} OFF (${dur})`;
+                const dur =
+                  coupon.discount_duration_months === 0
+                    ? 'Vitalício'
+                    : coupon.discount_duration_months === 1
+                    ? '1º mês'
+                    : `${coupon.discount_duration_months} meses`;
+                benefitLabel = `R$ ${Number(coupon.value).toFixed(2).replace('.', ',')} OFF · ${dur}`;
               }
 
               return (
-                <div 
-                  key={coupon.id} 
-                  className={`p-4 bg-white border rounded-2xl space-y-3 shadow-sm transition-all ${
-                    isExhausted ? 'border-slate-200 opacity-75' : 'border-[#E5E7EB] hover:border-[#1A44C8]/40'
+                <div
+                  key={coupon.id}
+                  className={`kaxxa-card kaxxa-card-interactive p-5 space-y-4 ${
+                    isExhausted ? 'opacity-65' : ''
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-mono font-black text-[#181B22] tracking-wider bg-slate-50 px-2.5 py-0.5 rounded-lg border border-slate-200">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-2 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-mono font-semibold text-slate-900 dark:text-white tracking-wider bg-[#F5F6FA] dark:bg-white/[0.06] px-2.5 py-1 rounded-lg border border-slate-900/[0.07] dark:border-white/[0.08]">
                           {coupon.code}
                         </span>
-                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
-                          coupon.type === 'TRIAL_DAYS' 
-                            ? 'bg-amber-100 text-amber-800' 
-                            : 'bg-emerald-100 text-emerald-800'
-                        }`}>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium ${
+                            coupon.type === 'TRIAL_DAYS'
+                              ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          }`}
+                        >
                           {benefitLabel}
                         </span>
                       </div>
-                      <div className="mt-1 flex items-center gap-2 text-[10px]">
-                        {isExhausted ? (
-                          <span className="text-rose-600 font-bold">Esgotado</span>
-                        ) : (
-                          <span className="text-emerald-600 font-bold">Disponível</span>
-                        )}
-                        <span className="text-[#64748B]">
-                          • {coupon.used_count || 0} de {coupon.max_uses || 1} {coupon.max_uses === 1 ? 'uso' : 'usos'}
+
+                      <div className="flex items-center gap-2 text-[11px]">
+                        <span
+                          className={`inline-flex items-center gap-1 font-medium ${
+                            isExhausted
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${isExhausted ? 'bg-rose-500' : 'bg-emerald-500'}`}
+                          />
+                          {isExhausted ? 'Esgotado' : 'Disponível'}
+                        </span>
+                        <span className="text-slate-400 dark:text-zinc-500 tabular-nums">
+                          · {coupon.used_count || 0} de {isUnlimited ? '∞' : coupon.max_uses || 1}{' '}
+                          {coupon.max_uses === 1 ? 'uso' : 'usos'}
                         </span>
                       </div>
                     </div>
@@ -445,28 +474,38 @@ export default function AdminCouponsPage() {
                     <button
                       type="button"
                       onClick={() => handleDeleteCoupon(coupon.id)}
-                      className="text-slate-400 hover:text-rose-600 p-1 transition-colors"
+                      className="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
                       title="Excluir cupom"
                     >
                       <Trash2 size={14} />
                     </button>
                   </div>
 
-                  {/* Botões de Ação Rápida */}
-                  <div className="grid grid-cols-2 gap-2 pt-1">
+                  {!isUnlimited && (
+                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-white/[0.06] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          isExhausted ? 'bg-rose-500' : 'bg-[#0F6E4A] dark:bg-emerald-400'
+                        }`}
+                        style={{ width: `${usagePct}%` }}
+                      />
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
                     <button
                       type="button"
                       onClick={() => handleCopyCouponCode(coupon.code, coupon.id)}
-                      className="py-1.5 px-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[#181B22] rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1 active:scale-95"
+                      className="py-2 px-3 bg-[#F5F6FA] dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] border border-slate-900/[0.07] dark:border-white/[0.07] text-slate-800 dark:text-slate-100 rounded-xl text-xs font-medium transition-all flex items-center justify-center gap-1.5 active:scale-[0.98]"
                     >
                       {isCodeCopied ? (
                         <>
-                          <Check size={12} className="text-[#059669]" />
-                          <span className="text-[#059669]">Copiado!</span>
+                          <Check size={13} className="text-emerald-600 dark:text-emerald-400" />
+                          <span className="text-emerald-600 dark:text-emerald-400">Copiado!</span>
                         </>
                       ) : (
                         <>
-                          <Copy size={12} />
+                          <Copy size={13} />
                           <span>Copiar Código</span>
                         </>
                       )}
@@ -475,16 +514,16 @@ export default function AdminCouponsPage() {
                     <button
                       type="button"
                       onClick={() => handleCopyCouponLink(coupon.code, coupon.id)}
-                      className="py-1.5 px-2 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#1A44C8] rounded-lg text-[11px] font-bold transition-all flex items-center justify-center gap-1 active:scale-95"
+                      className="py-2 px-3 bg-[#E3F5EC] dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-[#0F6E4A] dark:text-emerald-300 rounded-xl text-xs font-medium transition-all flex items-center justify-center gap-1.5 active:scale-[0.98]"
                     >
                       {isLinkCopied ? (
                         <>
-                          <Check size={12} className="text-[#059669]" />
-                          <span className="text-[#059669]">Link Copiado!</span>
+                          <Check size={13} className="text-emerald-600 dark:text-emerald-400" />
+                          <span className="text-emerald-600 dark:text-emerald-400">Link Copiado!</span>
                         </>
                       ) : (
                         <>
-                          <Share2 size={12} />
+                          <Share2 size={13} />
                           <span>Copiar Link</span>
                         </>
                       )}
@@ -496,7 +535,6 @@ export default function AdminCouponsPage() {
           </div>
         )}
       </div>
-
     </div>
   );
 }

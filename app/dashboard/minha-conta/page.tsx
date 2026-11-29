@@ -399,7 +399,16 @@ function MinhaContaContent() {
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto animate-fade-in-up w-full space-y-6">
+    <div className="w-full space-y-6 pb-8">
+      <header className="kaxxa-reveal">
+        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
+          Perfil & Plano
+        </p>
+        <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
+          Minha Conta
+        </h1>
+      </header>
+
       {/* SUB-ABAS EM FORMATO PILL MODERNO */}
       <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1">
         <button 
@@ -446,7 +455,7 @@ function MinhaContaContent() {
               {/* Foto de Perfil / Avatar */}
               <div className="flex items-center gap-4 p-4 bg-[#F8FAFC] border border-[#E5E7EB] rounded-2xl">
                 <div className="relative group shrink-0">
-                  <div className="w-16 h-16 rounded-full overflow-hidden bg-gradient-to-br from-[#1A44C8] to-[#1538A5] text-white flex items-center justify-center font-black text-xl shadow-sm border-2 border-white">
+                  <div className="w-16 h-16 rounded-full overflow-hidden bg-gradient-to-br from-[#0F6E4A] to-[#0C5A3C] text-white flex items-center justify-center font-black text-xl shadow-sm border-2 border-white">
                     {userAvatar ? (
                       <img src={userAvatar} alt="Avatar" className="w-full h-full object-cover" />
                     ) : (
@@ -482,7 +491,7 @@ function MinhaContaContent() {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="text-xs font-bold text-[#1A44C8] hover:text-[#1538A5] bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200 transition-colors"
+                      className="text-xs font-bold text-[#0F6E4A] hover:text-[#0C5A3C] bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200 transition-colors"
                     >
                       Alterar Foto
                     </button>
@@ -532,7 +541,7 @@ function MinhaContaContent() {
                   value={userName}
                   onChange={e => setUserName(e.target.value)}
                   placeholder="Seu nome completo"
-                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#1A44C8] font-semibold transition-colors"
+                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-semibold transition-colors"
                 />
               </div>
 
@@ -544,7 +553,7 @@ function MinhaContaContent() {
                   value={userPhone}
                   onChange={e => setUserPhone(e.target.value)}
                   placeholder="(DDD) 99999-9999"
-                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#1A44C8] font-semibold transition-colors"
+                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-semibold transition-colors"
                 />
               </div>
 
@@ -552,7 +561,7 @@ function MinhaContaContent() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-3 rounded-xl bg-[#1A44C8] hover:bg-[#1538A5] text-white text-xs font-bold shadow-md transition-all active:scale-95 disabled:opacity-50"
+                  className="w-full py-3 rounded-xl bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-xs font-bold shadow-md transition-all active:scale-95 disabled:opacity-50"
                 >
                   {isSubmitting ? 'Salvando...' : 'Salvar Alterações'}
                 </button>
@@ -600,12 +609,12 @@ function MinhaContaContent() {
               </div>
             ) : isAdmin ? (
               <div className="space-y-4">
-                <div className="bg-white border border-blue-200/80 rounded-2xl divide-y divide-[#F1F5F9] shadow-sm overflow-hidden">
+                <div className="bg-white border border-emerald-200/80 rounded-2xl divide-y divide-[#F1F5F9] shadow-sm overflow-hidden">
                   <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#F8FAFC]">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-[9px] font-extrabold uppercase tracking-widest text-[#1A44C8]">Nível de Acesso</span>
-                        <span className="px-2 py-0.5 text-[9px] font-black uppercase tracking-wider bg-[#1A44C8] text-white rounded-md">
+                        <span className="text-[9px] font-extrabold uppercase tracking-widest text-[#0F6E4A]">Nível de Acesso</span>
+                        <span className="px-2 py-0.5 text-[9px] font-black uppercase tracking-wider bg-[#0F6E4A] text-white rounded-md">
                           Master Developer
                         </span>
                       </div>
@@ -630,7 +639,7 @@ function MinhaContaContent() {
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] block mb-1">Permissões</span>
                       <strong className="text-xs font-bold text-[#181B22] flex items-center gap-1">
-                        <ShieldCheck size={14} className="text-[#1A44C8]" />
+                        <ShieldCheck size={14} className="text-[#0F6E4A]" />
                         Acesso Total de Sistema
                       </strong>
                     </div>
@@ -651,7 +660,7 @@ function MinhaContaContent() {
                     <button
                       type="button"
                       onClick={() => router.push('/dashboard/admin')}
-                      className="py-2.5 px-4 bg-[#1A44C8] hover:bg-[#1538A5] text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 shrink-0 active:scale-95"
+                      className="py-2.5 px-4 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 shrink-0 active:scale-95"
                     >
                       <ShieldCheck size={14} />
                       <span>Ir para Gestão</span>
@@ -701,7 +710,7 @@ function MinhaContaContent() {
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] block mb-1">Forma de Pagamento</span>
                       <div className="flex items-center gap-1.5 text-xs font-bold text-[#181B22]">
-                        <CreditCard size={14} className="text-[#1A44C8]" />
+                        <CreditCard size={14} className="text-[#0F6E4A]" />
                         <span>{subscription?.payment_method === 'PIX' ? 'PIX (Mensal Avulso)' : 'Cartão de Crédito (Recorrente)'}</span>
                       </div>
                     </div>
@@ -736,9 +745,9 @@ function MinhaContaContent() {
                       <button
                         type="button"
                         onClick={() => router.push('/planos?change_method=true')}
-                        className="flex-1 sm:flex-none py-2.5 px-4 bg-white hover:bg-slate-50 border border-[#E5E7EB] hover:border-[#1A44C8] text-[#181B22] rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 active:scale-95"
+                        className="flex-1 sm:flex-none py-2.5 px-4 bg-white hover:bg-slate-50 border border-[#E5E7EB] hover:border-[#0F6E4A] text-[#181B22] rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 active:scale-95"
                       >
-                        <RefreshCw size={13} className="text-[#1A44C8]" />
+                        <RefreshCw size={13} className="text-[#0F6E4A]" />
                         <span>Mudar Método</span>
                       </button>
 
@@ -855,7 +864,7 @@ function MinhaContaContent() {
                       value={refundReason}
                       onChange={e => setRefundReason(e.target.value)}
                       placeholder="Conte-nos brevemente o motivo..."
-                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl p-3 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] resize-none h-20 font-medium"
+                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl p-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] resize-none h-20 font-medium"
                     />
                   </div>
 
@@ -867,7 +876,7 @@ function MinhaContaContent() {
                       value={refundPixKey}
                       onChange={e => setRefundPixKey(e.target.value)}
                       placeholder="CPF, E-mail, Telefone ou Chave Aleatória"
-                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-bold"
+                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-bold"
                     />
                   </div>
                 </div>
@@ -975,7 +984,7 @@ function MinhaContaContent() {
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Crop size={18} className="text-[#1A44C8]" />
+                  <Crop size={18} className="text-[#0F6E4A]" />
                   <h3 className="text-sm font-bold text-slate-900">Ajustar Foto de Perfil</h3>
                 </div>
                 <button
@@ -993,7 +1002,7 @@ function MinhaContaContent() {
 
               {/* Viewport Quadrado de Corte 240x240 com Overlay Circular/Quadrado */}
               <div 
-                className="relative w-[240px] h-[240px] mx-auto rounded-2xl overflow-hidden bg-slate-900 shadow-inner border-2 border-[#1A44C8] cursor-grab active:cursor-grabbing select-none"
+                className="relative w-[240px] h-[240px] mx-auto rounded-2xl overflow-hidden bg-slate-900 shadow-inner border-2 border-[#0F6E4A] cursor-grab active:cursor-grabbing select-none"
                 onMouseDown={(e) => {
                   setIsDraggingCrop(true);
                   setDragStartPos({ x: e.clientX - cropOffset.x, y: e.clientY - cropOffset.y });
@@ -1054,7 +1063,7 @@ function MinhaContaContent() {
                   step="0.05"
                   value={cropScale}
                   onChange={(e) => setCropScale(parseFloat(e.target.value))}
-                  className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-[#1A44C8]"
+                  className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-[#0F6E4A]"
                 />
               </div>
 
@@ -1070,7 +1079,7 @@ function MinhaContaContent() {
                 <button
                   type="button"
                   onClick={handleConfirmCrop}
-                  className="flex-1 py-2.5 px-4 bg-[#1A44C8] hover:bg-[#1538A5] text-white rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 flex items-center justify-center gap-1.5"
+                  className="flex-1 py-2.5 px-4 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 flex items-center justify-center gap-1.5"
                 >
                   <span>Salvar Foto</span>
                 </button>

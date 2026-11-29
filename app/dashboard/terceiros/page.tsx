@@ -53,11 +53,11 @@ export interface ThirdPartyDebt {
 
 const PERSON_THEMES: Record<string, { bg: string; border: string; glow: string; accent: string; hex: string }> = {
   'Lucas Ferreira': { 
-    bg: 'bg-blue-50', 
-    border: 'border-blue-200 hover:border-blue-400', 
+    bg: 'bg-emerald-50', 
+    border: 'border-emerald-200 hover:border-emerald-400', 
     glow: 'hover:shadow-md',
-    accent: 'text-[#1A44C8]',
-    hex: '#1A44C8'
+    accent: 'text-[#0F6E4A]',
+    hex: '#0F6E4A'
   },
   'Mariana Costa': { 
     bg: 'bg-pink-50', 
@@ -67,10 +67,10 @@ const PERSON_THEMES: Record<string, { bg: string; border: string; glow: string; 
     hex: '#EC4899'
   },
   'Rodrigo (Irmão)': { 
-    bg: 'bg-blue-50', 
-    border: 'border-blue-200 hover:border-blue-400', 
+    bg: 'bg-emerald-50', 
+    border: 'border-emerald-200 hover:border-emerald-400', 
     glow: 'hover:shadow-md',
-    accent: 'text-blue-600',
+    accent: 'text-[#0F6E4A]',
     hex: '#3B6CF0'
   },
   'Carlos Eduardo': { 
@@ -84,10 +84,10 @@ const PERSON_THEMES: Record<string, { bg: string; border: string; glow: string; 
 
 const DEFAULT_THEME = {
   bg: 'bg-[#FFFFFF]',
-  border: 'border-[#E5E7EB] hover:border-[#1A44C8]/40',
+  border: 'border-[#E5E7EB] hover:border-[#0F6E4A]/40',
   glow: 'hover:shadow-md',
-  accent: 'text-[#1A44C8]',
-  hex: '#1A44C8'
+  accent: 'text-[#0F6E4A]',
+  hex: '#0F6E4A'
 };
 
 export default function TerceirosPage() {
@@ -99,7 +99,7 @@ export default function TerceirosPage() {
     return cached.map(d => ({
       id: d.id,
       personName: d.person_name,
-      personAvatarColor: 'from-blue-500 to-indigo-600',
+      personAvatarColor: 'from-emerald-500 to-emerald-600',
       description: d.description,
       originType: d.origin_type as 'CARD' | 'ACCOUNT' | 'ASSET_SALE',
       originBankOrCard: d.origin_bank_or_card || (d.origin_type === 'ASSET_SALE' ? 'Venda de Bem' : 'Conta/Cartão'),
@@ -202,7 +202,7 @@ export default function TerceirosPage() {
           setDebts(dbDebts.map(d => ({
             id: d.id,
             personName: d.person_name,
-            personAvatarColor: 'from-blue-500 to-indigo-600',
+            personAvatarColor: 'from-emerald-500 to-emerald-600',
             description: d.description,
             originType: d.origin_type as 'CARD' | 'ACCOUNT' | 'ASSET_SALE',
             originBankOrCard: d.origin_bank_or_card || (d.origin_type === 'ASSET_SALE' ? 'Venda de Bem' : 'Conta/Cartão'),
@@ -292,7 +292,7 @@ export default function TerceirosPage() {
     const newDebt: ThirdPartyDebt = {
       id: createdId,
       personName: formPersonName.trim(),
-      personAvatarColor: 'from-blue-500 to-indigo-600',
+      personAvatarColor: 'from-emerald-500 to-emerald-600',
       description: formDesc.trim(),
       originType: formOriginType,
       originBankOrCard: finalOriginBank,
@@ -391,7 +391,7 @@ export default function TerceirosPage() {
       if (!map.has(d.personName)) {
         map.set(d.personName, {
           name: d.personName,
-          avatarColor: d.personAvatarColor || 'from-[#1A44C8] to-[#00A3FF]',
+          avatarColor: d.personAvatarColor || 'from-[#0F6E4A] to-[#22C55E]',
           totalBorrowed: 0,
           totalPaid: 0,
           totalRemaining: 0,
@@ -672,7 +672,15 @@ export default function TerceirosPage() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto pb-24 space-y-4">
+    <div className="w-full pb-20 space-y-5">
+      <header className="kaxxa-reveal">
+        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
+          Blindagem & Rateios
+        </p>
+        <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
+          Acertos com Terceiros
+        </h1>
+      </header>
       
       {/* TOAST DE FEEDBACK DE PAGAMENTO */}
       {paymentToast && (
@@ -704,7 +712,7 @@ export default function TerceirosPage() {
         </div>
         <div className="hidden lg:flex items-center gap-2 relative z-10 shrink-0 border-l border-slate-200 dark:border-white/[0.08] pl-4 ml-2">
           <span className="text-[9px] text-slate-400 dark:text-zinc-500">Status da carteira:</span>
-          <span className="text-[10px] font-semibold text-[#0047FF] bg-blue-500/10 px-2 py-0.5 rounded-md border border-blue-500/20 flex items-center gap-1">
+          <span className="text-[10px] font-semibold text-[#0F6E4A] bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20 flex items-center gap-1">
             Gestão Ativa
           </span>
         </div>
@@ -718,7 +726,7 @@ export default function TerceirosPage() {
             <div>
               <h3 className="text-slate-400 dark:text-zinc-500 text-[10px] font-semibold uppercase tracking-wider mb-1">Total a Receber</h3>
               <div className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none">
-                <span className="text-[#0047FF] text-sm mr-1 font-bold">R$</span> 
+                <span className="text-[#0F6E4A] text-sm mr-1 font-bold">R$</span> 
                 {formatCurrency(totalReceivable)}
               </div>
             </div>
@@ -739,7 +747,7 @@ export default function TerceirosPage() {
         {/* Origem da Dívida */}
         <div className="card-luxury-float rounded-2xl p-5 shadow-sm flex flex-col justify-between">
           <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mb-4">
-            <BarChart3 size={13} className="text-[#0047FF]" />
+            <BarChart3 size={13} className="text-[#0F6E4A]" />
             Origem da Dívida
           </h3>
           
@@ -751,7 +759,7 @@ export default function TerceirosPage() {
                 <span className="text-slate-900 dark:text-white font-bold">R$ {formatCurrency(cardReceivable)}</span>
               </div>
               <div className="w-full bg-slate-100 dark:bg-white/[0.06] rounded-full h-1.5 overflow-hidden border border-slate-200/80 dark:border-white/[0.06]">
-                <div className="bg-[#0047FF] h-full rounded-full transition-all duration-1000" style={{ width: `${originData.card.pct}%` }}></div>
+                <div className="bg-[#0F6E4A] h-full rounded-full transition-all duration-1000" style={{ width: `${originData.card.pct}%` }}></div>
               </div>
             </div>
 
@@ -762,7 +770,7 @@ export default function TerceirosPage() {
                 <span className="text-slate-900 dark:text-white font-bold">R$ {formatCurrency(accountReceivable)}</span>
               </div>
               <div className="w-full bg-slate-100 dark:bg-white/[0.06] rounded-full h-1.5 overflow-hidden border border-slate-200/80 dark:border-white/[0.06]">
-                <div className="bg-[#00A3FF] h-full rounded-full transition-all duration-1000" style={{ width: `${originData.account.pct}%` }}></div>
+                <div className="bg-[#22C55E] h-full rounded-full transition-all duration-1000" style={{ width: `${originData.account.pct}%` }}></div>
               </div>
             </div>
           </div>
@@ -772,16 +780,16 @@ export default function TerceirosPage() {
         <div className="card-luxury-float rounded-2xl p-5 shadow-sm flex flex-col gap-3">
           <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center justify-between border-b border-slate-100 dark:border-white/[0.06] pb-2">
             Maiores Devedores
-            <span className="text-[9px] text-[#0047FF] font-semibold">Por saldo</span>
+            <span className="text-[9px] text-[#0F6E4A] font-semibold">Por saldo</span>
           </h3>
           <div className="space-y-2 max-h-32 overflow-y-auto pr-2 custom-scrollbar flex-1">
             {donutData.map((d, i) => (
               <div key={i} className="flex justify-between items-center text-[10.5px] group cursor-pointer" onClick={() => setSelectedPersonPopup(d.name)}>
                 <div className="flex items-center gap-1.5">
                   <div className="w-2 h-2 rounded-full shadow-sm" style={{ backgroundColor: d.color }}></div>
-                  <span className="font-bold text-slate-900 dark:text-white group-hover:text-[#0047FF] transition-colors">{d.name}</span>
+                  <span className="font-bold text-slate-900 dark:text-white group-hover:text-[#0F6E4A] transition-colors">{d.name}</span>
                 </div>
-                <span className="font-extrabold text-slate-900 dark:text-white group-hover:text-[#0047FF] transition-colors">R$ {formatCurrency(d.totalRemaining)}</span>
+                <span className="font-extrabold text-slate-900 dark:text-white group-hover:text-[#0F6E4A] transition-colors">R$ {formatCurrency(d.totalRemaining)}</span>
               </div>
             ))}
             {donutData.length === 0 && <span className="text-slate-400 dark:text-zinc-500 text-xs font-medium">Nenhum devedor ativo.</span>}
@@ -791,7 +799,7 @@ export default function TerceirosPage() {
         {/* Gráfico de Projeção de Quitação */}
         <div className="card-luxury-float rounded-2xl p-5 shadow-sm flex flex-col justify-between">
           <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center justify-between mb-2 border-b border-slate-100 dark:border-white/[0.06] pb-2">
-            <span className="flex items-center gap-1.5"><Clock size={13} className="text-[#0047FF]" /> Previsão</span>
+            <span className="flex items-center gap-1.5"><Clock size={13} className="text-[#0F6E4A]" /> Previsão</span>
             <span className="text-[9px] text-slate-400 dark:text-zinc-500 font-medium">Fim dos empréstimos</span>
           </h3>
           
@@ -805,7 +813,7 @@ export default function TerceirosPage() {
               return (
                 <div className="text-center relative z-10">
                   <span className="text-[10px] text-slate-400 dark:text-zinc-500 uppercase tracking-wider mb-1 block font-bold">Zera completamente em</span>
-                  <div className={`text-2xl font-extrabold tracking-tight ${isFar ? 'text-amber-600 dark:text-amber-400' : 'text-[#0047FF]'}`}>
+                  <div className={`text-2xl font-extrabold tracking-tight ${isFar ? 'text-amber-600 dark:text-amber-400' : 'text-[#0F6E4A]'}`}>
                     {zeroMonth.label.toUpperCase()}
                   </div>
                   <div className="mt-2 text-[9.5px] text-slate-500 dark:text-zinc-400 px-3 py-1 bg-slate-100 dark:bg-white/[0.05] rounded-lg border border-slate-200/80 dark:border-white/[0.08] inline-block font-medium">
@@ -833,15 +841,15 @@ export default function TerceirosPage() {
               className={`p-3.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between group relative overflow-hidden card-luxury-float ${
                 isCleared 
                   ? 'opacity-60 hover:opacity-100'
-                  : 'hover:border-[#0047FF]/50'
+                  : 'hover:border-[#0F6E4A]/50'
               }`}
             >
               <div className="flex items-center gap-2.5 mb-2 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#0031B8] to-[#00A3FF] flex items-center justify-center text-white font-bold text-[10px] shrink-0 shadow-sm">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#0031B8] to-[#22C55E] flex items-center justify-center text-white font-bold text-[10px] shrink-0 shadow-sm">
                   {person.name.slice(0, 2).toUpperCase()}
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-[11px] font-bold text-slate-900 dark:text-white group-hover:text-[#0047FF] transition-colors truncate">
+                  <h4 className="text-[11px] font-bold text-slate-900 dark:text-white group-hover:text-[#0F6E4A] transition-colors truncate">
                     {person.name}
                   </h4>
                   <span className="text-[9px] text-slate-400 dark:text-zinc-500 block truncate font-medium">
@@ -864,7 +872,7 @@ export default function TerceirosPage() {
                       e.stopPropagation();
                       handleOpenPayPersonModal(person);
                     }}
-                    className="px-2 py-1 rounded-lg bg-gradient-to-r from-[#0031B8] to-[#0047FF] hover:from-[#002796] hover:to-[#003FE6] text-white text-[9.5px] font-medium transition-all shadow-xs flex items-center gap-1 active:scale-95 shrink-0"
+                    className="px-2 py-1 rounded-lg bg-gradient-to-r from-[#0031B8] to-[#0F6E4A] hover:from-[#002796] hover:to-[#003FE6] text-white text-[9.5px] font-medium transition-all shadow-xs flex items-center gap-1 active:scale-95 shrink-0"
                     title="Registrar pagamento desta pessoa"
                   >
                     <Coins size={10} />
@@ -890,7 +898,7 @@ export default function TerceirosPage() {
                 onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
                   activeFilterTab !== 'ALL'
-                    ? 'bg-blue-500/15 text-[#0047FF] shadow-2xs border border-blue-500/20'
+                    ? 'bg-emerald-500/15 text-[#0F6E4A] shadow-2xs border border-emerald-500/20'
                     : 'bg-white dark:bg-[#0C1018] text-slate-800 dark:text-white shadow-2xs'
                 }`}
               >
@@ -908,7 +916,7 @@ export default function TerceirosPage() {
                       key={tab}
                       onClick={() => { setActiveFilterTab(tab); setIsFilterDropdownOpen(false); }}
                       className={`text-left px-3 py-2 text-[11px] font-medium transition-colors ${
-                        activeFilterTab === tab ? 'bg-blue-500/10 text-[#0047FF] font-semibold' : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-white/[0.05]'
+                        activeFilterTab === tab ? 'bg-emerald-500/10 text-[#0F6E4A] font-semibold' : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-white/[0.05]'
                       }`}
                     >
                       {tab === 'ALL' && 'Todos'}
@@ -932,7 +940,7 @@ export default function TerceirosPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar responsável ou desc..."
-                className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:border-[#0047FF] transition-colors font-normal"
+                className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:border-[#0F6E4A] transition-colors font-normal"
               />
             </div>
 
@@ -940,7 +948,7 @@ export default function TerceirosPage() {
             <button 
               type="button"
               onClick={handleOpenGlobalPaymentModal}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#0031B8] via-[#0047FF] to-[#0055FF] hover:from-[#002796] hover:to-[#003FE6] text-white font-medium text-xs transition-all shadow-sm shadow-blue-600/25 active:scale-95 whitespace-nowrap"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#0031B8] via-[#0F6E4A] to-[#0F6E4A] hover:from-[#002796] hover:to-[#003FE6] text-white font-medium text-xs transition-all shadow-sm shadow-emerald-600/25 active:scale-95 whitespace-nowrap"
               title="Registrar pagamento recebido de terceiro"
             >
               <Coins size={13} className="text-white" />
@@ -982,7 +990,7 @@ export default function TerceirosPage() {
                       <td className="py-2.5 px-3">
                         <span 
                           onClick={() => setSelectedPersonPopup(item.personName)}
-                          className="font-medium text-slate-900 dark:text-white hover:text-[#0047FF] cursor-pointer transition-colors"
+                          className="font-medium text-slate-900 dark:text-white hover:text-[#0F6E4A] cursor-pointer transition-colors"
                         >
                           {item.personName}
                         </span>
@@ -1014,7 +1022,7 @@ export default function TerceirosPage() {
                             <button 
                               type="button"
                               onClick={() => handleOpenPayDebtModal(item)}
-                              className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#0031B8] to-[#0047FF] hover:from-[#002796] hover:to-[#003FE6] text-white transition-all font-medium text-[9.5px] shadow-xs flex items-center gap-1 active:scale-95"
+                              className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#0031B8] to-[#0F6E4A] hover:from-[#002796] hover:to-[#003FE6] text-white transition-all font-medium text-[9.5px] shadow-xs flex items-center gap-1 active:scale-95"
                             >
                               <Coins size={10} />
                               Dar Baixa
@@ -1058,7 +1066,7 @@ export default function TerceirosPage() {
             >
               <div className="p-4 border-b border-[#E5E7EB] bg-[#F8FAFC] flex items-center justify-between shrink-0">
                 <h3 className="text-sm font-bold text-[#181B22] flex items-center gap-2">
-                  <UserCheck size={16} className="text-[#1A44C8]" />
+                  <UserCheck size={16} className="text-[#0F6E4A]" />
                   Resumo: {selectedPersonPopup}
                 </h3>
                 <button onClick={() => setSelectedPersonPopup(null)} className="text-[#94A3B8] hover:text-[#181B22] transition-colors"><X size={16}/></button>
@@ -1080,9 +1088,9 @@ export default function TerceirosPage() {
                             <span className="text-[10px] text-[#94A3B8] uppercase font-bold">Já Pago</span>
                             <div className="text-sm font-extrabold text-[#181B22] mt-1">R$ {formatCurrency(totalPaid)}</div>
                           </div>
-                          <div className="bg-[#1A44C8]/5 p-3 rounded-xl border border-[#1A44C8]/20">
-                            <span className="text-[10px] text-[#1A44C8] uppercase font-bold">Falta Pagar</span>
-                            <div className="text-sm font-extrabold text-[#1A44C8] mt-1">R$ {formatCurrency(totalRemaining)}</div>
+                          <div className="bg-[#0F6E4A]/5 p-3 rounded-xl border border-[#0F6E4A]/20">
+                            <span className="text-[10px] text-[#0F6E4A] uppercase font-bold">Falta Pagar</span>
+                            <div className="text-sm font-extrabold text-[#0F6E4A] mt-1">R$ {formatCurrency(totalRemaining)}</div>
                           </div>
                         </div>
                         
@@ -1112,7 +1120,7 @@ export default function TerceirosPage() {
                                       <button
                                         type="button"
                                         onClick={() => handleOpenPayDebtModal(d)}
-                                        className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#0031B8] to-[#0047FF] hover:from-[#002796] hover:to-[#003FE6] text-white text-[9.5px] font-medium transition-all shadow-xs flex items-center gap-1 active:scale-95"
+                                        className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#0031B8] to-[#0F6E4A] hover:from-[#002796] hover:to-[#003FE6] text-white text-[9.5px] font-medium transition-all shadow-xs flex items-center gap-1 active:scale-95"
                                         title="Dar baixa neste lançamento"
                                       >
                                         <Coins size={10} />
@@ -1183,10 +1191,10 @@ export default function TerceirosPage() {
                               if (monthTotal > 0) {
                                 schedule.push(
                                   <div key={i} className="flex flex-col bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 rounded-lg group hover:bg-[#F1F3F7] transition-colors relative overflow-hidden">
-                                    <div className="absolute top-0 left-0 w-0.5 h-full bg-[#1A44C8]"></div>
+                                    <div className="absolute top-0 left-0 w-0.5 h-full bg-[#0F6E4A]"></div>
                                     <div className="flex justify-between items-start mb-1.5 pl-1">
                                       <span className="text-[10px] font-bold text-[#181B22] capitalize">{monthLabel}</span>
-                                      <span className="text-[10px] font-extrabold text-[#1A44C8] whitespace-nowrap">R$ {formatCurrency(monthTotal)}</span>
+                                      <span className="text-[10px] font-extrabold text-[#0F6E4A] whitespace-nowrap">R$ {formatCurrency(monthTotal)}</span>
                                     </div>
                                     <span className="text-[8px] text-[#64748B] pl-1 leading-snug line-clamp-2" title={items.join(' • ')}>{items.join(' • ')}</span>
                                   </div>
@@ -1219,7 +1227,7 @@ export default function TerceirosPage() {
             >
             <div className="p-4 border-b border-[#E5E7EB] bg-[#F8FAFC] flex items-center justify-between shrink-0">
               <h3 className="text-sm font-bold text-[#181B22] flex items-center gap-2">
-                <Plus size={16} className="text-[#1A44C8]" />
+                <Plus size={16} className="text-[#0F6E4A]" />
                 Novo Lançamento com Terceiro
               </h3>
               <button onClick={() => setIsNewModalOpen(false)} className="text-[#94A3B8] hover:text-[#181B22] transition-colors"><X size={16}/></button>
@@ -1239,7 +1247,7 @@ export default function TerceirosPage() {
                         setFormPersonName(e.target.value);
                       }
                     }}
-                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-bold"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-bold"
                   >
                     {availablePeopleList.length === 0 && (
                       <option value="" disabled>Selecione ou cadastre...</option>
@@ -1256,7 +1264,7 @@ export default function TerceirosPage() {
                       placeholder="Ex: Lucas Ferreira, Irmão, etc."
                       value={formPersonName}
                       onChange={e => setFormPersonName(e.target.value)}
-                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8]"
+                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
                       autoFocus
                     />
                     <button
@@ -1265,7 +1273,7 @@ export default function TerceirosPage() {
                         setIsCustomPersonName(false);
                         setFormPersonName(availablePeopleList[0] || '');
                       }}
-                      className="text-[10px] text-[#1A44C8] font-semibold hover:underline block"
+                      className="text-[10px] text-[#0F6E4A] font-semibold hover:underline block"
                     >
                       ← Selecionar da lista suspensa
                     </button>
@@ -1280,7 +1288,7 @@ export default function TerceirosPage() {
                   placeholder="Ex: Passagem Aérea, Empréstimo PIX"
                   value={formDesc}
                   onChange={e => setFormDesc(e.target.value)}
-                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8]"
+                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
                 />
               </div>
 
@@ -1296,7 +1304,7 @@ export default function TerceirosPage() {
                       else if (val === 'ACCOUNT' && userAccounts.length > 0) setFormBankOrCard(userAccounts[0].name);
                       else if (val === 'ASSET_SALE') setFormBankOrCard('Venda de Bem');
                     }}
-                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-bold cursor-pointer"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-bold cursor-pointer"
                   >
                     <option value="CARD">💳 Cartão de Crédito</option>
                     <option value="ACCOUNT">🏦 Conta Bancária / PIX</option>
@@ -1316,7 +1324,7 @@ export default function TerceirosPage() {
                         else if (val === 'ACCOUNT' && userAccounts.length > 0) setFormBankOrCard(userAccounts[0].name);
                         else if (val === 'ASSET_SALE') setFormBankOrCard('Venda de Bem');
                       }}
-                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-bold cursor-pointer"
+                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-bold cursor-pointer"
                     >
                       <option value="CARD">💳 Cartão de Crédito</option>
                       <option value="ACCOUNT">🏦 Conta Bancária / PIX</option>
@@ -1333,7 +1341,7 @@ export default function TerceirosPage() {
                         <select
                           value={formBankOrCard}
                           onChange={e => setFormBankOrCard(e.target.value)}
-                          className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-medium cursor-pointer"
+                          className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium cursor-pointer"
                         >
                           {userCards.map(c => (
                             <option key={c.id} value={c.name}>{c.name}</option>
@@ -1345,7 +1353,7 @@ export default function TerceirosPage() {
                           placeholder="Nenhum cartão cadastrado"
                           value={formBankOrCard}
                           onChange={e => setFormBankOrCard(e.target.value)}
-                          className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8]"
+                          className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
                         />
                       )
                     ) : (
@@ -1353,7 +1361,7 @@ export default function TerceirosPage() {
                         <select
                           value={formBankOrCard}
                           onChange={e => setFormBankOrCard(e.target.value)}
-                          className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8] font-medium cursor-pointer"
+                          className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium cursor-pointer"
                         >
                           {userAccounts.map(a => (
                             <option key={a.id} value={a.name}>{a.name}</option>
@@ -1365,7 +1373,7 @@ export default function TerceirosPage() {
                           placeholder="Nenhuma conta cadastrada"
                           value={formBankOrCard}
                           onChange={e => setFormBankOrCard(e.target.value)}
-                          className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8]"
+                          className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
                         />
                       )
                     )}
@@ -1382,7 +1390,7 @@ export default function TerceirosPage() {
                     placeholder="0,00"
                     value={formTotalAmount}
                     onChange={e => setFormTotalAmount(e.target.value)}
-                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] font-bold focus:outline-none focus:border-[#1A44C8]"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] font-bold focus:outline-none focus:border-[#0F6E4A]"
                   />
                 </div>
 
@@ -1396,7 +1404,7 @@ export default function TerceirosPage() {
                     placeholder="Sem parcelas (valor aberto)"
                     value={formInstallments}
                     onChange={e => setFormInstallments(e.target.value)}
-                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8]"
+                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
                   />
                 </div>
               </div>
@@ -1410,7 +1418,7 @@ export default function TerceirosPage() {
                   placeholder="Ex: Todo dia 10, 25/08/2026 (ou deixe vazio se a combinar)"
                   value={formDueDate}
                   onChange={e => setFormDueDate(e.target.value)}
-                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8]"
+                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
                 />
               </div>
 
@@ -1421,7 +1429,7 @@ export default function TerceirosPage() {
                   placeholder="Anotações sobre a combinação"
                   value={formNotes}
                   onChange={e => setFormNotes(e.target.value)}
-                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#1A44C8]"
+                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
                 />
               </div>
             </div>
@@ -1437,7 +1445,7 @@ export default function TerceirosPage() {
               <button
                 type="button"
                 onClick={handleSaveDebt}
-                className="flex-1 py-2 px-3 rounded-xl bg-[#1A44C8] hover:bg-[#1538A5] text-white font-semibold text-xs shadow-md"
+                className="flex-1 py-2 px-3 rounded-xl bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-semibold text-xs shadow-md"
               >
                 Salvar Lançamento
               </button>
@@ -1461,7 +1469,7 @@ export default function TerceirosPage() {
               {/* Header */}
               <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/60 dark:bg-white/[0.02] flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-[#0047FF]">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-[#0F6E4A]">
                     <Coins size={17} />
                   </div>
                   <div>
@@ -1493,7 +1501,7 @@ export default function TerceirosPage() {
                   <select
                     value={paymentPersonName}
                     onChange={e => handleSelectPaymentPerson(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0047FF] transition-colors cursor-pointer"
+                    className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0F6E4A] transition-colors cursor-pointer"
                   >
                     {availablePeopleList.map(name => {
                       const p = peopleList.find(item => item.name === name);
@@ -1515,7 +1523,7 @@ export default function TerceirosPage() {
                   <select
                     value={paymentDebtId}
                     onChange={e => handleSelectPaymentDebt(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0047FF] transition-colors cursor-pointer"
+                    className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0F6E4A] transition-colors cursor-pointer"
                   >
                     <option value="ALL">
                       ⭐ Amortização / Quitação Geral (Saldo Total)
@@ -1546,7 +1554,7 @@ export default function TerceirosPage() {
                       placeholder="0,00"
                       value={paymentAmount}
                       onChange={e => setPaymentAmount(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl pl-10 pr-3 py-2.5 text-base font-extrabold text-slate-900 dark:text-white focus:outline-none focus:border-[#0047FF] transition-colors"
+                      className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl pl-10 pr-3 py-2.5 text-base font-extrabold text-slate-900 dark:text-white focus:outline-none focus:border-[#0F6E4A] transition-colors"
                     />
                   </div>
                   <span className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1 block">
@@ -1563,7 +1571,7 @@ export default function TerceirosPage() {
                     <select
                       value={paymentMethod}
                       onChange={e => setPaymentMethod(e.target.value as any)}
-                      className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0047FF] font-medium cursor-pointer"
+                      className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0F6E4A] font-medium cursor-pointer"
                     >
                       <option value="PIX">⚡ PIX / Transferência</option>
                       <option value="CASH">💵 Dinheiro Vivo (Espécie)</option>
@@ -1580,7 +1588,7 @@ export default function TerceirosPage() {
                       type="date"
                       value={paymentDate}
                       onChange={e => setPaymentDate(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0047FF] font-medium"
+                      className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0F6E4A] font-medium"
                     />
                   </div>
                 </div>
@@ -1609,7 +1617,7 @@ export default function TerceirosPage() {
                   <select
                     value={paymentTargetAccountId}
                     onChange={e => setPaymentTargetAccountId(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0047FF] transition-colors cursor-pointer"
+                    className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0F6E4A] transition-colors cursor-pointer"
                   >
                     <option value="">Apenas dar baixa (Não alterar saldo de contas)</option>
                     {userAccounts.map(acc => (
@@ -1637,7 +1645,7 @@ export default function TerceirosPage() {
                 <button
                   type="button"
                   onClick={handleConfirmPayment}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#0031B8] via-[#0047FF] to-[#0055FF] hover:from-[#002796] hover:to-[#003FE6] text-white font-medium text-xs shadow-md shadow-blue-600/25 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#0031B8] via-[#0F6E4A] to-[#0F6E4A] hover:from-[#002796] hover:to-[#003FE6] text-white font-medium text-xs shadow-md shadow-emerald-600/25 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
                 >
                   <Check size={14} />
                   <span>Confirmar Recebimento</span>
@@ -1652,5 +1660,5 @@ export default function TerceirosPage() {
 }
 
 function UsersIcon() {
-  return <UserCheck size={11} className="text-[#1A44C8]" />;
+  return <UserCheck size={11} className="text-[#0F6E4A]" />;
 }

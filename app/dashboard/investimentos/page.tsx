@@ -762,14 +762,14 @@ export default function InvestimentosPage() {
   // Segmentos Macro (Renda Fixa vs Renda Variável)
   const macroSegments = useMemo(() => [
     { label: 'Renda Fixa', value: totalFixed, pct: pctFixed, color: '#3B6CF0' },
-    { label: 'Renda Variável', value: totalVariable, pct: pctVariable, color: '#38BDF8' }
+    { label: 'Renda Variável', value: totalVariable, pct: pctVariable, color: '#34D399' }
   ], [totalFixed, totalVariable, pctFixed, pctVariable]);
 
   // Segmentos por Classe de Ativos
   const classSegments = useMemo(() => [
     { label: 'Renda Fixa', value: totalFixed, pct: pctFixed, color: '#3B6CF0' },
     { label: 'FIIs', value: totalFIIs, pct: pctFIIs, color: '#14B8A6' },
-    { label: 'Ações B3', value: totalAcoes, pct: pctAcoes, color: '#38BDF8' },
+    { label: 'Ações B3', value: totalAcoes, pct: pctAcoes, color: '#34D399' },
     { label: 'Internacional / BDRs', value: totalBDRs, pct: pctBDRs, color: '#818CF8' },
     { label: 'Criptomoedas', value: totalCripto, pct: pctCripto, color: '#F59E0B' }
   ], [totalFixed, totalFIIs, totalAcoes, totalBDRs, totalCripto, pctFixed, pctFIIs, pctAcoes, pctBDRs, pctCripto]);
@@ -851,8 +851,8 @@ export default function InvestimentosPage() {
     }} = {};
 
     const palette = [
-      '#3B6CF0', '#38BDF8', '#818CF8', '#F59E0B', '#EC4899', 
-      '#14B8A6', '#6366F1', '#F43F5E', '#EAB308', '#06B6D4',
+      '#3B6CF0', '#34D399', '#818CF8', '#F59E0B', '#EC4899', 
+      '#14B8A6', '#0F6E4A', '#F43F5E', '#EAB308', '#06B6D4',
       '#A855F7', '#84CC16', '#22C55E'
     ];
 
@@ -985,7 +985,7 @@ export default function InvestimentosPage() {
         title: 'Ações B3 (Bolsa de Valores)',
         subtitle: 'Participação em empresas brasileiras',
         icon: Activity,
-        color: '#38BDF8',
+        color: '#34D399',
         items: filteredConsolidated.filter(a => a.category === 'ACOES'),
         subtotal: totalAcoes,
         pct: pctAcoes
@@ -1354,25 +1354,33 @@ export default function InvestimentosPage() {
 
   return (
     <>
-      <div className="w-full max-w-7xl mx-auto pb-12 space-y-3.5">
+      <div className="w-full pb-12 space-y-5">
+        <header className="kaxxa-reveal">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
+            Alocação & Rentabilidade
+          </p>
+          <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
+            Carteira de Investimentos
+          </h1>
+        </header>
 
         {/* =========================================================================
-            1. BENTO GRID KPIS (CARTOES LUXURY COM DEGRADÊ SATIN TECH)
+            1. BENTO GRID KPIS EXECUTIVOS
         ========================================================================= */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           
-          {/* Card 1: Patrimônio Total */}
-          <div className="card-luxury-float rounded-[24px] p-4 flex flex-col justify-between">
+          {/* Card 1: Patrimônio Total (Private Banking Hero) */}
+          <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 text-white flex flex-col justify-between">
             <div>
-              <p className="text-[10px] text-[#94A3B8] dark:text-zinc-400 font-bold uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
-                <Briefcase size={11} className="text-[#0047FF]" /> Patrimônio Total
+              <p className="text-[10.5px] text-emerald-200/80 font-medium uppercase tracking-[0.12em] flex items-center gap-1.5 mb-2">
+                <Briefcase size={12} className="text-emerald-300" /> Patrimônio Total
               </p>
-              <h3 className="text-xl font-extrabold text-[#181B22] dark:text-white mb-0.5 flex items-baseline">
-                <span className="text-sm text-[#94A3B8] mr-1 font-semibold">R$</span>
+              <h3 className="text-2xl font-semibold text-white mb-1 flex items-baseline tabular-nums tracking-tight">
+                <span className="text-sm text-emerald-200/75 mr-1 font-medium">R$</span>
                 {formatCurrency(currentBalanceGlobal)}
               </h3>
-              <p className="text-[9.5px] text-[#64748B] dark:text-zinc-400">
-                Aportado: <span className="text-[#181B22] dark:text-zinc-200 font-semibold">R$ {formatCurrency(totalInvestedGlobal)}</span>
+              <p className="text-[11px] text-emerald-200/70">
+                Aportado: <span className="text-white font-semibold tabular-nums">R$ {formatCurrency(totalInvestedGlobal)}</span>
               </p>
             </div>
           </div>
@@ -1382,18 +1390,18 @@ export default function InvestimentosPage() {
             <div>
               <div className="flex justify-between items-center mb-1">
                 <p className="text-[10px] text-[#94A3B8] dark:text-zinc-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
-                  <TrendingUp size={11} className="text-[#0047FF]" /> Lucro Total
+                  <TrendingUp size={11} className="text-[#0F6E4A]" /> Lucro Total
                 </p>
                 <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full border ${
                   totalProfitConsolidated >= 0 
-                    ? 'text-blue-600 bg-blue-500/10 border-blue-500/20' 
+                    ? 'text-[#0F6E4A] bg-emerald-500/10 border-emerald-500/20' 
                     : 'text-rose-600 bg-rose-50 border-rose-200'
                 }`}>
                   {profitPctTotal >= 0 ? '+' : ''}{profitPctTotal.toFixed(1)}%
                 </span>
               </div>
               <h3 className={`text-xl font-extrabold mb-1 flex items-baseline ${
-                totalProfitConsolidated >= 0 ? 'text-[#0047FF] dark:text-[#38BDF8]' : 'text-rose-600'
+                totalProfitConsolidated >= 0 ? 'text-[#0F6E4A] dark:text-[#34D399]' : 'text-rose-600'
               }`}>
                 <span className="text-sm opacity-80 mr-1 font-semibold">
                   {totalProfitConsolidated >= 0 ? '+R$' : '-R$'}
@@ -1407,7 +1415,7 @@ export default function InvestimentosPage() {
                 </p>
                 <p className="text-[#64748B] dark:text-zinc-400 flex justify-between">
                   <span>Proventos:</span>
-                  <span className="text-[#0047FF] dark:text-[#38BDF8] font-bold">+R$ {formatCurrency(dividendsReceivedTotal)}</span>
+                  <span className="text-[#0F6E4A] dark:text-[#34D399] font-bold">+R$ {formatCurrency(dividendsReceivedTotal)}</span>
                 </p>
               </div>
             </div>
@@ -1418,9 +1426,9 @@ export default function InvestimentosPage() {
             <div>
               <div className="flex justify-between items-center mb-1">
                 <p className="text-[10px] text-[#94A3B8] dark:text-zinc-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
-                  <Shield size={11} className="text-[#0047FF]" /> Renda Fixa
+                  <Shield size={11} className="text-[#0F6E4A]" /> Renda Fixa
                 </p>
-                <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-blue-500/10 text-[#0047FF] dark:text-[#38BDF8] font-bold border border-blue-500/20">
+                <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-[#0F6E4A] dark:text-[#34D399] font-bold border border-emerald-500/20">
                   {pctFixed.toFixed(0)}%
                 </span>
               </div>
@@ -1436,9 +1444,9 @@ export default function InvestimentosPage() {
             {/* Projeção de Ganho Estimado em Renda Fixa */}
             <div className="mt-2 pt-1.5 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between">
               <span className="text-[9px] text-[#64748B] dark:text-zinc-400 font-medium flex items-center gap-1">
-                <Sparkles size={10} className="text-[#0047FF]" /> Projeção:
+                <Sparkles size={10} className="text-[#0F6E4A]" /> Projeção:
               </span>
-              <span className="text-[10px] font-bold text-[#0047FF] dark:text-[#38BDF8] font-mono">
+              <span className="text-[10px] font-bold text-[#0F6E4A] dark:text-[#34D399] font-mono">
                 +R$ {formatCurrency(fixedIncomeYieldStats.monthly)}/mês
               </span>
             </div>
@@ -1449,7 +1457,7 @@ export default function InvestimentosPage() {
             <div>
               <div className="flex justify-between items-center mb-1">
                 <p className="text-[10px] text-[#94A3B8] dark:text-zinc-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
-                  <Activity size={11} className="text-[#0047FF]" /> Renda Variável
+                  <Activity size={11} className="text-[#0F6E4A]" /> Renda Variável
                 </p>
                 <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/[0.06] text-[#181B22] dark:text-white font-bold border border-slate-200 dark:border-white/[0.08]">
                   {pctVariable.toFixed(0)}%
@@ -1476,7 +1484,7 @@ export default function InvestimentosPage() {
           <div className="lg:col-span-3 card-luxury-float rounded-[24px] p-4 flex flex-col justify-between">
             <div className="flex justify-between items-center pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
               <h3 className="text-xs font-bold text-[#181B22] flex items-center gap-1.5">
-                <PieChart size={13} className="text-[#1A44C8]" />
+                <PieChart size={13} className="text-[#0F6E4A]" />
                 Macro Alocação
               </h3>
               <span className="text-[9.5px] text-[#64748B] font-medium">Fixa vs Variável</span>
@@ -1493,7 +1501,7 @@ export default function InvestimentosPage() {
                   <circle
                     cx="18" cy="18" r="15.915"
                     fill="transparent"
-                    stroke="#1A44C8"
+                    stroke="#0F6E4A"
                     strokeWidth={hoveredMacroIndex === 0 ? 5.5 : 4}
                     strokeDasharray={`${pctFixed} ${100 - pctFixed}`}
                     strokeDashoffset="0"
@@ -1506,7 +1514,7 @@ export default function InvestimentosPage() {
                   <circle
                     cx="18" cy="18" r="15.915"
                     fill="transparent"
-                    stroke="#00A3FF"
+                    stroke="#22C55E"
                     strokeWidth={hoveredMacroIndex === 1 ? 5.5 : 4}
                     strokeDasharray={`${pctVariable} ${100 - pctVariable}`}
                     strokeDashoffset={`-${pctFixed}`}
@@ -1527,7 +1535,7 @@ export default function InvestimentosPage() {
                       <span className="text-[10px] font-extrabold text-[#181B22] leading-tight">
                         R$ {formatCurrency(macroSegments[hoveredMacroIndex].value)}
                       </span>
-                      <span className="text-[7.5px] text-[#1A44C8] font-bold">
+                      <span className="text-[7.5px] text-[#0F6E4A] font-bold">
                         {macroSegments[hoveredMacroIndex].pct.toFixed(0)}%
                       </span>
                     </>
@@ -1544,7 +1552,7 @@ export default function InvestimentosPage() {
               <div className="flex-1 w-full space-y-1 text-[10px]">
                 {macroSegments.map((seg, idx) => {
                   const isHovered = hoveredMacroIndex === idx;
-                  const color = idx === 0 ? '#1A44C8' : '#00A3FF';
+                  const color = idx === 0 ? '#0F6E4A' : '#22C55E';
                   return (
                     <div 
                       key={idx} 
@@ -1560,7 +1568,7 @@ export default function InvestimentosPage() {
                     >
                       <div className="flex items-center gap-1.5">
                         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: color }}></span>
-                        <span className={`font-bold ${isHovered ? 'text-[#1A44C8]' : 'text-[#181B22]'}`}>{seg.label}</span>
+                        <span className={`font-bold ${isHovered ? 'text-[#0F6E4A]' : 'text-[#181B22]'}`}>{seg.label}</span>
                       </div>
                       <div className="text-right">
                         <span className="font-extrabold text-[#181B22]">{seg.pct.toFixed(0)}%</span>
@@ -1577,7 +1585,7 @@ export default function InvestimentosPage() {
           <div className="lg:col-span-3 card-luxury-float rounded-[24px] p-4 flex flex-col justify-between">
             <div className="flex justify-between items-center pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
               <h3 className="text-xs font-bold text-[#181B22] flex items-center gap-1.5">
-                <Layers size={13} className="text-[#00A3FF]" />
+                <Layers size={13} className="text-[#22C55E]" />
                 Alocação por Classe
               </h3>
               <span className="text-[9.5px] text-[#64748B] font-medium">Diversificação</span>
@@ -1592,7 +1600,7 @@ export default function InvestimentosPage() {
 
                   {/* 1. Renda Fixa */}
                   <circle
-                    cx="18" cy="18" r="15.915" fill="transparent" stroke="#1A44C8"
+                    cx="18" cy="18" r="15.915" fill="transparent" stroke="#0F6E4A"
                     strokeWidth={hoveredClassIndex === 0 ? 5.5 : 4}
                     strokeDasharray={`${pctFixed} ${100 - pctFixed}`}
                     strokeDashoffset="0"
@@ -1603,7 +1611,7 @@ export default function InvestimentosPage() {
                   />
                   {/* 2. FIIs */}
                   <circle
-                    cx="18" cy="18" r="15.915" fill="transparent" stroke="#00A3FF"
+                    cx="18" cy="18" r="15.915" fill="transparent" stroke="#22C55E"
                     strokeWidth={hoveredClassIndex === 1 ? 5.5 : 4}
                     strokeDasharray={`${pctFIIs} ${100 - pctFIIs}`}
                     strokeDashoffset={`-${pctFixed}`}
@@ -1614,7 +1622,7 @@ export default function InvestimentosPage() {
                   />
                   {/* 3. Ações */}
                   <circle
-                    cx="18" cy="18" r="15.915" fill="transparent" stroke="#38BDF8"
+                    cx="18" cy="18" r="15.915" fill="transparent" stroke="#34D399"
                     strokeWidth={hoveredClassIndex === 2 ? 5.5 : 4}
                     strokeDasharray={`${pctAcoes} ${100 - pctAcoes}`}
                     strokeDashoffset={`-${pctFixed + pctFIIs}`}
@@ -1657,7 +1665,7 @@ export default function InvestimentosPage() {
                       <span className="text-[9.5px] font-extrabold text-[#181B22] leading-tight">
                         R$ {formatCurrency(classSegments[hoveredClassIndex].value)}
                       </span>
-                      <span className="text-[7.5px] text-[#1A44C8] font-bold">
+                      <span className="text-[7.5px] text-[#0F6E4A] font-bold">
                         {classSegments[hoveredClassIndex].pct.toFixed(0)}%
                       </span>
                     </>
@@ -1690,7 +1698,7 @@ export default function InvestimentosPage() {
                     >
                       <div className="flex items-center gap-1 min-w-0">
                         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: seg.color }}></span>
-                        <span className={`truncate font-bold ${isHovered ? 'text-[#1A44C8]' : 'text-[#181B22]'}`}>
+                        <span className={`truncate font-bold ${isHovered ? 'text-[#0F6E4A]' : 'text-[#181B22]'}`}>
                           {seg.label.split(' ')[0]}
                         </span>
                       </div>
@@ -1710,7 +1718,7 @@ export default function InvestimentosPage() {
             <div className="flex justify-between items-center pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
               <div>
                 <h3 className="text-xs font-bold text-[#181B22] flex items-center gap-1.5">
-                  <Activity size={13} className="text-[#1A44C8]" />
+                  <Activity size={13} className="text-[#0F6E4A]" />
                   Evolução dos Aportes (12 Meses)
                 </h3>
               </div>
@@ -1723,12 +1731,12 @@ export default function InvestimentosPage() {
             <div className="h-44 flex items-end justify-between gap-2.5 pt-4 pb-1 px-2 my-auto">
               {historyAportes.map((bar, i) => (
                 <div key={i} className="flex-1 flex flex-col items-center gap-1.5 group h-full justify-end">
-                  <span className="text-[9px] font-bold text-[#1A44C8] opacity-0 group-hover:opacity-100 transition-opacity transform -translate-y-1 whitespace-nowrap">
+                  <span className="text-[9px] font-bold text-[#0F6E4A] opacity-0 group-hover:opacity-100 transition-opacity transform -translate-y-1 whitespace-nowrap">
                     {bar.aportes > 0 ? `R$ ${formatCurrency(bar.aportes)}` : '-'}
                   </span>
                   <div className="w-full bg-[#F1F3F7] rounded-t-md relative flex items-end overflow-hidden" style={{ height: bar.h }}>
                     {bar.aportes > 0 ? (
-                      <div className="w-full h-full bg-gradient-to-t from-[#1A44C8] to-[#00A3FF] opacity-90 group-hover:opacity-100 transition-all duration-300 rounded-t-md shadow-sm"></div>
+                      <div className="w-full h-full bg-gradient-to-t from-[#0F6E4A] to-[#22C55E] opacity-90 group-hover:opacity-100 transition-all duration-300 rounded-t-md shadow-sm"></div>
                     ) : (
                       <div className="w-full h-1.5 bg-[#E2E8F0] rounded-t-md"></div>
                     )}
@@ -1740,7 +1748,7 @@ export default function InvestimentosPage() {
 
             <div className="pt-2 border-t border-[#E5E7EB] text-[10px] text-[#64748B] flex justify-between items-center font-medium">
               <span>Meses com aporte realizado</span>
-              <span className="text-[#1A44C8] font-bold">{monthsWithAportes.length} de 12 meses</span>
+              <span className="text-[#0F6E4A] font-bold">{monthsWithAportes.length} de 12 meses</span>
             </div>
           </div>
 
@@ -1751,7 +1759,7 @@ export default function InvestimentosPage() {
         ========================================================================= */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-0.5">
           <div className="flex items-center gap-2 text-[11px] font-bold text-[#64748B]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#1A44C8]"></span>
+            <span className="w-1.5 h-1.5 rounded-full bg-[#0F6E4A]"></span>
             <span>Ações Rápidas:</span>
           </div>
 
@@ -1762,19 +1770,19 @@ export default function InvestimentosPage() {
               <button 
                 onClick={() => setViewMode('CONSOLIDADO')}
                 className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
-                  viewMode === 'CONSOLIDADO' ? 'bg-[#1A44C8]/10 text-[#1A44C8] shadow-sm border border-[#1A44C8]/20' : 'text-[#64748B] hover:text-[#181B22]'
+                  viewMode === 'CONSOLIDADO' ? 'bg-[#0F6E4A]/10 text-[#0F6E4A] shadow-sm border border-[#0F6E4A]/20' : 'text-[#64748B] hover:text-[#181B22]'
                 }`}
               >
-                <PieChart size={11} className={viewMode === 'CONSOLIDADO' ? 'text-[#1A44C8]' : ''} />
+                <PieChart size={11} className={viewMode === 'CONSOLIDADO' ? 'text-[#0F6E4A]' : ''} />
                 <span>Consolidado</span>
               </button>
               <button 
                 onClick={() => setViewMode('LANCAMENTOS')}
                 className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
-                  viewMode === 'LANCAMENTOS' ? 'bg-[#1A44C8]/10 text-[#1A44C8] shadow-sm border border-[#1A44C8]/20' : 'text-[#64748B] hover:text-[#181B22]'
+                  viewMode === 'LANCAMENTOS' ? 'bg-[#0F6E4A]/10 text-[#0F6E4A] shadow-sm border border-[#0F6E4A]/20' : 'text-[#64748B] hover:text-[#181B22]'
                 }`}
               >
-                <ListFilter size={11} className={viewMode === 'LANCAMENTOS' ? 'text-[#1A44C8]' : ''} />
+                <ListFilter size={11} className={viewMode === 'LANCAMENTOS' ? 'text-[#0F6E4A]' : ''} />
                 <span>Histórico</span>
               </button>
             </div>
@@ -1782,7 +1790,7 @@ export default function InvestimentosPage() {
             {/* Botão Novo Aporte */}
             <button 
               onClick={handleOpenNewInvestment}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1A44C8] hover:bg-[#0C2BC0] text-white font-semibold text-[10.5px] transition-all shadow-md active:scale-95"
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0F6E4A] hover:bg-[#0C2BC0] text-white font-semibold text-[10.5px] transition-all shadow-md active:scale-95"
             >
               <Plus size={11} className="text-white" />
               Novo Aporte
@@ -1805,7 +1813,7 @@ export default function InvestimentosPage() {
                   onClick={() => setConsolidatedFilter('ALL')}
                   className={`px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
                     consolidatedFilter === 'ALL' 
-                      ? 'bg-[#FFFFFF] text-[#1A44C8] shadow-sm' 
+                      ? 'bg-[#FFFFFF] text-[#0F6E4A] shadow-sm' 
                       : 'text-[#64748B] hover:text-[#181B22]'
                   }`}
                 >
@@ -1816,8 +1824,8 @@ export default function InvestimentosPage() {
                   onClick={() => setConsolidatedFilter('FIIS')}
                   className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
                     consolidatedFilter === 'FIIS' 
-                      ? 'bg-[#00A3FF]/15 text-[#00A3FF] border border-[#00A3FF]/30' 
-                      : 'text-[#64748B] hover:text-[#00A3FF]'
+                      ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30' 
+                      : 'text-[#64748B] hover:text-[#22C55E]'
                   }`}
                 >
                   <Building2 size={11} />
@@ -1828,8 +1836,8 @@ export default function InvestimentosPage() {
                   onClick={() => setConsolidatedFilter('ACOES')}
                   className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
                     consolidatedFilter === 'ACOES' 
-                      ? 'bg-[#1A44C8]/15 text-[#1A44C8] border border-[#1A44C8]/30' 
-                      : 'text-[#64748B] hover:text-[#1A44C8]'
+                      ? 'bg-[#0F6E4A]/15 text-[#0F6E4A] border border-[#0F6E4A]/30' 
+                      : 'text-[#64748B] hover:text-[#0F6E4A]'
                   }`}
                 >
                   <Activity size={11} />
@@ -1840,8 +1848,8 @@ export default function InvestimentosPage() {
                   onClick={() => setConsolidatedFilter('FIXA')}
                   className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
                     consolidatedFilter === 'FIXA' 
-                      ? 'bg-[#1A44C8]/10 text-[#1A44C8] border border-[#1A44C8]/20' 
-                      : 'text-[#64748B] hover:text-[#1A44C8]'
+                      ? 'bg-[#0F6E4A]/10 text-[#0F6E4A] border border-[#0F6E4A]/20' 
+                      : 'text-[#64748B] hover:text-[#0F6E4A]'
                   }`}
                 >
                   <Shield size={11} />
@@ -1852,8 +1860,8 @@ export default function InvestimentosPage() {
                   onClick={() => setConsolidatedFilter('BDRS')}
                   className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
                     consolidatedFilter === 'BDRS' 
-                      ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' 
-                      : 'text-[#64748B] hover:text-indigo-700'
+                      ? 'bg-emerald-50 text-[#0F6E4A] border border-emerald-200' 
+                      : 'text-[#64748B] hover:text-[#0F6E4A]'
                   }`}
                 >
                   <Coins size={11} />
@@ -1878,7 +1886,7 @@ export default function InvestimentosPage() {
                   onClick={() => setSelectedFilter('ALL')}
                   className={`px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
                     selectedFilter === 'ALL' 
-                      ? 'bg-[#FFFFFF] text-[#1A44C8] shadow-sm' 
+                      ? 'bg-[#FFFFFF] text-[#0F6E4A] shadow-sm' 
                       : 'text-[#64748B] hover:text-[#181B22]'
                   }`}
                 >
@@ -1889,8 +1897,8 @@ export default function InvestimentosPage() {
                   onClick={() => setSelectedFilter('FIXA')}
                   className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
                     selectedFilter === 'FIXA' 
-                      ? 'bg-[#1A44C8]/10 text-[#1A44C8] border border-[#1A44C8]/20' 
-                      : 'text-[#64748B] hover:text-[#1A44C8]'
+                      ? 'bg-[#0F6E4A]/10 text-[#0F6E4A] border border-[#0F6E4A]/20' 
+                      : 'text-[#64748B] hover:text-[#0F6E4A]'
                   }`}
                 >
                   <Shield size={11} />
@@ -1901,8 +1909,8 @@ export default function InvestimentosPage() {
                   onClick={() => setSelectedFilter('VARIAVEL')}
                   className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
                     selectedFilter === 'VARIAVEL' 
-                      ? 'bg-[#00A3FF]/15 text-[#00A3FF] border border-[#00A3FF]/30' 
-                      : 'text-[#64748B] hover:text-[#00A3FF]'
+                      ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30' 
+                      : 'text-[#64748B] hover:text-[#22C55E]'
                   }`}
                 >
                   <TrendingUp size={11} />
@@ -1913,8 +1921,8 @@ export default function InvestimentosPage() {
                   onClick={() => setSelectedFilter('FIIS')}
                   className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
                     selectedFilter === 'FIIS' 
-                      ? 'bg-[#00A3FF]/15 text-[#00A3FF] border border-[#00A3FF]/30' 
-                      : 'text-[#64748B] hover:text-[#00A3FF]'
+                      ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30' 
+                      : 'text-[#64748B] hover:text-[#22C55E]'
                   }`}
                 >
                   <Building2 size={11} />
@@ -1925,8 +1933,8 @@ export default function InvestimentosPage() {
                   onClick={() => setSelectedFilter('ACOES')}
                   className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
                     selectedFilter === 'ACOES' 
-                      ? 'bg-[#1A44C8]/10 text-[#1A44C8] border border-[#1A44C8]/20' 
-                      : 'text-[#64748B] hover:text-[#1A44C8]'
+                      ? 'bg-[#0F6E4A]/10 text-[#0F6E4A] border border-[#0F6E4A]/20' 
+                      : 'text-[#64748B] hover:text-[#0F6E4A]'
                   }`}
                 >
                   <Activity size={11} />
@@ -1944,7 +1952,7 @@ export default function InvestimentosPage() {
                   className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F3F7] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[10.5px] font-bold text-[#181B22] transition-all whitespace-nowrap w-full sm:w-auto"
                   title="Alterar ordenação por data do aporte"
                 >
-                  <Calendar size={12} className="text-[#1A44C8]" />
+                  <Calendar size={12} className="text-[#0F6E4A]" />
                   <span>{historyDateSortOrder === 'desc' ? 'Mais Recentes (⬇)' : 'Mais Antigos (⬆)'}</span>
                 </button>
               )}
@@ -1956,7 +1964,7 @@ export default function InvestimentosPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Buscar ativo ou banco..."
-                  className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-full pl-8 pr-3 py-1.5 text-[10.5px] text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1A44C8] font-medium"
+                  className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-full pl-8 pr-3 py-1.5 text-[10.5px] text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-medium"
                 />
               </div>
             </div>
@@ -1979,7 +1987,7 @@ export default function InvestimentosPage() {
                       {/* Header da Classe */}
                       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-2 border-b border-[#E5E7EB]">
                         <div className="flex items-center gap-2">
-                          <ClassIcon size={14} className="text-[#1A44C8]" />
+                          <ClassIcon size={14} className="text-[#0F6E4A]" />
                           <div>
                             <div className="flex items-center gap-2">
                               <h4 className="text-xs font-bold text-[#181B22]">{classGroup.title}</h4>
@@ -2034,11 +2042,11 @@ export default function InvestimentosPage() {
                                   {/* Ativo */}
                                   <td className="py-2.5 px-2">
                                     <div className="flex items-center gap-2">
-                                      <div className="w-6 h-6 rounded-lg bg-[#F1F3F7] border border-[#E5E7EB] flex items-center justify-center font-bold text-[9px] text-[#1A44C8] shrink-0">
+                                      <div className="w-6 h-6 rounded-lg bg-[#F1F3F7] border border-[#E5E7EB] flex items-center justify-center font-bold text-[9px] text-[#0F6E4A] shrink-0">
                                         {asset.ticker ? asset.ticker.slice(0, 3) : asset.name.slice(0, 3).toUpperCase()}
                                       </div>
                                       <div className="min-w-0">
-                                        <p className="font-bold text-[#181B22] group-hover:text-[#1A44C8] transition-colors truncate max-w-[140px] sm:max-w-[200px]">
+                                        <p className="font-bold text-[#181B22] group-hover:text-[#0F6E4A] transition-colors truncate max-w-[140px] sm:max-w-[200px]">
                                           {asset.ticker ? `${asset.ticker} - ${asset.name}` : asset.name}
                                         </p>
                                         <p className="text-[8.5px] text-[#64748B]">
@@ -2053,7 +2061,7 @@ export default function InvestimentosPage() {
                                      <>
                                        <td className="py-2.5 px-2">
                                          <div className="flex flex-col items-start gap-0.5">
-                                           <span className="text-[9.5px] px-2 py-0.5 rounded-full bg-[#0047FF]/10 text-[#0047FF] border border-[#0047FF]/20 font-bold">
+                                           <span className="text-[9.5px] px-2 py-0.5 rounded-full bg-[#0F6E4A]/10 text-[#0F6E4A] border border-[#0F6E4A]/20 font-bold">
                                              {asset.rateOrYield || '100% CDI'}
                                            </span>
                                            {(() => {
@@ -2095,7 +2103,7 @@ export default function InvestimentosPage() {
                                    </td>
 
                                    {/* Proventos */}
-                                   <td className="py-2.5 px-2 text-right font-bold text-[#1A44C8] font-mono">
+                                   <td className="py-2.5 px-2 text-right font-bold text-[#0F6E4A] font-mono">
                                      +R$ {formatCurrency(asset.totalDividends)}
                                    </td>
 
@@ -2106,7 +2114,7 @@ export default function InvestimentosPage() {
                                          const fixedSim = calculateFixedIncomeYield(asset.currentBalance, asset.rateOrYield);
                                          return (
                                            <div className="flex flex-col items-end">
-                                             <span className="text-[#0047FF] font-bold">
+                                             <span className="text-[#0F6E4A] font-bold">
                                                +R$ {formatCurrency(fixedSim.monthlyGain)}/mês
                                              </span>
                                              <span className="text-[8.5px] text-[#64748B] font-medium">
@@ -2121,7 +2129,7 @@ export default function InvestimentosPage() {
                                          );
                                        })()
                                      ) : (
-                                       <span className={isPositive ? 'text-[#1A44C8]' : 'text-rose-600'}>
+                                       <span className={isPositive ? 'text-[#0F6E4A]' : 'text-rose-600'}>
                                          {isPositive ? '+' : ''}R$ {formatCurrency(asset.profit)} ({isPositive ? '+' : ''}{asset.profitPct.toFixed(1)}%)
                                        </span>
                                      )}
@@ -2160,11 +2168,11 @@ export default function InvestimentosPage() {
                   <thead>
                     <tr className="border-b border-[#E5E7EB] text-[9px] uppercase tracking-wider text-[#94A3B8] font-bold">
                       <th 
-                        className="pb-2 px-2 cursor-pointer select-none hover:text-[#1A44C8] transition-colors"
+                        className="pb-2 px-2 cursor-pointer select-none hover:text-[#0F6E4A] transition-colors"
                         onClick={() => setHistoryDateSortOrder(prev => prev === 'desc' ? 'asc' : 'desc')}
                         title="Clique para alternar a ordem da data do aporte"
                       >
-                        <div className="flex items-center gap-1 text-[#1A44C8]">
+                        <div className="flex items-center gap-1 text-[#0F6E4A]">
                           <Calendar size={11} />
                           <span>Data do Aporte</span>
                           <ArrowUpDown size={10} className="text-[#64748B]" />
@@ -2195,7 +2203,7 @@ export default function InvestimentosPage() {
                             {/* Data do Aporte / Compra */}
                             <td className="py-2.5 px-2 text-[#181B22] font-semibold text-[10.5px] whitespace-nowrap">
                               <span className="flex items-center gap-1.5 font-bold text-[#181B22]">
-                                <Calendar size={11} className="text-[#1A44C8] shrink-0" />
+                                <Calendar size={11} className="text-[#0F6E4A] shrink-0" />
                                 {formatDate(item.createdAt)}
                               </span>
                             </td>
@@ -2203,11 +2211,11 @@ export default function InvestimentosPage() {
                             {/* Nome / Ticker */}
                             <td className="py-2.5 px-2">
                               <div className="flex items-center gap-2">
-                                <div className="w-6 h-6 rounded-lg bg-[#F1F3F7] border border-[#E5E7EB] flex items-center justify-center font-bold text-[9px] text-[#1A44C8] shrink-0">
+                                <div className="w-6 h-6 rounded-lg bg-[#F1F3F7] border border-[#E5E7EB] flex items-center justify-center font-bold text-[9px] text-[#0F6E4A] shrink-0">
                                   {item.ticker ? item.ticker.slice(0, 3) : item.name.slice(0, 3).toUpperCase()}
                                 </div>
                                 <div>
-                                  <p className="font-bold text-[#181B22] group-hover:text-[#1A44C8] transition-colors">
+                                  <p className="font-bold text-[#181B22] group-hover:text-[#0F6E4A] transition-colors">
                                     {item.ticker ? `${item.ticker} - ${item.name}` : item.name}
                                   </p>
                                   <p className="text-[8.5px] text-[#64748B]">{item.dueDate || 'Sem vencimento'}</p>
@@ -2250,7 +2258,7 @@ export default function InvestimentosPage() {
                             </td>
 
                             {/* Proventos */}
-                            <td className="py-2.5 px-2 text-right font-bold text-[#1A44C8] font-mono whitespace-nowrap">
+                            <td className="py-2.5 px-2 text-right font-bold text-[#0F6E4A] font-mono whitespace-nowrap">
                               +R$ {formatCurrency(item.totalDividendsReceived || 0)}
                             </td>
 
@@ -2261,7 +2269,7 @@ export default function InvestimentosPage() {
                                   const sim = calculateFixedIncomeYield(item.currentBalance, item.rateOrYield, item.createdAt);
                                   return (
                                     <div className="flex flex-col items-end">
-                                      <span className="text-[#0047FF] font-bold">
+                                      <span className="text-[#0F6E4A] font-bold">
                                         +R$ {formatCurrency(sim.monthlyGain)}/mês
                                       </span>
                                       <span className="text-[8.5px] text-[#64748B] font-medium">
@@ -2271,7 +2279,7 @@ export default function InvestimentosPage() {
                                   );
                                 })()
                               ) : (
-                                <span className={isPositive ? 'text-[#1A44C8]' : 'text-rose-600'}>
+                                <span className={isPositive ? 'text-[#0F6E4A]' : 'text-rose-600'}>
                                   {isPositive ? '+' : ''}R$ {formatCurrency(profit)}
                                 </span>
                               )}
@@ -2340,7 +2348,7 @@ export default function InvestimentosPage() {
                     onClick={() => setModalTab('FIXA')}
                     className={`px-3 py-1 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 ${
                       modalTab === 'FIXA' 
-                        ? 'bg-[#1A44C8]/10 text-[#1A44C8] border border-[#1A44C8]/20' 
+                        ? 'bg-[#0F6E4A]/10 text-[#0F6E4A] border border-[#0F6E4A]/20' 
                         : 'text-[#64748B] hover:text-[#181B22]'
                     }`}
                   >
@@ -2353,7 +2361,7 @@ export default function InvestimentosPage() {
                     onClick={() => setModalTab('VARIAVEL')}
                     className={`px-3 py-1 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 ${
                       modalTab === 'VARIAVEL' 
-                        ? 'bg-[#1A44C8]/10 text-[#1A44C8] border border-[#1A44C8]/20' 
+                        ? 'bg-[#0F6E4A]/10 text-[#0F6E4A] border border-[#0F6E4A]/20' 
                         : 'text-[#64748B] hover:text-[#181B22]'
                     }`}
                   >
@@ -2374,7 +2382,7 @@ export default function InvestimentosPage() {
                           type="button"
                           onClick={() => { setRfCategory('CAIXINHA_PORQUINHO'); setRfLiquidity('DIARIA'); setRfRate('100% do CDI'); }}
                           className={`py-2 px-2 rounded-xl border text-[10.5px] font-bold flex flex-col items-center gap-1 transition-all ${
-                            rfCategory === 'CAIXINHA_PORQUINHO' ? 'border-[#1A44C8] bg-[#1A44C8]/10 text-[#1A44C8]' : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B]'
+                            rfCategory === 'CAIXINHA_PORQUINHO' ? 'border-[#0F6E4A] bg-[#0F6E4A]/10 text-[#0F6E4A]' : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B]'
                           }`}
                         >
                           <PiggyBank size={15} />
@@ -2385,7 +2393,7 @@ export default function InvestimentosPage() {
                           type="button"
                           onClick={() => { setRfCategory('TESOURO_DIRETO'); setRfLiquidity('VENCIMENTO'); setRfRate('Tesouro Selic'); }}
                           className={`py-2 px-2 rounded-xl border text-[10.5px] font-bold flex flex-col items-center gap-1 transition-all ${
-                            rfCategory === 'TESOURO_DIRETO' ? 'border-[#1A44C8] bg-[#1A44C8]/10 text-[#1A44C8]' : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B]'
+                            rfCategory === 'TESOURO_DIRETO' ? 'border-[#0F6E4A] bg-[#0F6E4A]/10 text-[#0F6E4A]' : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B]'
                           }`}
                         >
                           <Landmark size={15} />
@@ -2396,7 +2404,7 @@ export default function InvestimentosPage() {
                           type="button"
                           onClick={() => { setRfCategory('CDB_LCI_LCA'); setRfLiquidity('VENCIMENTO'); setRfRate('110% do CDI'); }}
                           className={`py-2 px-2 rounded-xl border text-[10.5px] font-bold flex flex-col items-center gap-1 transition-all ${
-                            rfCategory === 'CDB_LCI_LCA' ? 'border-[#1A44C8] bg-[#1A44C8]/10 text-[#1A44C8]' : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B]'
+                            rfCategory === 'CDB_LCI_LCA' ? 'border-[#0F6E4A] bg-[#0F6E4A]/10 text-[#0F6E4A]' : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B]'
                           }`}
                         >
                           <Shield size={15} />
@@ -2412,7 +2420,7 @@ export default function InvestimentosPage() {
                         value={rfName}
                         onChange={(e) => setRfName(e.target.value)}
                         placeholder="Ex: Caixinha Reserva Nubank, CDB 110% CDI..."
-                        className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-3 text-xs text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1A44C8] font-medium"
+                        className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-3 text-xs text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-medium"
                       />
                     </div>
 
@@ -2432,7 +2440,7 @@ export default function InvestimentosPage() {
                             type="button"
                             onClick={() => setRfRate(preset)}
                             className={`text-[9px] px-2 py-0.5 rounded-lg border font-bold transition-all ${
-                              rfRate === preset ? 'bg-[#1A44C8] text-white border-[#1A44C8]' : 'bg-[#F8FAFC] text-[#64748B] border-[#E5E7EB] hover:bg-[#F1F3F7]'
+                              rfRate === preset ? 'bg-[#0F6E4A] text-white border-[#0F6E4A]' : 'bg-[#F8FAFC] text-[#64748B] border-[#E5E7EB] hover:bg-[#F1F3F7]'
                             }`}
                           >
                             {preset}
@@ -2448,7 +2456,7 @@ export default function InvestimentosPage() {
                           type="date" 
                           value={aporteDate}
                           onChange={(e) => setAporteDate(e.target.value)}
-                          className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2 text-xs text-[#181B22] font-semibold focus:outline-none focus:border-[#1A44C8]"
+                          className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2 text-xs text-[#181B22] font-semibold focus:outline-none focus:border-[#0F6E4A]"
                         />
                       </div>
 
@@ -2473,7 +2481,7 @@ export default function InvestimentosPage() {
                           value={rfAmount}
                           onChange={(e) => setRfAmount(e.target.value)}
                           placeholder="0,00"
-                          className="w-full bg-[#F1F3F7] border border-[#1A44C8] rounded-xl py-1.5 px-2.5 text-xs text-[#1A44C8] font-extrabold focus:outline-none"
+                          className="w-full bg-[#F1F3F7] border border-[#0F6E4A] rounded-xl py-1.5 px-2.5 text-xs text-[#0F6E4A] font-extrabold focus:outline-none"
                         />
                       </div>
                     </div>
@@ -2483,31 +2491,31 @@ export default function InvestimentosPage() {
                       const amt = parseFloat(rfAmount.replace(',', '.')) || 0;
                       const sim = calculateFixedIncomeYield(amt, rfRate || '100% do CDI');
                       return (
-                        <div className="p-3 rounded-2xl bg-gradient-to-br from-blue-50/90 via-indigo-50/50 to-white dark:from-blue-950/30 dark:via-[#0D111A] dark:to-[#07090E] border border-blue-200/80 dark:border-blue-900/50 shadow-sm animate-luxury-fade">
+                        <div className="p-3 rounded-2xl bg-gradient-to-br from-emerald-50/90 via-emerald-50/50 to-white dark:from-emerald-950/30 dark:via-[#0D111A] dark:to-[#07090E] border border-emerald-200/80 dark:border-emerald-900/50 shadow-sm animate-luxury-fade">
                           <div className="flex items-center justify-between mb-2">
-                            <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 flex items-center gap-1.5 uppercase tracking-wide">
-                              <Sparkles size={12} className="text-blue-600 animate-pulse" />
+                            <span className="text-[10px] font-bold text-[#0F6E4A] dark:text-emerald-400 flex items-center gap-1.5 uppercase tracking-wide">
+                              <Sparkles size={12} className="text-[#0F6E4A] animate-pulse" />
                               Simulação de Rendimento (CDI 10,65% a.a.)
                             </span>
-                            <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-600/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">
+                            <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-600/10 text-[#0F6E4A] dark:text-emerald-300 border border-emerald-500/20">
                               Taxa Anual: ~{sim.annualRate.toFixed(2)}%
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-3 gap-2 text-center pt-1.5 border-t border-blue-200/60 dark:border-blue-900/40">
-                            <div className="bg-white/80 dark:bg-white/[0.04] p-2 rounded-xl border border-blue-100 dark:border-white/[0.06] shadow-2xs">
+                          <div className="grid grid-cols-3 gap-2 text-center pt-1.5 border-t border-emerald-200/60 dark:border-emerald-900/40">
+                            <div className="bg-white/80 dark:bg-white/[0.04] p-2 rounded-xl border border-emerald-100 dark:border-white/[0.06] shadow-2xs">
                               <span className="text-[8.5px] text-[#64748B] dark:text-zinc-400 block font-medium">Rende por Mês</span>
-                              <span className="text-xs font-extrabold text-blue-600 dark:text-blue-400 font-mono">
+                              <span className="text-xs font-extrabold text-[#0F6E4A] dark:text-emerald-400 font-mono">
                                 +R$ {formatCurrency(sim.monthlyGain)}
                               </span>
                             </div>
-                            <div className="bg-white/80 dark:bg-white/[0.04] p-2 rounded-xl border border-blue-100 dark:border-white/[0.06] shadow-2xs">
+                            <div className="bg-white/80 dark:bg-white/[0.04] p-2 rounded-xl border border-emerald-100 dark:border-white/[0.06] shadow-2xs">
                               <span className="text-[8.5px] text-[#64748B] dark:text-zinc-400 block font-medium">Rende no 1º Ano</span>
                               <span className="text-xs font-extrabold text-[#181B22] dark:text-white font-mono">
                                 +R$ {formatCurrency(sim.yearlyGain)}
                               </span>
                             </div>
-                            <div className="bg-white/80 dark:bg-white/[0.04] p-2 rounded-xl border border-blue-100 dark:border-white/[0.06] shadow-2xs">
+                            <div className="bg-white/80 dark:bg-white/[0.04] p-2 rounded-xl border border-emerald-100 dark:border-white/[0.06] shadow-2xs">
                               <span className="text-[8.5px] text-[#64748B] dark:text-zinc-400 block font-medium">Por Dia Útil</span>
                               <span className="text-xs font-extrabold text-[#181B22] dark:text-white font-mono">
                                 ~R$ {formatCurrency(sim.dailyGain)}
@@ -2532,7 +2540,7 @@ export default function InvestimentosPage() {
                             type="button"
                             onClick={() => { setRvCategory(type); setRvSearchTicker(''); setLiveQuoteInfo(null); }}
                             className={`py-1.5 px-2 rounded-xl border text-[10.5px] font-bold transition-all ${
-                              rvCategory === type ? 'border-[#1A44C8] bg-[#1A44C8]/10 text-[#1A44C8]' : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B]'
+                              rvCategory === type ? 'border-[#0F6E4A] bg-[#0F6E4A]/10 text-[#0F6E4A]' : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B]'
                             }`}
                           >
                             {type}
@@ -2549,7 +2557,7 @@ export default function InvestimentosPage() {
                             type="button"
                             onClick={() => fetchQuoteForTicker(rvSearchTicker)}
                             disabled={fetchingQuote}
-                            className="text-[9.5px] font-bold text-[#1A44C8] hover:underline flex items-center gap-1"
+                            className="text-[9.5px] font-bold text-[#0F6E4A] hover:underline flex items-center gap-1"
                           >
                             <Sparkles size={10} />
                             {fetchingQuote ? 'Buscando cotação...' : 'Buscar Cotação ao Vivo'}
@@ -2597,7 +2605,7 @@ export default function InvestimentosPage() {
                           type="date" 
                           value={aporteDate}
                           onChange={(e) => setAporteDate(e.target.value)}
-                          className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2 text-xs text-[#181B22] font-semibold focus:outline-none focus:border-[#1A44C8]"
+                          className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2 text-xs text-[#181B22] font-semibold focus:outline-none focus:border-[#0F6E4A]"
                         />
                       </div>
 
@@ -2680,7 +2688,7 @@ export default function InvestimentosPage() {
 
                             <div className="text-right">
                               <span className="text-[9.5px] text-[#64748B] font-bold uppercase tracking-wider block">Saldo Atual de Mercado</span>
-                              <span className="text-xs font-extrabold text-[#1A44C8]">
+                              <span className="text-xs font-extrabold text-[#0F6E4A]">
                                 R$ {formatCurrency(curBal)}
                               </span>
                             </div>
@@ -2713,7 +2721,7 @@ export default function InvestimentosPage() {
                 <button 
                   type="button"
                   onClick={handleSaveInvestment}
-                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#1A44C8] text-white font-semibold text-xs hover:bg-[#1538A5] transition-all shadow-md active:scale-95"
+                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#0F6E4A] text-white font-semibold text-xs hover:bg-[#0C5A3C] transition-all shadow-md active:scale-95"
                 >
                   {editingInvestment ? 'Salvar Alterações' : 'Salvar Aporte'}
                 </button>

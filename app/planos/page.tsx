@@ -478,7 +478,7 @@ export default function PlanosCheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#181B22] font-sans relative selection:bg-[#1A44C8]/20 selection:text-[#1A44C8] overflow-x-hidden">
+    <div className="min-h-screen bg-white text-[#181B22] font-sans relative selection:bg-[#0F6E4A]/20 selection:text-[#0F6E4A] overflow-x-hidden">
 
       {/* Header 100% Unificado com o Fundo da Tela */}
       <header className="relative z-20 w-full bg-white px-4 sm:px-8 py-4 flex items-center justify-between border-b border-slate-100">
@@ -509,7 +509,7 @@ export default function PlanosCheckoutPage() {
               <button 
                 type="button"
                 onClick={handleSignOut}
-                className="text-[#1A44C8] hover:underline font-bold ml-1 text-xs"
+                className="text-[#0F6E4A] hover:underline font-bold ml-1 text-xs"
               >
                 Sair
               </button>
@@ -518,7 +518,7 @@ export default function PlanosCheckoutPage() {
             <button 
               type="button"
               onClick={handleLoginRedirect}
-              className="text-[#1A44C8] hover:underline font-bold text-xs"
+              className="text-[#0F6E4A] hover:underline font-bold text-xs"
             >
               Fazer Login
             </button>
@@ -545,7 +545,7 @@ export default function PlanosCheckoutPage() {
                 </p>
               </div>
               <div className="w-full bg-[#F1F5F9] h-2 rounded-full overflow-hidden shrink-0">
-                <div className="bg-[#1A44C8] h-full animate-[pulse_1s_infinite] w-full" />
+                <div className="bg-[#0F6E4A] h-full animate-[pulse_1s_infinite] w-full" />
               </div>
             </div>
           </div>
@@ -590,16 +590,16 @@ export default function PlanosCheckoutPage() {
 
         {/* Notificação Compacta de Login se não estiver logado */}
         {!user && !authLoading && (
-          <div className="mb-4 p-3 bg-blue-50/80 border border-blue-200/80 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs backdrop-blur-sm shadow-xs animate-in fade-in">
+          <div className="mb-4 p-3 bg-emerald-50/80 border border-emerald-200/80 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs backdrop-blur-sm shadow-xs animate-in fade-in">
             <div className="flex items-center gap-2 text-[#1E3A8A]">
-              <UserCheck size={16} className="text-[#1A44C8] shrink-0" />
+              <UserCheck size={16} className="text-[#0F6E4A] shrink-0" />
               <span className="font-semibold">Conecte sua conta para vincular seu acesso à assinatura:</span>
             </div>
             <div className="shrink-0 flex justify-center">
               <button
                 type="button"
                 onClick={handleLoginRedirect}
-                className="px-4 py-2 bg-[#1A44C8] hover:bg-[#1538A5] text-white font-bold rounded-xl text-xs transition-all shadow-xs flex items-center gap-2 active:scale-95"
+                className="px-4 py-2 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-bold rounded-xl text-xs transition-all shadow-xs flex items-center gap-2 active:scale-95"
               >
                 <LogIn size={14} />
                 <span>Entrar ou Criar Conta</span>
@@ -669,7 +669,7 @@ export default function PlanosCheckoutPage() {
                         <button
                           type="button"
                           onClick={handleLoginRedirect}
-                          className="px-4 py-2 bg-[#1A44C8] hover:bg-[#1538A5] text-white font-bold text-xs rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 active:scale-95 shrink-0"
+                          className="px-4 py-2 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-bold text-xs rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 active:scale-95 shrink-0"
                         >
                           <LogIn size={14} />
                           <span>Entrar / Criar Conta</span>
@@ -747,17 +747,17 @@ export default function PlanosCheckoutPage() {
                       }}
                       className={`p-3 rounded-xl border-2 text-left transition-all relative ${
                         paymentMethod === 'CARD'
-                          ? 'border-[#1A44C8] bg-blue-50/35 shadow-sm ring-2 ring-[#1A44C8]/10'
+                          ? 'border-[#0F6E4A] bg-emerald-50/35 shadow-sm ring-2 ring-[#0F6E4A]/10'
                           : 'border-[#E2E8F0] hover:border-slate-300 bg-white'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1.5">
                         <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                          paymentMethod === 'CARD' ? 'bg-[#1A44C8] text-white' : 'bg-slate-100 text-slate-500'
+                          paymentMethod === 'CARD' ? 'bg-[#0F6E4A] text-white' : 'bg-slate-100 text-slate-500'
                         }`}>
                           <CreditCard size={15} />
                         </div>
-                        <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-blue-100 text-[#1A44C8]">
+                        <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-emerald-100 text-[#0F6E4A]">
                           Mercado Pago
                         </span>
                       </div>
@@ -772,7 +772,7 @@ export default function PlanosCheckoutPage() {
                       onClick={() => setCardRecurring(!cardRecurring)}
                       className={`px-3.5 py-2.5 rounded-xl border transition-all duration-200 cursor-pointer select-none flex items-center justify-between gap-3 ${
                         cardRecurring
-                          ? 'bg-blue-50/70 border-[#1A44C8]/50 shadow-xs'
+                          ? 'bg-emerald-50/70 border-[#0F6E4A]/50 shadow-xs'
                           : 'bg-slate-50/80 hover:bg-slate-100/70 border-slate-200 hover:border-slate-300'
                       }`}
                     >
@@ -780,7 +780,7 @@ export default function PlanosCheckoutPage() {
                         {/* Toggle Switch Moderno */}
                         <div
                           className={`w-9 h-5 flex items-center rounded-full p-0.5 transition-colors duration-200 shrink-0 ${
-                            cardRecurring ? 'bg-[#1A44C8]' : 'bg-slate-300'
+                            cardRecurring ? 'bg-[#0F6E4A]' : 'bg-slate-300'
                           }`}
                         >
                           <div
@@ -814,7 +814,7 @@ export default function PlanosCheckoutPage() {
                       </div>
 
                       <div className="shrink-0 text-right">
-                        <span className={`text-[11px] font-black block ${cardRecurring ? 'text-[#1A44C8]' : 'text-slate-600'}`}>
+                        <span className={`text-[11px] font-black block ${cardRecurring ? 'text-[#0F6E4A]' : 'text-slate-600'}`}>
                           R$ {displayPrice.toFixed(2).replace('.', ',')}
                         </span>
                         <span className="text-[9px] text-[#64748B] block -mt-0.5">
@@ -857,10 +857,10 @@ export default function PlanosCheckoutPage() {
                                 <QrCode size={80} className="text-[#181B22]" />
                               </div>
                             )}
-                            <div className="flex items-center justify-center gap-2 mt-2 text-[10px] font-bold text-[#1A44C8]">
+                            <div className="flex items-center justify-center gap-2 mt-2 text-[10px] font-bold text-[#0F6E4A]">
                               <span className="relative flex h-2 w-2">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#1A44C8] opacity-75" />
-                                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#1A44C8]" />
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#0F6E4A] opacity-75" />
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#0F6E4A]" />
                               </span>
                               <span>Aguardando pagamento no banco...</span>
                             </div>
@@ -881,7 +881,7 @@ export default function PlanosCheckoutPage() {
                               <button
                                 type="button"
                                 onClick={handleCopyPix}
-                                className="px-3 py-1.5 bg-[#1A44C8] hover:bg-[#1538A5] text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 shrink-0 active:scale-95"
+                                className="px-3 py-1.5 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 shrink-0 active:scale-95"
                               >
                                 {copied ? (
                                   <>
@@ -930,7 +930,7 @@ export default function PlanosCheckoutPage() {
                                 <button
                                   type="button"
                                   onClick={handleLoginRedirect}
-                                  className="px-3.5 py-1.5 bg-[#1A44C8] hover:bg-[#1538A5] text-white font-bold text-xs rounded-lg transition-all shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
+                                  className="px-3.5 py-1.5 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-bold text-xs rounded-lg transition-all shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
                                 >
                                   <span>Entrar / Criar Conta</span>
                                 </button>
@@ -972,7 +972,7 @@ export default function PlanosCheckoutPage() {
                             <button
                               type="button"
                               onClick={handleLoginRedirect}
-                              className="px-3.5 py-1.5 bg-[#1A44C8] hover:bg-[#1538A5] text-white font-bold text-xs rounded-lg transition-all shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
+                              className="px-3.5 py-1.5 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-bold text-xs rounded-lg transition-all shadow-xs flex items-center justify-center gap-1.5 active:scale-95"
                             >
                               <span>Entrar / Criar Conta</span>
                             </button>
@@ -984,7 +984,7 @@ export default function PlanosCheckoutPage() {
                         type="button"
                         onClick={handleCardPayment}
                         disabled={loading}
-                        className="w-full py-3 bg-[#1A44C8] hover:bg-[#1538A5] text-white rounded-xl font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-md hover:shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 active:scale-98"
+                        className="w-full py-3 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white rounded-xl font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-md hover:shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 active:scale-98"
                       >
                         {loading ? (
                           <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -1021,7 +1021,7 @@ export default function PlanosCheckoutPage() {
                 <button
                   type="button"
                   onClick={() => setShowCouponInput(true)}
-                  className="text-xs text-[#1A44C8] hover:underline font-normal flex items-center gap-1.5"
+                  className="text-xs text-[#0F6E4A] hover:underline font-normal flex items-center gap-1.5"
                 >
                   <Tag size={13} />
                   <span>Possui um cupom de desconto?</span>
@@ -1030,7 +1030,7 @@ export default function PlanosCheckoutPage() {
                 <form onSubmit={handleApplyCoupon} className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-[#181B22] flex items-center gap-1.5">
-                      <Tag size={13} className="text-[#1A44C8]" />
+                      <Tag size={13} className="text-[#0F6E4A]" />
                       Cupom de Desconto
                     </span>
                     {!appliedCoupon && (
@@ -1051,7 +1051,7 @@ export default function PlanosCheckoutPage() {
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                       disabled={couponLoading || !!appliedCoupon}
-                      className={`flex-1 font-sans text-xs px-3 py-2 border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#1A44C8] bg-white text-[#181B22] placeholder:font-sans placeholder:normal-case placeholder:text-[11px] placeholder:text-slate-400 placeholder:opacity-60 ${couponInput ? 'uppercase font-bold tracking-wider' : ''}`}
+                      className={`flex-1 font-sans text-xs px-3 py-2 border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#0F6E4A] bg-white text-[#181B22] placeholder:font-sans placeholder:normal-case placeholder:text-[11px] placeholder:text-slate-400 placeholder:opacity-60 ${couponInput ? 'uppercase font-bold tracking-wider' : ''}`}
                     />
                     {appliedCoupon ? (
                       <button

@@ -452,7 +452,7 @@ function SettingsContent() {
         credit_limit: parseFloat(cardLimit || '0'),
         closing_day: parseInt(cardClosingDay, 10) || 5,
         due_day: parseInt(cardDueDay, 10) || 12,
-        color: '#1A44C8'
+        color: '#0F6E4A'
       });
       if (created) {
         setSuccessMsg('Cartão salvo!');
@@ -495,7 +495,16 @@ function SettingsContent() {
   };
 
   return (
-    <div className="space-y-6 pb-6 w-full">
+    <div className="space-y-6 pb-8 w-full">
+      <header className="kaxxa-reveal">
+        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
+          Organização do Sistema
+        </p>
+        <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
+          Configurações
+        </h1>
+      </header>
+
       {/* ======================================================== */}
       {/* --- ABA CONTAS --- */}
       {/* ======================================================== */}
@@ -507,7 +516,7 @@ function SettingsContent() {
             </div>
             <button 
               onClick={handleOpenAccountModal} 
-              className="text-[10px] font-bold bg-[#1A44C8] text-white px-3.5 py-2 rounded-xl hover:bg-[#1538A5] transition-all shadow-sm flex items-center gap-1.5 uppercase tracking-widest active:scale-95"
+              className="text-[10px] font-bold bg-[#0F6E4A] text-white px-3.5 py-2 rounded-xl hover:bg-[#0C5A3C] transition-all shadow-sm flex items-center gap-1.5 uppercase tracking-widest active:scale-95"
             >
               <Plus size={13} /> Nova Conta
             </button>
@@ -565,7 +574,7 @@ function SettingsContent() {
               <h2 className="text-sm font-bold text-[#181B22]">Cartões de Crédito</h2>
               <p className="text-[10px] text-[#64748B] font-medium mt-0.5">Gerencie seus limites e vencimentos.</p>
             </div>
-            <button onClick={handleOpenCardModal} className="text-[10px] font-bold bg-[#1A44C8] text-white px-3 py-1.5 rounded-full hover:bg-[#1538A5] transition-all shadow-sm flex items-center gap-1 uppercase tracking-widest active:scale-95">
+            <button onClick={handleOpenCardModal} className="text-[10px] font-bold bg-[#0F6E4A] text-white px-3 py-1.5 rounded-full hover:bg-[#0C5A3C] transition-all shadow-sm flex items-center gap-1 uppercase tracking-widest active:scale-95">
               <Plus size={12} /> Novo Cartão
             </button>
           </div>
@@ -579,7 +588,7 @@ function SettingsContent() {
               cards.map(card => (
                 <div key={card.id} className="bg-[#F8FAFC] border border-[#E5E7EB] rounded-2xl p-5 flex justify-between items-center group hover:shadow-sm transition-all">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-[#1A44C8]/10 border border-[#1A44C8]/20 flex items-center justify-center text-[#1A44C8]">
+                    <div className="w-10 h-10 rounded-full bg-[#0F6E4A]/10 border border-[#0F6E4A]/20 flex items-center justify-center text-[#0F6E4A]">
                       <CreditCard size={18} />
                     </div>
                     <div>
@@ -615,7 +624,7 @@ function SettingsContent() {
               <h2 className="text-sm font-bold text-[#181B22]">Categorias</h2>
               <p className="text-[10px] text-[#64748B] font-medium mt-0.5">Agrupe suas receitas e despesas.</p>
             </div>
-            <button onClick={handleOpenMainCategoryModal} className="text-[10px] font-bold bg-[#1A44C8] text-white px-3 py-1.5 rounded-full hover:bg-[#1538A5] transition-all shadow-sm flex items-center gap-1 uppercase tracking-widest active:scale-95">
+            <button onClick={handleOpenMainCategoryModal} className="text-[10px] font-bold bg-[#0F6E4A] text-white px-3 py-1.5 rounded-full hover:bg-[#0C5A3C] transition-all shadow-sm flex items-center gap-1 uppercase tracking-widest active:scale-95">
               <Plus size={12} /> Nova Categoria
             </button>
           </div>
@@ -635,12 +644,12 @@ function SettingsContent() {
                     {/* Linha da Categoria Principal */}
                     <div className="p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/50 dark:hover:bg-white/[0.03] transition-colors">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className={`w-3 h-3 rounded-full shrink-0 ${isIncome ? 'bg-[#1A44C8]' : 'bg-rose-500'}`} />
+                        <div className={`w-3 h-3 rounded-full shrink-0 ${isIncome ? 'bg-[#0F6E4A]' : 'bg-rose-500'}`} />
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="text-sm text-[#181B22] font-bold truncate">{parent.name}</span>
                             <span className={`text-[9.5px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                              isIncome ? 'bg-blue-50 text-[#1A44C8] border border-blue-200' : 'bg-rose-50 text-rose-600 border border-rose-200'
+                              isIncome ? 'bg-emerald-50 text-[#0F6E4A] border border-emerald-200' : 'bg-rose-50 text-rose-600 border border-rose-200'
                             }`}>
                               {isIncome ? 'Receita' : 'Despesa'}
                             </span>
@@ -655,7 +664,7 @@ function SettingsContent() {
                         <button 
                           type="button"
                           onClick={() => handleOpenSubCategoryModal(parent)}
-                          className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-blue-50 hover:border-blue-200 border border-[#E5E7EB] text-[11px] font-bold text-[#1A44C8] transition-colors active:scale-95"
+                          className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-emerald-50 hover:border-emerald-200 border border-[#E5E7EB] text-[11px] font-bold text-[#0F6E4A] transition-colors active:scale-95"
                         >
                           <Plus size={12} />
                           <span>Nova Sub</span>
@@ -691,7 +700,7 @@ function SettingsContent() {
                               className="flex items-center justify-between p-2 px-3 bg-white hover:bg-slate-50 border border-[#E5E7EB] rounded-xl shadow-2xs group/sub transition-colors"
                             >
                               <div className="flex items-center gap-2">
-                                <span className="w-1.5 h-1.5 rounded-full bg-slate-300 group-hover/sub:bg-[#1A44C8] transition-colors" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-slate-300 group-hover/sub:bg-[#0F6E4A] transition-colors" />
                                 <span className="text-xs text-[#181B22] font-semibold">{sub.name}</span>
                               </div>
                               <button 
@@ -725,7 +734,7 @@ function SettingsContent() {
               <h2 className="text-sm font-bold text-[#181B22]">Terceiros / Pessoas</h2>
               <p className="text-[10px] text-[#64748B] font-medium mt-0.5">Pessoas registradas para empréstimos e controle de terceiros.</p>
             </div>
-            <button onClick={handleOpenThirdPartyModal} className="text-[10px] font-bold bg-[#1A44C8] text-white px-3 py-1.5 rounded-full hover:bg-[#1538A5] transition-all shadow-sm flex items-center gap-1 uppercase tracking-widest active:scale-95">
+            <button onClick={handleOpenThirdPartyModal} className="text-[10px] font-bold bg-[#0F6E4A] text-white px-3 py-1.5 rounded-full hover:bg-[#0C5A3C] transition-all shadow-sm flex items-center gap-1 uppercase tracking-widest active:scale-95">
               <Plus size={12} /> Nova Pessoa
             </button>
           </div>
@@ -742,7 +751,7 @@ function SettingsContent() {
                     {tp.avatar_url ? (
                       <img src={tp.avatar_url} alt={tp.name} className="w-10 h-10 rounded-full object-cover border border-[#E5E7EB]" />
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-[#1A44C8]/10 border border-[#1A44C8]/20 flex items-center justify-center text-[#1A44C8] font-extrabold text-sm">
+                      <div className="w-10 h-10 rounded-full bg-[#0F6E4A]/10 border border-[#0F6E4A]/20 flex items-center justify-center text-[#0F6E4A] font-extrabold text-sm">
                         {tp.name.charAt(0).toUpperCase()}
                       </div>
                     )}
@@ -799,7 +808,7 @@ function SettingsContent() {
                   {modalMode === 'MAIN' && (
                     <div className="grid grid-cols-2 gap-2">
                       <button type="button" onClick={() => setCategoryType('EXPENSE')} className={`py-2 text-[10px] font-bold rounded-xl border transition-all ${categoryType==='EXPENSE'?'bg-rose-50 border-rose-200 text-rose-600':'border-[#E5E7EB] text-[#64748B] hover:bg-[#F1F3F7]'}`}>Despesa</button>
-                      <button type="button" onClick={() => setCategoryType('INCOME')} className={`py-2 text-[10px] font-bold rounded-xl border transition-all ${categoryType==='INCOME'?'bg-[#1A44C8]/10 border-[#1A44C8]/30 text-[#1A44C8]':'border-[#E5E7EB] text-[#64748B] hover:bg-[#F1F3F7]'}`}>Receita</button>
+                      <button type="button" onClick={() => setCategoryType('INCOME')} className={`py-2 text-[10px] font-bold rounded-xl border transition-all ${categoryType==='INCOME'?'bg-[#0F6E4A]/10 border-[#0F6E4A]/30 text-[#0F6E4A]':'border-[#E5E7EB] text-[#64748B] hover:bg-[#F1F3F7]'}`}>Receita</button>
                     </div>
                   )}
                   <Input label="Nome da Categoria" value={categoryName} onChange={setCategoryName} placeholder="Ex: Alimentação" />
@@ -836,8 +845,8 @@ function SettingsContent() {
                 <form onSubmit={handleSaveAccount} className="space-y-4">
                   <Alerts error={errorMsg} success={successMsg} />
                   <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => setAccountType('CORRENTE')} className={`py-2 text-[10px] font-bold rounded-xl border transition-all ${accountType==='CORRENTE'?'bg-[#1A44C8]/10 border-[#1A44C8]/30 text-[#1A44C8]':'border-[#E5E7EB] text-[#64748B] hover:bg-[#F1F3F7]'}`}>Corrente</button>
-                    <button type="button" onClick={() => setAccountType('POUPANCA')} className={`py-2 text-[10px] font-bold rounded-xl border transition-all ${accountType==='POUPANCA'?'bg-[#1A44C8]/10 border-[#1A44C8]/30 text-[#1A44C8]':'border-[#E5E7EB] text-[#64748B] hover:bg-[#F1F3F7]'}`}>Poupança / Investimento</button>
+                    <button type="button" onClick={() => setAccountType('CORRENTE')} className={`py-2 text-[10px] font-bold rounded-xl border transition-all ${accountType==='CORRENTE'?'bg-[#0F6E4A]/10 border-[#0F6E4A]/30 text-[#0F6E4A]':'border-[#E5E7EB] text-[#64748B] hover:bg-[#F1F3F7]'}`}>Corrente</button>
+                    <button type="button" onClick={() => setAccountType('POUPANCA')} className={`py-2 text-[10px] font-bold rounded-xl border transition-all ${accountType==='POUPANCA'?'bg-[#0F6E4A]/10 border-[#0F6E4A]/30 text-[#0F6E4A]':'border-[#E5E7EB] text-[#64748B] hover:bg-[#F1F3F7]'}`}>Poupança / Investimento</button>
                   </div>
 
                   <div>
@@ -850,7 +859,7 @@ function SettingsContent() {
                           key={b}
                           type="button"
                           onClick={() => setAccountName(b)}
-                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] hover:bg-blue-50 hover:border-blue-200 border border-[#E5E7EB] text-[10px] font-bold text-[#181B22] transition-colors active:scale-95"
+                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] hover:bg-emerald-50 hover:border-emerald-200 border border-[#E5E7EB] text-[10px] font-bold text-[#181B22] transition-colors active:scale-95"
                         >
                           <BankLogo name={b} size="xs" />
                           <span>{b}</span>
@@ -875,7 +884,7 @@ function SettingsContent() {
                       value={accountName} 
                       onChange={e => setAccountName(e.target.value)} 
                       placeholder="Ex: Nubank, Itaú, Bradesco..." 
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#1A44C8] font-semibold transition-colors" 
+                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-semibold transition-colors" 
                     />
                   </div>
 
@@ -956,11 +965,11 @@ function SettingsContent() {
                   
                   <div className="flex flex-col items-center justify-center mb-1">
                     <label className="relative cursor-pointer group">
-                      <div className="w-16 h-16 rounded-full bg-[#F8FAFC] border-2 border-dashed border-[#1A44C8]/30 flex items-center justify-center overflow-hidden hover:border-[#1A44C8] transition-all">
+                      <div className="w-16 h-16 rounded-full bg-[#F8FAFC] border-2 border-dashed border-[#0F6E4A]/30 flex items-center justify-center overflow-hidden hover:border-[#0F6E4A] transition-all">
                         {thirdPartyAvatar ? (
                           <img src={thirdPartyAvatar} alt="Foto de Perfil" className="w-full h-full object-cover" />
                         ) : (
-                          <Camera size={22} className="text-[#1A44C8]/60 group-hover:scale-110 transition-transform" />
+                          <Camera size={22} className="text-[#0F6E4A]/60 group-hover:scale-110 transition-transform" />
                         )}
                       </div>
                       <input
@@ -1059,11 +1068,11 @@ function SettingsContent() {
 
 function TabButton({ active, onClick, icon, label, badge }: { active: boolean, onClick: () => void, icon: React.ReactNode, label: string, badge?: string }) {
   return (
-    <button onClick={onClick} className={`flex items-center gap-2 px-5 py-3 text-[11px] font-bold border-b-2 transition-colors whitespace-nowrap uppercase tracking-wider ${active ? 'border-[#1A44C8] text-[#1A44C8] bg-[#1A44C8]/5' : 'border-transparent text-[#64748B] hover:text-[#181B22] hover:bg-[#F1F3F7]'}`}>
+    <button onClick={onClick} className={`flex items-center gap-2 px-5 py-3 text-[11px] font-bold border-b-2 transition-colors whitespace-nowrap uppercase tracking-wider ${active ? 'border-[#0F6E4A] text-[#0F6E4A] bg-[#0F6E4A]/5' : 'border-transparent text-[#64748B] hover:text-[#181B22] hover:bg-[#F1F3F7]'}`}>
       {icon} 
       <span>{label}</span>
       {badge && (
-        <span className="text-[9px] font-black px-1.5 py-0.2 rounded-full bg-blue-100 text-[#1A44C8] lowercase">
+        <span className="text-[9px] font-black px-1.5 py-0.2 rounded-full bg-emerald-100 text-[#0F6E4A] lowercase">
           {badge}
         </span>
       )}
@@ -1077,7 +1086,7 @@ function Input({ label, value, onChange, placeholder, type = "text", step }: any
   return (
     <div>
       <label className="block text-[9px] text-[#94A3B8] uppercase tracking-widest mb-1.5 pl-1 font-bold">{label}</label>
-      <input type={type} step={step} required value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#1A44C8] font-semibold transition-colors" />
+      <input type={type} step={step} required value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-semibold transition-colors" />
     </div>
   );
 }
@@ -1085,7 +1094,7 @@ function Input({ label, value, onChange, placeholder, type = "text", step }: any
 function SubmitButton({ label, loading }: { label: string, loading: boolean }) {
   return (
     <div className="pt-2">
-      <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-[#1A44C8] text-white text-xs font-bold hover:bg-[#1538A5] shadow-md transition-all disabled:opacity-50 active:scale-95">
+      <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-[#0F6E4A] text-white text-xs font-bold hover:bg-[#0C5A3C] shadow-md transition-all disabled:opacity-50 active:scale-95">
         {loading ? 'Salvando...' : label}
       </button>
     </div>
@@ -1106,7 +1115,7 @@ export default function SettingsPage() {
   return (
     <Suspense fallback={
       <div className="p-8 max-w-5xl mx-auto flex items-center justify-center min-h-[300px]">
-        <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-[#1A44C8]" />
+        <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-[#0F6E4A]" />
       </div>
     }>
       <SettingsContent />

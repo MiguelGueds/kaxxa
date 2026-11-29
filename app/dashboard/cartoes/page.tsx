@@ -182,7 +182,7 @@ export default function MinhasFaturasPage() {
       limitUsed: c.limit_used,
       closingDay: c.closing_day,
       dueDay: c.due_day,
-      color: c.color || 'from-purple-600 to-indigo-700'
+      color: c.color || 'from-purple-600 to-emerald-700'
     }));
   });
 
@@ -670,11 +670,11 @@ export default function MinhasFaturasPage() {
       if (remaining <= 0) {
         statusKey = 'PAGA';
         statusLabel = 'Quitada';
-        statusBadgeColor = 'bg-blue-500/15 text-blue-400 border-blue-500/25';
+        statusBadgeColor = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25';
       } else if (paidAmount > 0) {
         statusKey = 'PARCIAL';
         statusLabel = `Pago R$ ${formatCurrency(paidAmount)}`;
-        statusBadgeColor = 'bg-blue-500/15 text-blue-300 border-blue-500/25';
+        statusBadgeColor = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25';
       }
     } else {
       statusLabel = 'Sem Gastos';
@@ -1095,23 +1095,31 @@ export default function MinhasFaturasPage() {
 
   return (
     <>
-      <div className="w-full max-w-7xl mx-auto pb-12 space-y-3.5">
-        
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-3.5">
+      <div className="w-full pb-12 space-y-5">
+        <header className="kaxxa-reveal">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
+            Crédito & Limites
+          </p>
+          <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
+            Minhas Faturas
+          </h1>
+        </header>
+
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           {/* Coluna 1: KPIs Compactos */}
-          <div className="lg:col-span-1 flex flex-col gap-3.5">
-            <div className="card-luxury-float rounded-[24px] p-4 shadow-sm flex-1 flex flex-col justify-center relative overflow-hidden">
-              <span className="text-[10px] text-slate-400 dark:text-zinc-500 uppercase tracking-wider mb-1 font-bold">
+          <div className="lg:col-span-1 flex flex-col gap-4">
+            <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 text-white flex-1 flex flex-col justify-center relative overflow-hidden">
+              <span className="text-[10.5px] text-emerald-200/80 uppercase tracking-[0.12em] mb-1.5 font-medium">
                 Faturas Totais
               </span>
-              <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none mb-1.5">
+              <h3 className="text-2xl font-semibold text-white tracking-tight leading-none mb-2 tabular-nums">
                 R$ {formatCurrency(totalInvoiceMonth)}
               </h3>
-              <p className="text-[10px] font-medium">
+              <p className="text-[11px] font-medium">
                 {totalRemainingMonth > 0 ? (
-                  <span className="text-amber-600 dark:text-amber-400 font-bold">Falta R$ {formatCurrency(totalRemainingMonth)}</span>
+                  <span className="text-amber-300 font-semibold tabular-nums">Falta R$ {formatCurrency(totalRemainingMonth)}</span>
                 ) : (
-                  <span className="text-blue-600 dark:text-blue-400 font-bold flex items-center gap-1"><CheckCheck size={11} /> Totalmente quitada</span>
+                  <span className="text-emerald-300 font-semibold flex items-center gap-1"><CheckCheck size={12} /> Totalmente quitada</span>
                 )}
               </p>
             </div>
@@ -1126,12 +1134,12 @@ export default function MinhasFaturasPage() {
                 </span>
                 <ChevronDown size={11} className={`text-slate-400 transition-transform ${isLimitPopupOpen ? 'rotate-180' : ''}`} />
               </div>
-              <h3 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none mb-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+              <h3 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none mb-2 group-hover:text-[#0F6E4A] dark:group-hover:text-emerald-400 transition-colors">
                 R$ {formatCurrency(totalLimitAvailable)}
               </h3>
               <div className="w-full h-1.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
                 <div 
-                  className="h-full bg-gradient-to-r from-[#002288] via-[#0047FF] to-[#00A3FF] rounded-full" 
+                  className="h-full bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#22C55E] rounded-full" 
                   style={{ width: `${Math.min(100, limitUsagePct)}%` }}
                 ></div>
               </div>
@@ -1171,7 +1179,7 @@ export default function MinhasFaturasPage() {
           <div className="lg:col-span-3 card-luxury-float rounded-[24px] p-5 shadow-sm flex flex-col justify-between">
             <div className="flex justify-between items-start pb-2 border-b border-[#E5E7EB]">
               <h3 className="text-xs font-bold text-[#181B22] flex items-center gap-1.5">
-                <Activity size={13} className="text-[#1A44C8]" />
+                <Activity size={13} className="text-[#0F6E4A]" />
                 Projeção de Faturas Futuras
               </h3>
             </div>
@@ -1184,8 +1192,8 @@ export default function MinhasFaturasPage() {
               >
                 <defs>
                   <linearGradient id="invoiceStrokeGrad" x1="0%" y1="0%" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#1A44C8" />
-                    <stop offset="100%" stopColor="#00A3FF" />
+                    <stop offset="0%" stopColor="#0F6E4A" />
+                    <stop offset="100%" stopColor="#22C55E" />
                   </linearGradient>
                 </defs>
 
@@ -1221,7 +1229,7 @@ export default function MinhasFaturasPage() {
                       style={{ 
                         left: `${(pt.x / projectionCoordinates.width) * 100}%`, 
                         top: `${(pt.y / projectionCoordinates.height) * 100}%`,
-                        borderColor: data.current ? '#1A44C8' : '#00A3FF'
+                        borderColor: data.current ? '#0F6E4A' : '#22C55E'
                       }}
                       onMouseEnter={() => setHoveredProjectionMonth(idx)}
                       onMouseLeave={() => setHoveredProjectionMonth(null)}
@@ -1249,7 +1257,7 @@ export default function MinhasFaturasPage() {
                       isHovered ? 'bg-[#F1F3F7] border border-[#E5E7EB]' : 'hover:bg-[#F8FAFC]'
                     }`}
                   >
-                    <span className={`text-[8px] sm:text-[9px] font-bold block ${m.current ? 'text-[#1A44C8]' : isHovered ? 'text-[#181B22]' : 'text-[#64748B]'}`}>
+                    <span className={`text-[8px] sm:text-[9px] font-bold block ${m.current ? 'text-[#0F6E4A]' : isHovered ? 'text-[#181B22]' : 'text-[#64748B]'}`}>
                       {m.label}
                     </span>
                     <span className="text-[7.5px] text-[#94A3B8] font-mono block">
@@ -1267,7 +1275,7 @@ export default function MinhasFaturasPage() {
             <button 
               onClick={() => { setCardGridFilter('ALL'); setCardPage(0); }}
               className={`px-3 py-1 rounded-full text-[10px] font-bold transition-all ${
-                cardGridFilter === 'ALL' ? 'bg-[#F1F3F7] text-[#1A44C8] shadow-sm' : 'text-[#64748B] hover:text-[#181B22]'
+                cardGridFilter === 'ALL' ? 'bg-[#F1F3F7] text-[#0F6E4A] shadow-sm' : 'text-[#64748B] hover:text-[#181B22]'
               }`}
             >
               Todos
@@ -1275,7 +1283,7 @@ export default function MinhasFaturasPage() {
             <button 
               onClick={() => { setCardGridFilter('FECHADAS'); setCardPage(0); }}
               className={`px-3 py-1 rounded-full text-[10px] font-bold transition-all ${
-                cardGridFilter === 'FECHADAS' ? 'bg-[#1A44C8]/10 text-[#1A44C8]' : 'text-[#64748B] hover:text-[#1A44C8]'
+                cardGridFilter === 'FECHADAS' ? 'bg-[#0F6E4A]/10 text-[#0F6E4A]' : 'text-[#64748B] hover:text-[#0F6E4A]'
               }`}
             >
               Fechadas
@@ -1314,7 +1322,7 @@ export default function MinhasFaturasPage() {
                       key={r}
                       onClick={() => { setSelectedResponsibleFilter(r); setIsResponsibleDropdownOpen(false); }}
                       className={`px-3 py-1.5 text-left text-xs hover:bg-[#F8FAFC] transition-colors flex items-center justify-between ${
-                        selectedResponsibleFilter === r ? 'text-[#1A44C8] font-bold bg-[#1A44C8]/5' : 'text-[#64748B]'
+                        selectedResponsibleFilter === r ? 'text-[#0F6E4A] font-bold bg-[#0F6E4A]/5' : 'text-[#64748B]'
                       }`}
                     >
                       {r === 'ALL' ? 'Todos' : r === 'EU' ? 'Titular' : r}
@@ -1381,7 +1389,7 @@ export default function MinhasFaturasPage() {
 
             <button 
               onClick={handleOpenNewExpense}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1A44C8] hover:bg-[#1538A5] text-white font-semibold shadow-md active:scale-95 text-[11px]"
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-semibold shadow-md active:scale-95 text-[11px]"
             >
               <Plus size={11} />
               Adicionar Compra
@@ -1413,14 +1421,14 @@ export default function MinhasFaturasPage() {
                   key={card.id}
                   onClick={() => setSelectedCardFilter(selectedCardFilter === card.id ? 'ALL' : card.id)}
                   className={`bg-[#FFFFFF] border rounded-[22px] p-4 flex flex-col justify-between transition-all duration-300 relative group cursor-pointer shadow-sm overflow-hidden ${
-                    selectedCardFilter === card.id ? 'ring-2 ring-[#1A44C8] border-[#1A44C8]' : 'border-[#E5E7EB] hover:border-[#CBD5E1]'
+                    selectedCardFilter === card.id ? 'ring-2 ring-[#0F6E4A] border-[#0F6E4A]' : 'border-[#E5E7EB] hover:border-[#CBD5E1]'
                   }`}
                 >
                   <div className="flex justify-between items-start mb-3">
                     <div className="flex items-center gap-2.5">
                       <BankLogo name={card.bank || card.name} size="sm" />
                       <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-[#181B22] truncate group-hover:text-[#1A44C8] transition-colors">{card.name}</h4>
+                        <h4 className="text-xs font-bold text-[#181B22] truncate group-hover:text-[#0F6E4A] transition-colors">{card.name}</h4>
                         <p className="text-[9.5px] text-[#94A3B8] font-mono">•••• {card.lastDigits}</p>
                       </div>
                     </div>
@@ -1454,13 +1462,13 @@ export default function MinhasFaturasPage() {
                           setCustomPaymentAmount(status.remaining > 0 ? String(status.remaining) : String(status.cardTotalDue));
                           setIsPaymentModalOpen(true);
                         }}
-                        className="px-3 py-1 rounded-full bg-[#1A44C8]/10 hover:bg-[#1A44C8]/20 text-[#1A44C8] border border-[#1A44C8]/20 transition-all font-bold text-[10px] shadow-sm flex items-center gap-1"
+                        className="px-3 py-1 rounded-full bg-[#0F6E4A]/10 hover:bg-[#0F6E4A]/20 text-[#0F6E4A] border border-[#0F6E4A]/20 transition-all font-bold text-[10px] shadow-sm flex items-center gap-1"
                       >
                         Pagar Fatura
                       </button>
                     ) : (
                       <div className="px-3 py-1 rounded-full bg-[#F1F3F7] border border-[#E5E7EB] text-[#64748B] font-bold text-[10px] flex items-center gap-1.5 shadow-sm">
-                        <CheckCheck size={12} className="text-[#1A44C8]" />
+                        <CheckCheck size={12} className="text-[#0F6E4A]" />
                         Paga
                       </div>
                     )}
@@ -1494,7 +1502,7 @@ export default function MinhasFaturasPage() {
                 onClick={() => setSelectedCardFilter('ALL')}
                 className={`px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
                   selectedCardFilter === 'ALL' 
-                    ? 'bg-[#FFFFFF] text-[#1A44C8] shadow-sm' 
+                    ? 'bg-[#FFFFFF] text-[#0F6E4A] shadow-sm' 
                     : 'text-[#64748B] hover:text-[#181B22]'
                 }`}
               >
@@ -1509,7 +1517,7 @@ export default function MinhasFaturasPage() {
                     onClick={() => setSelectedCardFilter(c.id)}
                     className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
                       isSelected 
-                        ? 'bg-[#FFFFFF] text-[#1A44C8] shadow-sm' 
+                        ? 'bg-[#FFFFFF] text-[#0F6E4A] shadow-sm' 
                         : 'text-[#64748B] hover:text-[#181B22]'
                     }`}
                   >
@@ -1526,7 +1534,7 @@ export default function MinhasFaturasPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar compra ou categoria..."
-                className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-full pl-8 pr-3 py-1.5 text-[10.5px] text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1A44C8] font-medium"
+                className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-full pl-8 pr-3 py-1.5 text-[10.5px] text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-medium"
               />
             </div>
           </div>
@@ -1553,7 +1561,7 @@ export default function MinhasFaturasPage() {
                       <td className="py-2.5 px-2 text-[#64748B] whitespace-nowrap text-[10px]">
                         {exp.date.split('-').reverse().join('/')}
                       </td>
-                      <td className="py-2.5 px-2 font-bold text-[#181B22] group-hover:text-[#1A44C8] transition-colors">
+                      <td className="py-2.5 px-2 font-bold text-[#181B22] group-hover:text-[#0F6E4A] transition-colors">
                         {exp.description}
                       </td>
                       <td className="py-2.5 px-2 whitespace-nowrap">
@@ -1631,7 +1639,7 @@ export default function MinhasFaturasPage() {
             >
               <div className="px-4 py-3 border-b border-[#E5E7EB] bg-[#F8FAFC] flex justify-between items-center shrink-0">
                 <h2 className="text-xs font-bold text-[#181B22] flex items-center gap-2">
-                  <CreditCard size={14} className="text-[#1A44C8]" />
+                  <CreditCard size={14} className="text-[#0F6E4A]" />
                   Cadastrar Novo Cartão de Crédito
                 </h2>
               </div>
@@ -1644,7 +1652,7 @@ export default function MinhasFaturasPage() {
                     value={newCardName}
                     onChange={(e) => setNewCardName(e.target.value)}
                     placeholder="Ex: Nubank Ultravioleta, Itaú Black..."
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-3 text-xs text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1A44C8] font-medium"
+                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-3 text-xs text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-medium"
                   />
                 </div>
 
@@ -1656,7 +1664,7 @@ export default function MinhasFaturasPage() {
                       value={newCardBank}
                       onChange={(e) => setNewCardBank(e.target.value)}
                       placeholder="Ex: Nubank, Itaú..."
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2.5 text-xs text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1A44C8] font-medium"
+                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2.5 text-xs text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-medium"
                     />
                   </div>
 
@@ -1669,7 +1677,7 @@ export default function MinhasFaturasPage() {
                       value={newCardLastDigits}
                       onChange={(e) => setNewCardLastDigits(e.target.value.replace(/\D/g, '').slice(0, 4))}
                       placeholder="1234"
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2.5 text-xs text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1A44C8] font-mono font-bold"
+                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2.5 text-xs text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-mono font-bold"
                     />
                   </div>
                 </div>
@@ -1681,7 +1689,7 @@ export default function MinhasFaturasPage() {
                     value={newCardLimit}
                     onChange={(e) => setNewCardLimit(e.target.value)}
                     placeholder="15000"
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2.5 text-xs text-[#181B22] font-bold focus:outline-none focus:border-[#1A44C8]"
+                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2.5 text-xs text-[#181B22] font-bold focus:outline-none focus:border-[#0F6E4A]"
                   />
                 </div>
 
@@ -1723,7 +1731,7 @@ export default function MinhasFaturasPage() {
                 <button 
                   onClick={handleSaveNewCard}
                   disabled={!newCardName.trim() || newCardLastDigits.replace(/\D/g, '').length !== 4}
-                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#1A44C8] text-white font-semibold text-xs hover:bg-[#1538A5] transition-all shadow-md active:scale-95 disabled:opacity-50"
+                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#0F6E4A] text-white font-semibold text-xs hover:bg-[#0C5A3C] transition-all shadow-md active:scale-95 disabled:opacity-50"
                 >
                   Salvar Cartão
                 </button>
@@ -1748,12 +1756,12 @@ export default function MinhasFaturasPage() {
                 <h2 className="text-xs font-bold text-[#181B22] flex items-center gap-2">
                   {editingExpense ? (
                     <>
-                      <Pencil size={13} className="text-[#1A44C8]" />
+                      <Pencil size={13} className="text-[#0F6E4A]" />
                       Editar Lançamento no Cartão
                     </>
                   ) : (
                     <>
-                      <Plus size={14} className="text-[#1A44C8]" />
+                      <Plus size={14} className="text-[#0F6E4A]" />
                       Novo Lançamento no Cartão
                     </>
                   )}
@@ -1781,7 +1789,7 @@ export default function MinhasFaturasPage() {
                     value={formDesc}
                     onChange={(e) => setFormDesc(e.target.value)}
                     placeholder="Ex: iFood Almoço, Uber Viagem, Amazon..."
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-3 text-xs text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1A44C8] font-medium"
+                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-3 text-xs text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-medium"
                   />
                 </div>
 
@@ -1794,7 +1802,7 @@ export default function MinhasFaturasPage() {
                       value={formAmount}
                       onChange={(e) => setFormAmount(e.target.value)}
                       placeholder="0,00"
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2.5 text-xs text-[#181B22] font-bold focus:outline-none focus:border-[#1A44C8]"
+                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-1.5 px-2.5 text-xs text-[#181B22] font-bold focus:outline-none focus:border-[#0F6E4A]"
                     />
                   </div>
 
@@ -1829,7 +1837,7 @@ export default function MinhasFaturasPage() {
                       type="checkbox"
                       checked={formIsInstallment}
                       onChange={(e) => setFormIsInstallment(e.target.checked)}
-                      className="rounded border-[#CBD5E1] text-[#1A44C8] focus:ring-0"
+                      className="rounded border-[#CBD5E1] text-[#0F6E4A] focus:ring-0"
                     />
                     <span className="text-xs font-bold text-[#181B22]">Compra Parcelada</span>
                   </label>
@@ -1872,7 +1880,7 @@ export default function MinhasFaturasPage() {
                       type="checkbox"
                       checked={formIsThirdParty}
                       onChange={(e) => setFormIsThirdParty(e.target.checked)}
-                      className="rounded border-[#CBD5E1] text-[#1A44C8] focus:ring-0"
+                      className="rounded border-[#CBD5E1] text-[#0F6E4A] focus:ring-0"
                     />
                     <span className="text-xs font-bold text-[#181B22]">Compra de Terceiro / Amigo</span>
                   </label>
@@ -1917,7 +1925,7 @@ export default function MinhasFaturasPage() {
                 <button 
                   onClick={handleSaveExpense}
                   disabled={!formDesc.trim() || (parseFloat(formAmount.replace(',', '.')) || 0) <= 0}
-                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#1A44C8] text-white font-semibold text-xs hover:bg-[#1538A5] transition-all shadow-md active:scale-95 disabled:opacity-50"
+                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#0F6E4A] text-white font-semibold text-xs hover:bg-[#0C5A3C] transition-all shadow-md active:scale-95 disabled:opacity-50"
                 >
                   {editingExpense ? 'Salvar Alterações' : 'Adicionar Compra'}
                 </button>
@@ -1939,7 +1947,7 @@ export default function MinhasFaturasPage() {
             >
               <div className="px-4 py-3 border-b border-[#E5E7EB] bg-[#F8FAFC] flex justify-between items-center shrink-0">
                 <h2 className="text-xs font-bold text-[#181B22] flex items-center gap-2">
-                  <CheckCheck size={14} className="text-[#1A44C8]" />
+                  <CheckCheck size={14} className="text-[#0F6E4A]" />
                   Registrar Pagamento de Fatura
                 </h2>
               </div>
@@ -1963,7 +1971,7 @@ export default function MinhasFaturasPage() {
                       onClick={() => setPaymentMode('TOTAL')}
                       className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all ${
                         paymentMode === 'TOTAL'
-                          ? 'border-[#1A44C8]/30 bg-[#1A44C8]/10 text-[#1A44C8]'
+                          ? 'border-[#0F6E4A]/30 bg-[#0F6E4A]/10 text-[#0F6E4A]'
                           : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B] hover:border-[#CBD5E1]'
                       }`}
                     >
@@ -1974,7 +1982,7 @@ export default function MinhasFaturasPage() {
                       onClick={() => setPaymentMode('PARTIAL')}
                       className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all ${
                         paymentMode === 'PARTIAL'
-                          ? 'border-[#1A44C8]/30 bg-[#1A44C8]/10 text-[#1A44C8]'
+                          ? 'border-[#0F6E4A]/30 bg-[#0F6E4A]/10 text-[#0F6E4A]'
                           : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B] hover:border-[#CBD5E1]'
                       }`}
                     >
@@ -2009,7 +2017,7 @@ export default function MinhasFaturasPage() {
                 <button 
                   type="button" 
                   onClick={handleConfirmPayment}
-                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#1A44C8] text-white font-semibold text-xs hover:bg-[#1538A5] transition-all shadow-md active:scale-95"
+                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#0F6E4A] text-white font-semibold text-xs hover:bg-[#0C5A3C] transition-all shadow-md active:scale-95"
                 >
                   Confirmar Quitação
                 </button>
@@ -2031,7 +2039,7 @@ export default function MinhasFaturasPage() {
             >
               <div className="px-4 py-3 border-b border-[#E5E7EB] bg-[#F8FAFC] flex justify-between items-center shrink-0">
                 <h2 className="text-xs font-bold text-[#181B22] flex items-center gap-2">
-                  <Upload size={14} className="text-[#1A44C8]" />
+                  <Upload size={14} className="text-[#0F6E4A]" />
                   Importar Fatura de Cartão
                 </h2>
               </div>
@@ -2061,7 +2069,7 @@ export default function MinhasFaturasPage() {
                             onClick={() => setImportCardId(c.id)}
                             className={`p-2.5 rounded-xl border flex items-center gap-2 text-left transition-all ${
                               importCardId === c.id 
-                                ? 'border-[#1A44C8] bg-[#1A44C8]/10 text-[#1A44C8]' 
+                                ? 'border-[#0F6E4A] bg-[#0F6E4A]/10 text-[#0F6E4A]' 
                                 : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B] hover:border-[#CBD5E1]'
                             }`}
                           >
@@ -2084,9 +2092,9 @@ export default function MinhasFaturasPage() {
                           handleProcessFile(e.dataTransfer.files[0]);
                         }
                       }}
-                      className="border-2 border-dashed border-[#CBD5E1] hover:border-[#1A44C8] rounded-2xl p-6 text-center cursor-pointer transition-all bg-[#F8FAFC] hover:bg-[#1A44C8]/[0.03] group"
+                      className="border-2 border-dashed border-[#CBD5E1] hover:border-[#0F6E4A] rounded-2xl p-6 text-center cursor-pointer transition-all bg-[#F8FAFC] hover:bg-[#0F6E4A]/[0.03] group"
                     >
-                      <div className="w-12 h-12 rounded-full bg-[#1A44C8]/10 text-[#1A44C8] flex items-center justify-center mx-auto mb-2 border border-[#1A44C8]/20 group-hover:scale-105 transition-transform">
+                      <div className="w-12 h-12 rounded-full bg-[#0F6E4A]/10 text-[#0F6E4A] flex items-center justify-center mx-auto mb-2 border border-[#0F6E4A]/20 group-hover:scale-105 transition-transform">
                         <FileSpreadsheet size={22} />
                       </div>
                       <h3 className="text-xs font-bold text-[#181B22] mb-0.5">Clique ou arraste o arquivo da fatura</h3>
@@ -2097,7 +2105,7 @@ export default function MinhasFaturasPage() {
                           e.stopPropagation();
                           fileInputRef.current?.click();
                         }}
-                        className="px-4 py-2 rounded-xl bg-[#1A44C8] hover:bg-[#1538A5] text-white text-xs font-bold transition-all shadow-md active:scale-95"
+                        className="px-4 py-2 rounded-xl bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-xs font-bold transition-all shadow-md active:scale-95"
                       >
                         Selecionar Arquivo do Computador
                       </button>
@@ -2137,14 +2145,14 @@ export default function MinhasFaturasPage() {
 
                     <div className="space-y-2 max-h-[50vh] overflow-y-auto custom-scrollbar">
                       {extractedImports.map((item) => (
-                        <div key={item.id} className="p-3 bg-[#FFFFFF] rounded-xl border border-[#E5E7EB] shadow-xs flex flex-col gap-2 hover:border-[#1A44C8]/30 transition-all">
+                        <div key={item.id} className="p-3 bg-[#FFFFFF] rounded-xl border border-[#E5E7EB] shadow-xs flex flex-col gap-2 hover:border-[#0F6E4A]/30 transition-all">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2 min-w-0 flex-1">
                               <input 
                                 type="checkbox" 
                                 checked={item.checked}
                                 onChange={() => setExtractedImports(prev => prev.map(p => p.id === item.id ? { ...p, checked: !p.checked } : p))}
-                                className="rounded accent-[#1A44C8] w-4 h-4 cursor-pointer shrink-0"
+                                className="rounded accent-[#0F6E4A] w-4 h-4 cursor-pointer shrink-0"
                               />
                               <div className="min-w-0">
                                 <p className="font-bold text-[#181B22] text-xs truncate">{item.description}</p>
@@ -2214,7 +2222,7 @@ export default function MinhasFaturasPage() {
                   <button 
                     type="button" 
                     onClick={handleConfirmImport}
-                    className="flex-1 px-3 py-1.5 rounded-xl bg-[#1A44C8] text-white font-semibold text-xs hover:bg-[#1538A5] transition-all shadow-md active:scale-95"
+                    className="flex-1 px-3 py-1.5 rounded-xl bg-[#0F6E4A] text-white font-semibold text-xs hover:bg-[#0C5A3C] transition-all shadow-md active:scale-95"
                   >
                     Salvar na Fatura ({extractedImports.filter(i => i.checked).length})
                   </button>

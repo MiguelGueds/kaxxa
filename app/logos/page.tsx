@@ -22,14 +22,14 @@ const COLOR_OPTIONS = [
     id: 'emerald',
     name: '1. Esmeralda & Menta Líquida',
     tag: 'Riqueza & Capital',
-    primary: '#1A44C8',
-    secondary: '#60A5FA',
-    primaryHex: '#1A44C8',
-    secondaryHex: '#60A5FA',
+    primary: '#0F6E4A',
+    secondary: '#34D399',
+    primaryHex: '#0F6E4A',
+    secondaryHex: '#34D399',
     desc: 'A clássica identidade de dinheiro, rentabilidade e solidez patrimonial. Elimina o ar genérico do azul corporativo.',
     cardBg: 'from-[#0F172A] to-[#042F2E]',
-    badgeBg: 'bg-[#1A44C8]/10 text-[#1A44C8] border-[#1A44C8]/20',
-    btnColor: 'bg-[#1A44C8] hover:bg-[#1538A5]'
+    badgeBg: 'bg-[#0F6E4A]/10 text-[#0F6E4A] border-[#0F6E4A]/20',
+    btnColor: 'bg-[#0F6E4A] hover:bg-[#0C5A3C]'
   },
   {
     id: 'indigo',
