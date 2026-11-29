@@ -1,7 +1,30 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { accountsService } from './accounts';
-import { dbProxyInsert } from './dbSyncHelper';
+import { dbProxyInsert, dbProxyUpdate } from './dbSyncHelper';
+
+const DELETED_TX_KEY = 'kaxxa_deleted_transaction_ids';
+
+function getDeletedTxIds(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = localStorage.getItem(DELETED_TX_KEY);
+    return new Set(raw ? JSON.parse(raw) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function addDeletedTxId(id: string) {
+  if (typeof window === 'undefined' || !id) return;
+  try {
+    const set = getDeletedTxIds();
+    set.add(id);
+    // Mantém os últimos 300 IDs deletados para não crescer indefinidamente
+    const arr = Array.from(set).slice(-300);
+    localStorage.setItem(DELETED_TX_KEY, JSON.stringify(arr));
+  } catch {}
+}
 
 export interface DbTransaction {
   id: string;
@@ -59,8 +82,12 @@ function savePendingTransactionSyncQueue(userId: string, items: DbTransaction[])
 async function syncPendingTransactionsToRemote(userId: string) {
   if (typeof window === 'undefined') return;
 
-  const pending = getPendingTransactionSyncQueue(userId);
-  if (!pending.length) return;
+    const deletedIds = getDeletedTxIds();
+    const pending = getPendingTransactionSyncQueue(userId).filter(item => item && !deletedIds.has(String(item.id)));
+    if (!pending.length) {
+      savePendingTransactionSyncQueue(userId, []);
+      return;
+    }
 
   const user = await getAuthenticatedUser();
   if (!user) return;
@@ -122,21 +149,12 @@ async function syncPendingTransactionsToRemote(userId: string) {
 function getLocalTransactions(userId: string): DbTransaction[] {
   if (typeof window === 'undefined') return [];
   try {
+    const deletedIds = getDeletedTxIds();
     const itemsMap = new Map<string, DbTransaction>();
     const candidateKeys = [
       `${STORAGE_KEY}_${userId}`,
       STORAGE_KEY,
-      `${STORAGE_KEY}_usr_miguelguedes110_gmail_com`,
-      'mindfinance_transactions_backup',
-      'kaxxa_transactions',
     ];
-
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && (k.startsWith('kaxxa_transactions') || k.includes('transactions_backup') || k.includes('transac') || k.includes('lancamentos'))) {
-        if (!candidateKeys.includes(k)) candidateKeys.push(k);
-      }
-    }
 
     for (const key of candidateKeys) {
       try {
@@ -145,10 +163,9 @@ function getLocalTransactions(userId: string): DbTransaction[] {
           const list = JSON.parse(raw);
           if (Array.isArray(list)) {
             for (const item of list) {
-              if (item && (item.description || item.amount)) {
-                const dedupeKey = `${(item.description || '').trim().toLowerCase()}_${item.date || ''}_${item.amount || 0}`;
-                if (!itemsMap.has(dedupeKey)) {
-                  itemsMap.set(dedupeKey, item);
+              if (item && item.id && !deletedIds.has(String(item.id)) && (item.description || item.amount)) {
+                if (!itemsMap.has(String(item.id))) {
+                  itemsMap.set(String(item.id), item);
                 }
               }
             }
@@ -166,8 +183,14 @@ function getLocalTransactions(userId: string): DbTransaction[] {
 function saveLocalTransactions(userId: string, items: DbTransaction[]) {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(`${STORAGE_KEY}_${userId}`, JSON.stringify(items));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    const deletedIds = getDeletedTxIds();
+    const cleanItems = (items || []).filter(item => item && item.id && !deletedIds.has(String(item.id)));
+    localStorage.setItem(`${STORAGE_KEY}_${userId}`, JSON.stringify(cleanItems));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanItems));
+    // Limpa chaves legadas para impedir ressurreição de lançamentos excluídos
+    localStorage.removeItem('mindfinance_transactions_backup');
+    localStorage.removeItem('kaxxa_transactions');
+    localStorage.removeItem(`${STORAGE_KEY}_usr_miguelguedes110_gmail_com`);
   } catch (e) {
     console.error('Erro ao salvar transações no localStorage:', e);
   }
@@ -219,14 +242,18 @@ export const transactionsService = {
           }
         }
 
-        const formatted = rawList.map(t => ({
-          ...t,
-          amount: Number(t.amount || 0),
-        })) as DbTransaction[];
+        const deletedIds = getDeletedTxIds();
+        const formatted = rawList
+          .filter(t => t && !deletedIds.has(String(t.id)))
+          .map(t => ({
+            ...t,
+            amount: Number(t.amount || 0),
+          })) as DbTransaction[];
 
         // Sincroniza transações criadas localmente pendentes que ainda não subiram para o Supabase
         const localItems = getLocalTransactions(user.id);
         const pendingLocal = localItems.filter(local =>
+          !deletedIds.has(String(local.id)) &&
           (!isValidUuid(local.id) || local.id.startsWith('tx-')) &&
           !formatted.some(remote => (remote.description === local.description && remote.date === local.date && Number(remote.amount) === Number(local.amount)))
         );
@@ -447,27 +474,30 @@ export const transactionsService = {
       .single();
 
     if (error || !data) {
-      console.error('Erro ao atualizar transação:', error);
-      if (!previous) return null;
+      const proxyOk = await dbProxyUpdate('transactions', id, payload);
+      const currentLocal = getLocalTransactions(user.id);
+      const baseItem = previous || currentLocal.find(item => item.id === id);
+      if (!baseItem) return proxyOk ? ({ id, user_id: user.id, ...payload } as DbTransaction) : null;
 
-      const pendingUpdate = {
-        ...previous,
+      const updatedItem = {
+        ...baseItem,
         ...tx,
         id,
         user_id: user.id,
-        account_id: tx.account_id !== undefined ? normalizeAccountId(tx.account_id) : previous.account_id,
-        amount: tx.amount !== undefined ? Number(tx.amount) : Number(previous.amount || 0),
+        account_id: tx.account_id !== undefined ? normalizeAccountId(tx.account_id) : baseItem.account_id,
+        amount: tx.amount !== undefined ? Number(tx.amount) : Number(baseItem.amount || 0),
       } as DbTransaction;
-      const currentLocal = getLocalTransactions(user.id);
-      saveLocalTransactions(user.id, currentLocal.map(item => item.id === id ? pendingUpdate : item));
-      savePendingTransactionSyncQueue(user.id, [pendingUpdate, ...getPendingTransactionSyncQueue(user.id).filter(item => item.id !== id)]);
-      if (previous.account_id && previous.is_paid !== false) {
-        await accountsService.updateBalance(previous.account_id, previous.type === 'INCOME' ? -Number(previous.amount || 0) : Number(previous.amount || 0));
+      saveLocalTransactions(user.id, currentLocal.map(item => item.id === id ? updatedItem : item));
+      if (!proxyOk) {
+        savePendingTransactionSyncQueue(user.id, [updatedItem, ...getPendingTransactionSyncQueue(user.id).filter(item => item.id !== id)]);
       }
-      if (pendingUpdate.account_id && pendingUpdate.is_paid !== false) {
-        await accountsService.updateBalance(pendingUpdate.account_id, pendingUpdate.type === 'INCOME' ? Number(pendingUpdate.amount || 0) : -Number(pendingUpdate.amount || 0));
+      if (baseItem.account_id && baseItem.is_paid !== false) {
+        await accountsService.updateBalance(baseItem.account_id, baseItem.type === 'INCOME' ? -Number(baseItem.amount || 0) : Number(baseItem.amount || 0));
       }
-      return pendingUpdate;
+      if (updatedItem.account_id && updatedItem.is_paid !== false) {
+        await accountsService.updateBalance(updatedItem.account_id, updatedItem.type === 'INCOME' ? Number(updatedItem.amount || 0) : -Number(updatedItem.amount || 0));
+      }
+      return updatedItem;
     }
 
     if (previous?.account_id && previous.is_paid !== false) {
@@ -489,36 +519,47 @@ export const transactionsService = {
     const user = await getAuthenticatedUser();
     if (!user) return false;
 
-    const client = supabaseAdmin || supabase;
-    const { data: tx } = await client
-      .from('transactions')
-      .select('*')
-      .eq('id', id)
-      .eq('user_id', user.id)
-      .single();
-
-    if (tx && tx.account_id && tx.is_paid !== false) {
-      const revertDelta = tx.type === 'INCOME' ? -Number(tx.amount) : Number(tx.amount);
-      await accountsService.updateBalance(tx.account_id, revertDelta);
-    }
-
+    // 1. Marca imediatamente como excluído e purga de todas as filas/caches locais
+    addDeletedTxId(id);
     const currentLocal = getLocalTransactions(user.id);
-    saveLocalTransactions(user.id, currentLocal.filter(t => t.id !== id));
+    const localTx = currentLocal.find(t => String(t.id) === String(id));
+    saveLocalTransactions(user.id, currentLocal.filter(t => String(t.id) !== String(id)));
+    const pendingQueue = getPendingTransactionSyncQueue(user.id);
+    savePendingTransactionSyncQueue(user.id, pendingQueue.filter(t => String(t.id) !== String(id)));
 
+    const client = supabaseAdmin || supabase;
+
+    // 2. Exclui imediatamente no servidor (/api/db) e no Supabase direto em paralelo
     try {
-      if (typeof window !== 'undefined') {
-        await fetch('/api/db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'delete', table: 'transactions', id }),
-        });
+      const ops: Promise<any>[] = [];
+      if (typeof window !== 'undefined' && isValidUuid(id)) {
+        ops.push(
+          fetch('/api/db', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'delete', table: 'transactions', id }),
+          }).catch(() => null)
+        );
       }
-      await client
-        .from('transactions')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', user.id);
+      if (isValidUuid(id)) {
+        ops.push(
+          Promise.resolve(
+            client
+              .from('transactions')
+              .delete()
+              .eq('id', id)
+              .eq('user_id', user.id)
+          ).catch(() => null)
+        );
+      }
+      await Promise.all(ops);
     } catch {}
+
+    // 3. Reverte o saldo da conta bancária vinculada
+    if (localTx && localTx.account_id && localTx.is_paid !== false) {
+      const revertDelta = localTx.type === 'INCOME' ? -Number(localTx.amount) : Number(localTx.amount);
+      await accountsService.updateBalance(localTx.account_id, revertDelta);
+    }
 
     return true;
   }

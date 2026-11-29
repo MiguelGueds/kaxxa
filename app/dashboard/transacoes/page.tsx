@@ -27,13 +27,7 @@ import { PortalModal } from '@/app/components/PortalModal';
 import { transactionsService } from '@/lib/services/transactions';
 import { accountsService } from '@/lib/services/accounts';
 import { categoriesService } from '@/lib/services/categories';
-
-const AVAILABLE_RESPONSIBLES = [
-  'Lucas Ferreira',
-  'Mariana Costa',
-  'Rodrigo (Irmão)',
-  'Carlos Eduardo'
-];
+import { thirdPartiesService } from '@/lib/services/thirdParties';
 
 type CategoryOption = {
   id: string;
@@ -138,7 +132,15 @@ export default function SaldoExtratoPage() {
   const [selectedParentCategoryId, setSelectedParentCategoryId] = useState('');
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState('');
   const [isThirdParty, setIsThirdParty] = useState(false);
-  const [thirdPartyName, setThirdPartyName] = useState(AVAILABLE_RESPONSIBLES[0]);
+  const [thirdPartyName, setThirdPartyName] = useState('');
+  const [registeredThirdParties, setRegisteredThirdParties] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      return thirdPartiesService.getCachedPeople().map(p => p.name);
+    } catch {
+      return [];
+    }
+  });
 
   // Form Transferência entre Contas
   const [transferOrigin, setTransferOrigin] = useState('Nubank');
@@ -215,11 +217,20 @@ export default function SaldoExtratoPage() {
   useEffect(() => {
     async function loadData() {
       try {
-        const [dbAccounts, dbTransactions, dbCategories] = await Promise.all([
+        const [dbAccounts, dbTransactions, dbCategories, dbPeople] = await Promise.all([
           accountsService.fetchAccounts(),
           transactionsService.fetchTransactions(150),
-          categoriesService.fetchCategories()
+          categoriesService.fetchCategories(),
+          thirdPartiesService.fetchPeople(),
         ]);
+
+        if (dbPeople && dbPeople.length > 0) {
+          const names = dbPeople.map(p => p.name).filter(Boolean);
+          setRegisteredThirdParties(names);
+          setThirdPartyName(prev => (prev && names.includes(prev) ? prev : names[0] || ''));
+        } else {
+          setRegisteredThirdParties([]);
+        }
 
         const categoryMap = new Map((dbCategories || []).map(category => [category.id, category]));
         const toConfiguredOptions = (type: 'EXPENSE' | 'INCOME'): CategoryOption[] => (dbCategories || [])
@@ -313,7 +324,7 @@ export default function SaldoExtratoPage() {
     setSelectedBank('Nubank');
     selectCategory(expenseCategories[0]?.name || '', expenseCategories);
     setIsThirdParty(false);
-    setThirdPartyName(AVAILABLE_RESPONSIBLES[0]);
+    setThirdPartyName(registeredThirdParties[0] || '');
     setIsModalOpen(true);
   };
 
@@ -327,7 +338,7 @@ export default function SaldoExtratoPage() {
     setSelectedBank(tx.bank);
     selectCategory(tx.category, tx.type === 'EXPENSE' ? expenseCategories : incomeCategories);
     setIsThirdParty(!!tx.isThirdParty);
-    setThirdPartyName(tx.thirdPartyName || AVAILABLE_RESPONSIBLES[0]);
+    setThirdPartyName(tx.thirdPartyName || registeredThirdParties[0] || '');
     setIsModalOpen(true);
   };
 
@@ -452,7 +463,7 @@ export default function SaldoExtratoPage() {
     setDescription('');
     setAmount('');
     setIsThirdParty(false);
-    setThirdPartyName(AVAILABLE_RESPONSIBLES[0]);
+    setThirdPartyName(registeredThirdParties[0] || '');
     const availableCategories = transactionType === 'INCOME' ? incomeCategories : expenseCategories;
     selectCategory(availableCategories[0]?.name || '', availableCategories);
   };
@@ -608,12 +619,12 @@ export default function SaldoExtratoPage() {
     setImportStep(1);
   };
 
-  // Excluir Lançamento
-  const handleDeleteTransaction = (id: string | number) => {
-    // Excluir no Supabase
-    transactionsService.deleteTransaction(id.toString()).catch(err => console.error('Erro ao excluir transação no Supabase:', err));
-
+  // Excluir Lançamento (aguarda exclusão definitiva na nuvem e limpa caches)
+  const handleDeleteTransaction = async (id: string | number) => {
     const target = transactions.find(t => t.id === id);
+    setTransactions(prev => prev.filter(t => t.id !== id));
+    setDeleteCandidate(null);
+
     if (target) {
       setBanks(prev => prev.map(b => {
         if (b.name === target.bank) {
@@ -623,8 +634,13 @@ export default function SaldoExtratoPage() {
         return b;
       }));
     }
-    setTransactions(prev => prev.filter(t => t.id !== id));
-    setDeleteCandidate(null);
+
+    try {
+      await transactionsService.deleteTransaction(id.toString());
+      window.dispatchEvent(new CustomEvent('kaxxa_refresh_data'));
+    } catch (err) {
+      console.error('Erro ao excluir transação no Supabase:', err);
+    }
   };
 
   // Filtragem
@@ -1269,17 +1285,42 @@ export default function SaldoExtratoPage() {
                   </div>
 
                   {isThirdParty && (
-                    <div className="mt-2 animate-fade-in">
-                      <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Pessoa Responsável</label>
-                      <select 
-                        value={thirdPartyName}
-                        onChange={(e) => setThirdPartyName(e.target.value)}
-                        className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
-                      >
-                        {AVAILABLE_RESPONSIBLES.map(r => (
-                          <option key={r} value={r}>{r}</option>
-                        ))}
-                      </select>
+                    <div className="mt-2 space-y-2 animate-fade-in">
+                      <label className="block text-[11px] text-[var(--kaxxa-muted)] font-semibold">
+                        Pessoa responsável
+                      </label>
+                      {registeredThirdParties.length > 0 ? (
+                        <select
+                          value={thirdPartyName}
+                          onChange={(e) => setThirdPartyName(e.target.value)}
+                          className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] py-2.5 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)] font-medium"
+                        >
+                          <option value="">Selecione uma pessoa cadastrada...</option>
+                          {registeredThirdParties.map(r => (
+                            <option key={r} value={r}>{r}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <input
+                            type="text"
+                            value={thirdPartyName}
+                            onChange={(e) => setThirdPartyName(e.target.value)}
+                            placeholder="Digite o nome da pessoa..."
+                            className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] py-2 px-3 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] font-medium"
+                          />
+                          <p className="text-[10.5px] text-[var(--kaxxa-muted)]">
+                            Nenhuma pessoa cadastrada ainda. Você pode cadastrar em{' '}
+                            <Link
+                              href="/dashboard/configuracoes?tab=terceiros"
+                              className="kaxxa-accent-text font-semibold hover:underline"
+                            >
+                              Ajustes → Pessoas
+                            </Link>
+                            .
+                          </p>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
