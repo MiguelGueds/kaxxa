@@ -299,31 +299,55 @@ function MinhaContaContent() {
 
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user) throw new Error('Sessão expirada. Faça login novamente.');
+      if (!session?.user || !session.access_token) {
+        throw new Error('Sessão expirada. Faça login novamente.');
+      }
 
-      const uid = session.user.id;
+      // 1. Deleta todas as tabelas financeiras via API server-side (ordem correta de FK + Service Role)
+      const res = await fetch('/api/user/reset-data', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Erro ao excluir dados no servidor.');
+      }
 
-      // 1. Deleta todas as tabelas do usuário no Supabase
-      await Promise.all([
-        supabase.from('transactions').delete().eq('user_id', uid),
-        supabase.from('investments').delete().eq('user_id', uid),
-        supabase.from('debts').delete().eq('user_id', uid),
-        supabase.from('amortizations').delete().eq('user_id', uid),
-        supabase.from('third_party_debts').delete().eq('user_id', uid),
-        supabase.from('third_parties').delete().eq('user_id', uid),
-        supabase.from('credit_cards').delete().eq('user_id', uid),
-        supabase.from('accounts').delete().eq('user_id', uid),
-        supabase.from('categories').delete().eq('user_id', uid),
-      ]);
+      // 2. Limpa 100% dos caches financeiros locais no navegador para evitar restauração fantasma
+      if (typeof window !== 'undefined') {
+        const keysToKeep = new Set([
+          'kaxxa_theme',
+          'kaxxa_access_granted',
+          'kaxxa_user_cache',
+          'kaxxa_trial_active',
+          'kaxxa_privacy',
+        ]);
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (!key) continue;
+          if (key.startsWith('sb-')) continue; // Preserva sessão de autenticação Supabase
+          if (key.startsWith('kaxxa_user_avatar')) continue;
+          if (keysToKeep.has(key)) continue;
+          keysToRemove.push(key);
+        }
+        keysToRemove.forEach((k) => localStorage.removeItem(k));
+        window.dispatchEvent(new Event('kaxxa_refresh_data'));
+      }
 
-      await performGlobalSignOut();
-      router.replace('/login');
+      setSuccessMsg('Todos os seus dados financeiros foram excluídos com sucesso!');
+      setDeleteConfirmText('');
+      setIsDeleteModalOpen(false);
+      router.push('/dashboard');
+      router.refresh();
     } catch (err: any) {
       console.error('Erro ao excluir dados do usuário:', err);
       setErrorMsg(err?.message || 'Erro ao excluir dados.');
     } finally {
       setIsDeletingData(false);
-      setIsDeleteModalOpen(false);
     }
   };
 
