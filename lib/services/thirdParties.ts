@@ -1,5 +1,6 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
-import { generateUuid } from '@/lib/utils/uuid';
+import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
+import { dbProxyInsert, dbProxySelect, dbProxyUpdate } from './dbSyncHelper';
 
 export interface ThirdPartyPerson {
   id: string;
@@ -155,6 +156,10 @@ export const thirdPartiesService = {
 
       if (!error && data !== null) {
         let rawList = [...data];
+        if (rawList.length === 0) {
+          const proxyRows = await dbProxySelect('third_party_debts', user.id);
+          if (proxyRows && proxyRows.length > 0) rawList = proxyRows;
+        }
 
         const formatted = rawList.map(d => ({
           ...d,
@@ -165,7 +170,7 @@ export const thirdPartiesService = {
         // Sincroniza débitos criados localmente em offline/pendentes que ainda não subiram para o Supabase
         const localItems = getLocalDebts(user.id);
         const pendingLocal = localItems.filter(local => 
-          local.id.startsWith('tp-') &&
+          (!isValidUuid(local.id) || local.id.startsWith('tp-')) &&
           !formatted.some(remote => remote.id === local.id || (remote.person_name === local.person_name && remote.description === local.description))
         );
 
@@ -176,19 +181,25 @@ export const thirdPartiesService = {
               const { user_id, ...cleanItem } = item;
               const payloadToSync = {
                 ...cleanItem,
-                id: item.id || ('tp-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4)),
+                id: isValidUuid(item.id) ? item.id : generateUuid(),
                 user_id: user.id
               };
-              const { data: inserted } = await client
+              let syncedRow = null;
+              const { data: inserted, error: insertErr } = await client
                 .from('third_party_debts')
                 .insert(payloadToSync)
                 .select()
                 .single();
-              if (inserted) {
+              if (inserted && !insertErr) {
+                syncedRow = inserted;
+              } else {
+                syncedRow = await dbProxyInsert('third_party_debts', payloadToSync);
+              }
+              if (syncedRow) {
                 formatted.unshift({
-                  ...inserted,
-                  total_amount: Number(inserted.total_amount || 0),
-                  paid_amount: Number(inserted.paid_amount || 0),
+                  ...syncedRow,
+                  total_amount: Number(syncedRow.total_amount || 0),
+                  paid_amount: Number(syncedRow.paid_amount || 0),
                 } as DbThirdPartyDebt);
               } else {
                 uninsertedPending.push(item);
@@ -216,6 +227,7 @@ export const thirdPartiesService = {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
+    const validUuid = generateUuid();
     const newItem: DbThirdPartyDebt = {
       ...debt,
       id: 'tp-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
@@ -225,7 +237,7 @@ export const thirdPartiesService = {
 
     const payload = {
       ...debt,
-      id: newItem.id,
+      id: validUuid,
       user_id: user.id,
     };
 
@@ -250,7 +262,11 @@ export const thirdPartiesService = {
         if (adminData) insertedData = adminData;
       }
     } catch (err) {
-      console.warn('Erro ao inserir débito no Supabase, salvando localmente:', err);
+      console.warn('Erro ao inserir débito no Supabase, tentando proxy /api/db:', err);
+    }
+
+    if (!insertedData) {
+      insertedData = await dbProxyInsert('third_party_debts', payload);
     }
 
     if (insertedData) {
@@ -287,10 +303,11 @@ export const thirdPartiesService = {
         .eq('id', id)
         .eq('user_id', user.id);
 
-      return !error;
-    } catch {
-      return true;
-    }
+      if (!error) return true;
+    } catch {}
+
+    await dbProxyUpdate('third_party_debts', id, updates);
+    return true;
   },
 
   async deleteDebt(id: string): Promise<boolean> {

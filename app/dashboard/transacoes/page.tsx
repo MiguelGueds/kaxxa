@@ -650,65 +650,120 @@ export default function SaldoExtratoPage() {
 
   return (
     <>
-      <div className="w-full pb-12 space-y-5">
-        <header className="kaxxa-reveal">
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
-            Movimentações & Contas
-          </p>
-          <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
-            Saldo e Extrato
-          </h1>
+      <div className="w-full pb-12 space-y-4 sm:space-y-5 font-sans">
+        {/* CABEÇALHO EDITORIAL KAXXA */}
+        <header className="kaxxa-reveal flex flex-col lg:flex-row lg:items-end justify-between gap-3 pt-0.5">
+          <div>
+            <h1 className="text-2xl sm:text-[30px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
+              Saldo e Extrato
+            </h1>
+            <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)] tabular-nums">
+              {banks.length} {banks.length === 1 ? 'conta bancária' : 'contas bancárias'} ·{' '}
+              <span className="font-medium text-[var(--kaxxa-ink)]">
+                {transactions.length} {transactions.length === 1 ? 'lançamento registrado' : 'lançamentos registrados'}
+              </span>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsTransferModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+            >
+              <ArrowRightLeft size={13} className="kaxxa-accent-text" />
+              <span>Transferir</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsPayInvoiceModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+            >
+              <CreditCard size={13} className="kaxxa-accent-text" />
+              <span>Pagar fatura</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsImportModalOpen(true);
+                setImportStep(1);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+            >
+              <Upload size={13} className="text-[var(--kaxxa-muted)]" />
+              <span>Importar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenNewTransaction}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-sm"
+            >
+              <Plus size={14} strokeWidth={2.2} />
+              <span>Novo lançamento</span>
+            </button>
+          </div>
         </header>
 
         {/* =========================================================================
             1. HERO BENTO GRID: SALDO CONSOLIDADO & CARROSSEL DE CONTAS
         ========================================================================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          
-          {/* Card Principal: Saldo Total em Caixa (Private Banking Hero) */}
-          <div className="lg:col-span-4 kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-6 text-white relative overflow-hidden group flex flex-col justify-between">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+          {/* Card Principal: Saldo Total em Contas (Alto contraste no claro e no escuro) */}
+          <div className="lg:col-span-4 kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-4 sm:p-5 text-white relative overflow-hidden flex flex-col justify-between min-h-[146px]">
             <div>
-              <div className="flex justify-between items-center mb-3">
-                <p className="text-[10.5px] text-emerald-200/80 font-medium uppercase tracking-[0.12em] flex items-center gap-1.5">
-                  <Wallet size={13} className="text-emerald-300" /> Saldo Total em Contas
-                </p>
-                <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-white/12 text-emerald-100 border border-white/15 font-medium">
-                  {banks.length} {banks.length === 1 ? 'Conta' : 'Contas'}
+              <div className="flex justify-between items-center mb-2.5">
+                <span className="text-xs text-white/75 font-medium flex items-center gap-2">
+                  <Wallet size={14} className="text-[#34D399]" />
+                  <span>Saldo total em contas</span>
+                </span>
+                <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-white/10 text-white/90 font-semibold tabular-nums">
+                  {banks.length} {banks.length === 1 ? 'conta' : 'contas'}
                 </span>
               </div>
 
-              <h2 className="text-3xl font-semibold text-white tracking-[-0.03em] mb-1.5 flex items-baseline tabular-nums">
-                <span className="text-base text-emerald-200/75 mr-1.5 font-medium">R$</span>
-                {formatCurrency(totalBalance)}
-              </h2>
+              <div className="text-2xl sm:text-[28px] font-semibold text-white tracking-[-0.03em] mb-1 flex items-baseline tabular-nums leading-none">
+                <span className="text-sm text-white/60 mr-1.5 font-medium">R$</span>
+                <span>{formatCurrency(totalBalance)}</span>
+              </div>
 
-              <p className="text-[11px] text-emerald-200/70">
-                Disponibilidade imediata em contas bancárias
+              <p className="text-[11px] text-white/55">
+                Disponibilidade imediata em caixa
               </p>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06] mt-3 flex justify-between items-center text-[10px]">
-              <span className="text-slate-500 dark:text-zinc-400">Balanço do Mês:</span>
-              <span className={`font-bold ${netBalance >= 0 ? 'text-[#0F6E4A] dark:text-emerald-400' : 'text-rose-500'}`}>
-                {netBalance >= 0 ? '+' : ''}R$ {formatCurrency(netBalance)}
+            <div className="pt-3 border-t border-white/10 mt-3 flex justify-between items-center text-[11px] tabular-nums">
+              <span className="text-white/65">Balanço do período</span>
+              <span
+                className={`font-semibold px-2 py-0.5 rounded-full ${
+                  netBalance >= 0
+                    ? 'bg-[#22C55E]/20 text-[#6EE7B7]'
+                    : 'bg-rose-500/20 text-rose-300'
+                }`}
+              >
+                {netBalance >= 0 ? '+' : '-'}R$ {formatCurrency(Math.abs(netBalance))}
               </span>
             </div>
           </div>
 
-          {/* Carrossel de Bancos */}
-          <div className="lg:col-span-8 card-luxury-float rounded-[24px] p-5 transition-all flex flex-col justify-between relative group">
-            
-            <div className="flex justify-between items-center mb-3 px-0.5">
+          {/* Carrossel de Contas Bancárias */}
+          <div className="lg:col-span-8 kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-4 sm:p-5 flex flex-col justify-between relative">
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
               <div className="flex items-center gap-2">
-                <p className="text-[10px] text-[#94A3B8] font-bold uppercase tracking-wider flex items-center gap-1.5">
-                  <Landmark size={12} className="text-[#0F6E4A]" /> Contas Bancárias
-                </p>
+                <span className="text-xs font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
+                  <Landmark size={13} className="kaxxa-accent-text" />
+                  <span>Contas bancárias</span>
+                </span>
                 {selectedBankFilter && (
-                  <button 
+                  <button
+                    type="button"
                     onClick={() => setSelectedBankFilter(null)}
-                    className="text-[8.5px] px-2.5 py-0.5 rounded-full bg-[#F1F3F7] border border-[#E5E7EB] text-[#0F6E4A] hover:bg-[#EAEAEA] transition-all flex items-center gap-1 font-bold shadow-sm"
+                    className="inline-flex items-center gap-1 text-[10.5px] px-2.5 py-0.5 rounded-full kaxxa-accent-bg-soft font-semibold hover:opacity-85 transition-opacity"
                   >
-                    Filtrado por: {selectedBankFilter} <X size={9} />
+                    <span>Filtrado: {selectedBankFilter}</span>
+                    <X size={10} />
                   </button>
                 )}
               </div>
@@ -716,128 +771,120 @@ export default function SaldoExtratoPage() {
               <div className="flex items-center gap-2">
                 <Link
                   href="/dashboard/configuracoes?tab=contas"
-                  className="text-[10px] px-2.5 py-1 rounded-full bg-[#F1F3F7] hover:bg-white border border-[#E5E7EB] text-[#64748B] hover:text-[#0F6E4A] transition-all flex items-center gap-1 font-bold shadow-2xs"
-                  title="Gerenciar Contas e Saldos Iniciais"
+                  className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors font-medium"
+                  title="Gerenciar contas e saldos iniciais"
                 >
                   <Settings size={11} />
-                  <span className="hidden sm:inline">Gerenciar Contas</span>
+                  <span className="hidden sm:inline">Gerenciar</span>
                 </Link>
 
-                {/* Controles de Navegação */}
-                <div className="flex items-center gap-1.5 bg-[#F1F3F7] px-2 py-1 rounded-full border border-[#E5E7EB] shadow-sm">
-                  <button 
-                    onClick={prevBankSlide}
-                    disabled={bankCarouselIndex === 0}
-                    className={`w-5 h-5 rounded-full flex items-center justify-center transition-all ${
-                      bankCarouselIndex === 0 
-                        ? 'text-[#CBD5E1] cursor-not-allowed opacity-40' 
-                        : 'hover:bg-white text-[#64748B] hover:text-[#0F6E4A] active:scale-90 shadow-sm'
-                    }`}
-                    title="Página Anterior"
-                  >
-                    <ChevronLeft size={13} />
-                  </button>
-                  
-                  <div className="flex items-center gap-1 px-0.5">
-                    {Array.from({ length: Math.ceil(banks.length / visibleBanksCount) }).map((_, idx) => {
-                      const isActive = Math.floor(bankCarouselIndex / visibleBanksCount) === idx;
-                      return (
-                        <button
-                          key={idx}
-                          onClick={() => setBankCarouselIndex(idx * visibleBanksCount)}
-                          className={`h-1.5 rounded-full transition-all duration-300 ${
-                            isActive 
-                              ? 'w-3.5 bg-[#0F6E4A] shadow-[0_0_8px_rgba(16,53,229,0.5)]' 
-                              : 'w-1.5 bg-[#CBD5E1] hover:bg-[#94A3B8]'
-                          }`}
-                          title={`Página ${idx + 1}`}
-                        />
-                      );
-                    })}
-                  </div>
+                {banks.length > visibleBanksCount && (
+                  <div className="flex items-center gap-1 bg-[var(--kaxxa-surface-muted)] px-1.5 py-1 rounded-full border border-[var(--kaxxa-border)]">
+                    <button
+                      type="button"
+                      onClick={prevBankSlide}
+                      disabled={bankCarouselIndex === 0}
+                      className="w-5 h-5 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] disabled:opacity-30 transition-colors"
+                      title="Página anterior"
+                    >
+                      <ChevronLeft size={13} />
+                    </button>
 
-                  <button 
-                    onClick={nextBankSlide}
-                    disabled={bankCarouselIndex >= maxCarouselIndex}
-                    className={`w-5 h-5 rounded-full flex items-center justify-center transition-all ${
-                      bankCarouselIndex >= maxCarouselIndex 
-                        ? 'text-[#CBD5E1] cursor-not-allowed opacity-40' 
-                        : 'hover:bg-white text-[#64748B] hover:text-[#0F6E4A] active:scale-90 shadow-sm'
-                    }`}
-                    title="Próxima Página"
-                  >
-                    <ChevronRight size={13} />
-                  </button>
-                </div>
+                    <div className="flex items-center gap-1 px-0.5">
+                      {Array.from({ length: Math.ceil(banks.length / visibleBanksCount) }).map((_, idx) => {
+                        const isActive = Math.floor(bankCarouselIndex / visibleBanksCount) === idx;
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setBankCarouselIndex(idx * visibleBanksCount)}
+                            className={`h-1.5 rounded-full transition-all duration-300 ${
+                              isActive ? 'w-3.5 bg-[var(--kaxxa-accent)]' : 'w-1.5 bg-[var(--kaxxa-border)]'
+                            }`}
+                            title={`Página ${idx + 1}`}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={nextBankSlide}
+                      disabled={bankCarouselIndex >= maxCarouselIndex}
+                      className="w-5 h-5 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] disabled:opacity-30 transition-colors"
+                      title="Próxima página"
+                    >
+                      <ChevronRight size={13} />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Grid dos 3 Bancos */}
             {banks.length === 0 ? (
-              <div className="rounded-2xl p-6 border border-dashed border-[#CBD5E1] bg-[#F8FAFC] text-center">
-                <p className="text-xs font-semibold text-[#64748B] mb-2">Nenhuma conta bancária conectada ainda.</p>
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(true)}
-                  className="px-3 py-1.5 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-xs font-bold rounded-xl transition-all shadow-sm inline-flex items-center gap-1.5"
+              <div className="rounded-2xl p-5 border border-dashed border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] text-center">
+                <p className="text-xs font-medium text-[var(--kaxxa-muted)] mb-2.5">
+                  Nenhuma conta bancária cadastrada ainda.
+                </p>
+                <Link
+                  href="/dashboard/configuracoes?tab=contas"
+                  className="px-3.5 py-1.5 rounded-full kaxxa-btn-primary text-xs font-semibold inline-flex items-center gap-1.5"
                 >
                   <Plus size={13} />
-                  <span>Novo Lançamento</span>
-                </button>
+                  <span>Adicionar conta</span>
+                </Link>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {banks.slice(bankCarouselIndex, bankCarouselIndex + visibleBanksCount).map((bank) => {
-                  const pct = totalBalance > 0 ? (bank.balance / totalBalance) * 100 : 0;
+                {banks.slice(bankCarouselIndex, bankCarouselIndex + visibleBanksCount).map(bank => {
+                  const pct = totalBalance > 0 ? Math.max(0, (bank.balance / totalBalance) * 100) : 0;
                   const isSelected = selectedBankFilter === bank.name;
 
                   return (
-                    <div 
-                      key={bank.id} 
+                    <div
+                      key={bank.id}
                       onClick={() => setSelectedBankFilter(isSelected ? null : bank.name)}
-                      className={`rounded-2xl p-3.5 border transition-all cursor-pointer flex flex-col justify-between relative overflow-hidden shadow-sm ${
-                        isSelected 
-                          ? 'ring-2 ring-[#0F6E4A] border-[#0F6E4A] bg-[#0F6E4A]/[0.06]' 
-                          : 'bg-[#F8FAFC] border-[#E5E7EB] hover:border-[#0F6E4A]/30 hover:bg-[#F1F3F7]'
+                      className={`rounded-2xl p-3.5 border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
+                        isSelected
+                          ? 'border-[var(--kaxxa-accent)] bg-[var(--kaxxa-accent-soft)] ring-1 ring-[var(--kaxxa-accent)]/40'
+                          : 'bg-[var(--kaxxa-surface-muted)] border-[var(--kaxxa-border)] hover:border-[var(--kaxxa-accent)]/45'
                       }`}
                     >
-                      <div>
-                        <div className="flex justify-between items-center mb-1.5">
-                          <div className="flex items-center gap-2">
-                            <BankLogo name={bank.name} size="sm" />
-                            <h4 className="text-xs font-bold text-[#181B22] leading-tight truncate">{bank.name}</h4>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[8px] font-bold px-1.5 py-0.2 rounded bg-[#E2E8F0] text-[#64748B]">
-                              {pct.toFixed(0)}%
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setAccountToManage({ id: bank.id, name: bank.name, balance: bank.balance });
-                                setEditAccountBalance(String(bank.balance));
-                              }}
-                              className="p-1 rounded-lg text-[#94A3B8] hover:text-[#0F6E4A] hover:bg-white transition-colors"
-                              title="Ajustar saldo inicial ou excluir esta conta"
-                            >
-                              <Pencil size={10} />
-                            </button>
-                          </div>
+                      <div className="flex justify-between items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <BankLogo name={bank.name} size="xs" />
+                          <h4 className="text-xs font-semibold text-[var(--kaxxa-ink)] leading-tight truncate">
+                            {bank.name}
+                          </h4>
                         </div>
-
-                        <p className="text-[9px] text-[#64748B] mb-0.5 font-medium">Saldo Disponível</p>
-                        <p className="text-sm font-extrabold text-[#181B22] tracking-tight">
-                          R$ {formatCurrency(bank.balance)}
-                        </p>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[var(--kaxxa-surface)] text-[var(--kaxxa-muted)] tabular-nums">
+                            {pct.toFixed(0)}%
+                          </span>
+                          <button
+                            type="button"
+                            onClick={e => {
+                              e.stopPropagation();
+                              setAccountToManage({ id: bank.id, name: bank.name, balance: bank.balance });
+                              setEditAccountBalance(String(bank.balance));
+                            }}
+                            className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
+                            title="Ajustar saldo inicial ou excluir conta"
+                          >
+                            <Pencil size={11} />
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="pt-2">
-                        <div className="w-full h-1.5 bg-[#E2E8F0] rounded-full overflow-hidden">
-                          <div 
-                            className="h-full bg-[#0F6E4A] rounded-full transition-all duration-500 shadow-sm" 
+                      <div>
+                        <p className="text-sm sm:text-[15px] font-semibold text-[var(--kaxxa-ink)] tracking-tight tabular-nums">
+                          R$ {formatCurrency(bank.balance)}
+                        </p>
+                        <div className="w-full h-1.5 bg-[var(--kaxxa-surface)] rounded-full overflow-hidden mt-2">
+                          <div
+                            className="h-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] rounded-full transition-all duration-500"
                             style={{ width: `${Math.min(100, pct)}%` }}
-                          ></div>
+                          />
                         </div>
                       </div>
                     </div>
@@ -846,215 +893,168 @@ export default function SaldoExtratoPage() {
               </div>
             )}
           </div>
-
         </div>
 
         {/* =========================================================================
-            2. BARRA DE AÇÕES RÁPIDAS
+            2. EXTRATO DE ENTRADAS & SAÍDAS (ALTO CONTRASTE CLARO + ESCURO)
         ========================================================================= */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-0.5">
-          
-          <div className="flex items-center gap-2 text-[11px] font-bold text-[#64748B]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#0F6E4A]"></span>
-            <span>Ações Rápidas:</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            
-            {/* Botão Transferir entre Contas */}
-            <button 
-              onClick={() => setIsTransferModalOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] hover:bg-[#F1F3F7] text-[#181B22] font-medium text-[10.5px] transition-all shadow-sm active:scale-95 border border-[#E5E7EB]"
-            >
-              <ArrowRightLeft size={11} className="text-[#0F6E4A]" />
-              Transferir entre Contas
-            </button>
-
-            {/* Botão Pagar Fatura do Cartão */}
-            <button 
-              onClick={() => setIsPayInvoiceModalOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] hover:bg-[#F1F3F7] text-[#181B22] font-medium text-[10.5px] transition-all shadow-sm active:scale-95 border border-[#E5E7EB]"
-            >
-              <CreditCard size={11} className="text-[#22C55E]" />
-              Pagar Fatura com Saldo
-            </button>
-
-            {/* Botão Importar Extrato */}
-            <button 
-              onClick={() => { setIsImportModalOpen(true); setImportStep(1); }}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFFFFF] hover:bg-[#F1F3F7] text-[#181B22] font-medium text-[10.5px] transition-all shadow-sm active:scale-95 border border-[#E5E7EB]"
-            >
-              <Upload size={11} className="text-[#64748B]" />
-              Importar Extrato
-            </button>
-
-            {/* Botão Novo Lançamento */}
-            <button 
-              onClick={handleOpenNewTransaction}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-semibold text-xs transition-all shadow-md active:scale-95"
-            >
-              <Plus size={11} className="text-white" />
-              Novo Lançamento
-            </button>
-
-          </div>
-
-        </div>
-
-        {/* =========================================================================
-            3. EXTRATO DE ENTRADAS & SAÍDAS (LUXURY TECH CARD)
-        ========================================================================= */}
-        <div className="card-luxury-float rounded-[24px] p-5 shadow-sm space-y-3.5">
-          
-          {/* Header com Filtros e Ações */}
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
-            
-            {/* Abas com Pílulas Arredondadas */}
-            <div className="flex items-center gap-1 bg-[#F1F3F7] p-1 rounded-full border border-[#E5E7EB] overflow-x-auto max-w-full">
-              <button 
-                onClick={() => setActiveTab('ALL')}
-                className={`px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
-                  activeTab === 'ALL' ? 'bg-[#FFFFFF] text-[#0F6E4A] shadow-sm' : 'text-[#64748B] hover:text-[#181B22]'
-                }`}
-              >
-                Todas
-              </button>
-              <button 
-                onClick={() => setActiveTab('INCOME')}
-                className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
-                  activeTab === 'INCOME' ? 'bg-[#0F6E4A]/10 text-[#0F6E4A] border border-[#0F6E4A]/20' : 'text-[#64748B] hover:text-[#0F6E4A]'
-                }`}
-              >
-                <ArrowUp size={11} className="text-[#0F6E4A]" /> Entradas
-              </button>
-              <button 
-                onClick={() => setActiveTab('EXPENSE')}
-                className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
-                  activeTab === 'EXPENSE' ? 'bg-rose-50 text-rose-600 border border-rose-200' : 'text-[#64748B] hover:text-rose-600'
-                }`}
-              >
-                <ArrowDown size={11} className="text-rose-500" /> Saídas
-              </button>
-              <button 
-                onClick={() => setActiveTab('THIRD_PARTY')}
-                className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
-                  activeTab === 'THIRD_PARTY' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'text-[#64748B] hover:text-amber-700'
-                }`}
-              >
-                <UserCheck size={11} className="text-amber-600" /> Terceiros
-              </button>
-              <button 
-                onClick={() => setActiveTab('TRANSFERS')}
-                className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10.5px] font-bold transition-all whitespace-nowrap ${
-                  activeTab === 'TRANSFERS' ? 'bg-sky-50 text-sky-600 border border-sky-200' : 'text-[#64748B] hover:text-sky-600'
-                }`}
-              >
-                <ArrowRightLeft size={11} className="text-sky-500" /> Transferências
-              </button>
+        <section className="kaxxa-card overflow-hidden kaxxa-reveal">
+          {/* Header com Filtros e Busca */}
+          <div className="p-4 sm:p-5 border-b border-[var(--kaxxa-border)] flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
+            <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 overflow-x-auto max-w-full">
+              {(
+                [
+                  ['ALL', 'Todas'],
+                  ['INCOME', 'Entradas'],
+                  ['EXPENSE', 'Saídas'],
+                  ['THIRD_PARTY', 'Terceiros'],
+                  ['TRANSFERS', 'Transferências'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setActiveTab(key)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all ${
+                    activeTab === key
+                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
+                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
-            {/* Busca Arredondada */}
             <div className="relative w-full lg:w-64">
-              <Search size={11} className="absolute left-3 top-2 text-[#94A3B8]" />
-              <input 
+              <Search
+                size={14}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none"
+              />
+              <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar por nome, banco..."
-                className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-full pl-8 pr-3 py-1.5 text-[10.5px] text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-medium"
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder="Buscar por nome, banco ou categoria..."
+                className="w-full rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-9 pr-8 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
+                >
+                  <X size={13} />
+                </button>
+              )}
             </div>
-
           </div>
 
-          {/* Lista de Transações */}
-          <div className="divide-y divide-[#E5E7EB]">
+          {/* Lista de Lançamentos */}
+          <div className="divide-y divide-[var(--kaxxa-border)]">
             {filteredTransactions.length > 0 ? (
-              filteredTransactions.map((tx) => {
+              filteredTransactions.map(tx => {
                 const isIncome = tx.type === 'INCOME';
-                const isTransfer = tx.category.toLowerCase().includes('transferência') || tx.name.toLowerCase().includes('transferência');
+                const isTransfer =
+                  tx.category.toLowerCase().includes('transferência') ||
+                  tx.name.toLowerCase().includes('transferência');
 
                 return (
-                  <div 
-                    key={tx.id} 
-                    className="py-2.5 px-2 flex items-center justify-between hover:bg-[#F8FAFC] rounded-xl transition-all group"
+                  <div
+                    key={tx.id}
+                    className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-[var(--kaxxa-surface-muted)]/75 transition-colors group"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      
-                      <div className="shrink-0 flex items-center justify-center w-5">
+                      {/* Ícone circular com contraste adaptado ao modo claro e escuro */}
+                      <div
+                        className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 ${
+                          isTransfer
+                            ? 'bg-sky-500/12 text-sky-600 dark:text-sky-400'
+                            : isIncome
+                              ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
                         {isTransfer ? (
-                          <ArrowRightLeft size={14} className="text-sky-500" />
-                        ) : tx.isThirdParty ? (
-                          <ArrowDown size={14} className="text-rose-500" />
+                          <ArrowRightLeft size={15} />
                         ) : isIncome ? (
-                          <ArrowUp size={14} className="text-[#0F6E4A]" />
+                          <ArrowUp size={15} />
                         ) : (
-                          <ArrowDown size={14} className="text-rose-500" />
+                          <ArrowDown size={15} />
                         )}
                       </div>
 
-                      {/* Informações */}
+                      {/* Informações do Lançamento */}
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs font-bold text-[#181B22] group-hover:text-[#0F6E4A] transition-colors truncate">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-xs sm:text-[13px] font-semibold text-[var(--kaxxa-ink)] truncate">
                             {tx.name}
                           </p>
                           {tx.isThirdParty && (
-                            <span className="text-[8.5px] px-1.5 py-0.2 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-bold flex items-center gap-1 shrink-0">
-                              <UserCheck size={9} /> Devedor: {tx.thirdPartyName}
+                            <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold shrink-0">
+                              <UserCheck size={10} />
+                              <span>{tx.thirdPartyName}</span>
                             </span>
                           )}
                         </div>
-                        <p className="text-[9.5px] text-[#64748B] mt-0.5 flex items-center gap-1.5 truncate">
-                          <span className="text-[#181B22] font-semibold flex items-center gap-1.5 shrink-0">
-                            <BankLogo name={tx.bank} size="xs" className="w-[18px] h-[18px] text-[7.5px]" />
-                            {tx.bank}
+                        <div className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5 flex items-center gap-1.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1.5 text-[var(--kaxxa-ink)]/85 font-medium shrink-0">
+                            <BankLogo name={tx.bank} size="xs" className="w-[16px] h-[16px] text-[7px]" />
+                            <span>{tx.bank}</span>
                           </span>
-                          <span>•</span>
-                          <span className="shrink-0">{tx.date}</span>
-                        </p>
+                          <span className="opacity-50">·</span>
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[10px] text-[var(--kaxxa-muted)] font-medium">
+                            {tx.category}
+                          </span>
+                          <span className="opacity-50">·</span>
+                          <span className="tabular-nums shrink-0">{tx.date}</span>
+                        </div>
                       </div>
-
                     </div>
 
                     {/* Valor e Ações */}
                     <div className="flex items-center gap-3 shrink-0">
-                      <div className="text-right">
-                        <p className={`text-xs font-extrabold tracking-wide ${isTransfer ? 'text-sky-600' : isIncome ? 'text-[#0F6E4A]' : 'text-rose-600'}`}>
-                          {isTransfer ? '' : isIncome ? '+' : '-'} R$ {formatCurrency(Math.abs(tx.amount))}
-                        </p>
-                      </div>
+                      <span
+                        className={`text-xs sm:text-sm font-semibold tabular-nums whitespace-nowrap ${
+                          isTransfer
+                            ? 'text-sky-600 dark:text-sky-400'
+                            : isIncome
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {isTransfer ? '' : isIncome ? '+ ' : '- '}R$ {formatCurrency(Math.abs(tx.amount))}
+                      </span>
 
-                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button 
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
                           onClick={() => handleEditTransaction(tx)}
-                          className="p-1 rounded-lg hover:bg-[#F1F3F7] text-[#64748B] hover:text-[#181B22] transition-colors"
+                          className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
                           title="Editar lançamento"
                         >
-                          <Pencil size={12} />
+                          <Pencil size={13} />
                         </button>
-                        <button 
+                        <button
+                          type="button"
                           onClick={() => setDeleteCandidate(tx)}
-                          className="p-1 rounded-lg hover:bg-rose-50 text-[#64748B] hover:text-rose-600 transition-colors"
+                          className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
                           title="Excluir lançamento"
                         >
-                          <Trash2 size={12} />
+                          <Trash2 size={13} />
                         </button>
                       </div>
                     </div>
-
                   </div>
                 );
               })
             ) : (
-              <div className="py-12 text-center text-[#94A3B8] text-xs font-medium">
+              <div className="py-12 px-4 text-center text-[var(--kaxxa-muted)] text-xs">
                 Nenhum lançamento encontrado para os filtros selecionados.
               </div>
             )}
           </div>
-
-        </div>
-
+        </section>
       </div>
 
       {/* =========================================================================

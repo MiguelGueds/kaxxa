@@ -1,6 +1,7 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { transactionsService } from './transactions';
+import { dbProxyInsert, dbProxySelect, dbProxyUpdate } from './dbSyncHelper';
 
 export interface DbCard {
   id: string;
@@ -139,6 +140,10 @@ export const cardsService = {
 
       if (!error && data !== null) {
         let rawList = [...data];
+        if (rawList.length === 0) {
+          const proxyRows = await dbProxySelect('credit_cards', user.id);
+          if (proxyRows && proxyRows.length > 0) rawList = proxyRows;
+        }
 
         const formatted = rawList.map(c => ({
           ...c,
@@ -171,15 +176,21 @@ export const cardsService = {
                 closing_day: Number(cleanItem.closing_day || 1),
                 due_day: Number(cleanItem.due_day || 10),
               };
+              let syncedRow = null;
               const { data: inserted, error: insertErr } = await client
                 .from('credit_cards')
                 .insert(payloadToSync)
                 .select()
                 .single();
               if (inserted && !insertErr) {
+                syncedRow = inserted;
+              } else {
+                syncedRow = await dbProxyInsert('credit_cards', payloadToSync);
+              }
+              if (syncedRow) {
                 formatted.unshift({
                   ...cleanItem,
-                  ...inserted,
+                  ...syncedRow,
                   credit_limit: Number(cleanItem.credit_limit || 0),
                   limit_used: Number(cleanItem.limit_used || 0),
                 } as DbCard);
@@ -331,25 +342,38 @@ export const cardsService = {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
-    const client = supabaseAdmin || supabase;
-    let query = client
-      .from('transactions')
-      .select('id, credit_card_id, description, amount, date, category_name, installments, current_installment, third_party_name')
-      .eq('user_id', user.id)
-      .not('credit_card_id', 'is', null)
-      .order('date', { ascending: false });
+    let rawRows: any[] = [];
+    try {
+      const client = supabaseAdmin || supabase;
+      let query = client
+        .from('transactions')
+        .select('id, credit_card_id, description, amount, date, category_name, installments, current_installment, third_party_name')
+        .eq('user_id', user.id)
+        .not('credit_card_id', 'is', null)
+        .order('date', { ascending: false });
 
-    if (cardId) {
-      query = query.eq('credit_card_id', cardId);
+      if (cardId) {
+        query = query.eq('credit_card_id', cardId);
+      }
+
+      const { data, error } = await query;
+      if (!error && Array.isArray(data) && data.length > 0) {
+        rawRows = data;
+      }
+    } catch (err) {
+      console.warn('Erro ao buscar despesas do cartão diretamente:', err);
     }
 
-    const { data, error } = await query;
-    if (error) {
-      console.error('Erro ao buscar despesas do cartão:', error);
-      return null;
+    if (rawRows.length === 0) {
+      const proxyRows = await dbProxySelect('transactions', user.id);
+      if (proxyRows && proxyRows.length > 0) {
+        rawRows = proxyRows
+          .filter((r: any) => Boolean(r.credit_card_id) && (!cardId || r.credit_card_id === cardId))
+          .sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || '')));
+      }
     }
 
-    return (data || []).map(e => ({
+    return rawRows.map(e => ({
       ...e,
       amount: Number(e.amount || 0),
     })) as DbCardExpense[];
@@ -519,17 +543,23 @@ export const cardsService = {
     const user = await getAuthenticatedUser();
     if (!user) return false;
 
-    const client = supabaseAdmin || supabase;
-    const { error } = await client
-      .from('transactions')
-      .update({
-        ...expense,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', id)
-      .eq('user_id', user.id);
+    const updatePayload = {
+      ...expense,
+      updated_at: new Date().toISOString()
+    };
 
-    return !error;
+    try {
+      const client = supabaseAdmin || supabase;
+      const { error } = await client
+        .from('transactions')
+        .update(updatePayload)
+        .eq('id', id)
+        .eq('user_id', user.id);
+
+      if (!error) return true;
+    } catch {}
+
+    return dbProxyUpdate('transactions', id, updatePayload);
   },
 
   async deleteCardExpense(id: string): Promise<boolean> {

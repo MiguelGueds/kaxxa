@@ -1,6 +1,7 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { accountsService } from './accounts';
+import { dbProxyInsert } from './dbSyncHelper';
 
 export interface DbTransaction {
   id: string;
@@ -86,6 +87,7 @@ async function syncPendingTransactionsToRemote(userId: string) {
         notes: item.notes || null,
       };
 
+      let syncedRow = null;
       const { data, error } = await client
         .from('transactions')
         .upsert(payload, { onConflict: 'id' })
@@ -93,10 +95,16 @@ async function syncPendingTransactionsToRemote(userId: string) {
         .single();
 
       if (!error && data) {
+        syncedRow = data;
+      } else {
+        syncedRow = await dbProxyInsert('transactions', payload);
+      }
+
+      if (syncedRow) {
         const currentLocal = getLocalTransactions(user.id);
         const saved = {
-          ...data,
-          amount: Number(data.amount || 0),
+          ...syncedRow,
+          amount: Number(syncedRow.amount || 0),
         } as DbTransaction;
         saveLocalTransactions(user.id, [saved, ...currentLocal.filter(t => t.id !== saved.id && !(t.description === saved.description && t.date === saved.date && Number(t.amount) === Number(saved.amount))) ]);
       } else {
@@ -244,16 +252,22 @@ export const transactionsService = {
                 is_paid: item.is_paid !== undefined ? Boolean(item.is_paid) : true,
                 notes: item.notes || null,
               };
+              let syncedRow = null;
               const { data: inserted, error: insertErr } = await client
                 .from('transactions')
                 .insert(payloadToSync)
                 .select()
                 .single();
               if (inserted && !insertErr) {
+                syncedRow = inserted;
+              } else {
+                syncedRow = await dbProxyInsert('transactions', payloadToSync);
+              }
+              if (syncedRow) {
                 formatted.unshift({
                   ...item,
-                  ...inserted,
-                  amount: Number(inserted.amount || 0),
+                  ...syncedRow,
+                  amount: Number(syncedRow.amount || 0),
                 } as DbTransaction);
               } else {
                 uninsertedPending.push(item);
@@ -298,17 +312,18 @@ export const transactionsService = {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
-    // Prefixo permite identificar registros locais pendentes e sincronizá-los após um reload.
-    const generatedId = `tx-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    // Usa UUID válido para inserção imediata no PostgreSQL/Supabase
+    const validUuid = generateUuid();
+    const fallbackLocalId = `tx-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const newItem: DbTransaction = {
       ...tx,
-      id: generatedId,
+      id: fallbackLocalId,
       user_id: user.id,
       created_at: new Date().toISOString(),
     };
 
     const payload = {
-      id: generatedId,
+      id: validUuid,
       user_id: user.id,
       description: tx.description || 'Sem descrição',
       amount: Number(tx.amount || 0),
@@ -318,6 +333,8 @@ export const transactionsService = {
       account_id: normalizeAccountId(tx.account_id),
       credit_card_id: isValidUuid(tx.credit_card_id) ? tx.credit_card_id : null,
       third_party_name: tx.third_party_name || null,
+      installments: tx.installments || 1,
+      current_installment: tx.current_installment || 1,
       date: tx.date || new Date().toISOString().split('T')[0],
       is_paid: tx.is_paid !== undefined ? Boolean(tx.is_paid) : true,
       notes: tx.notes || null,

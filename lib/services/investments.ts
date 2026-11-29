@@ -1,5 +1,6 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
+import { dbProxyInsert, dbProxySelect } from './dbSyncHelper';
 
 export interface DbInvestment {
   id: string;
@@ -130,6 +131,10 @@ export const investmentsService = {
 
       if (!error && data !== null) {
         let rawList = [...data];
+        if (rawList.length === 0) {
+          const proxyRows = await dbProxySelect('investments', user.id);
+          if (proxyRows && proxyRows.length > 0) rawList = proxyRows;
+        }
 
         const formatted = rawList.map(inv => ({
           ...inv,
@@ -177,19 +182,25 @@ export const investmentsService = {
                 notes: item.notes || null,
                 created_at: item.created_at || new Date().toISOString(),
               };
+              let syncedRow = null;
               const { data: inserted, error: insertErr } = await client
                 .from('investments')
                 .insert(payloadToSync)
                 .select()
                 .single();
               if (inserted && !insertErr) {
+                syncedRow = inserted;
+              } else {
+                syncedRow = await dbProxyInsert('investments', payloadToSync);
+              }
+              if (syncedRow) {
                 formatted.unshift({
-                  ...inserted,
-                  quantity: Number(inserted.quantity || 0),
-                  average_price: Number(inserted.average_price || 0),
-                  invested_amount: Number(inserted.invested_amount || 0),
-                  current_value: Number(inserted.current_value || 0),
-                  profitability_pct: Number(inserted.profitability_pct || 0),
+                  ...syncedRow,
+                  quantity: Number(syncedRow.quantity || 0),
+                  average_price: Number(syncedRow.average_price || 0),
+                  invested_amount: Number(syncedRow.invested_amount || 0),
+                  current_value: Number(syncedRow.current_value || 0),
+                  profitability_pct: Number(syncedRow.profitability_pct || 0),
                   total_dividends_received: Number(item.total_dividends_received || 0),
                 } as DbInvestment);
               } else {

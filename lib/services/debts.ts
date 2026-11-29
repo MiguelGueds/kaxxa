@@ -1,5 +1,6 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
+import { dbProxyInsert, dbProxySelect } from './dbSyncHelper';
 
 export interface DbAmortization {
   id: string;
@@ -120,6 +121,10 @@ export const debtsService = {
 
       if (!error && data !== null) {
         let rawList = [...data];
+        if (rawList.length === 0) {
+          const proxyRows = await dbProxySelect('debts', user.id);
+          if (proxyRows && proxyRows.length > 0) rawList = proxyRows;
+        }
 
         const formatted = rawList.map(debt => ({
           ...debt,
@@ -153,6 +158,7 @@ export const debtsService = {
                 original_amount: Number(cleanItem.original_amount || 0),
                 current_balance: Number(cleanItem.current_balance || 0),
               };
+              let syncedRow = null;
               const { data: inserted, error: insertErr } = await client
                 .from('debts')
                 .insert(payloadToSync)
@@ -160,7 +166,13 @@ export const debtsService = {
                 .single();
 
               if (inserted && !insertErr) {
-                formatted.unshift(inserted as DbDebt);
+                syncedRow = inserted;
+              } else {
+                syncedRow = await dbProxyInsert('debts', payloadToSync);
+              }
+
+              if (syncedRow) {
+                formatted.unshift(syncedRow as DbDebt);
               } else {
                 uninsertedPending.push(item);
               }

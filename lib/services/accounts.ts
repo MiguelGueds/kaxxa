@@ -1,5 +1,6 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
+import { dbProxyInsert, dbProxySelect } from './dbSyncHelper';
 
 export interface DbAccount {
   id: string;
@@ -64,6 +65,7 @@ async function syncPendingAccountsToRemote(userId: string) {
         initial_balance: Number(item.initial_balance ?? item.balance ?? 0),
       };
 
+      let syncedRow = null;
       const { data, error } = await client
         .from('accounts')
         .upsert(payload, { onConflict: 'id' })
@@ -71,11 +73,17 @@ async function syncPendingAccountsToRemote(userId: string) {
         .single();
 
       if (!error && data) {
+        syncedRow = data;
+      } else {
+        syncedRow = await dbProxyInsert('accounts', payload);
+      }
+
+      if (syncedRow) {
         const currentLocal = getLocalAccounts(user.id);
         const saved = {
-          ...data,
-          balance: Number(data.balance ?? data.initial_balance ?? 0),
-          initial_balance: Number(data.initial_balance ?? 0),
+          ...syncedRow,
+          balance: Number(syncedRow.balance ?? syncedRow.initial_balance ?? 0),
+          initial_balance: Number(syncedRow.initial_balance ?? 0),
           color: item.color || '#0F6E4A',
         } as DbAccount;
         saveLocalAccounts(user.id, [saved, ...currentLocal.filter(a => a.id !== saved.id && a.name.toLowerCase() !== saved.name.toLowerCase())]);
@@ -177,6 +185,10 @@ export const accountsService = {
 
       if (!error && data !== null) {
         let rawList = [...data];
+        if (rawList.length === 0) {
+          const proxyRows = await dbProxySelect('accounts', user.id);
+          if (proxyRows && proxyRows.length > 0) rawList = proxyRows;
+        }
 
         const formatted = rawList.map(acc => ({
           ...acc,
@@ -204,18 +216,25 @@ export const accountsService = {
                 user_id: user.id,
                 name: cleanItem.name,
                 type: cleanItem.type,
+                balance: Number(cleanItem.balance ?? cleanItem.initial_balance ?? 0),
                 initial_balance: Number(cleanItem.initial_balance ?? cleanItem.balance ?? 0),
               };
+              let syncedRow = null;
               const { data: inserted, error: insertErr } = await client
                 .from('accounts')
                 .insert(payloadToSync)
                 .select()
                 .single();
               if (inserted && !insertErr) {
+                syncedRow = inserted;
+              } else {
+                syncedRow = await dbProxyInsert('accounts', payloadToSync);
+              }
+              if (syncedRow) {
                 formatted.unshift({
-                  ...inserted,
-                  balance: Number(inserted.initial_balance ?? 0),
-                  initial_balance: Number(inserted.initial_balance ?? 0),
+                  ...syncedRow,
+                  balance: Number(syncedRow.balance ?? syncedRow.initial_balance ?? 0),
+                  initial_balance: Number(syncedRow.initial_balance ?? 0),
                   color: cleanItem.color || '#0F6E4A',
                 } as DbAccount);
               } else {
@@ -268,10 +287,11 @@ export const accountsService = {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
-    // Prefixo permite identificar registros locais pendentes e sincronizá-los após um reload.
-    const generatedId = `acc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    // Usa UUID válido para inserção imediata no PostgreSQL/Supabase
+    const validUuid = generateUuid();
+    const fallbackLocalId = `acc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const newItem: DbAccount = {
-      id: generatedId,
+      id: fallbackLocalId,
       user_id: user.id,
       name: acc.name,
       type: acc.type,
@@ -282,7 +302,7 @@ export const accountsService = {
     };
 
     const payload = {
-      id: generatedId,
+      id: validUuid,
       user_id: user.id,
       name: acc.name,
       type: acc.type,
