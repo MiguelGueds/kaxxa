@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { PrivacyProvider, usePrivacy } from '@/app/contexts/PrivacyContext';
 import { supabase, performGlobalSignOut } from '@/lib/supabase';
 import {
+  Search,
   ChevronDown,
   ChevronRight,
   Menu,
@@ -34,6 +35,7 @@ import { KaxxaLogo } from '@/app/components/KaxxaLogo';
 import { subscriptionService, getTrialRemainingText } from '@/lib/services/subscription';
 import { userProfileService } from '@/lib/services/userProfile';
 import { isAdminEmail } from '@/lib/admin';
+import { CommandPalette } from '@/app/components/CommandPalette';
 
 function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -45,6 +47,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [userInfo, setUserInfo] = useState<{ name: string; email: string; avatar: string | null }>({
     name: 'Minha Conta',
     email: '',
@@ -416,8 +419,19 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             </div>
           </nav>
 
-          {/* DIREITA: Tema + Privacidade + Avatar + Botão "+ Novo" */}
+          {/* DIREITA: Busca (Lupa) + Tema + Privacidade + Avatar + Botão "+ Novo" */}
           <div className="flex items-center gap-2 shrink-0">
+            {/* Botão Busca Circular (somente lupa, sem atalho K) */}
+            <button
+              type="button"
+              onClick={() => setIsCommandPaletteOpen(true)}
+              className="kaxxa-pill-bar w-9 h-9 rounded-full flex items-center justify-center text-[var(--kaxxa-ink)] hover:scale-105 transition-transform active:scale-95"
+              title="Pesquisar"
+              aria-label="Pesquisar"
+            >
+              <Search size={15} />
+            </button>
+
             {/* Botão Tema Circular */}
             <button
               type="button"
@@ -724,6 +738,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+
+      {/* Busca Global (acionada somente pela lupa) */}
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        userEmail={userInfo.email}
+      />
     </div>
   );
 }

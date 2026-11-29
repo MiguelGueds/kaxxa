@@ -217,11 +217,11 @@ export const cardsService = {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
-    // Prefixo permite identificar registros locais pendentes e sincronizá-los após um reload.
-    const generatedId = `crd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const newItem: DbCard = {
+    // Usa UUID válido para o insert no Supabase funcionar na primeira tentativa
+    const generatedId = generateUuid();
+    const fallbackLocalItem: DbCard = {
       ...card,
-      id: generatedId,
+      id: `crd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       user_id: user.id,
       limit_used: 0,
       created_at: new Date().toISOString(),
@@ -296,9 +296,9 @@ export const cardsService = {
     }
 
     const currentLocal = getLocalCards(user.id);
-    const updated = [newItem, ...currentLocal.filter(c => c.id !== newItem.id)];
+    const updated = [fallbackLocalItem, ...currentLocal.filter(c => c.id !== fallbackLocalItem.id)];
     saveLocalCards(user.id, updated);
-    return newItem;
+    return fallbackLocalItem;
   },
 
   async deleteCard(id: string): Promise<boolean> {

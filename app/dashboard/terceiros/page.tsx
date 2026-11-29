@@ -1,35 +1,25 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, ReactNode } from 'react';
 import { thirdPartiesService } from '@/lib/services/thirdParties';
 import { accountsService } from '@/lib/services/accounts';
 import { cardsService } from '@/lib/services/cards';
 import { transactionsService } from '@/lib/services/transactions';
-import { 
-  Plus, 
-  CreditCard, 
-  Wallet, 
-  CheckCircle2, 
-  Clock, 
-  Search, 
-  UserCheck, 
-  Trash2, 
-  X, 
-  DollarSign,
-  Layers,
-  ArrowRight,
-  PieChart,
+import {
+  Plus,
+  CreditCard,
+  Wallet,
+  CheckCircle2,
+  Clock,
+  Search,
+  UserCheck,
+  Trash2,
+  X,
   BarChart3,
-  ChevronDown,
-  Bike,
-  Tag,
-  Handshake,
-  Receipt,
   Coins,
   Check,
-  Calendar,
-  Building2,
-  ArrowDownLeft
+  Users,
+  Tag,
 } from 'lucide-react';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
@@ -51,44 +41,11 @@ export interface ThirdPartyDebt {
   notes?: string;
 }
 
-const PERSON_THEMES: Record<string, { bg: string; border: string; glow: string; accent: string; hex: string }> = {
-  'Lucas Ferreira': { 
-    bg: 'bg-emerald-50', 
-    border: 'border-emerald-200 hover:border-emerald-400', 
-    glow: 'hover:shadow-md',
-    accent: 'text-[#0F6E4A]',
-    hex: '#0F6E4A'
-  },
-  'Mariana Costa': { 
-    bg: 'bg-pink-50', 
-    border: 'border-pink-200 hover:border-pink-400', 
-    glow: 'hover:shadow-md',
-    accent: 'text-pink-600',
-    hex: '#EC4899'
-  },
-  'Rodrigo (Irmão)': { 
-    bg: 'bg-emerald-50', 
-    border: 'border-emerald-200 hover:border-emerald-400', 
-    glow: 'hover:shadow-md',
-    accent: 'text-[#0F6E4A]',
-    hex: '#3B6CF0'
-  },
-  'Carlos Eduardo': { 
-    bg: 'bg-purple-50', 
-    border: 'border-purple-200 hover:border-purple-400', 
-    glow: 'hover:shadow-md',
-    accent: 'text-purple-600',
-    hex: '#A855F7'
+function notifyDashboardRefresh() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('kaxxa_refresh_data'));
   }
-};
-
-const DEFAULT_THEME = {
-  bg: 'bg-[#FFFFFF]',
-  border: 'border-[#E5E7EB] hover:border-[#0F6E4A]/40',
-  glow: 'hover:shadow-md',
-  accent: 'text-[#0F6E4A]',
-  hex: '#0F6E4A'
-};
+}
 
 export default function TerceirosPage() {
   const { isConcealed } = usePrivacy();
@@ -99,41 +56,38 @@ export default function TerceirosPage() {
     return cached.map(d => ({
       id: d.id,
       personName: d.person_name,
-      personAvatarColor: 'from-emerald-500 to-emerald-600',
       description: d.description,
       originType: d.origin_type as 'CARD' | 'ACCOUNT' | 'ASSET_SALE',
-      originBankOrCard: d.origin_bank_or_card || (d.origin_type === 'ASSET_SALE' ? 'Venda de Bem' : 'Conta/Cartão'),
-      totalAmount: d.total_amount,
-      paidAmount: d.paid_amount,
-      installmentsTotal: d.installments_total,
-      currentInstallment: d.current_installment,
+      originBankOrCard:
+        d.origin_bank_or_card || (d.origin_type === 'ASSET_SALE' ? 'Venda de bem' : 'Conta/Cartão'),
+      totalAmount: Number(d.total_amount || 0),
+      paidAmount: Number(d.paid_amount || 0),
+      installmentsTotal: Number(d.installments_total || 1),
+      currentInstallment: Number(d.current_installment || 0),
       dueDate: d.due_date || 'A combinar',
       status: d.status,
       notes: d.notes,
     }));
   });
-  
-  // Filtros de Lançamentos
-  const [activeFilterTab, setActiveFilterTab] = useState<'ALL' | 'CARD' | 'ACCOUNT' | 'ASSET_SALE' | 'PENDING' | 'PAID'>('ALL');
+
+  // Filtros
+  const [activeFilterTab, setActiveFilterTab] = useState<'ALL' | 'PENDING' | 'PAID' | 'CARD' | 'ACCOUNT'>('ALL');
   const [selectedPersonFilter, setSelectedPersonFilter] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Dropdown states
-  const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
-  
-  // Modais Funcs
+  // Modais
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [formPersonName, setFormPersonName] = useState('');
   const [formDesc, setFormDesc] = useState('');
   const [formOriginType, setFormOriginType] = useState<'CARD' | 'ACCOUNT' | 'ASSET_SALE'>('CARD');
-  const [formBankOrCard, setFormBankOrCard] = useState('Nubank');
+  const [formBankOrCard, setFormBankOrCard] = useState('');
   const [formTotalAmount, setFormTotalAmount] = useState('');
-  const [formInstallments, setFormInstallments] = useState('1');
+  const [formInstallments, setFormInstallments] = useState('');
   const [formDueDate, setFormDueDate] = useState('');
   const [formNotes, setFormNotes] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Modal Baixa / Registrar Recebimento Ampliado
+  // Modal Baixa / Recebimento
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [paymentPersonName, setPaymentPersonName] = useState('');
   const [paymentDebtId, setPaymentDebtId] = useState<string>('ALL');
@@ -144,13 +98,10 @@ export default function TerceirosPage() {
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [paymentToast, setPaymentToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
-  // Mantido para compatibilidade com qualquer trigger legado
-  const [selectedDebtForSettle, setSelectedDebtForSettle] = useState<ThirdPartyDebt | null>(null);
-  const [settleAmount, setSettleAmount] = useState('');
-  const [settleMethod, setSettleMethod] = useState<'PIX' | 'CASH' | 'BARTER_ASSET' | 'CARD'>('PIX');
-  const [settleAssetNote, setSettleAssetNote] = useState('');
+  const [selectedPersonPopup, setSelectedPersonPopup] = useState<string | null>(null);
+  const [deleteCandidate, setDeleteCandidate] = useState<ThirdPartyDebt | null>(null);
 
-  // Contas, Cartões e Pessoas registradas do usuário (Carregamento instantâneo via cache)
+  // Contas, Cartões e Pessoas registradas
   const [userAccounts, setUserAccounts] = useState<{ id: string; name: string }[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
@@ -178,15 +129,17 @@ export default function TerceirosPage() {
   const [isCustomPersonName, setIsCustomPersonName] = useState(false);
 
   useEffect(() => {
+    let active = true;
     async function loadData() {
-      setLoading(true);
+      setLoading(debts.length === 0);
       try {
         const [dbDebts, dbAccounts, dbCards, dbPeople] = await Promise.all([
           thirdPartiesService.fetchDebts(),
           accountsService.fetchAccounts(),
           cardsService.fetchCards(),
-          thirdPartiesService.fetchPeople()
+          thirdPartiesService.fetchPeople(),
         ]);
+        if (!active) return;
 
         if (dbAccounts && dbAccounts.length > 0) {
           setUserAccounts(dbAccounts.map(a => ({ id: a.id, name: a.name })));
@@ -199,41 +152,52 @@ export default function TerceirosPage() {
         }
 
         if (dbDebts && dbDebts.length > 0) {
-          setDebts(dbDebts.map(d => ({
-            id: d.id,
-            personName: d.person_name,
-            personAvatarColor: 'from-emerald-500 to-emerald-600',
-            description: d.description,
-            originType: d.origin_type as 'CARD' | 'ACCOUNT' | 'ASSET_SALE',
-            originBankOrCard: d.origin_bank_or_card || (d.origin_type === 'ASSET_SALE' ? 'Venda de Bem' : 'Conta/Cartão'),
-            totalAmount: d.total_amount,
-            paidAmount: d.paid_amount,
-            installmentsTotal: d.installments_total,
-            currentInstallment: d.current_installment,
-            dueDate: d.due_date || 'A combinar',
-            status: d.status,
-            notes: d.notes,
-          })));
+          setDebts(
+            dbDebts.map(d => ({
+              id: d.id,
+              personName: d.person_name,
+              description: d.description,
+              originType: d.origin_type as 'CARD' | 'ACCOUNT' | 'ASSET_SALE',
+              originBankOrCard:
+                d.origin_bank_or_card || (d.origin_type === 'ASSET_SALE' ? 'Venda de bem' : 'Conta/Cartão'),
+              totalAmount: Number(d.total_amount || 0),
+              paidAmount: Number(d.paid_amount || 0),
+              installmentsTotal: Number(d.installments_total || 1),
+              currentInstallment: Number(d.current_installment || 0),
+              dueDate: d.due_date || 'A combinar',
+              status: d.status,
+              notes: d.notes,
+            }))
+          );
         } else {
           setDebts([]);
         }
       } catch (e) {
-        console.error('Erro ao buscar dívidas de terceiros do Supabase:', e);
-        setDebts([]);
+        console.error('Erro ao buscar dívidas de terceiros:', e);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     loadData();
+    return () => {
+      active = false;
+    };
   }, []);
 
+  const availablePeopleList = useMemo(() => {
+    const set = new Set<string>();
+    registeredPeople.forEach(name => {
+      if (name && name.trim()) set.add(name.trim());
+    });
+    debts.forEach(d => {
+      if (d.personName && d.personName.trim()) set.add(d.personName.trim());
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [registeredPeople, debts]);
+
   const handleOpenNewModal = () => {
-    setIsCustomPersonName(false);
-    if (availablePeopleList.length > 0) {
-      setFormPersonName(availablePeopleList[0]);
-    } else {
-      setFormPersonName('');
-    }
+    setIsCustomPersonName(availablePeopleList.length === 0);
+    setFormPersonName(availablePeopleList[0] || '');
     setFormDesc('');
     setFormTotalAmount('');
     setFormInstallments('');
@@ -259,16 +223,15 @@ export default function TerceirosPage() {
     if (!trimmedPersonName || !formDesc.trim() || parsedAmount <= 0) return;
 
     if (isCustomPersonName && trimmedPersonName) {
-      thirdPartiesService.createPerson(trimmedPersonName).catch(e => console.error('Erro ao salvar nova pessoa:', e));
+      thirdPartiesService.createPerson(trimmedPersonName).catch(e => console.error('Erro ao salvar pessoa:', e));
       if (!registeredPeople.includes(trimmedPersonName)) {
         setRegisteredPeople(prev => [...prev, trimmedPersonName]);
       }
     }
 
     let createdId = 'tp-' + Date.now();
-    const finalOriginBank = formOriginType === 'ASSET_SALE' 
-      ? 'Venda de Bem'
-      : (formBankOrCard.trim() || 'Conta/Cartão');
+    const finalOriginBank =
+      formOriginType === 'ASSET_SALE' ? 'Venda de bem' : formBankOrCard.trim() || 'Conta/Cartão';
 
     try {
       const created = await thirdPartiesService.createDebt({
@@ -285,14 +248,14 @@ export default function TerceirosPage() {
         notes: formNotes.trim() || undefined,
       });
       if (created) createdId = created.id;
+      notifyDashboardRefresh();
     } catch (e) {
-      console.error('Erro ao cadastrar débito de terceiro no Supabase:', e);
+      console.error('Erro ao cadastrar acerto com terceiro:', e);
     }
 
     const newDebt: ThirdPartyDebt = {
       id: createdId,
-      personName: formPersonName.trim(),
-      personAvatarColor: 'from-emerald-500 to-emerald-600',
+      personName: trimmedPersonName,
       description: formDesc.trim(),
       originType: formOriginType,
       originBankOrCard: finalOriginBank,
@@ -327,17 +290,15 @@ export default function TerceirosPage() {
     setIsPaymentModalOpen(true);
   };
 
-  const handleOpenSettleModal = (debt: ThirdPartyDebt) => {
-    handleOpenPayDebtModal(debt);
-  };
-
   const handleDeleteDebt = async (debtId: string) => {
     try {
       await thirdPartiesService.deleteDebt(debtId);
+      notifyDashboardRefresh();
     } catch (e) {
-      console.error('Erro ao excluir débito do Supabase:', e);
+      console.error('Erro ao excluir acerto:', e);
     }
     setDebts(prev => prev.filter(d => d.id !== debtId));
+    setDeleteCandidate(null);
   };
 
   const formatCurrency = (val: number) => {
@@ -345,58 +306,62 @@ export default function TerceirosPage() {
     return val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
-  // Lista de pessoas disponíveis para seleção
-  const availablePeopleList = useMemo(() => {
-    const set = new Set<string>();
-    registeredPeople.forEach(name => {
-      if (name && name.trim()) set.add(name.trim());
-    });
-    debts.forEach(d => {
-      if (d.personName && d.personName.trim()) set.add(d.personName.trim());
-    });
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [registeredPeople, debts]);
+  // KPIs
+  const totalReceivable = useMemo(
+    () => debts.reduce((acc, d) => acc + Math.max(0, d.totalAmount - d.paidAmount), 0),
+    [debts]
+  );
 
-  // Cálculos Globais
-  const totalReceivable = useMemo(() => {
-    return debts.reduce((acc, d) => acc + Math.max(0, d.totalAmount - d.paidAmount), 0);
-  }, [debts]);
+  const totalSettled = useMemo(() => debts.reduce((acc, d) => acc + d.paidAmount, 0), [debts]);
 
-  const totalSettled = useMemo(() => {
-    return debts.reduce((acc, d) => acc + d.paidAmount, 0);
-  }, [debts]);
+  const cardReceivable = useMemo(
+    () =>
+      debts
+        .filter(d => d.originType === 'CARD')
+        .reduce((acc, d) => acc + Math.max(0, d.totalAmount - d.paidAmount), 0),
+    [debts]
+  );
 
-  const cardReceivable = useMemo(() => {
-    return debts.filter(d => d.originType === 'CARD').reduce((acc, d) => acc + Math.max(0, d.totalAmount - d.paidAmount), 0);
-  }, [debts]);
+  const accountReceivable = useMemo(
+    () =>
+      debts
+        .filter(d => d.originType === 'ACCOUNT')
+        .reduce((acc, d) => acc + Math.max(0, d.totalAmount - d.paidAmount), 0),
+    [debts]
+  );
 
-  const accountReceivable = useMemo(() => {
-    return debts.filter(d => d.originType === 'ACCOUNT').reduce((acc, d) => acc + Math.max(0, d.totalAmount - d.paidAmount), 0);
-  }, [debts]);
+  const assetSaleReceivable = useMemo(
+    () =>
+      debts
+        .filter(d => d.originType === 'ASSET_SALE')
+        .reduce((acc, d) => acc + Math.max(0, d.totalAmount - d.paidAmount), 0),
+    [debts]
+  );
 
   // Agrupamento por Pessoa
   const peopleList = useMemo(() => {
-    const map = new Map<string, {
-      name: string;
-      avatarColor: string;
-      totalBorrowed: number;
-      totalPaid: number;
-      totalRemaining: number;
-      pendingDebtsCount: number;
-      debts: ThirdPartyDebt[];
-    }>();
+    const map = new Map<
+      string,
+      {
+        name: string;
+        totalBorrowed: number;
+        totalPaid: number;
+        totalRemaining: number;
+        pendingDebtsCount: number;
+        debts: ThirdPartyDebt[];
+      }
+    >();
 
     debts.forEach(d => {
       const remaining = Math.max(0, d.totalAmount - d.paidAmount);
       if (!map.has(d.personName)) {
         map.set(d.personName, {
           name: d.personName,
-          avatarColor: d.personAvatarColor || 'from-[#0F6E4A] to-[#22C55E]',
           totalBorrowed: 0,
           totalPaid: 0,
           totalRemaining: 0,
           pendingDebtsCount: 0,
-          debts: []
+          debts: [],
         });
       }
 
@@ -411,121 +376,76 @@ export default function TerceirosPage() {
     return Array.from(map.values()).sort((a, b) => b.totalRemaining - a.totalRemaining);
   }, [debts]);
 
-  // SVG Donut Chart Logic (Distribuição por Devedor)
-  const donutData = useMemo(() => {
-    const active = peopleList.filter(p => p.totalRemaining > 0);
-    const total = active.reduce((acc, p) => acc + p.totalRemaining, 0) || 1;
-    let currentOffset = 0;
-    
-    return active.map((p, i) => {
-      const percentage = p.totalRemaining / total;
-      const strokeDasharray = `${percentage * 100} 100`;
-      const strokeDashoffset = -currentOffset;
-      currentOffset += percentage * 100;
-      
-      return {
-        ...p,
-        percentage: percentage * 100,
-        strokeDasharray,
-        strokeDashoffset,
-        color: PERSON_THEMES[p.name]?.hex || DEFAULT_THEME.hex
-      };
-    });
-  }, [peopleList]);
+  const peopleWithPendingBalance = useMemo(() => peopleList.filter(p => p.totalRemaining > 0), [peopleList]);
 
-  const [selectedPersonPopup, setSelectedPersonPopup] = useState<string | null>(null);
-
-  // SVG Bar Chart Logic (Por Origem)
-  const originData = useMemo(() => {
-    const total = cardReceivable + accountReceivable || 1;
+  const originBreakdown = useMemo(() => {
+    const total = cardReceivable + accountReceivable + assetSaleReceivable || 1;
     return {
       card: { amount: cardReceivable, pct: (cardReceivable / total) * 100 },
-      account: { amount: accountReceivable, pct: (accountReceivable / total) * 100 }
+      account: { amount: accountReceivable, pct: (accountReceivable / total) * 100 },
+      asset: { amount: assetSaleReceivable, pct: (assetSaleReceivable / total) * 100 },
     };
-  }, [cardReceivable, accountReceivable]);
+  }, [cardReceivable, accountReceivable, assetSaleReceivable]);
 
-  // Lógica de Projeção (Quando a dívida zera)
-  const projectionData = useMemo(() => {
+  const projectedPayoff = useMemo(() => {
+    if (totalReceivable <= 0) return null;
     let currentTotal = totalReceivable;
-    const months: { label: string; amount: number; isZero?: boolean }[] = [];
     const date = new Date();
-    
-    // Projeta próximos 6 meses baseados no pagamento das parcelas atuais
-    for (let i = 0; i < 7; i++) {
-      months.push({
-        label: date.toLocaleDateString('pt-BR', { month: 'short' }),
-        amount: currentTotal
-      });
-      
-      // Simula decréscimo baseado nas parcelas ativas (simplificado)
+    for (let i = 0; i < 12; i++) {
       const monthlyDrop = debts.reduce((acc, d) => {
         if (d.status === 'PAID') return acc;
-        const remainingInst = d.installmentsTotal - d.currentInstallment;
+        const remainingInst = Math.max(1, d.installmentsTotal - d.currentInstallment);
         if (remainingInst > i) {
-          return acc + ((d.totalAmount - d.paidAmount) / remainingInst);
+          return acc + Math.max(0, d.totalAmount - d.paidAmount) / remainingInst;
         }
         return acc;
       }, 0);
-      
       currentTotal = Math.max(0, currentTotal - monthlyDrop);
-      if (currentTotal === 0) {
-        months.push({
-          label: new Date(date.setMonth(date.getMonth() + 1)).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }),
-          amount: 0,
-          isZero: true
-        });
-        break;
-      }
       date.setMonth(date.getMonth() + 1);
+      if (currentTotal <= 0.01) {
+        return {
+          label: date.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }),
+          months: i + 1,
+        };
+      }
     }
-    
-    return months;
+    return {
+      label: date.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }),
+      months: 12,
+    };
   }, [totalReceivable, debts]);
 
-  // Filtragem da Lista de Lançamentos
   const filteredDebts = useMemo(() => {
     return debts.filter(d => {
       if (selectedPersonFilter && d.personName !== selectedPersonFilter) return false;
       if (activeFilterTab === 'CARD' && d.originType !== 'CARD') return false;
       if (activeFilterTab === 'ACCOUNT' && d.originType !== 'ACCOUNT') return false;
       if (activeFilterTab === 'PENDING' && d.status === 'PAID') return false;
-      if (activeFilterTab === 'PAID' && d.status === 'PAID') return false;
+      if (activeFilterTab === 'PAID' && d.status !== 'PAID') return false;
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        return d.personName.toLowerCase().includes(q) || d.description.toLowerCase().includes(q) || d.originBankOrCard.toLowerCase().includes(q);
+        return (
+          d.personName.toLowerCase().includes(q) ||
+          d.description.toLowerCase().includes(q) ||
+          d.originBankOrCard.toLowerCase().includes(q)
+        );
       }
       return true;
     });
   }, [debts, activeFilterTab, selectedPersonFilter, searchQuery]);
 
-  const getFilterTabLabel = () => {
-    switch (activeFilterTab) {
-      case 'ALL': return `Todos (${debts.length})`;
-      case 'CARD': return `Cartões`;
-      case 'ACCOUNT': return `PIX/Conta`;
-      case 'PENDING': return `Abertos`;
-      case 'PAID': return `Quitados`;
-    }
-  };
-
-  // Lista de devedores com saldo em aberto
-  const peopleWithPendingBalance = useMemo(() => {
-    return peopleList.filter(p => p.totalRemaining > 0);
-  }, [peopleList]);
-
-  // Lista de dívidas abertas da pessoa selecionada no modal de pagamento
   const selectedPersonPendingDebts = useMemo(() => {
     if (!paymentPersonName) return [];
     return debts.filter(d => d.personName === paymentPersonName && d.status !== 'PAID');
   }, [debts, paymentPersonName]);
 
   const handleOpenGlobalPaymentModal = () => {
-    const defaultPerson = selectedPersonFilter 
+    const defaultPerson = selectedPersonFilter
       ? peopleList.find(p => p.name === selectedPersonFilter)
-      : (peopleWithPendingBalance[0] || peopleList[0]);
-    
-    const personName = defaultPerson ? defaultPerson.name : (availablePeopleList[0] || '');
+      : peopleWithPendingBalance[0] || peopleList[0];
+
+    const personName = defaultPerson ? defaultPerson.name : availablePeopleList[0] || '';
     setPaymentPersonName(personName);
     setPaymentDebtId('ALL');
     setPaymentAmount(defaultPerson ? Math.max(0, defaultPerson.totalRemaining).toString() : '');
@@ -573,12 +493,14 @@ export default function TerceirosPage() {
 
     const methodLabels: Record<string, string> = {
       PIX: 'PIX/Transferência',
-      CASH: 'Dinheiro Vivo',
-      BARTER_ASSET: `Abatimento por Bem (${paymentAssetNote.trim() || 'Objeto em troca'})`,
-      CARD: 'Cartão/Outros'
+      CASH: 'Dinheiro',
+      BARTER_ASSET: `Abatimento por bem (${paymentAssetNote.trim() || 'Item em troca'})`,
+      CARD: 'Cartão/Outros',
     };
     const methodText = methodLabels[paymentMethod] || 'PIX';
-    const nowStr = paymentDate ? new Date(paymentDate + 'T12:00:00').toLocaleDateString('pt-BR') : new Date().toLocaleDateString('pt-BR');
+    const nowStr = paymentDate
+      ? new Date(paymentDate + 'T12:00:00').toLocaleDateString('pt-BR')
+      : new Date().toLocaleDateString('pt-BR');
     const paymentLog = `[Baixa R$ ${amountVal.toFixed(2)} via ${methodText} em ${nowStr}]`;
 
     try {
@@ -596,14 +518,17 @@ export default function TerceirosPage() {
             notes: updatedNotes,
           });
 
-          setDebts(prev => prev.map(d => d.id === debt.id ? { ...d, paidAmount: newPaidAmount, status: newStatus, notes: updatedNotes } : d));
+          setDebts(prev =>
+            prev.map(d =>
+              d.id === debt.id ? { ...d, paidAmount: newPaidAmount, status: newStatus, notes: updatedNotes } : d
+            )
+          );
         }
       } else {
-        // Amortização distribuída
         let remainingToDistribute = amountVal;
         const personPendingDebts = debts
           .filter(d => d.personName === paymentPersonName && d.status !== 'PAID')
-          .sort((a, b) => (b.totalAmount - b.paidAmount) - (a.totalAmount - a.paidAmount));
+          .sort((a, b) => b.totalAmount - b.paidAmount - (a.totalAmount - a.paidAmount));
 
         const updatedDebtIds: { id: string; paid: number; status: 'PAID' | 'PARTIAL'; notes: string }[] = [];
 
@@ -626,19 +551,20 @@ export default function TerceirosPage() {
         }
 
         if (updatedDebtIds.length > 0) {
-          setDebts(prev => prev.map(d => {
-            const found = updatedDebtIds.find(u => u.id === d.id);
-            return found ? { ...d, paidAmount: found.paid, status: found.status, notes: found.notes } : d;
-          }));
+          setDebts(prev =>
+            prev.map(d => {
+              const found = updatedDebtIds.find(u => u.id === d.id);
+              return found ? { ...d, paidAmount: found.paid, status: found.status, notes: found.notes } : d;
+            })
+          );
         }
       }
 
-      // Credita na conta bancária/carteira selecionada pelo usuário
       if (paymentTargetAccountId) {
         try {
           await accountsService.updateBalance(paymentTargetAccountId, amountVal);
           await transactionsService.createTransaction({
-            description: `Recebimento de Terceiro - ${paymentPersonName}`,
+            description: `Recebimento de terceiro - ${paymentPersonName}`,
             amount: amountVal,
             type: 'INCOME',
             date: paymentDate || new Date().toISOString().split('T')[0],
@@ -651,388 +577,478 @@ export default function TerceirosPage() {
         }
       }
 
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new Event('kaxxa_refresh_data'));
-      }
-
+      notifyDashboardRefresh();
       setPaymentToast({
-        message: `Recebimento de R$ ${amountVal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} cadastrado com sucesso!`,
-        type: 'success'
+        message: `Recebimento de R$ ${amountVal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} registrado com sucesso.`,
+        type: 'success',
       });
       setTimeout(() => setPaymentToast(null), 4000);
       setIsPaymentModalOpen(false);
     } catch (err) {
       console.error('Erro ao registrar pagamento:', err);
       setPaymentToast({
-        message: 'Falha ao registrar pagamento. Tente novamente.',
-        type: 'error'
+        message: 'Não foi possível registrar o recebimento. Tente novamente.',
+        type: 'error',
       });
       setTimeout(() => setPaymentToast(null), 4000);
     }
   };
 
   return (
-    <div className="w-full pb-20 space-y-5">
-      <header className="kaxxa-reveal">
-        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
-          Blindagem & Rateios
-        </p>
-        <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
-          Acertos com Terceiros
-        </h1>
+    <div className="w-full pb-14 space-y-5">
+      {/* =========================================================================
+          1. CABEÇALHO EDITORIAL KAXXA
+      ========================================================================= */}
+      <header className="kaxxa-reveal flex flex-col gap-4 md:flex-row md:items-end md:justify-between pt-1">
+        <div>
+          <h1 className="text-3xl sm:text-[36px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
+            Acertos com Terceiros
+          </h1>
+          <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
+            {peopleWithPendingBalance.length}{' '}
+            {peopleWithPendingBalance.length === 1 ? 'pessoa com saldo em aberto' : 'pessoas com saldo em aberto'} ·{' '}
+            <span className="font-medium text-[var(--kaxxa-ink)]">
+              {debts.length} {debts.length === 1 ? 'lançamento registrado' : 'lançamentos registrados'}
+            </span>
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {peopleWithPendingBalance.length > 0 && (
+            <button
+              type="button"
+              onClick={handleOpenGlobalPaymentModal}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold kaxxa-pill-bar text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+            >
+              <Coins size={14} className="kaxxa-accent-text" />
+              <span>Registrar recebimento</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleOpenNewModal}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
+          >
+            <Plus size={14} strokeWidth={2.2} />
+            <span>Novo lançamento</span>
+          </button>
+        </div>
       </header>
-      
-      {/* TOAST DE FEEDBACK DE PAGAMENTO */}
+
+      {/* TOAST DE FEEDBACK */}
       {paymentToast && (
-        <div className={`p-3.5 rounded-xl border flex items-center justify-between text-xs font-medium animate-fade-in-down shadow-md ${
-          paymentToast.type === 'success' 
-            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
-            : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/60'
-        }`}>
+        <div
+          className={`kaxxa-reveal px-4 py-3 rounded-2xl border flex items-center justify-between text-xs font-medium ${
+            paymentToast.type === 'success'
+              ? 'kaxxa-accent-bg-soft border-[var(--kaxxa-border)]'
+              : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+          }`}
+        >
           <div className="flex items-center gap-2">
-            <CheckCircle2 size={16} className={paymentToast.type === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} />
+            <CheckCircle2 size={15} />
             <span>{paymentToast.message}</span>
           </div>
-          <button onClick={() => setPaymentToast(null)} className="opacity-70 hover:opacity-100 p-1"><X size={14}/></button>
+          <button
+            type="button"
+            onClick={() => setPaymentToast(null)}
+            className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10"
+          >
+            <X size={13} />
+          </button>
         </div>
       )}
 
-      {/* ALERTA / HEADER */}
-      <div className="flex items-center justify-between gap-4 mb-2 card-luxury-float rounded-xl p-3 px-4 shadow-sm relative overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 relative z-10 min-w-0">
-          <span className="text-rose-600 dark:text-rose-400 font-bold text-[11px] sm:text-xs flex items-center gap-1.5 shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
-            Evite empréstimos a terceiros
-          </span>
-          <span className="hidden sm:block text-slate-300 dark:text-zinc-700 text-xs">|</span>
-          <div className="text-slate-500 dark:text-zinc-400 text-[10.5px] leading-tight flex flex-col gap-0.5">
-            <span>Comprometer seu limite ou dinheiro pessoal reduz sua capacidade financeira e aumenta o risco de inadimplência.</span>
-            <span>O Cenário ideal é manter esta seção em <strong className="text-slate-900 dark:text-white font-bold">R$ 0,00</strong>.</span>
-          </div>
-        </div>
-        <div className="hidden lg:flex items-center gap-2 relative z-10 shrink-0 border-l border-slate-200 dark:border-white/[0.08] pl-4 ml-2">
-          <span className="text-[9px] text-slate-400 dark:text-zinc-500">Status da carteira:</span>
-          <span className="text-[10px] font-semibold text-[#0F6E4A] bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20 flex items-center gap-1">
-            Gestão Ativa
-          </span>
-        </div>
-      </div>
-
-      {/* 1. KPIs E GRÁFICOS FLUTUANTES (LUXURY) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* Main KPI */}
-        <div className="card-luxury-float rounded-2xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between group">
-          <div className="z-10 relative space-y-4">
-            <div>
-              <h3 className="text-slate-400 dark:text-zinc-500 text-[10px] font-semibold uppercase tracking-wider mb-1">Total a Receber</h3>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none">
-                <span className="text-[#0F6E4A] text-sm mr-1 font-bold">R$</span> 
-                {formatCurrency(totalReceivable)}
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-slate-100 dark:border-white/[0.06] space-y-2">
-              <div className="flex justify-between items-center text-[10px]">
-                <span className="text-slate-500 dark:text-zinc-400 font-medium flex items-center gap-1.5"><CheckCircle2 size={11} className="text-emerald-500"/> Já Recebido</span>
-                <span className="text-slate-900 dark:text-white font-bold">R$ {formatCurrency(totalSettled)}</span>
-              </div>
-              <div className="flex justify-between items-center text-[10px]">
-                <span className="text-slate-500 dark:text-zinc-400 font-medium flex items-center gap-1.5"><Layers size={11} className="text-slate-400 dark:text-zinc-500"/> Devedores Ativos</span>
-                <span className="text-slate-900 dark:text-white font-bold">{peopleList.filter(p => p.totalRemaining > 0).length} pessoas</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Origem da Dívida */}
-        <div className="card-luxury-float rounded-2xl p-5 shadow-sm flex flex-col justify-between">
-          <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5 mb-4">
-            <BarChart3 size={13} className="text-[#0F6E4A]" />
-            Origem da Dívida
-          </h3>
-          
-          <div className="space-y-4">
-            {/* Cartão */}
-            <div className="group">
-              <div className="flex justify-between text-[10px] mb-1.5 font-medium">
-                <span className="text-slate-500 dark:text-zinc-400 flex items-center gap-1"><CreditCard size={11}/> Comprometido Cartão</span>
-                <span className="text-slate-900 dark:text-white font-bold">R$ {formatCurrency(cardReceivable)}</span>
-              </div>
-              <div className="w-full bg-slate-100 dark:bg-white/[0.06] rounded-full h-1.5 overflow-hidden border border-slate-200/80 dark:border-white/[0.06]">
-                <div className="bg-[#0F6E4A] h-full rounded-full transition-all duration-1000" style={{ width: `${originData.card.pct}%` }}></div>
-              </div>
-            </div>
-
-            {/* PIX/Conta */}
-            <div className="group">
-              <div className="flex justify-between text-[10px] mb-1.5 font-medium">
-                <span className="text-slate-500 dark:text-zinc-400 flex items-center gap-1"><Wallet size={11}/> PIX / Conta Corrente</span>
-                <span className="text-slate-900 dark:text-white font-bold">R$ {formatCurrency(accountReceivable)}</span>
-              </div>
-              <div className="w-full bg-slate-100 dark:bg-white/[0.06] rounded-full h-1.5 overflow-hidden border border-slate-200/80 dark:border-white/[0.06]">
-                <div className="bg-[#22C55E] h-full rounded-full transition-all duration-1000" style={{ width: `${originData.account.pct}%` }}></div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Maiores Devedores */}
-        <div className="card-luxury-float rounded-2xl p-5 shadow-sm flex flex-col gap-3">
-          <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center justify-between border-b border-slate-100 dark:border-white/[0.06] pb-2">
-            Maiores Devedores
-            <span className="text-[9px] text-[#0F6E4A] font-semibold">Por saldo</span>
-          </h3>
-          <div className="space-y-2 max-h-32 overflow-y-auto pr-2 custom-scrollbar flex-1">
-            {donutData.map((d, i) => (
-              <div key={i} className="flex justify-between items-center text-[10.5px] group cursor-pointer" onClick={() => setSelectedPersonPopup(d.name)}>
-                <div className="flex items-center gap-1.5">
-                  <div className="w-2 h-2 rounded-full shadow-sm" style={{ backgroundColor: d.color }}></div>
-                  <span className="font-bold text-slate-900 dark:text-white group-hover:text-[#0F6E4A] transition-colors">{d.name}</span>
-                </div>
-                <span className="font-extrabold text-slate-900 dark:text-white group-hover:text-[#0F6E4A] transition-colors">R$ {formatCurrency(d.totalRemaining)}</span>
-              </div>
-            ))}
-            {donutData.length === 0 && <span className="text-slate-400 dark:text-zinc-500 text-xs font-medium">Nenhum devedor ativo.</span>}
-          </div>
-        </div>
-
-        {/* Gráfico de Projeção de Quitação */}
-        <div className="card-luxury-float rounded-2xl p-5 shadow-sm flex flex-col justify-between">
-          <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center justify-between mb-2 border-b border-slate-100 dark:border-white/[0.06] pb-2">
-            <span className="flex items-center gap-1.5"><Clock size={13} className="text-[#0F6E4A]" /> Previsão</span>
-            <span className="text-[9px] text-slate-400 dark:text-zinc-500 font-medium">Fim dos empréstimos</span>
-          </h3>
-          
-          <div className="flex-1 flex flex-col items-center justify-center pt-2 pb-1 relative">
-            {(() => {
-              const zeroMonth = projectionData.find(m => m.isZero) || projectionData[projectionData.length - 1];
-              if (!zeroMonth) return null;
-              
-              const isFar = projectionData.findIndex(m => m.isZero) > 3;
-
-              return (
-                <div className="text-center relative z-10">
-                  <span className="text-[10px] text-slate-400 dark:text-zinc-500 uppercase tracking-wider mb-1 block font-bold">Zera completamente em</span>
-                  <div className={`text-2xl font-extrabold tracking-tight ${isFar ? 'text-amber-600 dark:text-amber-400' : 'text-[#0F6E4A]'}`}>
-                    {zeroMonth.label.toUpperCase()}
-                  </div>
-                  <div className="mt-2 text-[9.5px] text-slate-500 dark:text-zinc-400 px-3 py-1 bg-slate-100 dark:bg-white/[0.05] rounded-lg border border-slate-200/80 dark:border-white/[0.08] inline-block font-medium">
-                    Manter o fluxo atual de pagamentos
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-        </div>
-      </div>
-
-      {/* 2. CARDS COMPACTOS DOS DEVEDORES */}
-      <h3 className="text-xs font-bold text-slate-900 dark:text-white pt-2 ml-1 flex items-center gap-1.5">
-        <UsersIcon /> Visualização por Pessoa
-      </h3>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {peopleList.map(person => {
-          const isCleared = person.totalRemaining <= 0;
-
-          return (
-            <div 
-              key={person.name}
-              onClick={() => setSelectedPersonPopup(person.name)}
-              className={`p-3.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between group relative overflow-hidden card-luxury-float ${
-                isCleared 
-                  ? 'opacity-60 hover:opacity-100'
-                  : 'hover:border-[#0F6E4A]/50'
-              }`}
-            >
-              <div className="flex items-center gap-2.5 mb-2 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#0031B8] to-[#22C55E] flex items-center justify-center text-white font-bold text-[10px] shrink-0 shadow-sm">
-                  {person.name.slice(0, 2).toUpperCase()}
-                </div>
-                <div className="min-w-0">
-                  <h4 className="text-[11px] font-bold text-slate-900 dark:text-white group-hover:text-[#0F6E4A] transition-colors truncate">
-                    {person.name}
-                  </h4>
-                  <span className="text-[9px] text-slate-400 dark:text-zinc-500 block truncate font-medium">
-                    {person.debts.length} registros
-                  </span>
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 dark:border-white/[0.06] flex justify-between items-center gap-1.5">
-                <div className="min-w-0">
-                  <span className="text-[8.5px] text-slate-400 dark:text-zinc-500 font-bold block leading-none mb-0.5">Saldo:</span>
-                  <span className={`text-[11px] font-extrabold truncate block ${isCleared ? 'text-slate-400 dark:text-zinc-500' : 'text-slate-900 dark:text-white'}`}>
-                    {isCleared ? 'Quitado' : `R$ ${formatCurrency(person.totalRemaining)}`}
-                  </span>
-                </div>
-                {!isCleared && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleOpenPayPersonModal(person);
-                    }}
-                    className="px-2 py-1 rounded-lg bg-gradient-to-r from-[#0031B8] to-[#0F6E4A] hover:from-[#002796] hover:to-[#003FE6] text-white text-[9.5px] font-medium transition-all shadow-xs flex items-center gap-1 active:scale-95 shrink-0"
-                    title="Registrar pagamento desta pessoa"
-                  >
-                    <Coins size={10} />
-                    Receber
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* 3. EXTRATO / LANÇAMENTOS */}
-      <div className="card-luxury-float rounded-2xl p-4 sm:p-5 shadow-sm mt-4">
-        
-        {/* BARRA DE FILTROS */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3.5 border-b border-slate-100 dark:border-white/[0.06] mb-3.5">
-          
-          <div className="flex items-center relative">
-            <div className="flex items-center bg-slate-100/70 dark:bg-white/[0.04] p-1 rounded-xl border border-slate-200/80 dark:border-white/[0.08] shadow-2xs">
-              <button
-                type="button"
-                onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all ${
-                  activeFilterTab !== 'ALL'
-                    ? 'bg-emerald-500/15 text-[#0F6E4A] shadow-2xs border border-emerald-500/20'
-                    : 'bg-white dark:bg-[#0C1018] text-slate-800 dark:text-white shadow-2xs'
-                }`}
-              >
-                <span>{getFilterTabLabel()}</span>
-                <ChevronDown size={11} className={`transition-transform ${isFilterDropdownOpen ? 'rotate-180' : ''}`} />
-              </button>
-            </div>
-
-            {isFilterDropdownOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setIsFilterDropdownOpen(false)}></div>
-                <div className="absolute top-full left-0 mt-1.5 w-36 bg-white dark:bg-[#0C1018] border border-slate-200/90 dark:border-white/[0.08] rounded-xl shadow-xl overflow-hidden z-50 py-1 flex flex-col">
-                  {(['ALL', 'CARD', 'ACCOUNT', 'PENDING', 'PAID'] as const).map(tab => (
-                    <button
-                      key={tab}
-                      onClick={() => { setActiveFilterTab(tab); setIsFilterDropdownOpen(false); }}
-                      className={`text-left px-3 py-2 text-[11px] font-medium transition-colors ${
-                        activeFilterTab === tab ? 'bg-emerald-500/10 text-[#0F6E4A] font-semibold' : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-white/[0.05]'
-                      }`}
-                    >
-                      {tab === 'ALL' && 'Todos'}
-                      {tab === 'CARD' && 'Cartões'}
-                      {tab === 'ACCOUNT' && 'PIX/Conta'}
-                      {tab === 'PENDING' && 'Em Aberto'}
-                      {tab === 'PAID' && 'Quitados'}
-                    </button>
-                  ))}
-                </div>
-              </>
+      {/* =========================================================================
+          2. LINHA DE 4 KPI CARDS (HERO ESCURO + 3 CARDS MINIMALISTAS)
+      ========================================================================= */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1 — HERO OBSIDIAN */}
+        <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+          <div className="flex items-center justify-between gap-2 text-xs text-white/65 font-medium">
+            <span className="flex items-center gap-2">
+              <Users size={14} className="text-[var(--kaxxa-accent-bright)]" />
+              <span>Total a receber</span>
+            </span>
+            {totalReceivable === 0 && (
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-[#34D399]">
+                Zerado
+              </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            {/* Busca Rápida */}
-            <div className="relative flex-1 sm:w-56">
-              <Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
-              <input 
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar responsável ou desc..."
-                className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:border-[#0F6E4A] transition-colors font-normal"
-              />
+          {loading ? (
+            <div className="my-3 flex items-center gap-2 text-xs text-white/60">
+              <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
+              <span>Carregando...</span>
             </div>
+          ) : (
+            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-white tabular-nums">
+              R$ {formatCurrency(totalReceivable)}
+            </div>
+          )}
 
-            {/* Botão Registrar Pagamento */}
-            <button 
-              type="button"
-              onClick={handleOpenGlobalPaymentModal}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#0031B8] via-[#0F6E4A] to-[#0F6E4A] hover:from-[#002796] hover:to-[#003FE6] text-white font-medium text-xs transition-all shadow-sm shadow-emerald-600/25 active:scale-95 whitespace-nowrap"
-              title="Registrar pagamento recebido de terceiro"
-            >
-              <Coins size={13} className="text-white" />
-              <span>Registrar Pagamento</span>
-            </button>
-
-            {/* Botão Novo Lançamento */}
-            <button 
-              type="button"
-              onClick={handleOpenNewModal}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200/90 dark:border-white/[0.08] bg-white dark:bg-white/[0.03] hover:bg-slate-50 dark:hover:bg-white/[0.06] text-slate-700 dark:text-zinc-300 font-normal text-xs transition-all shadow-2xs active:scale-95 whitespace-nowrap"
-            >
-              <Plus size={13} />
-              <span>Novo Lançamento</span>
-            </button>
+          <div className="flex items-end justify-between gap-3">
+            <span className="text-[11px] text-white/55 truncate tabular-nums">
+              Já recebido: R$ {formatCurrency(totalSettled)}
+            </span>
+            <svg viewBox="0 0 64 22" className="w-16 h-6 shrink-0 overflow-visible">
+              <path
+                d="M2 17 L14 14 L26 15 L38 9 L50 11 L62 4"
+                fill="none"
+                stroke="var(--kaxxa-accent-bright)"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-100 dark:border-white/[0.06] text-[9.5px] uppercase tracking-wider text-slate-400 dark:text-zinc-500 font-semibold bg-slate-50/50 dark:bg-white/[0.02]">
-                <th className="py-2.5 px-3">Responsável</th>
-                <th className="py-2.5 px-3">Descrição</th>
-                <th className="py-2.5 px-3">Origem</th>
-                <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3 text-right">Falta Pagar</th>
-                <th className="py-2.5 px-3 text-right">Ação</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] text-xs font-light">
-              {filteredDebts.length > 0 ? (
-                filteredDebts.map(item => {
+        {/* Card 2 — ORIGEM DO SALDO */}
+        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+          <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
+            <BarChart3 size={14} className="kaxxa-accent-text" />
+            <span>Origem do saldo</span>
+          </div>
+
+          <div className="space-y-3 my-1">
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-[var(--kaxxa-muted)] flex items-center gap-1">
+                  <CreditCard size={11} /> Cartão
+                </span>
+                <span className="font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+                  R$ {formatCurrency(cardReceivable)}
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#0F6E4A] transition-all duration-700"
+                  style={{ width: `${originBreakdown.card.pct}%` }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="text-[var(--kaxxa-muted)] flex items-center gap-1">
+                  <Wallet size={11} /> PIX / Conta
+                </span>
+                <span className="font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+                  R$ {formatCurrency(accountReceivable)}
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#22C55E] transition-all duration-700"
+                  style={{ width: `${originBreakdown.account.pct}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 3 — MAIORES SALDOS */}
+        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+          <div className="flex items-center justify-between gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
+            <span className="flex items-center gap-2">
+              <UserCheck size={14} className="kaxxa-accent-text" />
+              <span>Maiores saldos</span>
+            </span>
+            <span className="text-[11px] tabular-nums">{peopleWithPendingBalance.length} ativos</span>
+          </div>
+
+          <div className="space-y-2 my-1">
+            {peopleWithPendingBalance.length === 0 ? (
+              <p className="text-xs text-[var(--kaxxa-muted)] py-2">Nenhum saldo pendente no momento.</p>
+            ) : (
+              peopleWithPendingBalance.slice(0, 3).map(person => (
+                <button
+                  key={person.name}
+                  type="button"
+                  onClick={() => setSelectedPersonPopup(person.name)}
+                  className="w-full flex items-center justify-between gap-2 text-xs group text-left"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--kaxxa-accent)] shrink-0" />
+                    <span className="font-medium text-[var(--kaxxa-ink)] group-hover:text-[var(--kaxxa-accent)] transition-colors truncate">
+                      {person.name}
+                    </span>
+                  </span>
+                  <span className="font-semibold text-[var(--kaxxa-ink)] tabular-nums shrink-0">
+                    R$ {formatCurrency(person.totalRemaining)}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Card 4 — PREVISÃO DE QUITAÇÃO */}
+        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-4 p-5 sm:p-6 flex flex-col justify-between min-h-[158px]">
+          <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
+            <Clock size={14} />
+            <span>Previsão de quitação</span>
+          </div>
+
+          {projectedPayoff ? (
+            <>
+              <div className="my-2 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] capitalize">
+                {projectedPayoff.label}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium kaxxa-accent-bg-soft">
+                  ~{projectedPayoff.months} {projectedPayoff.months === 1 ? 'mês' : 'meses'}
+                </span>
+                <span className="text-[11px] text-[var(--kaxxa-muted)] truncate">no ritmo atual</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="my-2 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] kaxxa-accent-text">
+                Em dia
+              </div>
+              <span className="text-[11px] text-[var(--kaxxa-muted)]">
+                Carteira zerada, sem valores a receber
+              </span>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* =========================================================================
+          3. VISUALIZAÇÃO POR PESSOA
+      ========================================================================= */}
+      {peopleList.length > 0 && (
+        <section className="space-y-3 kaxxa-reveal">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Por pessoa</h2>
+            {selectedPersonFilter && (
+              <button
+                type="button"
+                onClick={() => setSelectedPersonFilter(null)}
+                className="inline-flex items-center gap-1 text-xs font-medium kaxxa-accent-text hover:underline"
+              >
+                <X size={12} />
+                <span>Limpar filtro ({selectedPersonFilter})</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+            {peopleList.map(person => {
+              const isCleared = person.totalRemaining <= 0;
+              return (
+                <div
+                  key={person.name}
+                  onClick={() => setSelectedPersonPopup(person.name)}
+                  className={`kaxxa-card kaxxa-card-interactive p-4 flex flex-col justify-between gap-3 cursor-pointer ${
+                    isCleared ? 'opacity-70 hover:opacity-100' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-full kaxxa-accent-bg-soft flex items-center justify-center font-semibold text-xs shrink-0">
+                      {person.name.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-xs font-semibold text-[var(--kaxxa-ink)] truncate">{person.name}</h3>
+                      <span className="text-[11px] text-[var(--kaxxa-muted)] block">
+                        {person.debts.length} {person.debts.length === 1 ? 'registro' : 'registros'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-[var(--kaxxa-border)] flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[10px] text-[var(--kaxxa-muted)] block">Saldo</span>
+                      <span
+                        className={`text-xs font-semibold tabular-nums block truncate ${
+                          isCleared ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-ink)]'
+                        }`}
+                      >
+                        {isCleared ? 'Quitado' : `R$ ${formatCurrency(person.totalRemaining)}`}
+                      </span>
+                    </div>
+
+                    {!isCleared && (
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          handleOpenPayPersonModal(person);
+                        }}
+                        className="px-3 py-1.5 rounded-full kaxxa-accent-bg-soft hover:bg-[var(--kaxxa-accent)] hover:text-white text-[11px] font-semibold transition-colors shrink-0"
+                      >
+                        Receber
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* =========================================================================
+          4. EXTRATO DE LANÇAMENTOS DE TERCEIROS
+      ========================================================================= */}
+      <section className="kaxxa-card overflow-hidden kaxxa-reveal">
+        <div className="p-4 sm:p-5 border-b border-[var(--kaxxa-border)] flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 self-start overflow-x-auto max-w-full">
+            {(
+              [
+                ['ALL', 'Todos'],
+                ['PENDING', 'Em aberto'],
+                ['PAID', 'Quitados'],
+                ['CARD', 'Cartão'],
+                ['ACCOUNT', 'PIX / Conta'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setActiveFilterTab(key)}
+                className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all ${
+                  activeFilterTab === key
+                    ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
+                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative flex-1 md:flex-initial md:w-64">
+            <Search
+              size={14}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Buscar pessoa ou descrição..."
+              className="w-full rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-9 pr-8 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {filteredDebts.length === 0 ? (
+          <div className="p-10 sm:p-12 text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
+              <CheckCircle2 size={22} />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-[var(--kaxxa-ink)]">
+                {debts.length === 0 ? 'Nenhum acerto com terceiros registrado' : 'Nenhum lançamento para este filtro'}
+              </h3>
+              <p className="text-xs text-[var(--kaxxa-muted)] mt-1 max-w-sm mx-auto">
+                {debts.length === 0
+                  ? 'Registre aqui compras feitas para familiares, rateios ou empréstimos para acompanhar o recebimento.'
+                  : 'Altere o filtro ou limpe a busca para visualizar outros lançamentos.'}
+              </p>
+            </div>
+            {debts.length === 0 && (
+              <button
+                type="button"
+                onClick={handleOpenNewModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold kaxxa-btn-primary"
+              >
+                <Plus size={13} />
+                <span>Novo lançamento</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] text-[11px] font-semibold text-[var(--kaxxa-muted)]">
+                  <th className="py-3.5 px-5">Pessoa</th>
+                  <th className="py-3.5 px-4">Descrição</th>
+                  <th className="py-3.5 px-4">Origem</th>
+                  <th className="py-3.5 px-4">Status</th>
+                  <th className="py-3.5 px-4 text-right">Falta receber</th>
+                  <th className="py-3.5 px-5 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--kaxxa-border)]">
+                {filteredDebts.map(item => {
                   const remaining = Math.max(0, item.totalAmount - item.paidAmount);
                   const isPaid = remaining <= 0 || item.status === 'PAID';
 
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors group">
-                      <td className="py-2.5 px-3">
-                        <span 
+                    <tr key={item.id} className="hover:bg-[var(--kaxxa-surface-muted)] transition-colors group">
+                      <td className="py-3.5 px-5">
+                        <button
+                          type="button"
                           onClick={() => setSelectedPersonPopup(item.personName)}
-                          className="font-medium text-slate-900 dark:text-white hover:text-[#0F6E4A] cursor-pointer transition-colors"
+                          className="font-semibold text-[var(--kaxxa-ink)] hover:text-[var(--kaxxa-accent)] transition-colors text-left"
                         >
                           {item.personName}
+                        </button>
+                      </td>
+                      <td className="py-3.5 px-4 text-[var(--kaxxa-muted)]">{item.description}</td>
+                      <td className="py-3.5 px-4">
+                        <span className="inline-flex items-center gap-2 text-[var(--kaxxa-ink)] font-medium">
+                          {item.originType === 'ASSET_SALE' ? (
+                            <Tag size={13} className="kaxxa-accent-text" />
+                          ) : (
+                            <BankLogo name={item.originBankOrCard} size="xs" />
+                          )}
+                          <span>{item.originBankOrCard}</span>
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-slate-500 dark:text-zinc-400 font-normal">{item.description}</td>
-                      <td className="py-2.5 px-3">
-                        <span className="flex items-center gap-1.5 text-slate-900 dark:text-white font-medium text-[11px]">
-                          <BankLogo name={item.originBankOrCard} size="xs" />
-                          {item.originBankOrCard}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3">
+                      <td className="py-3.5 px-4">
                         {isPaid ? (
-                          <span className="text-[9px] px-2 py-0.5 rounded-md border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium">Quitado</span>
+                          <span className="text-[10.5px] px-2.5 py-0.5 rounded-full kaxxa-accent-bg-soft font-semibold">
+                            Quitado
+                          </span>
                         ) : item.installmentsTotal > 1 ? (
-                          <span className="text-[9px] px-2 py-0.5 rounded-md border border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400 font-medium">Parc. {item.currentInstallment}/{item.installmentsTotal}</span>
+                          <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold tabular-nums">
+                            {item.currentInstallment}/{item.installmentsTotal} parc.
+                          </span>
                         ) : (
-                          <span className="text-[9px] px-2 py-0.5 rounded-md border border-slate-200 dark:border-white/[0.08] bg-slate-100 dark:bg-white/[0.04] text-slate-500 dark:text-zinc-400 font-medium">Pendente</span>
+                          <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] font-semibold">
+                            Pendente
+                          </span>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-medium text-slate-900 dark:text-white">
+                      <td className="py-3.5 px-4 text-right font-semibold text-[var(--kaxxa-ink)] tabular-nums">
                         R$ {formatCurrency(remaining)}
                       </td>
-                      <td className="py-2.5 px-3 text-right">
+                      <td className="py-3.5 px-5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           {isPaid ? (
-                            <span className="text-emerald-600 dark:text-emerald-400 flex items-center justify-end gap-1 font-medium text-[10px]"><Check size={12} className="text-emerald-500"/> Liquidado</span>
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold kaxxa-accent-text">
+                              <Check size={13} />
+                              <span>Liquidado</span>
+                            </span>
                           ) : (
-                            <button 
+                            <button
                               type="button"
                               onClick={() => handleOpenPayDebtModal(item)}
-                              className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#0031B8] to-[#0F6E4A] hover:from-[#002796] hover:to-[#003FE6] text-white transition-all font-medium text-[9.5px] shadow-xs flex items-center gap-1 active:scale-95"
+                              className="px-3 py-1 rounded-full kaxxa-btn-primary text-[11px] font-semibold"
                             >
-                              <Coins size={10} />
-                              Dar Baixa
+                              Dar baixa
                             </button>
                           )}
                           <button
                             type="button"
-                            onClick={() => handleDeleteDebt(item.id)}
-                            className="p-1 rounded-lg text-slate-300 dark:text-zinc-600 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors opacity-0 group-hover:opacity-100"
-                            title="Excluir"
+                            onClick={() => setDeleteCandidate(item)}
+                            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                            title="Excluir lançamento"
                           >
                             <Trash2 size={13} />
                           </button>
@@ -1040,615 +1056,596 @@ export default function TerceirosPage() {
                       </td>
                     </tr>
                   );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={6} className="py-6 text-center text-[#94A3B8] text-[11px] font-medium">
-                    Nenhum lançamento encontrado.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* MODAL DETALHES DO DEVEDOR */}
-      {selectedPersonPopup && (
-        <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
-            onClick={() => setSelectedPersonPopup(null)}
-          >
-            <div 
-              onClick={e => e.stopPropagation()} 
-              className="relative bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[85dvh] sm:max-h-[88vh] m-auto animate-scale-in-center shrink-0"
-            >
-              <div className="p-4 border-b border-[#E5E7EB] bg-[#F8FAFC] flex items-center justify-between shrink-0">
-                <h3 className="text-sm font-bold text-[#181B22] flex items-center gap-2">
-                  <UserCheck size={16} className="text-[#0F6E4A]" />
-                  Resumo: {selectedPersonPopup}
-                </h3>
-                <button onClick={() => setSelectedPersonPopup(null)} className="text-[#94A3B8] hover:text-[#181B22] transition-colors"><X size={16}/></button>
-              </div>
-              
-              <div className="p-4 overflow-y-auto custom-scrollbar flex-1 space-y-4">
-                {(() => {
-                  const person = peopleList.find(p => p.name === selectedPersonPopup);
-                  if (!person) return null;
-                  const totalPaid = person.totalPaid;
-                  const totalRemaining = person.totalRemaining;
-                  
-                  return (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {/* Coluna Esquerda */}
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="bg-[#F8FAFC] p-3 rounded-xl border border-[#E5E7EB]">
-                            <span className="text-[10px] text-[#94A3B8] uppercase font-bold">Já Pago</span>
-                            <div className="text-sm font-extrabold text-[#181B22] mt-1">R$ {formatCurrency(totalPaid)}</div>
-                          </div>
-                          <div className="bg-[#0F6E4A]/5 p-3 rounded-xl border border-[#0F6E4A]/20">
-                            <span className="text-[10px] text-[#0F6E4A] uppercase font-bold">Falta Pagar</span>
-                            <div className="text-sm font-extrabold text-[#0F6E4A] mt-1">R$ {formatCurrency(totalRemaining)}</div>
-                          </div>
-                        </div>
-                        
-                        <div>
-                          <h4 className="text-[11px] font-bold text-slate-900 dark:text-white mb-2 border-b border-slate-100 dark:border-white/[0.06] pb-1">Desmembramento das Dívidas</h4>
-                          <div className="space-y-1.5 max-h-52 overflow-y-auto custom-scrollbar pr-1">
-                            {person.debts.map(d => {
-                              const rem = Math.max(0, d.totalAmount - d.paidAmount);
-                              const remainingInst = d.installmentsTotal - d.currentInstallment;
-                              return (
-                                <div key={d.id} className="bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.06] p-2.5 rounded-xl flex items-center justify-between gap-2">
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex items-center gap-1.5">
-                                      <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">{d.description}</span>
-                                    </div>
-                                    <div className="flex items-center gap-2 text-[9.5px] text-slate-400 dark:text-zinc-500 mt-0.5">
-                                      <span>{d.originBankOrCard}</span>
-                                      <span>•</span>
-                                      <span>{d.installmentsTotal > 1 ? `${remainingInst} parc. restantes` : 'Saldo em aberto'}</span>
-                                    </div>
-                                  </div>
-                                  <div className="flex items-center gap-2.5 shrink-0">
-                                    <span className="text-xs font-bold text-slate-900 dark:text-white">
-                                      R$ {formatCurrency(rem)}
-                                    </span>
-                                    {rem > 0 ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleOpenPayDebtModal(d)}
-                                        className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#0031B8] to-[#0F6E4A] hover:from-[#002796] hover:to-[#003FE6] text-white text-[9.5px] font-medium transition-all shadow-xs flex items-center gap-1 active:scale-95"
-                                        title="Dar baixa neste lançamento"
-                                      >
-                                        <Coins size={10} />
-                                        Dar Baixa
-                                      </button>
-                                    ) : (
-                                      <span className="text-emerald-600 dark:text-emerald-400 text-[9.5px] font-medium flex items-center gap-1">
-                                        <Check size={11} /> Quitado
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        <div className="bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 p-3 rounded-xl flex items-center justify-between mt-auto">
-                          <div>
-                            <span className="text-[10px] text-amber-800 dark:text-amber-400 font-semibold block">Quitação Total em Aberto:</span>
-                            <span className="text-sm font-extrabold text-amber-800 dark:text-amber-300">R$ {formatCurrency(totalRemaining)}</span>
-                          </div>
-                          {totalRemaining > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenPayPersonModal(person)}
-                              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-medium text-xs shadow-xs transition-all flex items-center gap-1.5 active:scale-95"
-                            >
-                              <Coins size={13} />
-                              Quitar Tudo
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Coluna Direita: Cronograma */}
-                      <div>
-                        <h4 className="text-[11px] font-bold text-[#181B22] mb-2 border-b border-[#E5E7EB] pb-1">Cronograma de Pagamentos</h4>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2 max-h-[340px] overflow-y-auto custom-scrollbar pr-1">
-                          {(() => {
-                            const schedule = [];
-                            const today = new Date();
-                            let maxInst = 0;
-                            person.debts.forEach(d => {
-                              if (d.status !== 'PAID') {
-                                const rem = d.installmentsTotal - d.currentInstallment;
-                                if (rem > maxInst) maxInst = rem;
-                              }
-                            });
-                            
-                            for (let i = 0; i < maxInst; i++) {
-                              let monthTotal = 0;
-                              const monthDate = new Date(today.getFullYear(), today.getMonth() + 1 + i, 1);
-                              const monthLabel = monthDate.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' });
-                              
-                              const items: string[] = [];
-                              person.debts.forEach(d => {
-                                if (d.status !== 'PAID') {
-                                  const rem = d.installmentsTotal - d.currentInstallment;
-                                  if (rem > i) {
-                                    const val = (d.totalAmount - d.paidAmount) / rem;
-                                    monthTotal += val;
-                                    items.push(`${d.originBankOrCard.split(' ')[0]} (${d.currentInstallment + i + 1}/${d.installmentsTotal})`);
-                                  }
-                                }
-                              });
-                              
-                              if (monthTotal > 0) {
-                                schedule.push(
-                                  <div key={i} className="flex flex-col bg-[#F8FAFC] border border-[#E5E7EB] p-2.5 rounded-lg group hover:bg-[#F1F3F7] transition-colors relative overflow-hidden">
-                                    <div className="absolute top-0 left-0 w-0.5 h-full bg-[#0F6E4A]"></div>
-                                    <div className="flex justify-between items-start mb-1.5 pl-1">
-                                      <span className="text-[10px] font-bold text-[#181B22] capitalize">{monthLabel}</span>
-                                      <span className="text-[10px] font-extrabold text-[#0F6E4A] whitespace-nowrap">R$ {formatCurrency(monthTotal)}</span>
-                                    </div>
-                                    <span className="text-[8px] text-[#64748B] pl-1 leading-snug line-clamp-2" title={items.join(' • ')}>{items.join(' • ')}</span>
-                                  </div>
-                                );
-                              }
-                            }
-                            return schedule.length > 0 ? schedule : <span className="text-[10px] text-[#94A3B8] block py-2 col-span-2 font-medium">Sem pagamentos futuros.</span>;
-                          })()}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
+                })}
+              </tbody>
+            </table>
           </div>
-        </PortalModal>
+        )}
+      </section>
+
+      {/* =========================================================================
+          MODAL 1: RESUMO DA PESSOA
+      ========================================================================= */}
+      {selectedPersonPopup && (
+        <ThirdPartyModalShell
+          title={selectedPersonPopup}
+          subtitle="Detalhamento de acertos e cronograma de recebimentos"
+          icon={<UserCheck size={17} />}
+          maxWidth="max-w-2xl"
+          onClose={() => setSelectedPersonPopup(null)}
+        >
+          {(() => {
+            const person = peopleList.find(p => p.name === selectedPersonPopup);
+            if (!person) return null;
+            const totalPaid = person.totalPaid;
+            const totalRemaining = person.totalRemaining;
+
+            const schedule: { label: string; total: number; items: string[] }[] = [];
+            const today = new Date();
+            let maxInst = 0;
+            person.debts.forEach(d => {
+              if (d.status !== 'PAID') {
+                const rem = Math.max(1, d.installmentsTotal - d.currentInstallment);
+                if (rem > maxInst) maxInst = rem;
+              }
+            });
+
+            for (let i = 0; i < maxInst; i++) {
+              let monthTotal = 0;
+              const monthDate = new Date(today.getFullYear(), today.getMonth() + 1 + i, 1);
+              const monthLabel = monthDate.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' });
+              const items: string[] = [];
+
+              person.debts.forEach(d => {
+                if (d.status !== 'PAID') {
+                  const rem = Math.max(1, d.installmentsTotal - d.currentInstallment);
+                  if (rem > i) {
+                    const val = Math.max(0, d.totalAmount - d.paidAmount) / rem;
+                    monthTotal += val;
+                    items.push(`${d.originBankOrCard.split(' ')[0]} (${d.currentInstallment + i + 1}/${d.installmentsTotal})`);
+                  }
+                }
+              });
+
+              if (monthTotal > 0) {
+                schedule.push({ label: monthLabel, total: monthTotal, items });
+              }
+            }
+
+            return (
+              <div className="space-y-5">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                    <span className="text-[11px] text-[var(--kaxxa-muted)] block">Já recebido</span>
+                    <span className="text-lg font-semibold text-[var(--kaxxa-ink)] tabular-nums block mt-0.5">
+                      R$ {formatCurrency(totalPaid)}
+                    </span>
+                  </div>
+                  <div className="p-4 rounded-2xl kaxxa-accent-bg-soft border border-[var(--kaxxa-border)]">
+                    <span className="text-[11px] block">Falta receber</span>
+                    <span className="text-lg font-semibold tabular-nums block mt-0.5">
+                      R$ {formatCurrency(totalRemaining)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="space-y-3">
+                    <h4 className="text-xs font-semibold text-[var(--kaxxa-ink)]">Lançamentos</h4>
+                    <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+                      {person.debts.map(d => {
+                        const rem = Math.max(0, d.totalAmount - d.paidAmount);
+                        const remInst = Math.max(0, d.installmentsTotal - d.currentInstallment);
+                        return (
+                          <div
+                            key={d.id}
+                            className="p-3 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-between gap-2.5"
+                          >
+                            <div className="min-w-0">
+                              <span className="text-xs font-semibold text-[var(--kaxxa-ink)] block truncate">
+                                {d.description}
+                              </span>
+                              <span className="text-[11px] text-[var(--kaxxa-muted)] block truncate mt-0.5">
+                                {d.originBankOrCard} ·{' '}
+                                {d.installmentsTotal > 1 ? `${remInst} parc. restantes` : d.dueDate}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-xs font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+                                R$ {formatCurrency(rem)}
+                              </span>
+                              {rem > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenPayDebtModal(d)}
+                                  className="px-2.5 py-1 rounded-full kaxxa-btn-primary text-[10.5px] font-semibold"
+                                >
+                                  Baixar
+                                </button>
+                              ) : (
+                                <span className="kaxxa-accent-text text-[11px] font-semibold">Quitado</span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {totalRemaining > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenPayPersonModal(person)}
+                        className="w-full py-2.5 px-4 rounded-full kaxxa-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm"
+                      >
+                        <Coins size={14} />
+                        <span>Registrar recebimento total (R$ {formatCurrency(totalRemaining)})</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-3">
+                    <h4 className="text-xs font-semibold text-[var(--kaxxa-ink)]">Cronograma previsto</h4>
+                    {schedule.length === 0 ? (
+                      <div className="p-6 rounded-2xl border border-dashed border-[var(--kaxxa-border)] text-center text-xs text-[var(--kaxxa-muted)]">
+                        Sem parcelas futuras pendentes.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto custom-scrollbar pr-1">
+                        {schedule.map((slot, idx) => (
+                          <div
+                            key={idx}
+                            className="p-3 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-[var(--kaxxa-ink)] capitalize">
+                                {slot.label}
+                              </span>
+                              <span className="text-xs font-semibold kaxxa-accent-text tabular-nums">
+                                R$ {formatCurrency(slot.total)}
+                              </span>
+                            </div>
+                            <p className="text-[10.5px] text-[var(--kaxxa-muted)] mt-1 line-clamp-2">
+                              {slot.items.join(' · ')}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </ThirdPartyModalShell>
       )}
 
-      {/* MODAL NOVO LANÇAMENTO */}
+      {/* =========================================================================
+          MODAL 2: NOVO LANÇAMENTO COM TERCEIRO
+      ========================================================================= */}
       {isNewModalOpen && (
-        <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
-            onClick={() => setIsNewModalOpen(false)}
-          >
-            <div 
-              onClick={e => e.stopPropagation()} 
-              className="relative bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[85dvh] sm:max-h-[88vh] m-auto animate-scale-in-center shrink-0"
-            >
-            <div className="p-4 border-b border-[#E5E7EB] bg-[#F8FAFC] flex items-center justify-between shrink-0">
-              <h3 className="text-sm font-bold text-[#181B22] flex items-center gap-2">
-                <Plus size={16} className="text-[#0F6E4A]" />
-                Novo Lançamento com Terceiro
-              </h3>
-              <button onClick={() => setIsNewModalOpen(false)} className="text-[#94A3B8] hover:text-[#181B22] transition-colors"><X size={16}/></button>
-            </div>
-
-            <div className="p-5 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
-              <div>
-                <label className="block text-[11px] font-bold text-[#64748B] mb-1">Nome do Devedor/Responsável</label>
-                {!isCustomPersonName ? (
-                  <select
-                    value={formPersonName}
-                    onChange={e => {
-                      if (e.target.value === '__NEW__') {
-                        setIsCustomPersonName(true);
-                        setFormPersonName('');
-                      } else {
-                        setFormPersonName(e.target.value);
-                      }
-                    }}
-                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-bold"
-                  >
-                    {availablePeopleList.length === 0 && (
-                      <option value="" disabled>Selecione ou cadastre...</option>
-                    )}
-                    {availablePeopleList.map((personName, idx) => (
-                      <option key={idx} value={personName}>{personName}</option>
-                    ))}
-                    <option value="__NEW__">+ Digitar Novo Nome / Cadastrar Pessoa...</option>
-                  </select>
-                ) : (
-                  <div className="space-y-1">
-                    <input
-                      type="text"
-                      placeholder="Ex: Lucas Ferreira, Irmão, etc."
-                      value={formPersonName}
-                      onChange={e => setFormPersonName(e.target.value)}
-                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
-                      autoFocus
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsCustomPersonName(false);
-                        setFormPersonName(availablePeopleList[0] || '');
-                      }}
-                      className="text-[10px] text-[#0F6E4A] font-semibold hover:underline block"
-                    >
-                      ← Selecionar da lista suspensa
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-[#64748B] mb-1">Descrição</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Passagem Aérea, Empréstimo PIX"
-                  value={formDesc}
-                  onChange={e => setFormDesc(e.target.value)}
-                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
-                />
-              </div>
-
-              {formOriginType === 'ASSET_SALE' ? (
-                <div>
-                  <label className="block text-[11px] font-bold text-[#64748B] mb-1">Tipo / Origem da Negociação</label>
-                  <select
-                    value={formOriginType}
-                    onChange={e => {
-                      const val = e.target.value as 'CARD' | 'ACCOUNT' | 'ASSET_SALE';
-                      setFormOriginType(val);
-                      if (val === 'CARD' && userCards.length > 0) setFormBankOrCard(userCards[0].name);
-                      else if (val === 'ACCOUNT' && userAccounts.length > 0) setFormBankOrCard(userAccounts[0].name);
-                      else if (val === 'ASSET_SALE') setFormBankOrCard('Venda de Bem');
-                    }}
-                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-bold cursor-pointer"
-                  >
-                    <option value="CARD">💳 Cartão de Crédito</option>
-                    <option value="ACCOUNT">🏦 Conta Bancária / PIX</option>
-                    <option value="ASSET_SALE">🏍️ Venda de Bem</option>
-                  </select>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#64748B] mb-1">Tipo / Origem da Negociação</label>
-                    <select
-                      value={formOriginType}
-                      onChange={e => {
-                        const val = e.target.value as 'CARD' | 'ACCOUNT' | 'ASSET_SALE';
-                        setFormOriginType(val);
-                        if (val === 'CARD' && userCards.length > 0) setFormBankOrCard(userCards[0].name);
-                        else if (val === 'ACCOUNT' && userAccounts.length > 0) setFormBankOrCard(userAccounts[0].name);
-                        else if (val === 'ASSET_SALE') setFormBankOrCard('Venda de Bem');
-                      }}
-                      className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-bold cursor-pointer"
-                    >
-                      <option value="CARD">💳 Cartão de Crédito</option>
-                      <option value="ACCOUNT">🏦 Conta Bancária / PIX</option>
-                      <option value="ASSET_SALE">🏍️ Venda de Bem</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#64748B] mb-1">
-                      {formOriginType === 'CARD' ? 'Cartão Usado' : 'Conta Usada'}
-                    </label>
-                    {formOriginType === 'CARD' ? (
-                      userCards.length > 0 ? (
-                        <select
-                          value={formBankOrCard}
-                          onChange={e => setFormBankOrCard(e.target.value)}
-                          className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium cursor-pointer"
-                        >
-                          {userCards.map(c => (
-                            <option key={c.id} value={c.name}>{c.name}</option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          type="text"
-                          placeholder="Nenhum cartão cadastrado"
-                          value={formBankOrCard}
-                          onChange={e => setFormBankOrCard(e.target.value)}
-                          className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
-                        />
-                      )
-                    ) : (
-                      userAccounts.length > 0 ? (
-                        <select
-                          value={formBankOrCard}
-                          onChange={e => setFormBankOrCard(e.target.value)}
-                          className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium cursor-pointer"
-                        >
-                          {userAccounts.map(a => (
-                            <option key={a.id} value={a.name}>{a.name}</option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          type="text"
-                          placeholder="Nenhuma conta cadastrada"
-                          value={formBankOrCard}
-                          onChange={e => setFormBankOrCard(e.target.value)}
-                          className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
-                        />
-                      )
-                    )}
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-[#64748B] mb-1">Valor Total (R$)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="0,00"
-                    value={formTotalAmount}
-                    onChange={e => setFormTotalAmount(e.target.value)}
-                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] font-bold focus:outline-none focus:border-[#0F6E4A]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-[#64748B] mb-1">
-                    Qtd. Parcelas <span className="text-[#94A3B8] font-normal text-[9px]">(opcional)</span>
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    placeholder="Sem parcelas (valor aberto)"
-                    value={formInstallments}
-                    onChange={e => setFormInstallments(e.target.value)}
-                    className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-[#64748B] mb-1">
-                  Vencimento / Prazo <span className="text-[#94A3B8] font-normal text-[9px]">(opcional)</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="Ex: Todo dia 10, 25/08/2026 (ou deixe vazio se a combinar)"
-                  value={formDueDate}
-                  onChange={e => setFormDueDate(e.target.value)}
-                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-[#64748B] mb-1">Observações (opcional)</label>
-                <input
-                  type="text"
-                  placeholder="Anotações sobre a combinação"
-                  value={formNotes}
-                  onChange={e => setFormNotes(e.target.value)}
-                  className="w-full bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
-                />
-              </div>
-            </div>
-
-            <div className="p-4 border-t border-[#E5E7EB] bg-[#F8FAFC] flex gap-2 shrink-0">
+        <ThirdPartyModalShell
+          title="Novo lançamento com terceiro"
+          subtitle="Registre um valor a receber de outra pessoa"
+          icon={<Plus size={17} />}
+          maxWidth="max-w-md"
+          onClose={() => setIsNewModalOpen(false)}
+          footer={
+            <div className="flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setIsNewModalOpen(false)}
-                className="flex-1 py-2 px-3 rounded-xl border border-[#E5E7EB] text-[#181B22] font-semibold text-xs hover:bg-[#F1F3F7]"
+                className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleSaveDebt}
-                className="flex-1 py-2 px-3 rounded-xl bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-semibold text-xs shadow-md"
+                className="px-5 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
               >
-                Salvar Lançamento
+                Salvar lançamento
               </button>
             </div>
-          </div>
-        </div>
-      </PortalModal>
-    )}
-
-      {/* MODAL PRINCIPAL: REGISTRAR PAGAMENTO / BAIXA DE TERCEIROS */}
-      {isPaymentModalOpen && (
-        <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
-            onClick={() => setIsPaymentModalOpen(false)}
-          >
-            <div 
-              onClick={e => e.stopPropagation()} 
-              className="relative bg-[#FFFFFF] dark:bg-[#0C1018] border border-slate-200/90 dark:border-white/[0.08] rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[88dvh] m-auto animate-scale-in-center shrink-0"
-            >
-              {/* Header */}
-              <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/60 dark:bg-white/[0.02] flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-[#0F6E4A]">
-                    <Coins size={17} />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      Registrar Pagamento / Baixa
-                    </h3>
-                    <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-normal">
-                      Abata dívidas de terceiros e atualize seus saldos
-                    </span>
-                  </div>
-                </div>
-                <button 
-                  type="button"
-                  onClick={() => setIsPaymentModalOpen(false)} 
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors"
+          }
+        >
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                Pessoa responsável
+              </label>
+              {!isCustomPersonName ? (
+                <select
+                  value={formPersonName}
+                  onChange={e => {
+                    if (e.target.value === '__NEW__') {
+                      setIsCustomPersonName(true);
+                      setFormPersonName('');
+                    } else {
+                      setFormPersonName(e.target.value);
+                    }
+                  }}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
                 >
-                  <X size={16}/>
-                </button>
-              </div>
-
-              {/* Corpo do Formulário */}
-              <div className="p-5 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
-                
-                {/* 1. Selecionar Pessoa */}
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">
-                    Pessoa Devedora
-                  </label>
-                  <select
-                    value={paymentPersonName}
-                    onChange={e => handleSelectPaymentPerson(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0F6E4A] transition-colors cursor-pointer"
-                  >
-                    {availablePeopleList.map(name => {
-                      const p = peopleList.find(item => item.name === name);
-                      const rem = p ? p.totalRemaining : 0;
-                      return (
-                        <option key={name} value={name}>
-                          {name} {rem > 0 ? `(Em aberto: R$ ${rem.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})` : '(Quitado)'}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                {/* 2. Selecionar Dívida Específica ou Quitação Geral */}
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">
-                    Qual lançamento abater?
-                  </label>
-                  <select
-                    value={paymentDebtId}
-                    onChange={e => handleSelectPaymentDebt(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0F6E4A] transition-colors cursor-pointer"
-                  >
-                    <option value="ALL">
-                      ⭐ Amortização / Quitação Geral (Saldo Total)
+                  {availablePeopleList.length === 0 && (
+                    <option value="" disabled>
+                      Selecione ou cadastre...
                     </option>
-                    {selectedPersonPendingDebts.map(d => {
-                      const rem = Math.max(0, d.totalAmount - d.paidAmount);
-                      return (
-                        <option key={d.id} value={d.id}>
-                          {d.description} - {d.originBankOrCard} (Resta: R$ {rem.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                {/* 3. Valor Recebido */}
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">
-                    Valor Recebido / Abatido (R$)
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 dark:text-zinc-500">
-                      R$
-                    </span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      placeholder="0,00"
-                      value={paymentAmount}
-                      onChange={e => setPaymentAmount(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl pl-10 pr-3 py-2.5 text-base font-extrabold text-slate-900 dark:text-white focus:outline-none focus:border-[#0F6E4A] transition-colors"
-                    />
-                  </div>
-                  <span className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1 block">
-                    Você pode registrar qualquer valor parcial ou a liquidação total.
-                  </span>
-                </div>
-
-                {/* 4. Forma de Pagamento e Data */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">
-                      Forma de Recebimento
-                    </label>
-                    <select
-                      value={paymentMethod}
-                      onChange={e => setPaymentMethod(e.target.value as any)}
-                      className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0F6E4A] font-medium cursor-pointer"
+                  )}
+                  {availablePeopleList.map((name, idx) => (
+                    <option key={idx} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                  <option value="__NEW__">+ Cadastrar nova pessoa...</option>
+                </select>
+              ) : (
+                <div className="space-y-1.5">
+                  <input
+                    type="text"
+                    placeholder="Ex: Lucas Ferreira, Irmão..."
+                    value={formPersonName}
+                    onChange={e => setFormPersonName(e.target.value)}
+                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    autoFocus
+                  />
+                  {availablePeopleList.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsCustomPersonName(false);
+                        setFormPersonName(availablePeopleList[0] || '');
+                      }}
+                      className="text-xs font-medium kaxxa-accent-text hover:underline"
                     >
-                      <option value="PIX">⚡ PIX / Transferência</option>
-                      <option value="CASH">💵 Dinheiro Vivo (Espécie)</option>
-                      <option value="BARTER_ASSET">🔄 Entrega de Bem / Troca</option>
-                      <option value="CARD">💳 Cartão / Outros</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">
-                      Data do Pagamento
-                    </label>
-                    <input
-                      type="date"
-                      value={paymentDate}
-                      onChange={e => setPaymentDate(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0F6E4A] font-medium"
-                    />
-                  </div>
+                      Voltar para lista cadastrada
+                    </button>
+                  )}
                 </div>
+              )}
+            </div>
 
-                {/* Descrição do Bem (Se troca) */}
-                {paymentMethod === 'BARTER_ASSET' && (
-                  <div className="animate-in fade-in duration-200">
-                    <label className="block text-[11px] font-semibold text-amber-700 dark:text-amber-400 mb-1">
-                      Descrição do Bem Entregue no Abatimento
-                    </label>
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Descrição</label>
+              <input
+                type="text"
+                placeholder="Ex: Passagem aérea, Empréstimo PIX..."
+                value={formDesc}
+                onChange={e => setFormDesc(e.target.value)}
+                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-2">Origem</label>
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                {(
+                  [
+                    ['CARD', 'Cartão'],
+                    ['ACCOUNT', 'PIX / Conta'],
+                    ['ASSET_SALE', 'Venda'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setFormOriginType(key);
+                      if (key === 'CARD' && userCards.length > 0) setFormBankOrCard(userCards[0].name);
+                      else if (key === 'ACCOUNT' && userAccounts.length > 0) setFormBankOrCard(userAccounts[0].name);
+                      else if (key === 'ASSET_SALE') setFormBankOrCard('Venda de bem');
+                    }}
+                    className={`py-2 rounded-full text-xs font-semibold transition-all ${
+                      formOriginType === key
+                        ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white shadow-xs'
+                        : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {formOriginType !== 'ASSET_SALE' && (
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                  {formOriginType === 'CARD' ? 'Cartão utilizado' : 'Conta utilizada'}
+                </label>
+                {formOriginType === 'CARD' ? (
+                  userCards.length > 0 ? (
+                    <select
+                      value={formBankOrCard}
+                      onChange={e => setFormBankOrCard(e.target.value)}
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    >
+                      {userCards.map(c => (
+                        <option key={c.id} value={c.name}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
                     <input
                       type="text"
-                      placeholder="Ex: Celular iPhone, Moto 125, Televisão 55..."
-                      value={paymentAssetNote}
-                      onChange={e => setPaymentAssetNote(e.target.value)}
-                      className="w-full bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-xl px-3 py-2 text-xs text-amber-900 dark:text-amber-200 font-medium outline-none focus:border-amber-500"
+                      placeholder="Nome do cartão..."
+                      value={formBankOrCard}
+                      onChange={e => setFormBankOrCard(e.target.value)}
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
                     />
-                  </div>
-                )}
-
-                {/* 5. Destino do Dinheiro (Opcional: Creditar em Conta) */}
-                <div className="pt-2 border-t border-slate-100 dark:border-white/[0.06]">
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-400 mb-1">
-                    Creditar este valor na minha conta? (Opcional)
-                  </label>
+                  )
+                ) : userAccounts.length > 0 ? (
                   <select
-                    value={paymentTargetAccountId}
-                    onChange={e => setPaymentTargetAccountId(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-white/[0.03] border border-slate-200/90 dark:border-white/[0.08] rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white font-medium focus:outline-none focus:border-[#0F6E4A] transition-colors cursor-pointer"
+                    value={formBankOrCard}
+                    onChange={e => setFormBankOrCard(e.target.value)}
+                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
                   >
-                    <option value="">Apenas dar baixa (Não alterar saldo de contas)</option>
-                    {userAccounts.map(acc => (
-                      <option key={acc.id} value={acc.id}>
-                        💳 Creditar em: {acc.name}
+                    {userAccounts.map(a => (
+                      <option key={a.id} value={a.name}>
+                        {a.name}
                       </option>
                     ))}
                   </select>
-                  <span className="text-[9.5px] text-slate-400 dark:text-zinc-500 mt-1 block">
-                    Ao selecionar uma conta, o valor é somado ao saldo e lançado no seu fluxo de caixa.
-                  </span>
-                </div>
+                ) : (
+                  <input
+                    type="text"
+                    placeholder="Nome da conta..."
+                    value={formBankOrCard}
+                    onChange={e => setFormBankOrCard(e.target.value)}
+                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                  />
+                )}
+              </div>
+            )}
 
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Valor total (R$)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="0,00"
+                  value={formTotalAmount}
+                  onChange={e => setFormTotalAmount(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm font-semibold text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                  Parcelas (opcional)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  placeholder="1"
+                  value={formInstallments}
+                  onChange={e => setFormInstallments(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                  Prazo / Vencimento
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ex: Todo dia 10"
+                  value={formDueDate}
+                  onChange={e => setFormDueDate(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Observações</label>
+                <input
+                  type="text"
+                  placeholder="Opcional"
+                  value={formNotes}
+                  onChange={e => setFormNotes(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              </div>
+            </div>
+          </div>
+        </ThirdPartyModalShell>
+      )}
+
+      {/* =========================================================================
+          MODAL 3: REGISTRAR RECEBIMENTO / BAIXA
+      ========================================================================= */}
+      {isPaymentModalOpen && (
+        <ThirdPartyModalShell
+          title="Registrar recebimento"
+          subtitle="Abata valores recebidos e atualize seu saldo"
+          icon={<Coins size={17} />}
+          maxWidth="max-w-lg"
+          onClose={() => setIsPaymentModalOpen(false)}
+          footer={
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsPaymentModalOpen(false)}
+                className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmPayment}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
+              >
+                <Check size={14} />
+                <span>Confirmar recebimento</span>
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Pessoa</label>
+              <select
+                value={paymentPersonName}
+                onChange={e => handleSelectPaymentPerson(e.target.value)}
+                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+              >
+                {availablePeopleList.map(name => {
+                  const p = peopleList.find(item => item.name === name);
+                  const rem = p ? p.totalRemaining : 0;
+                  return (
+                    <option key={name} value={name}>
+                      {name}{' '}
+                      {rem > 0
+                        ? `(Em aberto: R$ ${rem.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})`
+                        : '(Quitado)'}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                Lançamento a abater
+              </label>
+              <select
+                value={paymentDebtId}
+                onChange={e => handleSelectPaymentDebt(e.target.value)}
+                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+              >
+                <option value="ALL">Quitação / Amortização geral (saldo total)</option>
+                {selectedPersonPendingDebts.map(d => {
+                  const rem = Math.max(0, d.totalAmount - d.paidAmount);
+                  return (
+                    <option key={d.id} value={d.id}>
+                      {d.description} — {d.originBankOrCard} (Resta R${' '}
+                      {rem.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                Valor recebido (R$)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                placeholder="0,00"
+                value={paymentAmount}
+                onChange={e => setPaymentAmount(e.target.value)}
+                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-4 py-3 text-base font-semibold kaxxa-accent-text focus:outline-none tabular-nums"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                  Forma de recebimento
+                </label>
+                <select
+                  value={paymentMethod}
+                  onChange={e => setPaymentMethod(e.target.value as any)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                >
+                  <option value="PIX">PIX / Transferência</option>
+                  <option value="CASH">Dinheiro em espécie</option>
+                  <option value="BARTER_ASSET">Entrega de bem / Troca</option>
+                  <option value="CARD">Cartão / Outros</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Data</label>
+                <input
+                  type="date"
+                  value={paymentDate}
+                  onChange={e => setPaymentDate(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              </div>
+            </div>
+
+            {paymentMethod === 'BARTER_ASSET' && (
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                  Descrição do bem entregue
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ex: Celular, Moto, TV..."
+                  value={paymentAssetNote}
+                  onChange={e => setPaymentAssetNote(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-[var(--kaxxa-border)]">
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                Creditar em conta bancária (opcional)
+              </label>
+              <select
+                value={paymentTargetAccountId}
+                onChange={e => setPaymentTargetAccountId(e.target.value)}
+                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+              >
+                <option value="">Apenas dar baixa (não alterar contas)</option>
+                {userAccounts.map(acc => (
+                  <option key={acc.id} value={acc.id}>
+                    Creditar em: {acc.name}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-[var(--kaxxa-muted)] mt-1.5">
+                Se selecionar uma conta, o valor é somado ao saldo e lançado automaticamente no extrato.
+              </p>
+            </div>
+          </div>
+        </ThirdPartyModalShell>
+      )}
+
+      {/* =========================================================================
+          MODAL 4: CONFIRMAÇÃO DE EXCLUSÃO
+      ========================================================================= */}
+      {deleteCandidate && (
+        <PortalModal>
+          <div
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+            onClick={() => setDeleteCandidate(null)}
+          >
+            <div
+              onClick={e => e.stopPropagation()}
+              className="w-full max-w-sm rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl p-6 text-center space-y-5 my-auto kaxxa-reveal"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/10 flex items-center justify-center mx-auto text-rose-500">
+                <Trash2 size={20} />
               </div>
 
-              {/* Footer */}
-              <div className="p-4 sm:p-5 border-t border-slate-100 dark:border-white/[0.06] bg-slate-50/60 dark:bg-white/[0.02] flex gap-2.5 shrink-0">
+              <div className="space-y-1.5">
+                <h3 className="text-base font-semibold text-[var(--kaxxa-ink)]">Excluir lançamento</h3>
+                <p className="text-xs text-[var(--kaxxa-muted)] leading-relaxed">
+                  Deseja excluir <strong className="text-[var(--kaxxa-ink)]">&quot;{deleteCandidate.description}&quot;</strong>{' '}
+                  de {deleteCandidate.personName}? Esta ação não pode ser desfeita.
+                </p>
+              </div>
+
+              <div className="flex gap-2.5 pt-1">
                 <button
                   type="button"
-                  onClick={() => setIsPaymentModalOpen(false)}
-                  className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200/90 dark:border-white/[0.08] text-slate-700 dark:text-zinc-300 font-medium text-xs hover:bg-slate-100 dark:hover:bg-white/[0.05] transition-all"
+                  onClick={() => setDeleteCandidate(null)}
+                  className="flex-1 py-2.5 px-4 rounded-full bg-[var(--kaxxa-surface-muted)] hover:opacity-85 text-[var(--kaxxa-ink)] text-xs font-semibold transition-opacity"
                 >
                   Cancelar
                 </button>
                 <button
                   type="button"
-                  onClick={handleConfirmPayment}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#0031B8] via-[#0F6E4A] to-[#0F6E4A] hover:from-[#002796] hover:to-[#003FE6] text-white font-medium text-xs shadow-md shadow-emerald-600/25 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                  onClick={() => handleDeleteDebt(deleteCandidate.id)}
+                  className="flex-1 py-2.5 px-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors shadow-sm"
                 >
-                  <Check size={14} />
-                  <span>Confirmar Recebimento</span>
+                  Excluir
                 </button>
               </div>
             </div>
@@ -1659,6 +1656,58 @@ export default function TerceirosPage() {
   );
 }
 
-function UsersIcon() {
-  return <UserCheck size={11} className="text-[#0F6E4A]" />;
+function ThirdPartyModalShell({
+  title,
+  subtitle,
+  icon,
+  maxWidth = 'max-w-md',
+  footer,
+  onClose,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  icon: ReactNode;
+  maxWidth?: string;
+  footer?: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <PortalModal>
+      <div
+        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
+        onClick={onClose}
+      >
+        <div
+          onClick={e => e.stopPropagation()}
+          className={`w-full ${maxWidth} rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl flex flex-col max-h-[88dvh] overflow-hidden m-auto kaxxa-reveal shrink-0`}
+        >
+          <div className="px-6 py-5 border-b border-[var(--kaxxa-border)] flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
+                {icon}
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold tracking-tight text-[var(--kaxxa-ink)] truncate">{title}</h2>
+                {subtitle && <p className="text-xs text-[var(--kaxxa-muted)] truncate mt-0.5">{subtitle}</p>}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors shrink-0"
+              aria-label="Fechar"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="p-6 overflow-y-auto flex-1 custom-scrollbar">{children}</div>
+
+          {footer && <div className="px-6 py-4 border-t border-[var(--kaxxa-border)] shrink-0">{footer}</div>}
+        </div>
+      </div>
+    </PortalModal>
+  );
 }

@@ -423,12 +423,22 @@ function SettingsContent() {
     setIsSubmitting(true);
     resetMessages();
     try {
+      const parsedBalance = parseFloat(accountBalance || '0') || 0;
       const created = await accountsService.createAccount({
         name: accountName.trim(),
         type: accountType,
-        balance: parseFloat(accountBalance || '0'),
+        balance: parsedBalance,
       });
       if (created) {
+        setAccounts(prev => [
+          ...prev.filter(a => a.id !== created.id),
+          {
+            id: created.id,
+            name: created.name,
+            type: created.type,
+            balance: Number(created.balance ?? created.initial_balance ?? parsedBalance),
+          },
+        ]);
         setSuccessMsg('Conta salva!');
         setIsAccountModalOpen(false);
         fetchData();
@@ -460,17 +470,29 @@ function SettingsContent() {
     setIsSubmitting(true);
     resetMessages();
     try {
+      const parsedLimit = parseFloat(cardLimit || '0') || 0;
+      const parsedClosing = parseInt(cardClosingDay, 10) || 5;
+      const parsedDue = parseInt(cardDueDay, 10) || 12;
       const created = await cardsService.createCard({
         name: cardName.trim(),
         bank: '',
         brand: '',
         last_digits: '0000',
-        credit_limit: parseFloat(cardLimit || '0'),
-        closing_day: parseInt(cardClosingDay, 10) || 5,
-        due_day: parseInt(cardDueDay, 10) || 12,
+        credit_limit: parsedLimit,
+        closing_day: parsedClosing,
+        due_day: parsedDue,
         color: '#0F6E4A',
       });
       if (created) {
+        setCards(prev => [
+          ...prev.filter(c => c.id !== created.id),
+          {
+            id: created.id,
+            name: created.name,
+            limit: Number(created.credit_limit ?? parsedLimit),
+            due_day: created.due_day ?? parsedDue,
+          },
+        ]);
         setSuccessMsg('Cartão salvo!');
         setIsCardModalOpen(false);
         fetchData();
@@ -522,106 +544,63 @@ function SettingsContent() {
   const totalCardsLimit = cards.reduce((acc, c) => acc + Number(c.limit || 0), 0);
   const parentCategories = categories.filter(c => !c.parent_id);
 
-  const tabs: {
-    id: 'CONTAS' | 'CARTOES' | 'CATEGORIAS' | 'TERCEIROS';
-    label: string;
-    icon: typeof Landmark;
-    count: number;
-  }[] = [
-    { id: 'CONTAS', label: 'Contas', icon: Landmark, count: accounts.length },
-    { id: 'CARTOES', label: 'Cartões', icon: CreditCard, count: cards.length },
-    { id: 'CATEGORIAS', label: 'Categorias', icon: Tag, count: parentCategories.length },
-    { id: 'TERCEIROS', label: 'Pessoas', icon: Users, count: thirdParties.length },
-  ];
-
-  const primaryAction =
+  const sectionHeader =
     activeTab === 'CONTAS'
-      ? { label: 'Nova conta', onClick: handleOpenAccountModal }
+      ? {
+          title: 'Contas bancárias',
+          subtitle: `${accounts.length} ${accounts.length === 1 ? 'conta cadastrada' : 'contas cadastradas'} · Saldo consolidado R$ ${totalAccountsBalance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`,
+          ctaLabel: 'Nova conta',
+          onCta: handleOpenAccountModal,
+        }
       : activeTab === 'CARTOES'
-        ? { label: 'Novo cartão', onClick: handleOpenCardModal }
+        ? {
+            title: 'Cartões de crédito',
+            subtitle: `${cards.length} ${cards.length === 1 ? 'cartão cadastrado' : 'cartões cadastrados'} · Limite total R$ ${totalCardsLimit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`,
+            ctaLabel: 'Novo cartão',
+            onCta: handleOpenCardModal,
+          }
         : activeTab === 'CATEGORIAS'
-          ? { label: 'Nova categoria', onClick: handleOpenMainCategoryModal }
-          : { label: 'Nova pessoa', onClick: handleOpenThirdPartyModal };
+          ? {
+              title: 'Categorias',
+              subtitle: `${parentCategories.length} ${parentCategories.length === 1 ? 'categoria principal' : 'categorias principais'} para organizar receitas e despesas`,
+              ctaLabel: 'Nova categoria',
+              onCta: handleOpenMainCategoryModal,
+            }
+          : {
+              title: 'Pessoas e terceiros',
+              subtitle: `${thirdParties.length} ${thirdParties.length === 1 ? 'pessoa cadastrada' : 'pessoas cadastradas'} para rateios e empréstimos`,
+              ctaLabel: 'Nova pessoa',
+              onCta: handleOpenThirdPartyModal,
+            };
 
   return (
     <div className="space-y-6 pb-10 w-full">
-      {/* Cabeçalho Editorial Kaxxa */}
-      <header className="kaxxa-reveal flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between pt-1">
+      {/* Cabeçalho Editorial Único (sem segunda barra de navegação duplicada) */}
+      <header className="kaxxa-reveal flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between pt-1">
         <div>
           <h1 className="text-3xl sm:text-[36px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
-            Ajustes
+            {sectionHeader.title}
           </h1>
-          <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
-            Organize suas contas bancárias, cartões, categorias e pessoas cadastradas.
+          <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)] tabular-nums">
+            {sectionHeader.subtitle}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Seletor de Abas em Cápsula */}
-          <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 flex-wrap">
-            {tabs.map(tab => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => handleSelectTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs transition-all duration-150 ${
-                    isActive
-                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
-                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
-                  }`}
-                >
-                  <Icon size={13} strokeWidth={isActive ? 2.1 : 1.75} />
-                  <span>{tab.label}</span>
-                  <span
-                    className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded-full ${
-                      isActive
-                        ? 'bg-white/15 text-white'
-                        : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={primaryAction.onClick}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
-          >
-            <Plus size={14} strokeWidth={2.2} />
-            <span>{primaryAction.label}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={sectionHeader.onCta}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm self-start sm:self-auto"
+        >
+          <Plus size={14} strokeWidth={2.2} />
+          <span>{sectionHeader.ctaLabel}</span>
+        </button>
       </header>
 
       {/* ======================================================== */}
       {/* --- ABA CONTAS --- */}
       {/* ======================================================== */}
       {activeTab === 'CONTAS' && (
-        <section className="space-y-4 kaxxa-reveal">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <div>
-              <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Contas bancárias</h2>
-              <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
-                {accounts.length} {accounts.length === 1 ? 'instituição cadastrada' : 'instituições cadastradas'}
-              </p>
-            </div>
-            {accounts.length > 0 && (
-              <div className="text-right">
-                <span className="text-[11px] text-[var(--kaxxa-muted)] block">Saldo consolidado</span>
-                <span className="text-sm font-semibold text-[var(--kaxxa-ink)] tabular-nums">
-                  R$ {totalAccountsBalance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                </span>
-              </div>
-            )}
-          </div>
-
+        <section className="kaxxa-reveal">
           <div className="kaxxa-card overflow-hidden divide-y divide-[var(--kaxxa-border)]">
             {accounts.length === 0 ? (
               <div className="p-10 text-center space-y-3">
@@ -693,24 +672,7 @@ function SettingsContent() {
       {/* --- ABA CARTÕES --- */}
       {/* ======================================================== */}
       {activeTab === 'CARTOES' && (
-        <section className="space-y-4 kaxxa-reveal">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <div>
-              <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Cartões de crédito</h2>
-              <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
-                Gerencie seus limites e datas de vencimento.
-              </p>
-            </div>
-            {cards.length > 0 && (
-              <div className="text-right">
-                <span className="text-[11px] text-[var(--kaxxa-muted)] block">Limite total</span>
-                <span className="text-sm font-semibold text-[var(--kaxxa-ink)] tabular-nums">
-                  R$ {totalCardsLimit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                </span>
-              </div>
-            )}
-          </div>
-
+        <section className="kaxxa-reveal">
           {cards.length === 0 ? (
             <div className="kaxxa-card p-10 text-center space-y-3">
               <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
@@ -778,14 +740,7 @@ function SettingsContent() {
       {/* --- ABA CATEGORIAS --- */}
       {/* ======================================================== */}
       {activeTab === 'CATEGORIAS' && (
-        <section className="space-y-4 kaxxa-reveal">
-          <div className="px-1">
-            <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Categorias e subcategorias</h2>
-            <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
-              Estruture seus lançamentos de receitas e despesas com clareza.
-            </p>
-          </div>
-
+        <section className="kaxxa-reveal">
           {parentCategories.length === 0 ? (
             <div className="kaxxa-card p-10 text-center space-y-3">
               <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
@@ -909,14 +864,7 @@ function SettingsContent() {
       {/* --- ABA TERCEIROS / PESSOAS --- */}
       {/* ======================================================== */}
       {activeTab === 'TERCEIROS' && (
-        <section className="space-y-4 kaxxa-reveal">
-          <div className="px-1">
-            <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Pessoas e terceiros</h2>
-            <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
-              Contatos vinculados a empréstimos, faturas compartilhadas e controles de terceiros.
-            </p>
-          </div>
-
+        <section className="kaxxa-reveal">
           {thirdParties.length === 0 ? (
             <div className="kaxxa-card p-10 text-center space-y-3">
               <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
