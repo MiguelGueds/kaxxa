@@ -6,7 +6,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { PrivacyProvider, usePrivacy } from '@/app/contexts/PrivacyContext';
 import { supabase, performGlobalSignOut } from '@/lib/supabase';
 import {
-  Search,
   ChevronDown,
   ChevronRight,
   Menu,
@@ -31,11 +30,10 @@ import {
 } from 'lucide-react';
 
 import { useTheme } from '@/app/contexts/ThemeContext';
-import { KaxxaLogo, KaxxaKLogo } from '@/app/components/KaxxaLogo';
+import { KaxxaLogo } from '@/app/components/KaxxaLogo';
 import { subscriptionService, getTrialRemainingText } from '@/lib/services/subscription';
 import { userProfileService } from '@/lib/services/userProfile';
 import { isAdminEmail } from '@/lib/admin';
-import { CommandPalette } from '@/app/components/CommandPalette';
 
 function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -47,7 +45,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
-  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [userInfo, setUserInfo] = useState<{ name: string; email: string; avatar: string | null }>({
     name: 'Minha Conta',
     email: '',
@@ -230,17 +227,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       isMounted = false;
     };
   }, [userInfo.email, router]);
-
-  useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setIsCommandPaletteOpen(prev => !prev);
-      }
-    };
-    window.addEventListener('keydown', handleGlobalKeyDown);
-    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
-  }, []);
 
   useEffect(() => {
     setIsUserMenuOpen(false);
@@ -430,24 +416,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             </div>
           </nav>
 
-          {/* DIREITA: Busca Pill + Tema + Privacidade + Avatar + Botão "+ Novo" */}
+          {/* DIREITA: Tema + Privacidade + Avatar + Botão "+ Novo" */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* Busca Pill (⌘K) */}
-            <button
-              type="button"
-              onClick={() => setIsCommandPaletteOpen(true)}
-              className="hidden xl:flex items-center justify-between gap-4 kaxxa-pill-bar rounded-full px-3.5 py-2 text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors min-w-[165px]"
-              title="Busca rápida (Ctrl+K)"
-            >
-              <span className="flex items-center gap-2">
-                <Search size={13.5} />
-                <span>Buscar...</span>
-              </span>
-              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]">
-                ⌘K
-              </kbd>
-            </button>
-
             {/* Botão Tema Circular */}
             <button
               type="button"
@@ -754,13 +724,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
-
-      {/* Busca Global (⌘K) */}
-      <CommandPalette
-        isOpen={isCommandPaletteOpen}
-        onClose={() => setIsCommandPaletteOpen(false)}
-        userEmail={userInfo.email}
-      />
     </div>
   );
 }

@@ -1,50 +1,31 @@
 'use client';
 
-import { useState, useEffect, useRef, Suspense } from 'react';
-import { 
-  CreditCard, 
-  Landmark, 
-  ListTree, 
-  UserCircle2, 
-  Edit2, 
-  Trash2, 
-  X, 
-  AlertCircle, 
-  Plus, 
-  Wallet,
-  User,
-  ShieldCheck,
+import { useState, useEffect, Suspense, ReactNode } from 'react';
+import {
+  CreditCard,
+  Landmark,
+  Trash2,
+  X,
+  AlertCircle,
+  Plus,
   Camera,
   CheckCircle2,
-  Calendar,
-  RefreshCw,
-  HelpCircle,
-  ExternalLink,
-  MessageSquare,
-  AlertTriangle,
-  Ticket,
-  Copy,
-  Check,
-  Sparkles,
-  Share2,
-  KeyRound,
-  Tag
+  Tag,
+  Users,
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid } from '@/lib/utils/uuid';
-import { subscriptionService, DbSubscription } from '@/lib/services/subscription';
 import { accountsService } from '@/lib/services/accounts';
 import { cardsService } from '@/lib/services/cards';
 import { thirdPartiesService } from '@/lib/services/thirdParties';
-import { isAdminEmail } from '@/lib/admin';
 import { BankLogo } from '@/app/components/BankLogo';
 import { PortalModal } from '@/app/components/PortalModal';
 
-type Category = { id: string; name: string; type: string; parent_id: string | null; };
-type Account = { id: string; name: string; type: string; balance: number; };
-type Card = { id: string; name: string; limit: number; due_day: number; };
-type ThirdParty = { id: string; name: string; type?: string; phone?: string; avatar_url?: string; };
+type Category = { id: string; name: string; type: string; parent_id: string | null };
+type Account = { id: string; name: string; type: string; balance: number };
+type Card = { id: string; name: string; limit: number; due_day: number };
+type ThirdParty = { id: string; name: string; type?: string; phone?: string; avatar_url?: string };
 
 function getCachedCategories(): Category[] {
   if (typeof window === 'undefined') return [];
@@ -63,11 +44,16 @@ function saveCachedCategories(cats: Category[]) {
   } catch {}
 }
 
+function notifyDashboardRefresh() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('kaxxa_refresh_data'));
+  }
+}
+
 function SettingsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  
-  // Shared States
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -79,6 +65,7 @@ function SettingsContent() {
   const [categoryName, setCategoryName] = useState('');
   const [categoryType, setCategoryType] = useState('EXPENSE');
   const [categoryParentId, setCategoryParentId] = useState<string | null>(null);
+  const [categoryParentName, setCategoryParentName] = useState<string>('');
 
   // Contas
   const [accounts, setAccounts] = useState<Account[]>(() => {
@@ -89,7 +76,7 @@ function SettingsContent() {
         id: a.id,
         name: a.name,
         type: a.type,
-        balance: Number(a.balance ?? a.initial_balance ?? 0)
+        balance: Number(a.balance ?? a.initial_balance ?? 0),
       }));
     } catch {
       return [];
@@ -109,7 +96,7 @@ function SettingsContent() {
         id: c.id,
         name: c.name,
         limit: Number(c.credit_limit ?? 0),
-        due_day: c.due_day
+        due_day: c.due_day,
       }));
     } catch {
       return [];
@@ -121,14 +108,14 @@ function SettingsContent() {
   const [cardDueDay, setCardDueDay] = useState('10');
   const [cardClosingDay, setCardClosingDay] = useState('5');
 
-  // Terceiros / Contatos
+  // Terceiros / Pessoas
   const [thirdParties, setThirdParties] = useState<ThirdParty[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
       const cached = thirdPartiesService.getCachedPeople();
       return (cached || []).map(p => ({
         id: p.id,
-        name: p.name
+        name: p.name,
       }));
     } catch {
       return [];
@@ -139,7 +126,7 @@ function SettingsContent() {
   const [thirdPartyPhone, setThirdPartyPhone] = useState('');
   const [thirdPartyAvatar, setThirdPartyAvatar] = useState('');
 
-  // Modal Proprietário Kaxxa de Confirmação de Exclusão
+  // Modal de Confirmação de Exclusão
   const [deleteTarget, setDeleteTarget] = useState<{
     type: 'CATEGORY' | 'ACCOUNT' | 'CARD' | 'THIRD_PARTY';
     id: string;
@@ -148,43 +135,46 @@ function SettingsContent() {
   } | null>(null);
 
   useEffect(() => {
-    // 1. Carregamento instantâneo por cache local em 0ms
     const cachedCats = getCachedCategories();
     if (cachedCats.length > 0) setCategories(cachedCats);
 
     const cachedAccs = accountsService.getCachedAccounts();
     if (cachedAccs.length > 0) {
-      setAccounts(cachedAccs.map((a: any) => ({
-        id: a.id,
-        name: a.name,
-        type: a.type,
-        balance: Number(a.balance ?? a.initial_balance ?? 0)
-      })));
+      setAccounts(
+        cachedAccs.map((a: any) => ({
+          id: a.id,
+          name: a.name,
+          type: a.type,
+          balance: Number(a.balance ?? a.initial_balance ?? 0),
+        }))
+      );
     }
 
     const cachedCards = cardsService.getCachedCards();
     if (cachedCards.length > 0) {
-      setCards(cachedCards.map(c => ({
-        id: c.id,
-        name: c.name,
-        limit: Number(c.credit_limit ?? 0),
-        due_day: c.due_day
-      })));
+      setCards(
+        cachedCards.map(c => ({
+          id: c.id,
+          name: c.name,
+          limit: Number(c.credit_limit ?? 0),
+          due_day: c.due_day,
+        }))
+      );
     }
 
     const cachedPeople = thirdPartiesService.getCachedPeople();
     if (cachedPeople.length > 0) {
-      setThirdParties(cachedPeople.map((p: any) => ({
-        id: p.id,
-        name: p.name
-      })));
+      setThirdParties(
+        cachedPeople.map((p: any) => ({
+          id: p.id,
+          name: p.name,
+        }))
+      );
     }
 
-    // 2. Busca e sincroniza dados em paralelo
     fetchData();
   }, []);
 
-  // Sincroniza a aba a partir dos parâmetros de URL (?tab=contas, ?tab=cartoes, ?tab=categorias, ?tab=terceiros)
   const tabParam = (searchParams.get('tab') || 'contas').toLowerCase();
 
   useEffect(() => {
@@ -193,13 +183,23 @@ function SettingsContent() {
     }
   }, [tabParam, router]);
 
-  const activeTab: 'CONTAS' | 'CARTOES' | 'CATEGORIAS' | 'TERCEIROS' = 
-    tabParam === 'cartoes' ? 'CARTOES' :
-    tabParam === 'categorias' ? 'CATEGORIAS' :
-    (tabParam === 'terceiros' || tabParam === 'pessoas') ? 'TERCEIROS' : 'CONTAS';
+  const activeTab: 'CONTAS' | 'CARTOES' | 'CATEGORIAS' | 'TERCEIROS' =
+    tabParam === 'cartoes'
+      ? 'CARTOES'
+      : tabParam === 'categorias'
+        ? 'CATEGORIAS'
+        : tabParam === 'terceiros' || tabParam === 'pessoas'
+          ? 'TERCEIROS'
+          : 'CONTAS';
 
   const handleSelectTab = (newTab: 'CONTAS' | 'CARTOES' | 'CATEGORIAS' | 'TERCEIROS') => {
-    router.replace(`/dashboard/configuracoes?tab=${newTab.toLowerCase()}`, { scroll: false });
+    const map: Record<typeof newTab, string> = {
+      CONTAS: 'contas',
+      CARTOES: 'cartoes',
+      CATEGORIAS: 'categorias',
+      TERCEIROS: 'terceiros',
+    };
+    router.replace(`/dashboard/configuracoes?tab=${map[newTab]}`, { scroll: false });
   };
 
   const fetchData = async () => {
@@ -208,12 +208,20 @@ function SettingsContent() {
       const userIds = [user?.id].filter(Boolean);
 
       const [catRes, accList, cardList, thirdList] = await Promise.all([
-        supabase.from('categories').select('*').in('user_id', userIds).order('name').then(r => r, () => ({ data: null })),
+        supabase
+          .from('categories')
+          .select('*')
+          .in('user_id', userIds)
+          .order('name')
+          .then(
+            r => r,
+            () => ({ data: null })
+          ),
         accountsService.fetchAccounts(),
         cardsService.fetchCards(),
-        thirdPartiesService.fetchPeople()
+        thirdPartiesService.fetchPeople(),
       ]);
-        
+
       let cats = (catRes as any)?.data;
       if (!cats || cats.length === 0) {
         if (typeof window !== 'undefined' && user?.id) {
@@ -221,7 +229,7 @@ function SettingsContent() {
             const res = await fetch('/api/db', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'select', table: 'categories', filters: { user_id: user.id } })
+              body: JSON.stringify({ action: 'select', table: 'categories', filters: { user_id: user.id } }),
             });
             if (res.ok) {
               const json = await res.json();
@@ -238,82 +246,79 @@ function SettingsContent() {
         saveCachedCategories(cats);
       }
       if (accList && accList.length > 0) {
-        setAccounts(accList.map((a: any) => ({
-          id: a.id,
-          name: a.name,
-          type: a.type,
-          balance: Number(a.balance ?? a.initial_balance ?? 0)
-        })));
+        setAccounts(
+          accList.map((a: any) => ({
+            id: a.id,
+            name: a.name,
+            type: a.type,
+            balance: Number(a.balance ?? a.initial_balance ?? 0),
+          }))
+        );
       }
       if (cardList && cardList.length > 0) {
-        setCards(cardList.map(c => ({
-          id: c.id,
-          name: c.name,
-          limit: Number(c.credit_limit ?? 0),
-          due_day: c.due_day
-        })));
+        setCards(
+          cardList.map(c => ({
+            id: c.id,
+            name: c.name,
+            limit: Number(c.credit_limit ?? 0),
+            due_day: c.due_day,
+          }))
+        );
       }
       if (thirdList && thirdList.length > 0) {
-        setThirdParties(thirdList.map((p: any) => ({
-          id: p.id,
-          name: p.name
-        })));
+        setThirdParties(
+          thirdList.map((p: any) => ({
+            id: p.id,
+            name: p.name,
+          }))
+        );
       }
     } catch (e) {
       console.warn('Erro ao carregar dados:', e);
-      const cachedCats = getCachedCategories();
-      if (cachedCats.length > 0) setCategories(cachedCats);
-      const localAccs = accountsService.getCachedAccounts();
-      if (localAccs && localAccs.length > 0) {
-        setAccounts(localAccs.map((a: any) => ({
-          id: a.id,
-          name: a.name,
-          type: a.type,
-          balance: Number(a.balance ?? a.initial_balance ?? 0)
-        })));
-      }
-      const localCards = cardsService.getCachedCards();
-      if (localCards && localCards.length > 0) {
-        setCards(localCards.map(c => ({
-          id: c.id,
-          name: c.name,
-          limit: Number(c.credit_limit ?? 0),
-          due_day: c.due_day
-        })));
-      }
-      const localPeople = thirdPartiesService.getCachedPeople();
-      if (localPeople && localPeople.length > 0) {
-        setThirdParties(localPeople.map((p: any) => ({
-          id: p.id,
-          name: p.name
-        })));
-      }
     }
   };
 
-  const resetMessages = () => { setErrorMsg(''); setSuccessMsg(''); };
+  const resetMessages = () => {
+    setErrorMsg('');
+    setSuccessMsg('');
+  };
 
   // --- CATEGORIAS ---
   const handleOpenMainCategoryModal = () => {
-    setModalMode('MAIN'); setCategoryName(''); setCategoryType('EXPENSE'); setCategoryParentId(null); resetMessages(); setIsCategoryModalOpen(true);
+    setModalMode('MAIN');
+    setCategoryName('');
+    setCategoryType('EXPENSE');
+    setCategoryParentId(null);
+    setCategoryParentName('');
+    resetMessages();
+    setIsCategoryModalOpen(true);
   };
+
   const handleOpenSubCategoryModal = (parent: Category) => {
-    setModalMode('SUB'); setCategoryName(''); setCategoryType(parent.type); setCategoryParentId(parent.id); resetMessages(); setIsCategoryModalOpen(true);
+    setModalMode('SUB');
+    setCategoryName('');
+    setCategoryType(parent.type);
+    setCategoryParentId(parent.id);
+    setCategoryParentName(parent.name);
+    resetMessages();
+    setIsCategoryModalOpen(true);
   };
+
   const handleSaveCategory = async (e: React.FormEvent) => {
-    e.preventDefault(); 
+    e.preventDefault();
     if (!categoryName.trim()) return;
-    setIsSubmitting(true); resetMessages();
+    setIsSubmitting(true);
+    resetMessages();
     try {
       const user = await getAuthenticatedUser();
       if (!user?.id) throw new Error('Usuário não autenticado');
       const newId = generateUuid();
-      const payload = { 
+      const payload = {
         id: newId,
-        user_id: user.id, 
-        name: categoryName.trim(), 
-        type: categoryType, 
-        parent_id: categoryParentId 
+        user_id: user.id,
+        name: categoryName.trim(),
+        type: categoryType,
+        parent_id: categoryParentId,
       };
 
       let saved = false;
@@ -334,7 +339,7 @@ function SettingsContent() {
         }
       }
 
-      setSuccessMsg('Salvo!');
+      setSuccessMsg('Categoria salva!');
       setCategoryName('');
       setIsCategoryModalOpen(false);
 
@@ -342,7 +347,7 @@ function SettingsContent() {
         id: newId,
         name: payload.name,
         type: payload.type,
-        parent_id: payload.parent_id
+        parent_id: payload.parent_id,
       };
       setCategories(prev => {
         const next = [...prev, newCat];
@@ -351,6 +356,7 @@ function SettingsContent() {
       });
 
       fetchData();
+      notifyDashboardRefresh();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Erro ao salvar categoria');
     } finally {
@@ -358,7 +364,7 @@ function SettingsContent() {
     }
   };
 
-  // --- EXCLUSÃO PROPRIETÁRIA KAXXA ---
+  // --- EXCLUSÃO ---
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     setIsSubmitting(true);
@@ -394,6 +400,7 @@ function SettingsContent() {
       setSuccessMsg('Item excluído com sucesso!');
       setDeleteTarget(null);
       fetchData();
+      notifyDashboardRefresh();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Erro ao excluir item.');
     } finally {
@@ -403,22 +410,29 @@ function SettingsContent() {
 
   // --- CONTAS ---
   const handleOpenAccountModal = () => {
-    setAccountName(''); setAccountType('CORRENTE'); setAccountBalance(''); resetMessages(); setIsAccountModalOpen(true);
+    setAccountName('');
+    setAccountType('CORRENTE');
+    setAccountBalance('');
+    resetMessages();
+    setIsAccountModalOpen(true);
   };
+
   const handleSaveAccount = async (e: React.FormEvent) => {
-    e.preventDefault(); 
+    e.preventDefault();
     if (!accountName.trim()) return;
-    setIsSubmitting(true); resetMessages();
+    setIsSubmitting(true);
+    resetMessages();
     try {
       const created = await accountsService.createAccount({
         name: accountName.trim(),
         type: accountType,
-        balance: parseFloat(accountBalance || '0')
+        balance: parseFloat(accountBalance || '0'),
       });
       if (created) {
         setSuccessMsg('Conta salva!');
         setIsAccountModalOpen(false);
         fetchData();
+        notifyDashboardRefresh();
       } else {
         setErrorMsg('Não foi possível salvar a conta.');
       }
@@ -432,17 +446,19 @@ function SettingsContent() {
 
   // --- CARTÕES ---
   const handleOpenCardModal = () => {
-    setCardName(''); 
-    setCardLimit(''); 
-    setCardClosingDay('5'); 
-    setCardDueDay('12'); 
-    resetMessages(); 
+    setCardName('');
+    setCardLimit('');
+    setCardClosingDay('5');
+    setCardDueDay('12');
+    resetMessages();
     setIsCardModalOpen(true);
   };
+
   const handleSaveCard = async (e: React.FormEvent) => {
-    e.preventDefault(); 
+    e.preventDefault();
     if (!cardName.trim()) return;
-    setIsSubmitting(true); resetMessages();
+    setIsSubmitting(true);
+    resetMessages();
     try {
       const created = await cardsService.createCard({
         name: cardName.trim(),
@@ -452,12 +468,13 @@ function SettingsContent() {
         credit_limit: parseFloat(cardLimit || '0'),
         closing_day: parseInt(cardClosingDay, 10) || 5,
         due_day: parseInt(cardDueDay, 10) || 12,
-        color: '#0F6E4A'
+        color: '#0F6E4A',
       });
       if (created) {
         setSuccessMsg('Cartão salvo!');
         setIsCardModalOpen(false);
         fetchData();
+        notifyDashboardRefresh();
       } else {
         setErrorMsg('Não foi possível salvar o cartão.');
       }
@@ -470,15 +487,21 @@ function SettingsContent() {
 
   // --- TERCEIROS ---
   const handleOpenThirdPartyModal = () => {
-    setThirdPartyName(''); setThirdPartyPhone(''); setThirdPartyAvatar(''); resetMessages(); setIsThirdPartyModalOpen(true);
+    setThirdPartyName('');
+    setThirdPartyPhone('');
+    setThirdPartyAvatar('');
+    resetMessages();
+    setIsThirdPartyModalOpen(true);
   };
+
   const handleSaveThirdParty = async (e: React.FormEvent) => {
-    e.preventDefault(); 
+    e.preventDefault();
     if (!thirdPartyName.trim()) {
       setErrorMsg('Por favor, informe o nome da pessoa.');
       return;
     }
-    setIsSubmitting(true); resetMessages();
+    setIsSubmitting(true);
+    resetMessages();
     try {
       const person = await thirdPartiesService.createPerson(thirdPartyName.trim());
       if (person) {
@@ -487,198 +510,364 @@ function SettingsContent() {
       setSuccessMsg('Pessoa salva com sucesso!');
       setIsThirdPartyModalOpen(false);
       fetchData();
+      notifyDashboardRefresh();
     } catch (err: any) {
-      setErrorMsg(err?.message || "Erro ao salvar terceiro");
+      setErrorMsg(err?.message || 'Erro ao salvar pessoa');
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const totalAccountsBalance = accounts.reduce((acc, a) => acc + Number(a.balance || 0), 0);
+  const totalCardsLimit = cards.reduce((acc, c) => acc + Number(c.limit || 0), 0);
+  const parentCategories = categories.filter(c => !c.parent_id);
+
+  const tabs: {
+    id: 'CONTAS' | 'CARTOES' | 'CATEGORIAS' | 'TERCEIROS';
+    label: string;
+    icon: typeof Landmark;
+    count: number;
+  }[] = [
+    { id: 'CONTAS', label: 'Contas', icon: Landmark, count: accounts.length },
+    { id: 'CARTOES', label: 'Cartões', icon: CreditCard, count: cards.length },
+    { id: 'CATEGORIAS', label: 'Categorias', icon: Tag, count: parentCategories.length },
+    { id: 'TERCEIROS', label: 'Pessoas', icon: Users, count: thirdParties.length },
+  ];
+
+  const primaryAction =
+    activeTab === 'CONTAS'
+      ? { label: 'Nova conta', onClick: handleOpenAccountModal }
+      : activeTab === 'CARTOES'
+        ? { label: 'Novo cartão', onClick: handleOpenCardModal }
+        : activeTab === 'CATEGORIAS'
+          ? { label: 'Nova categoria', onClick: handleOpenMainCategoryModal }
+          : { label: 'Nova pessoa', onClick: handleOpenThirdPartyModal };
+
   return (
-    <div className="space-y-6 pb-8 w-full">
-      <header className="kaxxa-reveal">
-        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
-          Organização do Sistema
-        </p>
-        <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
-          Configurações
-        </h1>
+    <div className="space-y-6 pb-10 w-full">
+      {/* Cabeçalho Editorial Kaxxa */}
+      <header className="kaxxa-reveal flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between pt-1">
+        <div>
+          <h1 className="text-3xl sm:text-[36px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
+            Ajustes
+          </h1>
+          <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
+            Organize suas contas bancárias, cartões, categorias e pessoas cadastradas.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Seletor de Abas em Cápsula */}
+          <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 flex-wrap">
+            {tabs.map(tab => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => handleSelectTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs transition-all duration-150 ${
+                    isActive
+                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
+                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
+                  }`}
+                >
+                  <Icon size={13} strokeWidth={isActive ? 2.1 : 1.75} />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded-full ${
+                      isActive
+                        ? 'bg-white/15 text-white'
+                        : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={primaryAction.onClick}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
+          >
+            <Plus size={14} strokeWidth={2.2} />
+            <span>{primaryAction.label}</span>
+          </button>
+        </div>
       </header>
 
       {/* ======================================================== */}
       {/* --- ABA CONTAS --- */}
       {/* ======================================================== */}
       {activeTab === 'CONTAS' && (
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
+        <section className="space-y-4 kaxxa-reveal">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div>
-              <h2 className="text-sm font-bold text-[#181B22]">Contas Bancárias</h2>
+              <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Contas bancárias</h2>
+              <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
+                {accounts.length} {accounts.length === 1 ? 'instituição cadastrada' : 'instituições cadastradas'}
+              </p>
             </div>
-            <button 
-              onClick={handleOpenAccountModal} 
-              className="text-[10px] font-bold bg-[#0F6E4A] text-white px-3.5 py-2 rounded-xl hover:bg-[#0C5A3C] transition-all shadow-sm flex items-center gap-1.5 uppercase tracking-widest active:scale-95"
-            >
-              <Plus size={13} /> Nova Conta
-            </button>
+            {accounts.length > 0 && (
+              <div className="text-right">
+                <span className="text-[11px] text-[var(--kaxxa-muted)] block">Saldo consolidado</span>
+                <span className="text-sm font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+                  R$ {totalAccountsBalance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            )}
           </div>
-          
-          <div className="card-luxury-float rounded-2xl divide-y divide-slate-100 dark:divide-white/[0.06] shadow-xs overflow-hidden">
+
+          <div className="kaxxa-card overflow-hidden divide-y divide-[var(--kaxxa-border)]">
             {accounts.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#94A3B8] font-medium">
-                Nenhuma conta bancária cadastrada.
+              <div className="p-10 text-center space-y-3">
+                <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
+                  <Landmark size={20} />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-[var(--kaxxa-ink)]">Nenhuma conta bancária cadastrada</p>
+                  <p className="text-xs text-[var(--kaxxa-muted)] mt-1">
+                    Adicione suas contas correntes ou poupanças para consolidar seu saldo.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenAccountModal}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold kaxxa-btn-primary"
+                >
+                  <Plus size={13} />
+                  <span>Adicionar conta</span>
+                </button>
               </div>
             ) : (
               accounts.map(acc => (
-                <div key={acc.id} className="p-3.5 px-4 flex items-center justify-between gap-3 hover:bg-[#F8FAFC] transition-colors">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <BankLogo name={acc.name} size="sm" />
+                <div
+                  key={acc.id}
+                  className="px-5 py-4 flex items-center justify-between gap-4 hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-center shrink-0">
+                      <BankLogo name={acc.name} size="sm" />
+                    </div>
                     <div className="min-w-0">
-                      <span className="text-xs font-bold text-[#181B22] block truncate">{acc.name}</span>
-                      <span className="text-[10px] text-[#94A3B8] font-semibold uppercase tracking-wider">
-                        {acc.type === 'CORRENTE' ? 'Conta Corrente' : acc.type === 'POUPANCA' ? 'Poupança / Investimento' : acc.type}
+                      <span className="text-sm font-semibold text-[var(--kaxxa-ink)] block truncate">{acc.name}</span>
+                      <span className="inline-flex items-center mt-0.5 text-[11px] text-[var(--kaxxa-muted)]">
+                        {acc.type === 'CORRENTE'
+                          ? 'Conta corrente'
+                          : acc.type === 'POUPANCA'
+                            ? 'Poupança / Investimento'
+                            : acc.type}
                       </span>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-4 shrink-0">
                     <div className="text-right">
-                      <span className="text-xs font-extrabold text-[#181B22] block">
+                      <span className="text-sm font-semibold text-[var(--kaxxa-ink)] tabular-nums block">
                         R$ {acc.balance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                       </span>
-                      <span className="text-[9px] text-[#059669] font-bold">Saldo</span>
+                      <span className="text-[11px] kaxxa-accent-text font-medium">Saldo atual</span>
                     </div>
 
-                    <button 
+                    <button
                       type="button"
-                      onClick={() => setDeleteTarget({ type: 'ACCOUNT', id: acc.id, name: acc.name })} 
-                      className="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                      onClick={() => setDeleteTarget({ type: 'ACCOUNT', id: acc.id, name: acc.name })}
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
                       title="Excluir conta"
                     >
-                      <Trash2 size={13}/>
+                      <Trash2 size={14} />
                     </button>
                   </div>
                 </div>
               ))
             )}
           </div>
-        </div>
+        </section>
       )}
 
       {/* ======================================================== */}
       {/* --- ABA CARTÕES --- */}
       {/* ======================================================== */}
       {activeTab === 'CARTOES' && (
-        <div>
-          <div className="flex justify-between items-center mb-6">
+        <section className="space-y-4 kaxxa-reveal">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div>
-              <h2 className="text-sm font-bold text-[#181B22]">Cartões de Crédito</h2>
-              <p className="text-[10px] text-[#64748B] font-medium mt-0.5">Gerencie seus limites e vencimentos.</p>
+              <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Cartões de crédito</h2>
+              <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
+                Gerencie seus limites e datas de vencimento.
+              </p>
             </div>
-            <button onClick={handleOpenCardModal} className="text-[10px] font-bold bg-[#0F6E4A] text-white px-3 py-1.5 rounded-full hover:bg-[#0C5A3C] transition-all shadow-sm flex items-center gap-1 uppercase tracking-widest active:scale-95">
-              <Plus size={12} /> Novo Cartão
-            </button>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {cards.length === 0 ? (
-              <div className="col-span-full p-8 border border-dashed border-[#E5E7EB] rounded-2xl text-center text-xs text-[#94A3B8] font-medium">
-                Nenhum cartão cadastrado.
+            {cards.length > 0 && (
+              <div className="text-right">
+                <span className="text-[11px] text-[var(--kaxxa-muted)] block">Limite total</span>
+                <span className="text-sm font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+                  R$ {totalCardsLimit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                </span>
               </div>
-            ) : (
-              cards.map(card => (
-                <div key={card.id} className="bg-[#F8FAFC] border border-[#E5E7EB] rounded-2xl p-5 flex justify-between items-center group hover:shadow-sm transition-all">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-[#0F6E4A]/10 border border-[#0F6E4A]/20 flex items-center justify-center text-[#0F6E4A]">
-                      <CreditCard size={18} />
-                    </div>
-                    <div>
-                      <span className="text-sm text-[#181B22] font-bold">{card.name}</span>
-                      <p className="text-[10px] text-[#64748B] uppercase tracking-widest font-semibold">Vence dia {card.due_day}</p>
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end gap-2">
-                     <span className="text-xs text-[#181B22] font-bold">Limite: R$ {card.limit.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</span>
-                     <button 
-                       type="button"
-                       onClick={() => setDeleteTarget({ type: 'CARD', id: card.id, name: card.name })} 
-                       className="p-1 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                       title="Excluir cartão"
-                     >
-                       <Trash2 size={13}/>
-                     </button>
-                  </div>
-                </div>
-              ))
             )}
           </div>
-        </div>
+
+          {cards.length === 0 ? (
+            <div className="kaxxa-card p-10 text-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
+                <CreditCard size={20} />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[var(--kaxxa-ink)]">Nenhum cartão cadastrado</p>
+                <p className="text-xs text-[var(--kaxxa-muted)] mt-1">
+                  Cadastre seus cartões para acompanhar faturas e limite disponível.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleOpenCardModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold kaxxa-btn-primary"
+              >
+                <Plus size={13} />
+                <span>Adicionar cartão</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {cards.map(card => (
+                <div
+                  key={card.id}
+                  className="kaxxa-card kaxxa-card-interactive p-5 flex flex-col justify-between gap-5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
+                        <CreditCard size={18} />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-sm font-semibold text-[var(--kaxxa-ink)] block truncate">
+                          {card.name}
+                        </span>
+                        <span className="text-xs text-[var(--kaxxa-muted)]">Vence dia {card.due_day}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget({ type: 'CARD', id: card.id, name: card.name })}
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors shrink-0"
+                      title="Excluir cartão"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+
+                  <div className="pt-3 border-t border-[var(--kaxxa-border)] flex items-baseline justify-between gap-2">
+                    <span className="text-xs text-[var(--kaxxa-muted)]">Limite total</span>
+                    <span className="text-base font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+                      R$ {card.limit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {/* ======================================================== */}
       {/* --- ABA CATEGORIAS --- */}
       {/* ======================================================== */}
       {activeTab === 'CATEGORIAS' && (
-        <div>
-          <div className="flex justify-between items-center mb-6">
-            <div>
-              <h2 className="text-sm font-bold text-[#181B22]">Categorias</h2>
-              <p className="text-[10px] text-[#64748B] font-medium mt-0.5">Agrupe suas receitas e despesas.</p>
-            </div>
-            <button onClick={handleOpenMainCategoryModal} className="text-[10px] font-bold bg-[#0F6E4A] text-white px-3 py-1.5 rounded-full hover:bg-[#0C5A3C] transition-all shadow-sm flex items-center gap-1 uppercase tracking-widest active:scale-95">
-              <Plus size={12} /> Nova Categoria
-            </button>
+        <section className="space-y-4 kaxxa-reveal">
+          <div className="px-1">
+            <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Categorias e subcategorias</h2>
+            <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
+              Estruture seus lançamentos de receitas e despesas com clareza.
+            </p>
           </div>
-          
-          <div className="space-y-4">
-            {categories.length === 0 ? (
-              <div className="p-8 border border-dashed border-[#E5E7EB] rounded-2xl text-center text-xs text-[#94A3B8] font-medium">
-                Nenhuma categoria cadastrada.
+
+          {parentCategories.length === 0 ? (
+            <div className="kaxxa-card p-10 text-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
+                <Tag size={20} />
               </div>
-            ) : (
-              categories.filter(c => !c.parent_id).map(parent => {
+              <div>
+                <p className="text-sm font-semibold text-[var(--kaxxa-ink)]">Nenhuma categoria cadastrada</p>
+                <p className="text-xs text-[var(--kaxxa-muted)] mt-1">
+                  Crie categorias personalizadas para classificar seu extrato.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleOpenMainCategoryModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold kaxxa-btn-primary"
+              >
+                <Plus size={13} />
+                <span>Criar categoria</span>
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {parentCategories.map(parent => {
                 const subs = categories.filter(c => c.parent_id === parent.id);
                 const isIncome = parent.type === 'INCOME';
 
                 return (
-                  <div key={parent.id} className="card-luxury-float rounded-2xl shadow-xs overflow-hidden">
-                    {/* Linha da Categoria Principal */}
-                    <div className="p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/50 dark:hover:bg-white/[0.03] transition-colors">
+                  <div key={parent.id} className="kaxxa-card overflow-hidden">
+                    <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className={`w-3 h-3 rounded-full shrink-0 ${isIncome ? 'bg-[#0F6E4A]' : 'bg-rose-500'}`} />
+                        <span
+                          className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                            isIncome ? 'bg-[var(--kaxxa-accent)]' : 'bg-rose-500'
+                          }`}
+                        />
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm text-[#181B22] font-bold truncate">{parent.name}</span>
-                            <span className={`text-[9.5px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                              isIncome ? 'bg-emerald-50 text-[#0F6E4A] border border-emerald-200' : 'bg-rose-50 text-rose-600 border border-rose-200'
-                            }`}>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm font-semibold text-[var(--kaxxa-ink)] truncate">
+                              {parent.name}
+                            </span>
+                            <span
+                              className={`text-[10.5px] font-medium px-2.5 py-0.5 rounded-full ${
+                                isIncome
+                                  ? 'kaxxa-accent-bg-soft'
+                                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                              }`}
+                            >
                               {isIncome ? 'Receita' : 'Despesa'}
                             </span>
                           </div>
-                          <span className="text-[10px] text-[#94A3B8] font-semibold">
-                            {subs.length === 0 ? 'Nenhuma subcategoria' : `${subs.length} subcategoria${subs.length > 1 ? 's' : ''}`}
+                          <span className="text-xs text-[var(--kaxxa-muted)]">
+                            {subs.length === 0
+                              ? 'Sem subcategorias'
+                              : `${subs.length} ${subs.length === 1 ? 'subcategoria' : 'subcategorias'}`}
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button 
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
                           type="button"
                           onClick={() => handleOpenSubCategoryModal(parent)}
-                          className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-emerald-50 hover:border-emerald-200 border border-[#E5E7EB] text-[11px] font-bold text-[#0F6E4A] transition-colors active:scale-95"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] hover:bg-[var(--kaxxa-accent-soft)] text-[var(--kaxxa-accent)] text-xs font-medium transition-colors"
                         >
                           <Plus size={12} />
-                          <span>Nova Sub</span>
+                          <span>Subcategoria</span>
                         </button>
 
-                        <button 
+                        <button
                           type="button"
-                          onClick={() => setDeleteTarget({ 
-                            type: 'CATEGORY', 
-                            id: parent.id, 
-                            name: parent.name,
-                            subWarning: subs.length > 0 ? `Atenção: esta categoria possui ${subs.length} subcategoria(s) vinculada(s) que também serão removidas.` : undefined
-                          })} 
-                          className="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
+                          onClick={() =>
+                            setDeleteTarget({
+                              type: 'CATEGORY',
+                              id: parent.id,
+                              name: parent.name,
+                              subWarning:
+                                subs.length > 0
+                                  ? `Esta categoria possui ${subs.length} subcategoria(s) vinculada(s) que também serão removidas.`
+                                  : undefined,
+                            })
+                          }
+                          className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
                           title="Excluir categoria"
                         >
                           <Trash2 size={14} />
@@ -686,365 +875,433 @@ function SettingsContent() {
                       </div>
                     </div>
 
-                    {/* Lista Estruturada de Subcategorias (Árvore Hierárquica) */}
-                    <div className="bg-[#FAFBFD] border-t border-[#F1F5F9] p-3.5 sm:p-4">
-                      {subs.length === 0 ? (
-                        <div className="py-2 px-3 text-[11px] text-[#94A3B8] font-medium text-center">
-                          Nenhuma subcategoria vinculada. Clique em &quot;+ Nova Sub&quot; para criar.
-                        </div>
-                      ) : (
-                        <div className="space-y-1.5 pl-3 border-l-2 border-[#E2E8F0] ml-2">
+                    {subs.length > 0 && (
+                      <div className="bg-[var(--kaxxa-surface-muted)] border-t border-[var(--kaxxa-border)] px-5 py-3.5">
+                        <div className="flex flex-wrap gap-2">
                           {subs.map(sub => (
-                            <div 
-                              key={sub.id} 
-                              className="flex items-center justify-between p-2 px-3 bg-white hover:bg-slate-50 border border-[#E5E7EB] rounded-xl shadow-2xs group/sub transition-colors"
+                            <div
+                              key={sub.id}
+                              className="inline-flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] text-xs text-[var(--kaxxa-ink)] font-medium"
                             >
-                              <div className="flex items-center gap-2">
-                                <span className="w-1.5 h-1.5 rounded-full bg-slate-300 group-hover/sub:bg-[#0F6E4A] transition-colors" />
-                                <span className="text-xs text-[#181B22] font-semibold">{sub.name}</span>
-                              </div>
-                              <button 
+                              <span>{sub.name}</span>
+                              <button
                                 type="button"
                                 onClick={() => setDeleteTarget({ type: 'CATEGORY', id: sub.id, name: sub.name })}
-                                className="p-1 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                                className="w-5 h-5 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
                                 title="Excluir subcategoria"
                               >
-                                <Trash2 size={12} />
+                                <X size={11} />
                               </button>
                             </div>
                           ))}
                         </div>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 );
-              })
-            )}
-          </div>
-        </div>
+              })}
+            </div>
+          )}
+        </section>
       )}
 
       {/* ======================================================== */}
-      {/* --- ABA TERCEIROS --- */}
+      {/* --- ABA TERCEIROS / PESSOAS --- */}
       {/* ======================================================== */}
       {activeTab === 'TERCEIROS' && (
-        <div>
-          <div className="flex justify-between items-center mb-6">
-            <div>
-              <h2 className="text-sm font-bold text-[#181B22]">Terceiros / Pessoas</h2>
-              <p className="text-[10px] text-[#64748B] font-medium mt-0.5">Pessoas registradas para empréstimos e controle de terceiros.</p>
-            </div>
-            <button onClick={handleOpenThirdPartyModal} className="text-[10px] font-bold bg-[#0F6E4A] text-white px-3 py-1.5 rounded-full hover:bg-[#0C5A3C] transition-all shadow-sm flex items-center gap-1 uppercase tracking-widest active:scale-95">
-              <Plus size={12} /> Nova Pessoa
-            </button>
+        <section className="space-y-4 kaxxa-reveal">
+          <div className="px-1">
+            <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Pessoas e terceiros</h2>
+            <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
+              Contatos vinculados a empréstimos, faturas compartilhadas e controles de terceiros.
+            </p>
           </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {thirdParties.length === 0 ? (
-              <div className="col-span-full p-8 border border-dashed border-[#E5E7EB] rounded-2xl text-center text-xs text-[#94A3B8] font-medium">
-                Nenhuma pessoa cadastrada.
+
+          {thirdParties.length === 0 ? (
+            <div className="kaxxa-card p-10 text-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
+                <Users size={20} />
               </div>
-            ) : (
-              thirdParties.map(tp => (
-                <div key={tp.id} className="bg-[#F8FAFC] border border-[#E5E7EB] rounded-2xl p-5 flex justify-between items-center group hover:shadow-sm transition-all">
-                  <div className="flex items-center gap-3">
+              <div>
+                <p className="text-sm font-semibold text-[var(--kaxxa-ink)]">Nenhuma pessoa cadastrada</p>
+                <p className="text-xs text-[var(--kaxxa-muted)] mt-1">
+                  Cadastre familiares ou contatos para rastrear acertos e compras no seu cartão.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleOpenThirdPartyModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold kaxxa-btn-primary"
+              >
+                <Plus size={13} />
+                <span>Adicionar pessoa</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {thirdParties.map(tp => (
+                <div
+                  key={tp.id}
+                  className="kaxxa-card kaxxa-card-interactive p-5 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
                     {tp.avatar_url ? (
-                      <img src={tp.avatar_url} alt={tp.name} className="w-10 h-10 rounded-full object-cover border border-[#E5E7EB]" />
+                      <img
+                        src={tp.avatar_url}
+                        alt={tp.name}
+                        className="w-10 h-10 rounded-full object-cover border border-[var(--kaxxa-border)] shrink-0"
+                      />
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-[#0F6E4A]/10 border border-[#0F6E4A]/20 flex items-center justify-center text-[#0F6E4A] font-extrabold text-sm">
+                      <div className="w-10 h-10 rounded-full kaxxa-accent-bg-soft flex items-center justify-center font-semibold text-sm shrink-0">
                         {tp.name.charAt(0).toUpperCase()}
                       </div>
                     )}
-                    <div>
-                      <span className="text-sm text-[#181B22] font-bold">{tp.name}</span>
-                      <p className="text-[10px] text-[#64748B] font-semibold">{tp.phone || 'Pessoa Física'}</p>
+                    <div className="min-w-0">
+                      <span className="text-sm font-semibold text-[var(--kaxxa-ink)] block truncate">{tp.name}</span>
+                      <p className="text-xs text-[var(--kaxxa-muted)] truncate">{tp.phone || 'Pessoa física'}</p>
                     </div>
                   </div>
-                  <button 
+                  <button
                     type="button"
-                    onClick={() => setDeleteTarget({ type: 'THIRD_PARTY', id: tp.id, name: tp.name })} 
-                    className="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                    title="Excluir terceiro"
+                    onClick={() => setDeleteTarget({ type: 'THIRD_PARTY', id: tp.id, name: tp.name })}
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors shrink-0"
+                    title="Excluir pessoa"
                   >
-                    <Trash2 size={13}/>
+                    <Trash2 size={14} />
                   </button>
                 </div>
-              ))
-            )}
-          </div>
-        </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {/* ======================================================== */}
-      {/* --- MODAIS --- */}
+      {/* --- POPUPS / MODAIS NO PADRÃO KAXXA --- */}
       {/* ======================================================== */}
 
       {/* Modal Categoria */}
       {isCategoryModalOpen && (
-        <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
-            onClick={() => setIsCategoryModalOpen(false)}
-          >
-            <div 
-              onClick={e => e.stopPropagation()} 
-              className="w-full max-w-md bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl shadow-2xl flex flex-col max-h-[85dvh] sm:max-h-[88vh] overflow-hidden m-auto animate-scale-in-center shrink-0"
-            >
-              <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex justify-between items-center bg-[#F8FAFC] shrink-0">
-                <h2 className="text-sm font-bold text-[#181B22]">
-                  {modalMode === 'MAIN' ? 'Nova Categoria' : 'Nova Subcategoria'}
-                </h2>
-                <button 
-                  type="button" 
-                  onClick={() => setIsCategoryModalOpen(false)}
-                  className="p-1 rounded-lg text-[#94A3B8] hover:text-[#181B22] hover:bg-[#F1F3F7] transition-colors"
-                >
-                  <X size={15} />
-                </button>
+        <KaxxaModal
+          title={modalMode === 'MAIN' ? 'Nova categoria' : 'Nova subcategoria'}
+          subtitle={
+            modalMode === 'SUB' && categoryParentName
+              ? `Vinculada à categoria ${categoryParentName}`
+              : 'Agrupe suas receitas e despesas no extrato'
+          }
+          icon={<Tag size={17} />}
+          onClose={() => setIsCategoryModalOpen(false)}
+        >
+          <form onSubmit={handleSaveCategory} className="space-y-4">
+            <Alerts error={errorMsg} success={successMsg} />
+            {modalMode === 'MAIN' && (
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-2">Tipo de lançamento</label>
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                  <button
+                    type="button"
+                    onClick={() => setCategoryType('EXPENSE')}
+                    className={`py-2 text-xs font-semibold rounded-full transition-all ${
+                      categoryType === 'EXPENSE'
+                        ? 'bg-rose-600 text-white shadow-xs'
+                        : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                    }`}
+                  >
+                    Despesa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCategoryType('INCOME')}
+                    className={`py-2 text-xs font-semibold rounded-full transition-all ${
+                      categoryType === 'INCOME'
+                        ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white shadow-xs'
+                        : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                    }`}
+                  >
+                    Receita
+                  </button>
+                </div>
               </div>
-              <div className="p-5 overflow-y-auto flex-1 custom-scrollbar">
-                <form onSubmit={handleSaveCategory} className="space-y-4">
-                  <Alerts error={errorMsg} success={successMsg} />
-                  {modalMode === 'MAIN' && (
-                    <div className="grid grid-cols-2 gap-2">
-                      <button type="button" onClick={() => setCategoryType('EXPENSE')} className={`py-2 text-[10px] font-bold rounded-xl border transition-all ${categoryType==='EXPENSE'?'bg-rose-50 border-rose-200 text-rose-600':'border-[#E5E7EB] text-[#64748B] hover:bg-[#F1F3F7]'}`}>Despesa</button>
-                      <button type="button" onClick={() => setCategoryType('INCOME')} className={`py-2 text-[10px] font-bold rounded-xl border transition-all ${categoryType==='INCOME'?'bg-[#0F6E4A]/10 border-[#0F6E4A]/30 text-[#0F6E4A]':'border-[#E5E7EB] text-[#64748B] hover:bg-[#F1F3F7]'}`}>Receita</button>
-                    </div>
-                  )}
-                  <Input label="Nome da Categoria" value={categoryName} onChange={setCategoryName} placeholder="Ex: Alimentação" />
-                  <SubmitButton label="Salvar Categoria" loading={isSubmitting} />
-                </form>
-              </div>
-            </div>
-          </div>
-        </PortalModal>
+            )}
+            <FieldInput
+              label={modalMode === 'MAIN' ? 'Nome da categoria' : 'Nome da subcategoria'}
+              value={categoryName}
+              onChange={setCategoryName}
+              placeholder={modalMode === 'MAIN' ? 'Ex: Alimentação, Moradia, Salário...' : 'Ex: Supermercado, Delivery...'}
+            />
+            <ModalFooter
+              onCancel={() => setIsCategoryModalOpen(false)}
+              submitLabel={modalMode === 'MAIN' ? 'Salvar categoria' : 'Salvar subcategoria'}
+              loading={isSubmitting}
+            />
+          </form>
+        </KaxxaModal>
       )}
 
-      {/* Modal Conta */}
+      {/* Modal Conta Bancária */}
       {isAccountModalOpen && (
-        <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
-            onClick={() => setIsAccountModalOpen(false)}
-          >
-            <div 
-              onClick={e => e.stopPropagation()} 
-              className="w-full max-w-md bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl shadow-2xl flex flex-col max-h-[85dvh] sm:max-h-[88vh] overflow-hidden m-auto animate-scale-in-center shrink-0"
-            >
-              <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex justify-between items-center bg-[#F8FAFC] shrink-0">
-                <h2 className="text-sm font-bold text-[#181B22]">Nova Conta Bancária</h2>
-                <button 
-                  type="button" 
-                  onClick={() => setIsAccountModalOpen(false)}
-                  className="p-1 rounded-lg text-[#94A3B8] hover:text-[#181B22] hover:bg-[#F1F3F7] transition-colors"
+        <KaxxaModal
+          title="Nova conta bancária"
+          subtitle="Cadastre uma conta para consolidar seu saldo"
+          icon={<Landmark size={17} />}
+          onClose={() => setIsAccountModalOpen(false)}
+        >
+          <form onSubmit={handleSaveAccount} className="space-y-4">
+            <Alerts error={errorMsg} success={successMsg} />
+
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-2">Tipo de conta</label>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                <button
+                  type="button"
+                  onClick={() => setAccountType('CORRENTE')}
+                  className={`py-2 text-xs font-semibold rounded-full transition-all ${
+                    accountType === 'CORRENTE'
+                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white shadow-xs'
+                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                  }`}
                 >
-                  <X size={15} />
+                  Conta corrente
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccountType('POUPANCA')}
+                  className={`py-2 text-xs font-semibold rounded-full transition-all ${
+                    accountType === 'POUPANCA'
+                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white shadow-xs'
+                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                  }`}
+                >
+                  Poupança / Reserva
                 </button>
               </div>
-              <div className="p-5 overflow-y-auto flex-1 custom-scrollbar">
-                <form onSubmit={handleSaveAccount} className="space-y-4">
-                  <Alerts error={errorMsg} success={successMsg} />
-                  <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => setAccountType('CORRENTE')} className={`py-2 text-[10px] font-bold rounded-xl border transition-all ${accountType==='CORRENTE'?'bg-[#0F6E4A]/10 border-[#0F6E4A]/30 text-[#0F6E4A]':'border-[#E5E7EB] text-[#64748B] hover:bg-[#F1F3F7]'}`}>Corrente</button>
-                    <button type="button" onClick={() => setAccountType('POUPANCA')} className={`py-2 text-[10px] font-bold rounded-xl border transition-all ${accountType==='POUPANCA'?'bg-[#0F6E4A]/10 border-[#0F6E4A]/30 text-[#0F6E4A]':'border-[#E5E7EB] text-[#64748B] hover:bg-[#F1F3F7]'}`}>Poupança / Investimento</button>
-                  </div>
+            </div>
 
-                  <div>
-                    <label className="block text-[9px] text-[#94A3B8] uppercase tracking-widest mb-1.5 pl-1 font-bold">
-                      Bancos Frequentes
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {['Nubank', 'Itaú', 'Bradesco', 'Inter', 'C6 Bank', 'Santander', 'Caixa', 'Banco do Brasil'].map(b => (
-                        <button
-                          key={b}
-                          type="button"
-                          onClick={() => setAccountName(b)}
-                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] hover:bg-emerald-50 hover:border-emerald-200 border border-[#E5E7EB] text-[10px] font-bold text-[#181B22] transition-colors active:scale-95"
-                        >
-                          <BankLogo name={b} size="xs" />
-                          <span>{b}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5 pl-1">
-                      <label className="text-[9px] text-[#94A3B8] uppercase tracking-widest font-bold">Nome da Conta / Instituição</label>
-                      {accountName.trim() && (
-                        <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#059669]">
-                          <BankLogo name={accountName} size="xs" />
-                          <span>Identificado</span>
-                        </div>
-                      )}
-                    </div>
-                    <input 
-                      type="text" 
-                      required 
-                      value={accountName} 
-                      onChange={e => setAccountName(e.target.value)} 
-                      placeholder="Ex: Nubank, Itaú, Bradesco..." 
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-semibold transition-colors" 
-                    />
-                  </div>
-
-                  <Input label="Saldo Inicial" value={accountBalance} onChange={setAccountBalance} placeholder="Ex: 1000.00" type="number" step="0.01" />
-                  <SubmitButton label="Salvar Conta" loading={isSubmitting} />
-                </form>
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-2">Atalho de bancos</label>
+              <div className="flex flex-wrap gap-1.5">
+                {['Nubank', 'Itaú', 'Bradesco', 'Inter', 'C6 Bank', 'Santander', 'Caixa', 'Banco do Brasil'].map(b => {
+                  const selected = accountName.trim().toLowerCase() === b.toLowerCase();
+                  return (
+                    <button
+                      key={b}
+                      type="button"
+                      onClick={() => setAccountName(b)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-all ${
+                        selected
+                          ? 'border-[var(--kaxxa-accent)] kaxxa-accent-bg-soft'
+                          : 'bg-[var(--kaxxa-surface-muted)] border-[var(--kaxxa-border)] text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)]'
+                      }`}
+                    >
+                      <BankLogo name={b} size="xs" />
+                      <span>{b}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          </div>
-        </PortalModal>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-medium text-[var(--kaxxa-muted)]">Nome da conta / instituição</label>
+                {accountName.trim() && (
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium kaxxa-accent-text">
+                    <BankLogo name={accountName} size="xs" />
+                    <span>Identificado</span>
+                  </div>
+                )}
+              </div>
+              <input
+                type="text"
+                required
+                value={accountName}
+                onChange={e => setAccountName(e.target.value)}
+                placeholder="Ex: Nubank, Itaú, Bradesco..."
+                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
+              />
+            </div>
+
+            <FieldInput
+              label="Saldo inicial (R$)"
+              value={accountBalance}
+              onChange={setAccountBalance}
+              placeholder="0,00"
+              type="number"
+              step="0.01"
+              required={false}
+            />
+
+            <ModalFooter
+              onCancel={() => setIsAccountModalOpen(false)}
+              submitLabel="Salvar conta"
+              loading={isSubmitting}
+            />
+          </form>
+        </KaxxaModal>
       )}
 
-      {/* Modal Cartão */}
+      {/* Modal Cartão de Crédito */}
       {isCardModalOpen && (
-        <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
-            onClick={() => setIsCardModalOpen(false)}
-          >
-            <div 
-              onClick={e => e.stopPropagation()} 
-              className="w-full max-w-md bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl shadow-2xl flex flex-col max-h-[85dvh] sm:max-h-[88vh] overflow-hidden m-auto animate-scale-in-center shrink-0"
-            >
-              <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex justify-between items-center bg-[#F8FAFC] shrink-0">
-                <h2 className="text-sm font-bold text-[#181B22]">Novo Cartão de Crédito</h2>
-                <button 
-                  type="button" 
-                  onClick={() => setIsCardModalOpen(false)}
-                  className="p-1 rounded-lg text-[#94A3B8] hover:text-[#181B22] hover:bg-[#F1F3F7] transition-colors"
-                >
-                  <X size={15} />
-                </button>
-              </div>
-              <div className="p-5 overflow-y-auto flex-1 custom-scrollbar">
-                <form onSubmit={handleSaveCard} className="space-y-4">
-                  <Alerts error={errorMsg} success={successMsg} />
-                  <Input label="Cartão (Nome do Cartão)" value={cardName} onChange={setCardName} placeholder="Ex: Nubank Ultravioleta, Itaú Black..." />
-                  
-                  <Input label="Limite (R$)" value={cardLimit} onChange={setCardLimit} placeholder="Ex: 5000" type="number" step="0.01" />
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <Input label="Dia de Fechamento" value={cardClosingDay} onChange={setCardClosingDay} placeholder="Ex: 5" type="number" min="1" max="31" />
-                    <Input label="Dia de Vencimento" value={cardDueDay} onChange={setCardDueDay} placeholder="Ex: 12" type="number" min="1" max="31" />
-                  </div>
-
-                  <SubmitButton label="Salvar Cartão" loading={isSubmitting} />
-                </form>
-              </div>
+        <KaxxaModal
+          title="Novo cartão de crédito"
+          subtitle="Configure limite e ciclo da fatura"
+          icon={<CreditCard size={17} />}
+          onClose={() => setIsCardModalOpen(false)}
+        >
+          <form onSubmit={handleSaveCard} className="space-y-4">
+            <Alerts error={errorMsg} success={successMsg} />
+            <FieldInput
+              label="Nome do cartão"
+              value={cardName}
+              onChange={setCardName}
+              placeholder="Ex: Nubank Ultravioleta, Itaú Black..."
+            />
+            <FieldInput
+              label="Limite total (R$)"
+              value={cardLimit}
+              onChange={setCardLimit}
+              placeholder="Ex: 5000"
+              type="number"
+              step="0.01"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <FieldInput
+                label="Dia de fechamento"
+                value={cardClosingDay}
+                onChange={setCardClosingDay}
+                placeholder="Ex: 5"
+                type="number"
+                min="1"
+                max="31"
+              />
+              <FieldInput
+                label="Dia de vencimento"
+                value={cardDueDay}
+                onChange={setCardDueDay}
+                placeholder="Ex: 12"
+                type="number"
+                min="1"
+                max="31"
+              />
             </div>
-          </div>
-        </PortalModal>
+            <ModalFooter
+              onCancel={() => setIsCardModalOpen(false)}
+              submitLabel="Salvar cartão"
+              loading={isSubmitting}
+            />
+          </form>
+        </KaxxaModal>
       )}
 
-      {/* Modal Terceiros / Pessoa */}
+      {/* Modal Nova Pessoa / Terceiro */}
       {isThirdPartyModalOpen && (
-        <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
-            onClick={() => setIsThirdPartyModalOpen(false)}
-          >
-            <div 
-              onClick={e => e.stopPropagation()} 
-              className="w-full max-w-md bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl shadow-2xl flex flex-col max-h-[85dvh] sm:max-h-[88vh] overflow-hidden m-auto animate-scale-in-center shrink-0"
-            >
-              <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex justify-between items-center bg-[#F8FAFC] shrink-0">
-                <h2 className="text-sm font-bold text-[#181B22]">Nova Pessoa (Terceiro)</h2>
-                <button 
-                  type="button" 
-                  onClick={() => setIsThirdPartyModalOpen(false)}
-                  className="p-1 rounded-lg text-[#94A3B8] hover:text-[#181B22] hover:bg-[#F1F3F7] transition-colors"
-                >
-                  <X size={15} />
-                </button>
-              </div>
-              <div className="p-5 overflow-y-auto flex-1 custom-scrollbar">
-                <form onSubmit={handleSaveThirdParty} className="space-y-4">
-                  <Alerts error={errorMsg} success={successMsg} />
-                  
-                  <div className="flex flex-col items-center justify-center mb-1">
-                    <label className="relative cursor-pointer group">
-                      <div className="w-16 h-16 rounded-full bg-[#F8FAFC] border-2 border-dashed border-[#0F6E4A]/30 flex items-center justify-center overflow-hidden hover:border-[#0F6E4A] transition-all">
-                        {thirdPartyAvatar ? (
-                          <img src={thirdPartyAvatar} alt="Foto de Perfil" className="w-full h-full object-cover" />
-                        ) : (
-                          <Camera size={22} className="text-[#0F6E4A]/60 group-hover:scale-110 transition-transform" />
-                        )}
-                      </div>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) {
-                            if (file.size > 3 * 1024 * 1024) {
-                              setErrorMsg('A imagem deve ter no máximo 3MB.');
-                              return;
-                            }
-                            const reader = new FileReader();
-                            reader.onload = (evt) => {
-                              setThirdPartyAvatar(evt.target?.result as string);
-                            };
-                            reader.readAsDataURL(file);
-                          }
-                        }}
-                        className="hidden"
-                      />
-                    </label>
-                    <span className="text-[10px] text-[#64748B] font-semibold mt-1">
-                      {thirdPartyAvatar ? 'Foto adicionada (Clique para alterar)' : 'Adicionar foto de perfil (Opcional)'}
-                    </span>
-                  </div>
+        <KaxxaModal
+          title="Nova pessoa"
+          subtitle="Cadastre um contato para empréstimos ou faturas"
+          icon={<Users size={17} />}
+          onClose={() => setIsThirdPartyModalOpen(false)}
+        >
+          <form onSubmit={handleSaveThirdParty} className="space-y-4">
+            <Alerts error={errorMsg} success={successMsg} />
 
-                  <Input label="Nome da Pessoa" value={thirdPartyName} onChange={setThirdPartyName} placeholder="Ex: Lucas Ferreira, Rodrigo" required />
-                  <Input label="Telefone / WhatsApp (opcional)" value={thirdPartyPhone} onChange={setThirdPartyPhone} placeholder="Ex: (11) 99999-9999" />
-                  
-                  <SubmitButton label="Salvar Pessoa" loading={isSubmitting} />
-                </form>
-              </div>
+            <div className="flex flex-col items-center justify-center py-1">
+              <label className="relative cursor-pointer group">
+                <div className="w-16 h-16 rounded-full bg-[var(--kaxxa-surface-muted)] border border-dashed border-[var(--kaxxa-accent)] flex items-center justify-center overflow-hidden transition-transform group-hover:scale-105">
+                  {thirdPartyAvatar ? (
+                    <img src={thirdPartyAvatar} alt="Foto de perfil" className="w-full h-full object-cover" />
+                  ) : (
+                    <Camera size={20} className="kaxxa-accent-text" />
+                  )}
+                </div>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      if (file.size > 3 * 1024 * 1024) {
+                        setErrorMsg('A imagem deve ter no máximo 3MB.');
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = evt => {
+                        setThirdPartyAvatar(evt.target?.result as string);
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                  className="hidden"
+                />
+              </label>
+              <span className="text-[11px] text-[var(--kaxxa-muted)] mt-2">
+                {thirdPartyAvatar ? 'Foto selecionada (clique para alterar)' : 'Adicionar foto (opcional)'}
+              </span>
             </div>
-          </div>
-        </PortalModal>
+
+            <FieldInput
+              label="Nome da pessoa"
+              value={thirdPartyName}
+              onChange={setThirdPartyName}
+              placeholder="Ex: Lucas Ferreira, Rodrigo..."
+            />
+            <FieldInput
+              label="Telefone / WhatsApp (opcional)"
+              value={thirdPartyPhone}
+              onChange={setThirdPartyPhone}
+              placeholder="Ex: (11) 99999-9999"
+              required={false}
+            />
+
+            <ModalFooter
+              onCancel={() => setIsThirdPartyModalOpen(false)}
+              submitLabel="Salvar pessoa"
+              loading={isSubmitting}
+            />
+          </form>
+        </KaxxaModal>
       )}
 
-      {/* Modal Kaxxa Proprietário de Confirmação de Exclusão */}
+      {/* Modal Confirmação de Exclusão */}
       {deleteTarget && (
         <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
+          <div
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
             onClick={() => setDeleteTarget(null)}
           >
-            <div 
-              onClick={e => e.stopPropagation()} 
-              className="bg-white border border-[#E5E7EB] rounded-3xl w-full max-w-sm shadow-2xl p-6 text-center space-y-4 my-auto animate-scale-in-center shrink-0"
+            <div
+              onClick={e => e.stopPropagation()}
+              className="w-full max-w-sm rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl p-6 text-center space-y-5 my-auto kaxxa-reveal"
             >
-              <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center mx-auto text-rose-600">
-                <Trash2 size={22} />
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/10 flex items-center justify-center mx-auto text-rose-500">
+                <Trash2 size={20} />
               </div>
 
               <div className="space-y-1.5">
-                <h3 className="text-base font-bold text-[#181B22]">
-                  {deleteTarget.type === 'CATEGORY' ? 'Excluir Categoria' : 
-                   deleteTarget.type === 'ACCOUNT' ? 'Excluir Conta' :
-                   deleteTarget.type === 'CARD' ? 'Excluir Cartão' : 'Excluir Terceiro'}
+                <h3 className="text-base font-semibold text-[var(--kaxxa-ink)]">
+                  {deleteTarget.type === 'CATEGORY'
+                    ? 'Excluir categoria'
+                    : deleteTarget.type === 'ACCOUNT'
+                      ? 'Excluir conta'
+                      : deleteTarget.type === 'CARD'
+                        ? 'Excluir cartão'
+                        : 'Excluir pessoa'}
                 </h3>
-                <p className="text-xs text-[#64748B] leading-relaxed">
-                  Tem certeza que deseja excluir <strong>&quot;{deleteTarget.name}&quot;</strong>? Esta ação não poderá ser desfeita.
+                <p className="text-xs text-[var(--kaxxa-muted)] leading-relaxed">
+                  Tem certeza que deseja excluir <strong className="text-[var(--kaxxa-ink)]">&quot;{deleteTarget.name}&quot;</strong>? Esta ação não poderá ser desfeita.
                 </p>
                 {deleteTarget.subWarning && (
-                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5 font-medium mt-2">
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 rounded-2xl p-3 font-medium mt-2">
                     {deleteTarget.subWarning}
                   </p>
                 )}
               </div>
 
-              <div className="flex gap-2 pt-2">
+              <div className="flex gap-2.5 pt-1">
                 <button
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => setDeleteTarget(null)}
-                  className="flex-1 py-2.5 px-4 bg-[#F1F3F7] hover:bg-[#E5E7EB] text-[#181B22] text-xs font-bold rounded-xl transition-colors active:scale-95"
+                  className="flex-1 py-2.5 px-4 rounded-full bg-[var(--kaxxa-surface-muted)] hover:opacity-85 text-[var(--kaxxa-ink)] text-xs font-semibold transition-all"
                 >
                   Cancelar
                 </button>
@@ -1052,7 +1309,7 @@ function SettingsContent() {
                   type="button"
                   disabled={isSubmitting}
                   onClick={handleConfirmDelete}
-                  className="flex-1 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition-colors shadow-sm active:scale-95 disabled:opacity-50"
+                  className="flex-1 py-2.5 px-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-all shadow-sm disabled:opacity-50"
                 >
                   {isSubmitting ? 'Excluindo...' : 'Excluir'}
                 </button>
@@ -1061,63 +1318,156 @@ function SettingsContent() {
           </div>
         </PortalModal>
       )}
-
     </div>
   );
 }
 
-function TabButton({ active, onClick, icon, label, badge }: { active: boolean, onClick: () => void, icon: React.ReactNode, label: string, badge?: string }) {
+function KaxxaModal({
+  title,
+  subtitle,
+  icon,
+  onClose,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  icon: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   return (
-    <button onClick={onClick} className={`flex items-center gap-2 px-5 py-3 text-[11px] font-bold border-b-2 transition-colors whitespace-nowrap uppercase tracking-wider ${active ? 'border-[#0F6E4A] text-[#0F6E4A] bg-[#0F6E4A]/5' : 'border-transparent text-[#64748B] hover:text-[#181B22] hover:bg-[#F1F3F7]'}`}>
-      {icon} 
-      <span>{label}</span>
-      {badge && (
-        <span className="text-[9px] font-black px-1.5 py-0.2 rounded-full bg-emerald-100 text-[#0F6E4A] lowercase">
-          {badge}
-        </span>
-      )}
-    </button>
+    <PortalModal>
+      <div
+        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
+        onClick={onClose}
+      >
+        <div
+          onClick={e => e.stopPropagation()}
+          className="w-full max-w-md rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl flex flex-col max-h-[88dvh] overflow-hidden m-auto kaxxa-reveal shrink-0"
+        >
+          <div className="px-6 py-5 border-b border-[var(--kaxxa-border)] flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
+                {icon}
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold tracking-tight text-[var(--kaxxa-ink)] truncate">{title}</h2>
+                {subtitle && <p className="text-xs text-[var(--kaxxa-muted)] truncate mt-0.5">{subtitle}</p>}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors shrink-0"
+              aria-label="Fechar"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <div className="p-6 overflow-y-auto flex-1 custom-scrollbar">{children}</div>
+        </div>
+      </div>
+    </PortalModal>
   );
 }
 
-
-
-function Input({ label, value, onChange, placeholder, type = "text", step }: any) {
+function FieldInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  type = 'text',
+  step,
+  min,
+  max,
+  required = true,
+}: {
+  label: string;
+  value: string;
+  onChange: (val: string) => void;
+  placeholder?: string;
+  type?: string;
+  step?: string;
+  min?: string;
+  max?: string;
+  required?: boolean;
+}) {
   return (
     <div>
-      <label className="block text-[9px] text-[#94A3B8] uppercase tracking-widest mb-1.5 pl-1 font-bold">{label}</label>
-      <input type={type} step={step} required value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-semibold transition-colors" />
+      <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">{label}</label>
+      <input
+        type={type}
+        step={step}
+        min={min}
+        max={max}
+        required={required}
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
+      />
     </div>
   );
 }
 
-function SubmitButton({ label, loading }: { label: string, loading: boolean }) {
+function ModalFooter({
+  onCancel,
+  submitLabel,
+  loading,
+}: {
+  onCancel: () => void;
+  submitLabel: string;
+  loading: boolean;
+}) {
   return (
-    <div className="pt-2">
-      <button type="submit" disabled={loading} className="w-full py-3 rounded-xl bg-[#0F6E4A] text-white text-xs font-bold hover:bg-[#0C5A3C] shadow-md transition-all disabled:opacity-50 active:scale-95">
-        {loading ? 'Salvando...' : label}
+    <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--kaxxa-border)]">
+      <button
+        type="button"
+        onClick={onCancel}
+        className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+      >
+        Cancelar
+      </button>
+      <button
+        type="submit"
+        disabled={loading}
+        className="px-5 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm disabled:opacity-50"
+      >
+        {loading ? 'Salvando...' : submitLabel}
       </button>
     </div>
   );
 }
 
-function Alerts({ error, success }: { error: string, success: string }) {
+function Alerts({ error, success }: { error: string; success: string }) {
   if (!error && !success) return null;
   return (
     <>
-      {error && <div className="flex items-center gap-2 text-rose-600 bg-rose-50 border border-rose-200 p-3 rounded-xl text-[10px] font-bold"><AlertCircle size={12} /> {error}</div>}
-      {success && <div className="flex items-center gap-2 text-[#059669] bg-emerald-50 border border-emerald-200 p-3 rounded-xl text-[10px] font-bold"><CheckCircle2 size={12} /> {success}</div>}
+      {error && (
+        <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 bg-rose-500/10 px-3.5 py-2.5 rounded-2xl text-xs font-medium">
+          <AlertCircle size={14} className="shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+      {success && (
+        <div className="flex items-center gap-2 kaxxa-accent-bg-soft px-3.5 py-2.5 rounded-2xl text-xs font-medium">
+          <CheckCircle2 size={14} className="shrink-0" />
+          <span>{success}</span>
+        </div>
+      )}
     </>
   );
 }
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={
-      <div className="p-8 max-w-5xl mx-auto flex items-center justify-center min-h-[300px]">
-        <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-[#0F6E4A]" />
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div className="p-12 flex items-center justify-center min-h-[300px]">
+          <div className="animate-spin rounded-full h-7 w-7 border-2 border-[var(--kaxxa-border)] border-t-[var(--kaxxa-accent)]" />
+        </div>
+      }
+    >
       <SettingsContent />
     </Suspense>
   );

@@ -33,15 +33,39 @@ const formatCurrency = (value: number, concealed: boolean) =>
 
 const MONTH_LABELS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
+type DashboardSnapshot = {
+  userId: string;
+  accounts: DbAccount[];
+  debts: DbDebt[];
+  investments: DbInvestment[];
+  transactions: DbTransaction[];
+  cards: DbCard[];
+  updatedAt: number;
+};
+
+// Cache em memória da sessão atual para troca de abas instantânea (0ms, sem piscar "Atualizando...")
+let memoryDashboardSnapshot: DashboardSnapshot | null = null;
+const SILENT_REVALIDATE_TTL_MS = 20_000;
+
+function getCurrentCachedUserId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem('kaxxa_user_cache');
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed?.id || null;
+  } catch {
+    return null;
+  }
+}
+
 export default function DashboardPage() {
   const { isConcealed } = usePrivacy();
-  const [accounts, setAccounts] = useState<DbAccount[]>([]);
-  const [debts, setDebts] = useState<DbDebt[]>([]);
-  const [investments, setInvestments] = useState<DbInvestment[]>([]);
-  const [transactions, setTransactions] = useState<DbTransaction[]>([]);
-  const [cards, setCards] = useState<DbCard[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
+  const [accounts, setAccounts] = useState<DbAccount[]>(() => memoryDashboardSnapshot?.accounts || []);
+  const [debts, setDebts] = useState<DbDebt[]>(() => memoryDashboardSnapshot?.debts || []);
+  const [investments, setInvestments] = useState<DbInvestment[]>(() => memoryDashboardSnapshot?.investments || []);
+  const [transactions, setTransactions] = useState<DbTransaction[]>(() => memoryDashboardSnapshot?.transactions || []);
+  const [cards, setCards] = useState<DbCard[]>(() => memoryDashboardSnapshot?.cards || []);
+  const [loading, setLoading] = useState(() => memoryDashboardSnapshot === null);
 
   const [period, setPeriod] = useState<PeriodFilter>('6m');
   const [txFilter, setTxFilter] = useState<TxTypeFilter>('ALL');
@@ -51,37 +75,51 @@ export default function DashboardPage() {
   useEffect(() => {
     let active = true;
 
-    // Hidratação instantânea via cache local do usuário atual para evitar espera em branco
-    const getCacheKey = () => {
-      try {
-        const raw = localStorage.getItem('kaxxa_user_cache');
-        const parsed = raw ? JSON.parse(raw) : null;
-        return parsed?.id ? `kaxxa_dash_snap_${parsed.id}` : null;
-      } catch {
-        return null;
-      }
-    };
+    const currentUserId = getCurrentCachedUserId();
+    const cacheKey = currentUserId ? `kaxxa_dash_snap_${currentUserId}` : null;
 
-    const cacheKey = typeof window !== 'undefined' ? getCacheKey() : null;
-    if (cacheKey) {
+    // Se trocou de usuário, descarta o snapshot em memória do usuário anterior
+    if (memoryDashboardSnapshot && currentUserId && memoryDashboardSnapshot.userId !== currentUserId) {
+      memoryDashboardSnapshot = null;
+    }
+
+    // 1. Se ainda não há snapshot em memória, hidrata instantaneamente via localStorage
+    let lastUpdatedAt = memoryDashboardSnapshot?.updatedAt || 0;
+    if (!memoryDashboardSnapshot && cacheKey) {
       try {
         const snapRaw = localStorage.getItem(cacheKey);
         if (snapRaw) {
           const snap = JSON.parse(snapRaw);
           if (snap && Array.isArray(snap.accounts)) {
-            setAccounts(snap.accounts);
-            setDebts(snap.debts || []);
-            setInvestments(snap.investments || []);
-            setTransactions(snap.transactions || []);
-            setCards(snap.cards || []);
+            const hydrated: DashboardSnapshot = {
+              userId: currentUserId!,
+              accounts: snap.accounts || [],
+              debts: snap.debts || [],
+              investments: snap.investments || [],
+              transactions: snap.transactions || [],
+              cards: snap.cards || [],
+              updatedAt: typeof snap.updatedAt === 'number' ? snap.updatedAt : 0,
+            };
+            memoryDashboardSnapshot = hydrated;
+            lastUpdatedAt = hydrated.updatedAt;
+            setAccounts(hydrated.accounts);
+            setDebts(hydrated.debts);
+            setInvestments(hydrated.investments);
+            setTransactions(hydrated.transactions);
+            setCards(hydrated.cards);
             setLoading(false);
-            setSyncing(true);
           }
         }
       } catch {}
     }
 
-    const load = async () => {
+    const load = async (force = false) => {
+      // Se já temos dados frescos em cache (< 20s) e não foi atualização forçada, evita recarregar ao trocar de aba
+      if (!force && memoryDashboardSnapshot && Date.now() - lastUpdatedAt < SILENT_REVALIDATE_TTL_MS) {
+        if (active) setLoading(false);
+        return;
+      }
+
       try {
         const [nextAccounts, nextDebts, nextInvestments, nextTransactions, nextCards] = await Promise.all([
           accountsService.fetchAccounts(),
@@ -96,6 +134,7 @@ export default function DashboardPage() {
         const safeInvestments = nextInvestments || [];
         const safeTransactions = nextTransactions || [];
         const safeCards = nextCards || [];
+        const now = Date.now();
 
         setAccounts(safeAccounts);
         setDebts(safeDebts);
@@ -103,18 +142,25 @@ export default function DashboardPage() {
         setTransactions(safeTransactions);
         setCards(safeCards);
 
-        const freshKey = typeof window !== 'undefined' ? getCacheKey() : null;
-        if (freshKey) {
+        const freshUserId = getCurrentCachedUserId();
+        if (freshUserId) {
+          const nextSnap: DashboardSnapshot = {
+            userId: freshUserId,
+            accounts: safeAccounts,
+            debts: safeDebts,
+            investments: safeInvestments,
+            transactions: safeTransactions,
+            cards: safeCards,
+            updatedAt: now,
+          };
+          memoryDashboardSnapshot = nextSnap;
+          lastUpdatedAt = now;
           try {
             localStorage.setItem(
-              freshKey,
+              `kaxxa_dash_snap_${freshUserId}`,
               JSON.stringify({
-                accounts: safeAccounts,
-                debts: safeDebts,
-                investments: safeInvestments,
+                ...nextSnap,
                 transactions: safeTransactions.slice(0, 120),
-                cards: safeCards,
-                updatedAt: Date.now(),
               })
             );
           } catch {}
@@ -122,21 +168,20 @@ export default function DashboardPage() {
       } finally {
         if (active) {
           setLoading(false);
-          setSyncing(false);
         }
       }
     };
-    load();
-    const refresh = () => {
-      setSyncing(true);
-      load();
+
+    load(false);
+
+    // Revalidação silenciosa quando alguma outra tela salva/exclui dados (sem exibir banner de carregamento)
+    const handleSilentRefresh = () => {
+      load(true);
     };
-    window.addEventListener('kaxxa_refresh_data', refresh);
-    window.addEventListener('focus', refresh);
+    window.addEventListener('kaxxa_refresh_data', handleSilentRefresh);
     return () => {
       active = false;
-      window.removeEventListener('kaxxa_refresh_data', refresh);
-      window.removeEventListener('focus', refresh);
+      window.removeEventListener('kaxxa_refresh_data', handleSilentRefresh);
     };
   }, []);
 
@@ -280,8 +325,8 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-5 pb-8">
-      {/* Indicador refinado de carregamento / atualização Kaxxa */}
-      {(loading || syncing) && (
+      {/* Indicador refinado de carregamento Kaxxa (exibido apenas na 1ª carga sem cache) */}
+      {loading && (
         <div className="kaxxa-reveal flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-xs">
           <div className="flex items-center gap-2.5">
             <div className="w-7 h-7 rounded-xl bg-[#09140F] flex items-center justify-center shrink-0">
@@ -289,7 +334,7 @@ export default function DashboardPage() {
             </div>
             <div>
               <p className="text-xs font-semibold text-[var(--kaxxa-ink)] leading-none">
-                {loading ? 'Carregando seu painel financeiro...' : 'Atualizando dados...'}
+                Carregando seu painel financeiro...
               </p>
               <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5">
                 Consolidando contas, cartões e investimentos

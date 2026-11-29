@@ -1,46 +1,26 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, ReactNode } from 'react';
 import { PortalModal } from '@/app/components/PortalModal';
-import { 
-  Landmark, 
-  Plus, 
-  TrendingDown, 
-  TrendingUp, 
-  Calendar, 
-  ChevronRight, 
-  ChevronLeft,
-  ChevronDown,
-  AlertTriangle,
-  X, 
-  Sparkles, 
-  Trash2, 
-  CheckCircle2, 
-  AlertCircle, 
-  ShieldCheck, 
-  PieChart, 
-  Activity, 
-  DollarSign, 
-  Zap, 
-  Clock, 
+import {
+  Landmark,
+  Plus,
+  X,
+  Sparkles,
+  Trash2,
+  CheckCircle2,
+  ShieldCheck,
+  Activity,
+  Zap,
+  Clock,
   CheckCheck,
-  Percent,
-  Layers,
   FileSpreadsheet,
-  ArrowDownRight,
-  ArrowUpRight,
-  Info,
-  Sliders,
-  Flame,
-  Award,
   User,
-  Users,
-  Handshake,
   Search,
   LayoutGrid,
-  ListFilter,
   Pencil,
-  History
+  Users,
+  TrendingDown,
 } from 'lucide-react';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
@@ -79,190 +59,88 @@ export interface DebtItem {
   amortizations: AmortizationRecord[];
 }
 
-const INITIAL_DEBTS: DebtItem[] = [
-  {
-    id: 'debt-1',
-    name: 'Financiamento Imobiliário Residencial',
-    creditorType: 'BANK',
-    bank: 'Caixa Econômica',
-    category: 'IMOBILIARIO',
-    originalAmount: 320000,
-    currentBalance: 195400,
-    totalPaid: 124600,
-    totalDiscounts: 18500,
-    monthlyPayment: 2650,
-    interestRate: '9.4% a.a. + TR',
-    interestNumeric: 9.4,
-    totalInstallments: 360,
-    paidInstallments: 84,
-    dueDay: 10,
-    startDate: '2019-05-10',
-    estimatedEndDate: '2039-05-10',
-    status: 'ACTIVE',
-    amortizations: [
-      { id: 'am-1', date: '15/01/2026', type: 'EXTRAORDINARY', amountPaid: 15000, discountOrSavedInterest: 12000, notes: 'Pagamento com saldo FGTS' },
-      { id: 'am-2', date: '20/11/2025', type: 'EXTRAORDINARY', amountPaid: 8000, discountOrSavedInterest: 6500, notes: 'Aporte de 13º Salário' }
-    ]
-  },
-  {
-    id: 'debt-2',
-    name: 'Financiamento Veicular - Honda Civic',
-    creditorType: 'BANK',
-    bank: 'Banco Santander',
-    category: 'VEICULO',
-    originalAmount: 96000,
-    currentBalance: 24300,
-    totalPaid: 71700,
-    totalDiscounts: 4200,
-    monthlyPayment: 2000,
-    interestRate: '1.45% a.m.',
-    interestNumeric: 18.8,
-    totalInstallments: 48,
-    paidInstallments: 36,
-    dueDay: 22,
-    startDate: '2023-08-22',
-    estimatedEndDate: '2027-08-22',
-    status: 'ACTIVE',
-    amortizations: [
-      { id: 'am-civic-1', date: '22/02/2026', type: 'REGULAR', amountPaid: 1200, discountOrSavedInterest: 800, notes: 'Desconto por amortização antecipada' },
-      { id: 'am-civic-2', date: '22/01/2026', type: 'REGULAR', amountPaid: 2000, discountOrSavedInterest: 0, notes: 'Parcela regular paga' },
-      { id: 'am-civic-3', date: '10/12/2025', type: 'EXTRAORDINARY', amountPaid: 5000, discountOrSavedInterest: 1800, notes: 'Quitação extraordinária de saldo devedor' }
-    ]
-  },
-  {
-    id: 'debt-3',
-    name: 'Empréstimo Pessoal (Reforma)',
-    creditorType: 'PERSON',
-    bank: 'Lucas Ferreira (Amigo)',
-    category: 'EMPRESTIMO',
-    originalAmount: 15000,
-    currentBalance: 4000,
-    totalPaid: 11000,
-    totalDiscounts: 0,
-    monthlyPayment: 1000,
-    interestRate: 'Sem Juros (0%)',
-    interestNumeric: 0,
-    totalInstallments: 15,
-    paidInstallments: 11,
-    dueDay: 5,
-    startDate: '2025-04-05',
-    estimatedEndDate: '2026-07-05',
-    status: 'ACTIVE',
-    amortizations: []
-  },
-  {
-    id: 'debt-4',
-    name: 'Consignado Folha de Pagamento',
-    creditorType: 'BANK',
-    bank: 'Banco do Brasil',
-    category: 'CONSIGNADO',
-    originalAmount: 25000,
-    currentBalance: 0,
-    totalPaid: 25000,
-    totalDiscounts: 3800,
-    monthlyPayment: 0,
-    interestRate: '1.20% a.m.',
-    interestNumeric: 15.3,
-    totalInstallments: 36,
-    paidInstallments: 36,
-    dueDay: 1,
-    startDate: '2022-02-01',
-    estimatedEndDate: '2025-02-01',
-    status: 'PAID_OFF',
-    amortizations: [
-      { id: 'am-4', date: '05/01/2025', type: 'EXTRAORDINARY', amountPaid: 6500, discountOrSavedInterest: 1200, notes: 'Quitação total do saldo residual' }
-    ]
-  },
-  {
-    id: 'debt-5',
-    name: 'Empréstimo Familiar',
-    creditorType: 'BANK',
-    bank: 'Nubank',
-    category: 'EMPRESTIMO',
-    originalAmount: 12000,
-    currentBalance: 8200,
-    totalPaid: 3800,
-    totalDiscounts: 0,
-    monthlyPayment: 680,
-    interestRate: '1.95% a.m.',
-    interestNumeric: 26.1,
-    totalInstallments: 24,
-    paidInstallments: 10,
-    dueDay: 15,
-    startDate: '2025-10-15',
-    estimatedEndDate: '2027-10-15',
-    status: 'ACTIVE',
-    isThirdPartyResponsibility: true,
-    thirdPartyDebtorName: 'Rodrigo (Irmão)',
-    amortizations: []
-  }
-];
-
-const CATEGORY_MAP: Record<string, { label: string; color: string }> = {
-  'IMOBILIARIO': { label: 'Imobiliário', color: 'text-emerald-400' },
-  'VEICULO': { label: 'Veicular', color: 'text-cyan-400' },
-  'EMPRESTIMO': { label: 'Empréstimo Pessoal', color: 'text-amber-400' },
-  'CONSIGNADO': { label: 'Consignado', color: 'text-emerald-400' },
-  'RENEGOCIACAO': { label: 'Renegociação', color: 'text-pink-400' },
-  'OUTROS': { label: 'Outros Passivos', color: 'text-purple-400' }
+const CATEGORY_MAP: Record<string, { label: string }> = {
+  IMOBILIARIO: { label: 'Imobiliário' },
+  VEICULO: { label: 'Veicular' },
+  EMPRESTIMO: { label: 'Empréstimo pessoal' },
+  CONSIGNADO: { label: 'Consignado' },
+  RENEGOCIACAO: { label: 'Renegociação' },
+  OUTROS: { label: 'Outros passivos' },
 };
+
+const SHORT_MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+function notifyDashboardRefresh() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('kaxxa_refresh_data'));
+  }
+}
 
 export default function DividasPage() {
   const { isConcealed } = usePrivacy();
 
-  // Lista de Dívidas (inicia vazio para novos usuários)
   const [debts, setDebts] = useState<DebtItem[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
     async function loadDebts() {
       try {
         const dbDebts = await debtsService.fetchDebts();
+        if (!active) return;
         if (dbDebts && dbDebts.length > 0) {
-          setDebts(dbDebts.map(d => ({
-            id: d.id,
-            name: d.name,
-            creditorType: d.creditor_type,
-            bank: d.bank,
-            category: (d.category as any) || 'EMPRESTIMO',
-            originalAmount: d.original_amount,
-            currentBalance: d.current_balance,
-            totalPaid: d.total_paid,
-            totalDiscounts: d.total_discounts,
-            monthlyPayment: d.monthly_payment,
-            interestRate: d.interest_rate,
-            interestNumeric: d.interest_numeric,
-            totalInstallments: d.total_installments,
-            paidInstallments: d.paid_installments,
-            dueDay: d.due_day,
-            startDate: d.start_date || '',
-            estimatedEndDate: d.estimated_end_date || '',
-            status: d.status,
-            isThirdPartyResponsibility: d.is_third_party_responsibility,
-            thirdPartyDebtorName: d.third_party_debtor_name,
-            amortizations: (d.amortizations || []).map(a => ({
-              id: a.id,
-              date: a.date,
-              type: a.type,
-              amountPaid: a.amount_paid,
-              discountOrSavedInterest: a.discount_or_saved_interest,
-              notes: a.notes
+          setDebts(
+            dbDebts.map(d => ({
+              id: d.id,
+              name: d.name,
+              creditorType: d.creditor_type,
+              bank: d.bank,
+              category: (d.category as any) || 'EMPRESTIMO',
+              originalAmount: Number(d.original_amount || 0),
+              currentBalance: Number(d.current_balance || 0),
+              totalPaid: Number(d.total_paid || 0),
+              totalDiscounts: Number(d.total_discounts || 0),
+              monthlyPayment: Number(d.monthly_payment || 0),
+              interestRate: d.interest_rate,
+              interestNumeric: Number(d.interest_numeric || 0),
+              totalInstallments: Number(d.total_installments || 0),
+              paidInstallments: Number(d.paid_installments || 0),
+              dueDay: Number(d.due_day || 10),
+              startDate: d.start_date || '',
+              estimatedEndDate: d.estimated_end_date || '',
+              status: d.status,
+              isThirdPartyResponsibility: d.is_third_party_responsibility,
+              thirdPartyDebtorName: d.third_party_debtor_name,
+              amortizations: (d.amortizations || []).map(a => ({
+                id: a.id,
+                date: a.date,
+                type: a.type,
+                amountPaid: Number(a.amount_paid || 0),
+                discountOrSavedInterest: Number(a.discount_or_saved_interest || 0),
+                notes: a.notes,
+              })),
             }))
-          })));
+          );
         } else {
           setDebts([]);
         }
       } catch (err) {
-        console.error('Erro ao carregar dívidas do Supabase:', err);
+        console.error('Erro ao carregar dívidas:', err);
+      } finally {
+        if (active) setLoading(false);
       }
     }
     loadDebts();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'ACTIVE' | 'PAID_OFF' | 'THIRD_PARTY'>('ALL');
-  const [filterCategory, setFilterCategory] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'GRID' | 'TABLE'>('GRID');
-  
+  const [hoveredPointIdx, setHoveredPointIdx] = useState<number | null>(null);
+
   // Modais
   const [isNewDebtModalOpen, setIsNewDebtModalOpen] = useState(false);
   const [editingDebt, setEditingDebt] = useState<DebtItem | null>(null);
@@ -273,13 +151,13 @@ export default function DividasPage() {
 
   // Form Nova Dívida / Edição
   const [formName, setFormName] = useState('');
-  const [formCreditorType, setFormCreditorType] = useState<'BANK' | 'PERSON'>('PERSON');
+  const [formCreditorType, setFormCreditorType] = useState<'BANK' | 'PERSON'>('BANK');
   const [formCreditorName, setFormCreditorName] = useState('');
   const [formCategory, setFormCategory] = useState<DebtItem['category']>('EMPRESTIMO');
   const [formOriginalAmount, setFormOriginalAmount] = useState('');
   const [formCurrentBalance, setFormCurrentBalance] = useState('');
   const [formMonthlyPayment, setFormMonthlyPayment] = useState('');
-  const [formIsZeroInterest, setFormIsZeroInterest] = useState(true);
+  const [formIsZeroInterest, setFormIsZeroInterest] = useState(false);
   const [formInterestRate, setFormInterestRate] = useState('');
   const [formTotalInstallments, setFormTotalInstallments] = useState('');
   const [formPaidInstallments, setFormPaidInstallments] = useState('');
@@ -298,56 +176,84 @@ export default function DividasPage() {
     return val.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
-  // KPIs Totais
+  // KPIs
+  const activeDebts = useMemo(() => debts.filter(d => d.status === 'ACTIVE'), [debts]);
   const totalOriginal = useMemo(() => debts.reduce((acc, d) => acc + d.originalAmount, 0), [debts]);
-  const totalActiveBalance = useMemo(() => debts.filter(d => d.status === 'ACTIVE').reduce((acc, d) => acc + d.currentBalance, 0), [debts]);
-  const totalActiveDebt = totalActiveBalance;
-  const totalThirdPartyDebt = useMemo(() => debts.filter(d => d.status === 'ACTIVE' && d.isThirdPartyResponsibility).reduce((acc, d) => acc + d.currentBalance, 0), [debts]);
+  const totalActiveBalance = useMemo(() => activeDebts.reduce((acc, d) => acc + d.currentBalance, 0), [activeDebts]);
+  const totalThirdPartyDebt = useMemo(
+    () => activeDebts.filter(d => d.isThirdPartyResponsibility).reduce((acc, d) => acc + d.currentBalance, 0),
+    [activeDebts]
+  );
   const totalMyOwnDebt = Math.max(0, totalActiveBalance - totalThirdPartyDebt);
   const totalPaidSum = useMemo(() => debts.reduce((acc, d) => acc + d.totalPaid, 0), [debts]);
   const totalDiscountsSum = useMemo(() => debts.reduce((acc, d) => acc + d.totalDiscounts, 0), [debts]);
-  const totalMonthlyCommitment = useMemo(() => debts.filter(d => d.status === 'ACTIVE').reduce((acc, d) => acc + d.monthlyPayment, 0), [debts]);
-  const overallProgressPct = totalOriginal > 0 ? (totalPaidSum / totalOriginal) * 100 : 0;
+  const totalMonthlyCommitment = useMemo(
+    () => activeDebts.reduce((acc, d) => acc + d.monthlyPayment, 0),
+    [activeDebts]
+  );
+  const overallProgressPct = totalOriginal > 0 ? Math.min(100, (totalPaidSum / totalOriginal) * 100) : 0;
 
-  // Curva de Evolução & Queda das Dívidas
-  const debtDeclineProjection = useMemo(() => {
-    return [
-      { label: 'Jan/25', balance: 395000, paid: 18000, event: 'Início' },
-      { label: 'Jul/25', balance: 352000, paid: 61000, event: '' },
-      { label: 'Jan/26', balance: 298000, paid: 115000, event: 'Aporte FGTS' },
-      { label: 'Jul/26 (Hoje)', balance: totalActiveBalance, paid: totalPaidSum, event: 'Atual' },
-      { label: 'Jan/27', balance: 142000, paid: 271000, event: 'Proj.' },
-      { label: 'Jul/27', balance: 98000, paid: 315000, event: 'Quitação Veículo' },
-      { label: 'Jan/28', balance: 45000, paid: 368000, event: 'Proj.' },
-      { label: 'Jul/28', balance: 0, paid: 413000, event: '100% Livre' },
-    ];
-  }, [totalActiveBalance, totalPaidSum]);
+  // Projeção dinâmica real de quitação baseada no saldo e parcela mensal atual
+  const projectionInfo = useMemo(() => {
+    if (totalActiveBalance <= 0 || totalMonthlyCommitment <= 0) {
+      return null;
+    }
 
-  const maxProjectionVal = Math.max(...debtDeclineProjection.map(p => p.balance), 400000);
-  const svgW = 800;
-  const svgH = 85;
-  const padX = 35;
-  const padY = 16;
+    const monthsLeft = Math.max(1, Math.min(240, Math.ceil(totalActiveBalance / totalMonthlyCommitment)));
+    const now = new Date();
+    const steps = 6;
+    const points: { label: string; balance: number; isNow: boolean; isZero: boolean }[] = [];
 
-  const declinePoints = debtDeclineProjection.map((item, index) => {
-    const x = padX + (index * ((svgW - (padX * 2)) / (debtDeclineProjection.length - 1)));
-    const y = svgH - padY - ((item.balance / maxProjectionVal) * (svgH - (padY * 2)));
-    return { x, y, ...item };
-  });
+    for (let i = 0; i < steps; i++) {
+      const ratio = i / (steps - 1);
+      const offsetMonths = Math.round(monthsLeft * ratio);
+      const targetDate = new Date(now.getFullYear(), now.getMonth() + offsetMonths, 1);
+      const label =
+        i === 0
+          ? 'Hoje'
+          : `${SHORT_MONTHS[targetDate.getMonth()]}/${String(targetDate.getFullYear()).slice(-2)}`;
+      const balance = i === steps - 1 ? 0 : Math.max(0, Math.round(totalActiveBalance * (1 - ratio)));
+      points.push({
+        label,
+        balance,
+        isNow: i === 0,
+        isZero: i === steps - 1,
+      });
+    }
 
-  const pathDecline = declinePoints.reduce((acc, pt, i) => {
-    return i === 0 ? `M ${pt.x},${pt.y}` : `${acc} L ${pt.x},${pt.y}`;
-  }, '');
+    const payoffDate = new Date(now.getFullYear(), now.getMonth() + monthsLeft, 1);
+    const payoffLabel = `${SHORT_MONTHS[payoffDate.getMonth()]}/${payoffDate.getFullYear()}`;
 
-  const areaDecline = `${pathDecline} L ${declinePoints[declinePoints.length - 1].x},${svgH - padY} L ${declinePoints[0].x},${svgH - padY} Z`;
+    return {
+      monthsLeft,
+      payoffLabel,
+      points,
+    };
+  }, [totalActiveBalance, totalMonthlyCommitment]);
 
-  // Filtragem da Lista de Dívidas
+  const svgW = 760;
+  const svgH = 110;
+  const padX = 28;
+  const padY = 18;
+
+  const chartGeometry = useMemo(() => {
+    if (!projectionInfo) return null;
+    const maxVal = Math.max(totalActiveBalance, 1);
+    const pts = projectionInfo.points.map((item, index) => {
+      const x = padX + index * ((svgW - padX * 2) / (projectionInfo.points.length - 1));
+      const y = svgH - padY - (item.balance / maxVal) * (svgH - padY * 2);
+      return { x, y, ...item };
+    });
+    const linePath = pts.reduce((acc, pt, i) => (i === 0 ? `M ${pt.x},${pt.y}` : `${acc} L ${pt.x},${pt.y}`), '');
+    const areaPath = `${linePath} L ${pts[pts.length - 1].x},${svgH - padY} L ${pts[0].x},${svgH - padY} Z`;
+    return { pts, linePath, areaPath };
+  }, [projectionInfo, totalActiveBalance]);
+
   const filteredDebts = useMemo(() => {
     return debts.filter(d => {
       if (filterStatus === 'ACTIVE' && d.status !== 'ACTIVE') return false;
       if (filterStatus === 'PAID_OFF' && d.status !== 'PAID_OFF') return false;
       if (filterStatus === 'THIRD_PARTY' && !d.isThirdPartyResponsibility) return false;
-      if (filterCategory !== 'ALL' && d.category !== filterCategory) return false;
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
@@ -359,9 +265,8 @@ export default function DividasPage() {
       }
       return true;
     });
-  }, [debts, filterStatus, filterCategory, searchQuery]);
+  }, [debts, filterStatus, searchQuery]);
 
-  // Abertura Modal Nova Dívida
   const handleOpenNewDebt = () => {
     setEditingDebt(null);
     setFormName('');
@@ -371,7 +276,7 @@ export default function DividasPage() {
     setFormOriginalAmount('');
     setFormCurrentBalance('');
     setFormMonthlyPayment('');
-    setFormIsZeroInterest(true);
+    setFormIsZeroInterest(false);
     setFormInterestRate('');
     setFormTotalInstallments('');
     setFormPaidInstallments('');
@@ -381,7 +286,6 @@ export default function DividasPage() {
     setIsNewDebtModalOpen(true);
   };
 
-  // Abertura Modal Edição
   const handleOpenEditDebt = (d: DebtItem) => {
     setEditingDebt(d);
     setFormName(d.name);
@@ -401,62 +305,65 @@ export default function DividasPage() {
     setIsNewDebtModalOpen(true);
   };
 
-  // Salvar Dívida
   const handleSaveDebt = async () => {
     const orig = parseFloat(formOriginalAmount.replace(',', '.')) || 0;
-    const cur = parseFloat(formCurrentBalance.replace(',', '.')) || orig;
+    const cur = formCurrentBalance.trim() === '' ? orig : parseFloat(formCurrentBalance.replace(',', '.')) || 0;
     const monthly = parseFloat(formMonthlyPayment.replace(',', '.')) || 0;
-    const totalInst = parseInt(formTotalInstallments) || 12;
-    const paidInst = parseInt(formPaidInstallments) || 0;
-    const due = parseInt(formDueDay) || 10;
+    const totalInst = parseInt(formTotalInstallments, 10) || 12;
+    const paidInst = parseInt(formPaidInstallments, 10) || 0;
+    const due = parseInt(formDueDay, 10) || 10;
 
     if (!formName.trim() || orig <= 0) return;
 
-    const rateStr = formIsZeroInterest ? 'Sem Juros (0%)' : (formInterestRate.trim() || '1.5% a.m.');
-    const rateNum = formIsZeroInterest ? 0 : (parseFloat(formInterestRate.replace(',', '.')) || 1.5);
+    const rateStr = formIsZeroInterest ? 'Sem juros (0%)' : formInterestRate.trim() || '1.5% a.m.';
+    const rateNum = formIsZeroInterest ? 0 : parseFloat(formInterestRate.replace(',', '.')) || 1.5;
     const isPaid = cur <= 0 || paidInst >= totalInst;
 
     if (editingDebt) {
-      // Salvar no Supabase em segundo plano
-      debtsService.updateDebt(editingDebt.id, {
-        name: formName.trim(),
-        creditor_type: formCreditorType,
-        bank: formCreditorName.trim() || (formCreditorType === 'PERSON' ? 'Pessoa Física' : 'Banco'),
-        category: formCategory,
-        original_amount: orig,
-        current_balance: cur,
-        monthly_payment: monthly,
-        interest_rate: rateStr,
-        interest_numeric: rateNum,
-        total_installments: totalInst,
-        paid_installments: paidInst,
-        due_day: due,
-        status: isPaid ? 'PAID_OFF' : 'ACTIVE',
-        is_third_party_responsibility: formIsThirdPartyResponsibility,
-        third_party_debtor_name: formIsThirdPartyResponsibility ? formThirdPartyDebtorName.trim() : undefined
-      }).catch(err => console.error('Erro ao atualizar no banco:', err));
-
-      setDebts(prev => prev.map(d => {
-        if (d.id !== editingDebt.id) return d;
-        return {
-          ...d,
+      debtsService
+        .updateDebt(editingDebt.id, {
           name: formName.trim(),
-          creditorType: formCreditorType,
+          creditor_type: formCreditorType,
           bank: formCreditorName.trim() || (formCreditorType === 'PERSON' ? 'Pessoa Física' : 'Banco'),
           category: formCategory,
-          originalAmount: orig,
-          currentBalance: cur,
-          monthlyPayment: monthly,
-          interestRate: rateStr,
-          interestNumeric: rateNum,
-          totalInstallments: totalInst,
-          paidInstallments: paidInst,
-          dueDay: due,
+          original_amount: orig,
+          current_balance: cur,
+          monthly_payment: monthly,
+          interest_rate: rateStr,
+          interest_numeric: rateNum,
+          total_installments: totalInst,
+          paid_installments: paidInst,
+          due_day: due,
           status: isPaid ? 'PAID_OFF' : 'ACTIVE',
-          isThirdPartyResponsibility: formIsThirdPartyResponsibility,
-          thirdPartyDebtorName: formIsThirdPartyResponsibility ? formThirdPartyDebtorName.trim() : undefined
-        };
-      }));
+          is_third_party_responsibility: formIsThirdPartyResponsibility,
+          third_party_debtor_name: formIsThirdPartyResponsibility ? formThirdPartyDebtorName.trim() : undefined,
+        })
+        .then(() => notifyDashboardRefresh())
+        .catch(err => console.error('Erro ao atualizar no banco:', err));
+
+      setDebts(prev =>
+        prev.map(d => {
+          if (d.id !== editingDebt.id) return d;
+          return {
+            ...d,
+            name: formName.trim(),
+            creditorType: formCreditorType,
+            bank: formCreditorName.trim() || (formCreditorType === 'PERSON' ? 'Pessoa Física' : 'Banco'),
+            category: formCategory,
+            originalAmount: orig,
+            currentBalance: cur,
+            monthlyPayment: monthly,
+            interestRate: rateStr,
+            interestNumeric: rateNum,
+            totalInstallments: totalInst,
+            paidInstallments: paidInst,
+            dueDay: due,
+            status: isPaid ? 'PAID_OFF' : 'ACTIVE',
+            isThirdPartyResponsibility: formIsThirdPartyResponsibility,
+            thirdPartyDebtorName: formIsThirdPartyResponsibility ? formThirdPartyDebtorName.trim() : undefined,
+          };
+        })
+      );
     } else {
       let createdId = 'debt-' + Date.now();
       try {
@@ -484,6 +391,7 @@ export default function DividasPage() {
         if (created) {
           createdId = created.id;
         }
+        notifyDashboardRefresh();
       } catch (err) {
         console.warn('Operando com ID local:', err);
       }
@@ -509,7 +417,7 @@ export default function DividasPage() {
         status: isPaid ? 'PAID_OFF' : 'ACTIVE',
         isThirdPartyResponsibility: formIsThirdPartyResponsibility,
         thirdPartyDebtorName: formIsThirdPartyResponsibility ? formThirdPartyDebtorName.trim() : undefined,
-        amortizations: []
+        amortizations: [],
       };
       setDebts(prev => [newDebt, ...prev]);
     }
@@ -518,7 +426,6 @@ export default function DividasPage() {
     setEditingDebt(null);
   };
 
-  // Registrar Pagamento
   const handleConfirmAmortization = async () => {
     if (!selectedDebtForAmortize) return;
 
@@ -531,14 +438,16 @@ export default function DividasPage() {
     const newBalance = Math.max(0, selectedDebtForAmortize.currentBalance - totalReduction);
     const isNowPaidOff = newBalance <= 0;
 
-    // Persistir no Supabase em segundo plano
-    debtsService.addAmortization(selectedDebtForAmortize.id, {
-      date: new Date().toLocaleDateString('pt-BR'),
-      amountPaid: paidVal,
-      discountOrSavedInterest: discVal,
-      type: amortizeType,
-      notes: amortizeNotes.trim() || (amortizeType === 'EXTRAORDINARY' ? 'Pagamento Extra' : 'Parcela do Mês')
-    }).catch(err => console.error('Erro ao salvar amortização:', err));
+    debtsService
+      .addAmortization(selectedDebtForAmortize.id, {
+        date: new Date().toLocaleDateString('pt-BR'),
+        amountPaid: paidVal,
+        discountOrSavedInterest: discVal,
+        type: amortizeType,
+        notes: amortizeNotes.trim() || (amortizeType === 'EXTRAORDINARY' ? 'Pagamento extra' : 'Parcela do mês'),
+      })
+      .then(() => notifyDashboardRefresh())
+      .catch(err => console.error('Erro ao salvar amortização:', err));
 
     const newAmortRecord: AmortizationRecord = {
       id: 'am-' + Date.now(),
@@ -546,20 +455,25 @@ export default function DividasPage() {
       type: amortizeType,
       amountPaid: paidVal,
       discountOrSavedInterest: discVal,
-      notes: amortizeNotes.trim() || (amortizeType === 'EXTRAORDINARY' ? 'Pagamento Extra' : 'Parcela do Mês')
+      notes: amortizeNotes.trim() || (amortizeType === 'EXTRAORDINARY' ? 'Pagamento extra' : 'Parcela do mês'),
     };
 
-    setDebts(prev => prev.map(d => {
-      if (d.id !== selectedDebtForAmortize.id) return d;
-      return {
-        ...d,
-        currentBalance: newBalance,
-        totalPaid: d.totalPaid + paidVal,
-        totalDiscounts: d.totalDiscounts + discVal,
-        status: isNowPaidOff ? 'PAID_OFF' : d.status,
-        amortizations: [newAmortRecord, ...d.amortizations]
-      };
-    }));
+    setDebts(prev =>
+      prev.map(d => {
+        if (d.id !== selectedDebtForAmortize.id) return d;
+        const nextPaidInst =
+          amortizeType === 'REGULAR' ? Math.min(d.totalInstallments, d.paidInstallments + 1) : d.paidInstallments;
+        return {
+          ...d,
+          currentBalance: newBalance,
+          totalPaid: d.totalPaid + paidVal,
+          totalDiscounts: d.totalDiscounts + discVal,
+          paidInstallments: nextPaidInst,
+          status: isNowPaidOff ? 'PAID_OFF' : d.status,
+          amortizations: [newAmortRecord, ...d.amortizations],
+        };
+      })
+    );
 
     setIsAmortizeModalOpen(false);
     setSelectedDebtForAmortize(null);
@@ -568,9 +482,11 @@ export default function DividasPage() {
     setAmortizeNotes('');
   };
 
-  // Excluir Dívida
   const handleDeleteDebt = (id: string) => {
-    debtsService.deleteDebt(id).catch(err => console.error('Erro ao excluir dívida:', err));
+    debtsService
+      .deleteDebt(id)
+      .then(() => notifyDashboardRefresh())
+      .catch(err => console.error('Erro ao excluir dívida:', err));
     setDebts(prev => prev.filter(d => d.id !== id));
     setDeleteCandidate(null);
   };
@@ -578,486 +494,534 @@ export default function DividasPage() {
   return (
     <>
       <div className="w-full pb-12 space-y-5">
-        <header className="kaxxa-reveal">
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-zinc-500">
-            Passivos & Quitação Estratégica
-          </p>
-          <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
-            Dívidas e Empréstimos
-          </h1>
+        {/* =========================================================================
+            1. CABEÇALHO EDITORIAL KAXXA
+        ========================================================================= */}
+        <header className="kaxxa-reveal flex flex-col gap-4 md:flex-row md:items-end md:justify-between pt-1">
+          <div>
+            <h1 className="text-3xl sm:text-[36px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
+              Dívidas e Empréstimos
+            </h1>
+            <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
+              {activeDebts.length} {activeDebts.length === 1 ? 'contrato ativo' : 'contratos ativos'} ·{' '}
+              <span className="font-medium text-[var(--kaxxa-ink)]">
+                {overallProgressPct.toFixed(0)}% do total já quitado
+              </span>
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleOpenNewDebt}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm self-start md:self-auto"
+          >
+            <Plus size={14} strokeWidth={2.2} />
+            <span>Nova dívida</span>
+          </button>
         </header>
 
         {/* =========================================================================
-            1. BENTO GRID KPIS (ORGANIZADOS, COM PADDING E SEM OVERFLOW)
+            2. LINHA DE 4 KPI CARDS (HERO ESCURO + 3 CARDS MINIMALISTAS)
         ========================================================================= */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          
-          {/* Card 1: Passivo Restante */}
-          <div className="card-luxury-float rounded-2xl p-4 sm:p-5 flex flex-col justify-between group min-w-0">
-            <div>
-              <div className="flex justify-between items-center mb-2.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-100 dark:border-rose-900/40 flex items-center justify-center text-rose-500 shadow-sm shrink-0">
-                    <AlertTriangle size={15} />
-                  </div>
-                  <span className="text-xs text-slate-500 dark:text-zinc-400 font-bold uppercase tracking-wider truncate">
-                    Passivo Restante
-                  </span>
-                </div>
-                <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 shrink-0">
-                  Saldo Devedor
-                </span>
-              </div>
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white my-2 tracking-tight truncate flex items-baseline" title={`R$ ${formatCurrency(totalActiveDebt)}`}>
-                <span className="text-xs text-slate-400 dark:text-zinc-500 font-bold mr-1">R$</span>
-                {formatCurrency(totalActiveDebt)}
-              </h3>
-            </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-white/[0.06] space-y-1 text-xs">
-              <p className="text-slate-500 dark:text-zinc-400 flex justify-between gap-2">
-                <span className="truncate text-[11px]">Meu Passivo Direto:</span>
-                <span className="text-slate-900 dark:text-white font-bold shrink-0 text-[11px]">R$ {formatCurrency(totalMyOwnDebt)}</span>
-              </p>
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Card 1 — HERO OBSIDIAN */}
+          <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-5 sm:p-6 flex flex-col justify-between min-h-[152px]">
+            <div className="flex items-center justify-between gap-2 text-xs text-white/65 font-medium">
+              <span className="flex items-center gap-2">
+                <TrendingDown size={14} className="text-[var(--kaxxa-accent-bright)]" />
+                <span>Saldo devedor</span>
+              </span>
               {totalThirdPartyDebt > 0 && (
-                <p className="text-slate-500 dark:text-zinc-400 flex justify-between gap-2">
-                  <span className="truncate text-[11px]">De Terceiros:</span>
-                  <span className="text-amber-600 dark:text-amber-400 font-bold shrink-0 text-[11px]">R$ {formatCurrency(totalThirdPartyDebt)}</span>
-                </p>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/80">
+                  Inclui terceiros
+                </span>
+              )}
+            </div>
+
+            {loading ? (
+              <div className="my-3 flex items-center gap-2 text-xs text-white/60">
+                <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
+                <span>Carregando...</span>
+              </div>
+            ) : (
+              <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-white tabular-nums">
+                R$ {formatCurrency(totalActiveBalance)}
+              </div>
+            )}
+
+            <div className="flex items-end justify-between gap-3">
+              <span className="text-[11px] text-white/55 truncate">
+                Passivo direto: R$ {formatCurrency(totalMyOwnDebt)}
+              </span>
+              <svg viewBox="0 0 64 22" className="w-16 h-6 shrink-0 overflow-visible">
+                <path
+                  d="M2 4 L14 8 L26 7 L38 14 L50 13 L62 19"
+                  fill="none"
+                  stroke="var(--kaxxa-accent-bright)"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+          </div>
+
+          {/* Card 2 — TOTAL JÁ QUITADO */}
+          <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-5 sm:p-6 flex flex-col justify-between min-h-[152px]">
+            <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
+              <CheckCircle2 size={14} className="kaxxa-accent-text" />
+              <span>Total já quitado</span>
+            </div>
+
+            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] kaxxa-accent-text tabular-nums">
+              R$ {formatCurrency(totalPaidSum)}
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium kaxxa-accent-bg-soft">
+                {overallProgressPct.toFixed(0)}% pago
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]">
+                Original R$ {formatCurrency(totalOriginal)}
+              </span>
+            </div>
+          </div>
+
+          {/* Card 3 — PARCELAS NO MÊS */}
+          <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-5 sm:p-6 flex flex-col justify-between min-h-[152px]">
+            <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
+              <Clock size={14} />
+              <span>Parcelas no mês</span>
+            </div>
+
+            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
+              R$ {formatCurrency(totalMonthlyCommitment)}
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)]">
+                {activeDebts.length} {activeDebts.length === 1 ? 'ativo' : 'ativos'}
+              </span>
+              {projectionInfo && (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]">
+                  ~{projectionInfo.monthsLeft} {projectionInfo.monthsLeft === 1 ? 'mês' : 'meses'}
+                </span>
               )}
             </div>
           </div>
 
-          {/* Card 2: Total Já Quitado */}
-          <div className="card-luxury-float rounded-2xl p-4 sm:p-5 flex flex-col justify-between group min-w-0">
-            <div>
-              <div className="flex justify-between items-center mb-2.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-[#0F6E4A] dark:text-emerald-400 shadow-sm shrink-0">
-                    <CheckCircle2 size={15} />
-                  </div>
-                  <span className="text-xs text-slate-500 dark:text-zinc-400 font-bold uppercase tracking-wider truncate">
-                    Total Já Quitado
-                  </span>
-                </div>
-                <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-[#0F6E4A] dark:text-emerald-400 border border-emerald-500/20 shrink-0">
-                  {overallProgressPct.toFixed(0)}% Pago
-                </span>
-              </div>
-              <h3 className="text-xl sm:text-2xl font-black text-[#0F6E4A] dark:text-emerald-400 my-2 tracking-tight truncate flex items-baseline" title={`+R$ ${formatCurrency(totalPaidSum)}`}>
-                <span className="text-xs opacity-75 font-bold mr-1">+R$</span>
-                {formatCurrency(totalPaidSum)}
-              </h3>
+          {/* Card 4 — DESCONTOS OBTIDOS */}
+          <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-4 p-5 sm:p-6 flex flex-col justify-between min-h-[152px]">
+            <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
+              <Sparkles size={14} className="kaxxa-accent-text" />
+              <span>Descontos obtidos</span>
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-white/[0.06] text-xs text-slate-500 dark:text-zinc-400 flex justify-between gap-2">
-              <span className="truncate text-[11px]">Original acumulado:</span>
-              <span className="text-slate-900 dark:text-white font-bold shrink-0 text-[11px]">R$ {formatCurrency(totalOriginal)}</span>
-            </div>
-          </div>
 
-          {/* Card 3: Descontos Obtidos */}
-          <div className="card-luxury-float rounded-2xl p-4 sm:p-5 flex flex-col justify-between group min-w-0">
-            <div>
-              <div className="flex justify-between items-center mb-2.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-600 dark:text-cyan-400 shadow-sm shrink-0">
-                    <Sparkles size={15} />
-                  </div>
-                  <span className="text-xs text-slate-500 dark:text-zinc-400 font-bold uppercase tracking-wider truncate">
-                    Descontos Obtidos
-                  </span>
-                </div>
-                <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 shrink-0">
-                  Juros Poupados
-                </span>
-              </div>
-              <h3 className="text-xl sm:text-2xl font-black text-cyan-600 dark:text-cyan-400 my-2 tracking-tight truncate flex items-baseline" title={`R$ ${formatCurrency(totalDiscountsSum)}`}>
-                <span className="text-xs opacity-75 font-bold mr-1">R$</span>
-                {formatCurrency(totalDiscountsSum)}
-              </h3>
+            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
+              R$ {formatCurrency(totalDiscountsSum)}
             </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-white/[0.06] text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-              <span>Economia em pagamentos antecipados</span>
-            </div>
-          </div>
 
-          {/* Card 4: Parcelas no Mês */}
-          <div className="card-luxury-float rounded-2xl p-4 sm:p-5 flex flex-col justify-between group min-w-0">
-            <div>
-              <div className="flex justify-between items-center mb-2.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-700 dark:text-zinc-300 shadow-sm shrink-0">
-                    <Clock size={15} />
-                  </div>
-                  <span className="text-xs text-slate-500 dark:text-zinc-400 font-bold uppercase tracking-wider truncate">
-                    Parcelas no Mês
-                  </span>
-                </div>
-                <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-white/10 shrink-0">
-                  Mês Atual
-                </span>
-              </div>
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white my-2 tracking-tight truncate flex items-baseline" title={`R$ ${formatCurrency(totalMonthlyCommitment)}`}>
-                <span className="text-xs text-slate-400 dark:text-zinc-500 font-bold mr-1">R$</span>
-                {formatCurrency(totalMonthlyCommitment)}
-              </h3>
-            </div>
-            <div className="pt-2.5 border-t border-slate-100 dark:border-white/[0.06] text-xs text-slate-500 dark:text-zinc-400 flex justify-between gap-2">
-              <span className="truncate text-[11px]">Contratos ativos:</span>
-              <span className="text-slate-900 dark:text-white font-bold shrink-0 text-[11px]">{debts.filter(d => d.status === 'ACTIVE').length} em aberto</span>
-            </div>
+            <span className="text-[11px] text-[var(--kaxxa-muted)]">
+              Juros poupados em amortizações antecipadas
+            </span>
           </div>
-
-        </div>
+        </section>
 
         {/* =========================================================================
-            2. TRAJETÓRIA DE QUEDA DO PASSIVO (COMPACTA & ELEGANTE)
+            3. TRAJETÓRIA REAL DE QUITAÇÃO (EXIBIDA QUANDO HÁ PASSIVO ATIVO)
         ========================================================================= */}
-        <div className="w-full card-luxury-float rounded-2xl p-3.5 sm:p-4 shadow-sm">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-[#F1F3F7] gap-2">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-[#0F6E4A]/10 text-[#0F6E4A] flex items-center justify-center shrink-0">
-                <Activity size={14} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xs font-bold text-[#181B22]">
-                    Trajetória de Queda do Passivo
-                  </h3>
-                  <span className="text-[10px] text-[#64748B] hidden md:inline">• Projeção até zerar</span>
+        {projectionInfo && chartGeometry && (
+          <section className="kaxxa-card kaxxa-reveal p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
+                  <Activity size={15} />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Projeção de quitação do passivo</h2>
+                  <p className="text-xs text-[var(--kaxxa-muted)]">
+                    Ritmo estimado mantendo parcelas de R$ {formatCurrency(totalMonthlyCommitment)}/mês
+                  </p>
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-center gap-2.5">
-              <span className="text-[10px] text-[#64748B] font-medium hidden sm:inline">
-                Redução: <strong className="text-[#0F6E4A] font-bold">-R$ {formatCurrency(totalPaidSum)}</strong>
-              </span>
-              <span className="text-[9px] font-bold px-2.5 py-0.5 rounded-full bg-[#0F6E4A]/10 text-[#0F6E4A] border border-[#0F6E4A]/20 flex items-center gap-1 shrink-0">
-                <ShieldCheck size={11} />
-                Quitação: Jul/2028
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold kaxxa-accent-bg-soft self-start sm:self-auto">
+                <ShieldCheck size={13} />
+                <span>Quitação prevista: {projectionInfo.payoffLabel}</span>
               </span>
             </div>
-          </div>
 
-          <div className="w-full relative pt-2">
-            <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-20 sm:h-24 overflow-visible">
-              <defs>
-                <linearGradient id="declineGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="rgba(239,68,68,0.12)" />
-                  <stop offset="50%" stopColor="rgba(15, 110, 74,0.04)" />
-                  <stop offset="100%" stopColor="rgba(15, 110, 74,0)" />
-                </linearGradient>
-                <linearGradient id="declineStroke" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#EF4444" />
-                  <stop offset="40%" stopColor="#F59E0B" />
-                  <stop offset="100%" stopColor="#0F6E4A" />
-                </linearGradient>
-              </defs>
+            <div className="w-full relative pt-1">
+              <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-28 sm:h-32 overflow-visible">
+                <defs>
+                  <linearGradient id="kaxxaDebtArea" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#10B981" stopOpacity="0.22" />
+                    <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+                  </linearGradient>
+                  <linearGradient id="kaxxaDebtStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#0F6E4A" />
+                    <stop offset="100%" stopColor="#22C55E" />
+                  </linearGradient>
+                </defs>
 
-              <line x1={padX} y1={padY} x2={svgW - padX} y2={padY} stroke="#F1F5F9" strokeDasharray="3 3" />
-              <line x1={padX} y1={svgH / 2} x2={svgW - padX} y2={svgH / 2} stroke="#F1F5F9" strokeDasharray="3 3" />
-              <line x1={padX} y1={svgH - padY} x2={svgW - padX} y2={svgH - padY} stroke="#E2E8F0" />
+                <line
+                  x1={padX}
+                  y1={padY}
+                  x2={svgW - padX}
+                  y2={padY}
+                  stroke="var(--kaxxa-border)"
+                  strokeDasharray="3 4"
+                />
+                <line
+                  x1={padX}
+                  y1={svgH / 2}
+                  x2={svgW - padX}
+                  y2={svgH / 2}
+                  stroke="var(--kaxxa-border)"
+                  strokeDasharray="3 4"
+                />
+                <line x1={padX} y1={svgH - padY} x2={svgW - padX} y2={svgH - padY} stroke="var(--kaxxa-border)" />
 
-              <path d={areaDecline} fill="url(#declineGrad)" />
-              <path d={pathDecline} fill="none" stroke="url(#declineStroke)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                <path d={chartGeometry.areaPath} fill="url(#kaxxaDebtArea)" />
+                <path
+                  d={chartGeometry.linePath}
+                  fill="none"
+                  stroke="url(#kaxxaDebtStroke)"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
 
-              {declinePoints.map((pt, i) => {
-                const isCurrent = pt.label.includes('Hoje');
-                const isFinal = pt.balance === 0;
-
-                return (
-                  <g key={i} className="group cursor-pointer">
-                    <circle 
-                      cx={pt.x} 
-                      cy={pt.y} 
-                      r={isCurrent ? 5 : isFinal ? 4.5 : 3.5} 
-                      fill={isFinal ? '#0F6E4A' : isCurrent ? '#F59E0B' : '#FFFFFF'} 
-                      stroke={isFinal ? '#FFFFFF' : isCurrent ? '#FFFFFF' : '#EF4444'} 
-                      strokeWidth={isCurrent || isFinal ? 2 : 1.5}
-                      className="transition-all duration-200 group-hover:r-6 shadow-sm"
-                    />
-                    
-                    {/* Tooltip Hover */}
-                    <g className="opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-                      <rect 
-                        x={Math.max(10, Math.min(svgW - 110, pt.x - 50))} 
-                        y={Math.max(2, pt.y - 28)} 
-                        width="100" 
-                        height="20" 
-                        rx="5" 
-                        fill="#FFFFFF" 
-                        stroke="#E2E8F0" 
-                        className="shadow-md"
+                {chartGeometry.pts.map((pt, idx) => {
+                  const isHovered = hoveredPointIdx === idx;
+                  return (
+                    <g
+                      key={pt.label}
+                      className="cursor-pointer"
+                      onMouseEnter={() => setHoveredPointIdx(idx)}
+                      onMouseLeave={() => setHoveredPointIdx(null)}
+                    >
+                      <circle cx={pt.x} cy={pt.y} r="14" fill="transparent" />
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={isHovered ? 6 : pt.isNow || pt.isZero ? 4.5 : 3.5}
+                        fill={pt.isZero ? '#22C55E' : 'var(--kaxxa-surface)'}
+                        stroke={pt.isZero ? '#0F6E4A' : '#10B981'}
+                        strokeWidth={2}
                       />
-                      <text 
-                        x={Math.max(60, Math.min(svgW - 60, pt.x))} 
-                        y={Math.max(15, pt.y - 15)} 
-                        textAnchor="middle" 
-                        fill="#181B22" 
-                        fontSize="9" 
-                        fontWeight="bold"
+
+                      {(isHovered || pt.isNow) && (
+                        <g className="pointer-events-none">
+                          <rect
+                            x={Math.max(6, Math.min(svgW - 118, pt.x - 56))}
+                            y={Math.max(0, pt.y - 30)}
+                            width="112"
+                            height="22"
+                            rx="11"
+                            fill="var(--kaxxa-dark)"
+                          />
+                          <text
+                            x={Math.max(62, Math.min(svgW - 62, pt.x))}
+                            y={Math.max(14, pt.y - 16)}
+                            textAnchor="middle"
+                            fill="#FFFFFF"
+                            fontSize="9.5"
+                            fontWeight="600"
+                          >
+                            R$ {formatCurrency(pt.balance)}
+                          </text>
+                        </g>
+                      )}
+
+                      <text
+                        x={pt.x}
+                        y={svgH - 2}
+                        textAnchor="middle"
+                        fill={pt.isNow || pt.isZero ? 'var(--kaxxa-ink)' : 'var(--kaxxa-muted)'}
+                        fontSize="10"
+                        fontWeight={pt.isNow || pt.isZero ? '600' : '500'}
                       >
-                        R$ {formatCurrency(pt.balance)}
+                        {pt.label}
                       </text>
                     </g>
-
-                    <text 
-                      x={pt.x} 
-                      y={svgH - 3} 
-                      textAnchor="middle" 
-                      fill={isCurrent ? '#B45309' : isFinal ? '#0F6E4A' : '#94A3B8'} 
-                      fontSize="8.5" 
-                      fontWeight={isCurrent || isFinal ? 'bold' : 'normal'}
-                    >
-                      {pt.label.split(' ')[0]}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
-        </div>
+                  );
+                })}
+              </svg>
+            </div>
+          </section>
+        )}
 
         {/* =========================================================================
-            3. BARRA DE FILTROS & FERRAMENTAS
+            4. BARRA DE FILTROS & VISUALIZAÇÃO EM CÁPSULA
         ========================================================================= */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 pt-1">
-          
-          {/* Segmented Controls / Filtros de Status */}
-          <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar w-full md:w-auto pb-1 md:pb-0">
-            <div className="flex items-center bg-[#FFFFFF] p-1 rounded-xl border border-[#E5E7EB] shadow-sm shrink-0">
-              {(['ALL', 'ACTIVE', 'PAID_OFF', 'THIRD_PARTY'] as const).map(tab => (
-                <button
-                  key={tab}
-                  onClick={() => setFilterStatus(tab)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                    filterStatus === tab 
-                      ? 'bg-[#0F6E4A] text-white shadow-sm' 
-                      : 'text-[#64748B] hover:text-[#181B22] hover:bg-[#F1F3F7]'
-                  }`}
-                >
-                  {tab === 'ALL' && 'Todas'}
-                  {tab === 'ACTIVE' && 'Ativas'}
-                  {tab === 'PAID_OFF' && 'Quitadas'}
-                  {tab === 'THIRD_PARTY' && 'Terceiros'}
-                </button>
-              ))}
-            </div>
+        <section className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 pt-1">
+          <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 self-start overflow-x-auto max-w-full">
+            {(
+              [
+                ['ALL', 'Todas'],
+                ['ACTIVE', 'Ativas'],
+                ['PAID_OFF', 'Quitadas'],
+                ['THIRD_PARTY', 'Terceiros'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilterStatus(key)}
+                className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all duration-150 ${
+                  filterStatus === key
+                    ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
+                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
-          {/* Busca, Alternador Grid/Tabela & Botão de Nova Dívida */}
-          <div className="flex items-center gap-2.5 w-full md:w-auto justify-between md:justify-end">
-            
-            {/* Campo de Busca */}
-            <div className="relative flex-1 md:w-56">
-              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
+          <div className="flex items-center gap-2.5 flex-1 md:flex-initial justify-end">
+            <div className="relative flex-1 md:w-64">
+              <Search
+                size={14}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none"
+              />
               <input
                 type="text"
                 placeholder="Buscar contrato ou credor..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl pl-8 pr-3 py-1.5 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] transition-colors shadow-sm font-medium"
+                onChange={e => setSearchQuery(e.target.value)}
+                className="w-full rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] pl-9 pr-8 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
               />
               {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#181B22]">
-                  <X size={12} />
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
+                  aria-label="Limpar busca"
+                >
+                  <X size={13} />
                 </button>
               )}
             </div>
 
-            {/* Alternador de Visualização (Grid vs Tabela) */}
-            <div className="flex items-center bg-[#FFFFFF] p-1 rounded-xl border border-[#E5E7EB] shadow-sm shrink-0">
+            <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 shrink-0">
               <button
+                type="button"
                 onClick={() => setViewMode('GRID')}
-                className={`p-1.5 rounded-lg text-xs transition-colors ${viewMode === 'GRID' ? 'bg-[#0F6E4A]/10 text-[#0F6E4A]' : 'text-[#94A3B8] hover:text-[#181B22]'}`}
-                title="Visualização em Cards"
+                className={`p-1.5 rounded-full transition-colors ${
+                  viewMode === 'GRID'
+                    ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white'
+                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                }`}
+                title="Visualização em cards"
               >
                 <LayoutGrid size={14} />
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('TABLE')}
-                className={`p-1.5 rounded-lg text-xs transition-colors ${viewMode === 'TABLE' ? 'bg-[#0F6E4A]/10 text-[#0F6E4A]' : 'text-[#94A3B8] hover:text-[#181B22]'}`}
-                title="Visualização em Tabela"
+                className={`p-1.5 rounded-full transition-colors ${
+                  viewMode === 'TABLE'
+                    ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white'
+                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                }`}
+                title="Visualização em tabela"
               >
                 <FileSpreadsheet size={14} />
               </button>
             </div>
-
-            {/* Botão de Nova Dívida */}
-            <button
-              onClick={handleOpenNewDebt}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-xs font-semibold transition-all shadow-sm active:scale-95 shrink-0"
-            >
-              <Plus size={13} strokeWidth={2.5} />
-              <span>Nova Dívida</span>
-            </button>
-
           </div>
-
-        </div>
+        </section>
 
         {/* =========================================================================
-            4. LISTAGEM COMPLETA DAS DÍVIDAS (CARDS COMPACTOS & MODERNOS)
+            5. LISTAGEM DE DÍVIDAS (CARDS OU TABELA KAXXA)
         ========================================================================= */}
-        {viewMode === 'GRID' ? (
-          filteredDebts.length === 0 ? (
-            <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl p-10 text-center">
-              <div className="w-12 h-12 rounded-2xl bg-[#059669]/10 text-[#059669] flex items-center justify-center mx-auto mb-3">
-                <CheckCircle2 size={24} />
-              </div>
-              <h4 className="text-sm font-bold text-[#181B22]">Nenhuma dívida ou financiamento registrado</h4>
-              <p className="text-xs text-[#64748B] mt-1 mb-4 max-w-sm mx-auto">
-                Suas finanças estão limpas e sem pendências ativas.
+        {filteredDebts.length === 0 ? (
+          <div className="kaxxa-card p-10 sm:p-12 text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
+              <CheckCircle2 size={22} />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-[var(--kaxxa-ink)]">
+                {debts.length === 0
+                  ? 'Nenhuma dívida ou empréstimo cadastrado'
+                  : 'Nenhum contrato encontrado para este filtro'}
+              </h3>
+              <p className="text-xs text-[var(--kaxxa-muted)] mt-1 max-w-sm mx-auto">
+                {debts.length === 0
+                  ? 'Suas finanças estão livres de pendências registradas. Cadastre financiamentos ou empréstimos quando precisar acompanhá-los.'
+                  : 'Tente alterar os filtros selecionados ou limpar a busca.'}
               </p>
+            </div>
+            {debts.length === 0 && (
               <button
                 type="button"
-                onClick={() => setIsNewDebtModalOpen(true)}
-                className="px-4 py-2 bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-xs font-bold rounded-xl transition-all shadow-sm inline-flex items-center gap-2"
+                onClick={handleOpenNewDebt}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
               >
                 <Plus size={14} />
-                <span>Cadastrar Financiamento ou Dívida</span>
+                <span>Cadastrar dívida ou empréstimo</span>
               </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-              {filteredDebts.map(debt => {
-              const progress = debt.originalAmount > 0 ? (debt.totalPaid / debt.originalAmount) * 100 : 0;
+            )}
+          </div>
+        ) : viewMode === 'GRID' ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {filteredDebts.map(debt => {
+              const progress = debt.originalAmount > 0 ? Math.min(100, (debt.totalPaid / debt.originalAmount) * 100) : 0;
               const isPaidOff = debt.status === 'PAID_OFF';
-              const isHighPriority = debt.interestNumeric >= 15 && !isPaidOff;
               const isPerson = debt.creditorType === 'PERSON';
 
               return (
-                <div 
-                  key={debt.id} 
+                <div
+                  key={debt.id}
                   onClick={() => setViewingHistoryDebt(debt)}
-                  className={`bg-[#FFFFFF] border rounded-xl p-3.5 flex flex-col justify-between transition-all duration-200 hover:shadow-md hover:border-[#0F6E4A]/40 shadow-sm relative overflow-hidden group cursor-pointer min-w-0 ${
-                    isPaidOff 
-                      ? 'border-[#0F6E4A]/20 bg-gradient-to-b from-[#FFFFFF] to-[#0F6E4A]/[0.02]' 
-                      : isHighPriority 
-                        ? 'border-amber-500/30' 
-                        : 'border-[#E5E7EB]'
-                  }`}
+                  className="kaxxa-card kaxxa-card-interactive p-5 sm:p-6 flex flex-col justify-between gap-4 cursor-pointer min-w-0 group"
                 >
-                  <div className="space-y-2.5 min-w-0">
-                    {/* Topo do Card: Logo + Título + Status */}
-                    <div className="flex justify-between items-start gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
+                  <div className="space-y-4 min-w-0">
+                    {/* Topo: Logo / Pessoa + Nome + Status */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         {isPerson ? (
-                          <div className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-[#0F6E4A] shrink-0">
-                            <User size={13} />
+                          <div className="w-10 h-10 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
+                            <User size={17} />
                           </div>
                         ) : (
-                          <div className="w-7 h-7 rounded-lg bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-center shrink-0 p-0.5">
-                            <BankLogo name={debt.bank} size="xs" />
+                          <div className="w-10 h-10 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-center shrink-0">
+                            <BankLogo name={debt.bank} size="sm" />
                           </div>
                         )}
-
                         <div className="min-w-0">
-                          <h4 className="text-xs font-bold text-[#181B22] group-hover:text-[#0F6E4A] transition-colors truncate">
+                          <h3 className="text-[15px] font-semibold text-[var(--kaxxa-ink)] group-hover:text-[var(--kaxxa-accent)] transition-colors truncate">
                             {debt.name}
-                          </h4>
-                          <p className="text-[9.5px] text-[#64748B] truncate">
-                            {debt.bank} • <span className="font-medium text-slate-500">{CATEGORY_MAP[debt.category]?.label || debt.category}</span>
+                          </h3>
+                          <p className="text-xs text-[var(--kaxxa-muted)] truncate mt-0.5">
+                            {debt.bank} · {CATEGORY_MAP[debt.category]?.label || debt.category}
                           </p>
                         </div>
                       </div>
 
-                      <span className={`text-[8.5px] font-bold px-1.5 py-0.2 rounded-full border shrink-0 ${
-                        isPaidOff 
-                          ? 'bg-[#0F6E4A]/10 text-[#0F6E4A] border-[#0F6E4A]/20' 
-                          : isHighPriority
-                            ? 'bg-amber-50 text-amber-700 border-amber-200'
-                            : 'bg-slate-50 text-slate-700 border-slate-200'
-                      }`}>
+                      <span
+                        className={`text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${
+                          isPaidOff
+                            ? 'kaxxa-accent-bg-soft'
+                            : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
+                        }`}
+                      >
                         {isPaidOff ? 'Quitada' : 'Ativa'}
                       </span>
                     </div>
 
-                    {/* Destaque Compacto: Saldo Devedor & Barra */}
-                    <div className="pt-1 space-y-1">
-                      <div className="flex items-baseline justify-between gap-1">
-                        <span className="text-xs text-[#64748B]">
-                          Saldo: <strong className="text-sm font-extrabold text-[#181B22]">R$ {formatCurrency(debt.currentBalance)}</strong>
-                        </span>
-                        <span className="text-[9px] font-bold text-[#0F6E4A]">
+                    {debt.isThirdPartyResponsibility && (
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-medium">
+                        <Users size={12} />
+                        <span>Responsável: {debt.thirdPartyDebtorName || 'Terceiro'}</span>
+                      </div>
+                    )}
+
+                    {/* Saldo Devedor + Progresso */}
+                    <div className="space-y-2">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div>
+                          <span className="text-[11px] text-[var(--kaxxa-muted)] block">Saldo restante</span>
+                          <span className="text-xl font-semibold tracking-[-0.02em] text-[var(--kaxxa-ink)] tabular-nums">
+                            R$ {formatCurrency(debt.currentBalance)}
+                          </span>
+                        </div>
+                        <span className="text-xs font-semibold kaxxa-accent-text tabular-nums">
                           {progress.toFixed(0)}% pago
                         </span>
                       </div>
 
-                      {/* Barra de Progresso Fina */}
-                      <div className="w-full h-1 bg-[#E2E8F0] rounded-full overflow-hidden">
-                        <div 
-                          className={`h-full rounded-full transition-all duration-500 ${
-                            isPaidOff 
-                              ? 'bg-[#0F6E4A]' 
-                              : 'bg-gradient-to-r from-[#0F6E4A] to-[#22C55E]'
-                          }`}
+                      <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] transition-all duration-500"
                           style={{ width: `${progress}%` }}
-                        ></div>
+                        />
                       </div>
 
-                      <div className="flex justify-between items-center text-[9px] text-[#64748B]">
+                      <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
                         <span>Pago: R$ {formatCurrency(debt.totalPaid)}</span>
-                        <span>{debt.paidInstallments}/{debt.totalInstallments} parc.</span>
+                        <span>
+                          {debt.paidInstallments}/{debt.totalInstallments} parcelas
+                        </span>
                       </div>
                     </div>
 
-                    {/* Métricas em Linha Única Compacta */}
-                    <div className="flex items-center justify-between text-[10px] text-[#64748B] pt-1 border-t border-[#F1F3F7]">
-                      <span className="truncate">Parc: <strong className="text-[#181B22] font-semibold">{debt.monthlyPayment > 0 ? `R$ ${formatCurrency(debt.monthlyPayment)}` : 'Quitada'}</strong></span>
-                      <span className="text-slate-300">•</span>
-                      <span>Dia {debt.dueDay}</span>
-                      <span className="text-slate-300">•</span>
-                      <span className={`font-semibold ${debt.interestNumeric === 0 ? 'text-[#0F6E4A]' : 'text-amber-700'}`}>{debt.interestRate}</span>
+                    {/* Linha de Métricas */}
+                    <div className="pt-3 border-t border-[var(--kaxxa-border)] flex items-center justify-between gap-2 text-xs text-[var(--kaxxa-muted)]">
+                      <span className="truncate">
+                        Parcela:{' '}
+                        <strong className="text-[var(--kaxxa-ink)] font-semibold tabular-nums">
+                          {debt.monthlyPayment > 0 ? `R$ ${formatCurrency(debt.monthlyPayment)}` : '—'}
+                        </strong>
+                      </span>
+                      <span className="shrink-0">Dia {debt.dueDay}</span>
+                      <span
+                        className={`shrink-0 font-medium ${
+                          debt.interestNumeric === 0 ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-ink)]'
+                        }`}
+                      >
+                        {debt.interestRate}
+                      </span>
                     </div>
                   </div>
 
-                  {/* Rodapé Compacto */}
-                  <div className="pt-2 mt-2 flex items-center justify-between border-t border-[#F1F3F7]">
+                  {/* Rodapé de Ações */}
+                  <div className="pt-3 border-t border-[var(--kaxxa-border)] flex items-center justify-between gap-2">
                     {!isPaidOff ? (
-                      <button 
-                        onClick={(e) => {
+                      <button
+                        type="button"
+                        onClick={e => {
                           e.stopPropagation();
                           setSelectedDebtForAmortize(debt);
                           setIsAmortizeModalOpen(true);
                         }}
-                        className="py-0.5 px-2 rounded-lg bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-semibold text-[10.5px] transition-all flex items-center gap-1 shadow-sm active:scale-95 shrink-0"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-xs"
                       >
-                        <Zap size={10} strokeWidth={2.5} />
-                        Pagar
+                        <Zap size={12} />
+                        <span>Registrar pagamento</span>
                       </button>
                     ) : (
-                      <span className="text-[9.5px] text-[#0F6E4A] font-bold flex items-center gap-0.5">
-                        <CheckCheck size={11} /> Quitado
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold kaxxa-accent-text">
+                        <CheckCheck size={14} />
+                        <span>Contrato quitado</span>
                       </span>
                     )}
 
                     <div className="flex items-center gap-1">
-                      <span className="text-[10px] text-[#64748B] group-hover:text-[#0F6E4A] transition-colors flex items-center gap-0.5 font-semibold mr-0.5">
-                        <FileSpreadsheet size={10} />
-                        Planilha
-                      </span>
-
-                      <button 
-                        onClick={(e) => {
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          setViewingHistoryDebt(debt);
+                        }}
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                        title="Histórico de pagamentos"
+                      >
+                        <FileSpreadsheet size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={e => {
                           e.stopPropagation();
                           handleOpenEditDebt(debt);
                         }}
-                        className="p-1 rounded border border-[#E5E7EB] hover:bg-[#F1F3F7] text-[#64748B] hover:text-[#181B22] transition-colors bg-[#FFFFFF]"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
                         title="Editar"
                       >
-                        <Pencil size={10} />
+                        <Pencil size={14} />
                       </button>
-
-                      <button 
-                        onClick={(e) => {
+                      <button
+                        type="button"
+                        onClick={e => {
                           e.stopPropagation();
                           setDeleteCandidate(debt);
                         }}
-                        className="p-1 rounded border border-[#E5E7EB] hover:bg-rose-50 text-[#64748B] hover:text-rose-600 transition-colors bg-[#FFFFFF]"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
                         title="Excluir"
                       >
-                        <Trash2 size={10} />
+                        <Trash2 size={14} />
                       </button>
                     </div>
                   </div>
@@ -1065,718 +1029,712 @@ export default function DividasPage() {
               );
             })}
           </div>
-          )
         ) : (
           /* MODO TABELA */
-          <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-[24px] overflow-hidden shadow-sm">
+          <div className="kaxxa-card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-[#E5E7EB] text-[9.5px] uppercase tracking-wider text-[#94A3B8] bg-[#F8FAFC]">
-                    <th className="py-3 px-4 font-bold">Contrato / Credor</th>
-                    <th className="py-3 px-4 font-bold">Categoria</th>
-                    <th className="py-3 px-4 font-bold">Taxa de Juros</th>
-                    <th className="py-3 px-4 font-bold">Parcelas</th>
-                    <th className="py-3 px-4 font-bold text-right">Saldo Restante</th>
-                    <th className="py-3 px-4 font-bold text-right">Total Pago</th>
-                    <th className="py-3 px-4 font-bold text-center">Status</th>
-                    <th className="py-3 px-4 font-bold text-right">Ações</th>
+                  <tr className="border-b border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] text-[11px] font-semibold text-[var(--kaxxa-muted)]">
+                    <th className="py-3.5 px-5">Contrato / Credor</th>
+                    <th className="py-3.5 px-4">Categoria</th>
+                    <th className="py-3.5 px-4">Juros</th>
+                    <th className="py-3.5 px-4">Parcelas</th>
+                    <th className="py-3.5 px-4 text-right">Saldo restante</th>
+                    <th className="py-3.5 px-4 text-right">Total pago</th>
+                    <th className="py-3.5 px-4 text-center">Status</th>
+                    <th className="py-3.5 px-5 text-right">Ações</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
-                  {filteredDebts.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="text-center py-10 text-[#94A3B8] text-xs font-medium">
-                        Nenhuma dívida ou financiamento registrado.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredDebts.map(debt => {
-                      const isPaidOff = debt.status === 'PAID_OFF';
-                      const isPerson = debt.creditorType === 'PERSON';
+                <tbody className="divide-y divide-[var(--kaxxa-border)]">
+                  {filteredDebts.map(debt => {
+                    const isPaidOff = debt.status === 'PAID_OFF';
+                    const isPerson = debt.creditorType === 'PERSON';
 
-                      return (
-                        <tr key={debt.id} className="hover:bg-[#F8FAFC] transition-colors">
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-2.5">
-                              {isPerson ? (
-                                <div className="w-7 h-7 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#0F6E4A] shrink-0">
-                                  <User size={12} />
-                                </div>
-                              ) : (
-                                <BankLogo name={debt.bank} size="xs" />
-                              )}
-                              <div>
-                                <p className="font-bold text-[#181B22]">{debt.name}</p>
-                                <p className="text-[10px] text-[#64748B]">{debt.bank}</p>
+                    return (
+                      <tr
+                        key={debt.id}
+                        onClick={() => setViewingHistoryDebt(debt)}
+                        className="hover:bg-[var(--kaxxa-surface-muted)] transition-colors cursor-pointer"
+                      >
+                        <td className="py-3.5 px-5">
+                          <div className="flex items-center gap-3">
+                            {isPerson ? (
+                              <div className="w-8 h-8 rounded-full kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
+                                <User size={13} />
                               </div>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-[#181B22] font-medium">
-                            {CATEGORY_MAP[debt.category]?.label || debt.category}
-                          </td>
-                          <td className="py-3 px-4 text-[#64748B]">
-                            {debt.interestRate}
-                          </td>
-                          <td className="py-3 px-4 text-[#64748B]">
-                            {debt.paidInstallments}/{debt.totalInstallments}
-                          </td>
-                          <td className="py-3 px-4 text-right font-extrabold text-[#181B22]">
-                            R$ {formatCurrency(debt.currentBalance)}
-                          </td>
-                          <td className="py-3 px-4 text-right font-semibold text-[#64748B]">
-                            R$ {formatCurrency(debt.totalPaid)}
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            {isPaidOff ? (
-                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#0F6E4A]/10 text-[#0F6E4A] border border-[#0F6E4A]/20">
-                                Quitada
-                              </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                Em Aberto
-                              </span>
+                              <BankLogo name={debt.bank} size="xs" />
                             )}
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {!isPaidOff && (
-                                <button
-                                  onClick={() => {
-                                    setSelectedDebtForAmortize(debt);
-                                    setIsAmortizeModalOpen(true);
-                                  }}
-                                  className="px-2.5 py-1 rounded-lg bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-[10px] font-semibold transition-all shadow-sm"
-                                >
-                                  Pagar
-                                </button>
-                              )}
-                              <button
-                                onClick={() => handleOpenEditDebt(debt)}
-                                className="p-1 rounded-lg text-[#64748B] hover:text-[#181B22] hover:bg-[#F1F3F7] transition-colors"
-                                title="Editar"
-                              >
-                                <Pencil size={12} />
-                              </button>
-                              <button
-                                onClick={() => setDeleteCandidate(debt)}
-                                className="p-1 rounded-lg text-[#64748B] hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                                title="Excluir"
-                              >
-                                <Trash2 size={12} />
-                              </button>
+                            <div>
+                              <p className="font-semibold text-[var(--kaxxa-ink)]">{debt.name}</p>
+                              <p className="text-[11px] text-[var(--kaxxa-muted)]">{debt.bank}</p>
                             </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 text-[var(--kaxxa-ink)]">
+                          {CATEGORY_MAP[debt.category]?.label || debt.category}
+                        </td>
+                        <td className="py-3.5 px-4 text-[var(--kaxxa-muted)]">{debt.interestRate}</td>
+                        <td className="py-3.5 px-4 text-[var(--kaxxa-muted)] tabular-nums">
+                          {debt.paidInstallments}/{debt.totalInstallments}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+                          R$ {formatCurrency(debt.currentBalance)}
+                        </td>
+                        <td className="py-3.5 px-4 text-right text-[var(--kaxxa-muted)] tabular-nums">
+                          R$ {formatCurrency(debt.totalPaid)}
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold ${
+                              isPaidOff
+                                ? 'kaxxa-accent-bg-soft'
+                                : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
+                            }`}
+                          >
+                            {isPaidOff ? 'Quitada' : 'Ativa'}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-5 text-right" onClick={e => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1.5">
+                            {!isPaidOff && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedDebtForAmortize(debt);
+                                  setIsAmortizeModalOpen(true);
+                                }}
+                                className="px-3 py-1 rounded-full kaxxa-btn-primary text-[11px] font-semibold"
+                              >
+                                Pagar
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditDebt(debt)}
+                              className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                              title="Editar"
+                            >
+                              <Pencil size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteCandidate(debt)}
+                              className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                              title="Excluir"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
         )}
-
       </div>
 
       {/* =========================================================================
-          MODAL 1: CADASTRAR OU EDITAR DÍVIDA (SEM BOTÃO X)
+          MODAL 1: CADASTRAR OU EDITAR DÍVIDA (PADRÃO KAXXA)
       ========================================================================= */}
       {isNewDebtModalOpen && (
-        <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
-            onClick={() => { setIsNewDebtModalOpen(false); setEditingDebt(null); }}
-          >
-            <div 
-              onClick={e => e.stopPropagation()} 
-              className="w-full max-w-lg bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl shadow-2xl flex flex-col max-h-[85dvh] sm:max-h-[88vh] overflow-hidden m-auto animate-scale-in-center shrink-0"
-            >
-              
-              <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex justify-between items-center bg-[#F8FAFC] shrink-0">
-                <h2 className="text-sm font-bold text-[#181B22] flex items-center gap-2">
-                  <Landmark size={15} className="text-[#0F6E4A]" />
-                  {editingDebt ? 'Editar Contrato de Dívida' : 'Cadastrar Dívida ou Empréstimo Pessoal'}
-                </h2>
-              </div>
-
-              <div className="p-5 overflow-y-auto flex-1 space-y-3.5 custom-scrollbar">
-                
-                {/* Tipo de Credor */}
-                <div>
-                  <label className="block text-[11px] text-[#64748B] mb-1.5 font-bold">Origem do Empréstimo / Credor</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button 
-                      type="button"
-                      onClick={() => {
-                        setFormCreditorType('PERSON');
-                        setFormIsZeroInterest(true);
-                      }}
-                      className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                        formCreditorType === 'PERSON'
-                          ? 'border-[#0F6E4A] bg-[#0F6E4A]/10 text-[#0F6E4A]'
-                          : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B] hover:border-[#0F6E4A]/40'
-                      }`}
-                    >
-                      <User size={14} />
-                      Pessoa Física (Amigo / Familiar)
-                    </button>
-
-                    <button 
-                      type="button"
-                      onClick={() => {
-                        setFormCreditorType('BANK');
-                        setFormIsZeroInterest(false);
-                      }}
-                      className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                        formCreditorType === 'BANK'
-                          ? 'border-[#0F6E4A] bg-[#0F6E4A]/10 text-[#0F6E4A]'
-                          : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B] hover:border-[#0F6E4A]/40'
-                      }`}
-                    >
-                      <Landmark size={14} />
-                      Instituição Financeira / Banco
-                    </button>
-                  </div>
-                </div>
-
-                {/* Nome do Contrato */}
-                <div>
-                  <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Título da Dívida / Motivo</label>
-                  <input 
-                    type="text" 
-                    placeholder="Ex: Empréstimo Reforma, Financiamento Carro..." 
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] transition-colors font-medium"
-                  />
-                </div>
-
-                {/* Nome do Credor ou Banco */}
-                <div>
-                  <label className="block text-[11px] text-[#64748B] mb-1 font-bold">
-                    {formCreditorType === 'PERSON' ? 'Nome da Pessoa (Credor)' : 'Banco ou Financeira'}
-                  </label>
-                  <input 
-                    type="text" 
-                    placeholder={formCreditorType === 'PERSON' ? 'Ex: Lucas Ferreira (Amigo), Tio Carlos...' : 'Ex: Caixa Econômica, Santander, Nubank...'} 
-                    value={formCreditorName}
-                    onChange={(e) => setFormCreditorName(e.target.value)}
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] transition-colors font-medium"
-                  />
-                </div>
-
-                {/* Categoria */}
-                <div>
-                  <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Categoria</label>
-                  <select 
-                    value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value as any)}
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
-                  >
-                    <option value="EMPRESTIMO">Empréstimo Pessoal</option>
-                    <option value="IMOBILIARIO">Financiamento Imobiliário</option>
-                    <option value="VEICULO">Financiamento Veicular</option>
-                    <option value="CONSIGNADO">Crédito Consignado</option>
-                    <option value="RENEGOCIACAO">Renegociação de Dívida</option>
-                    <option value="OUTROS">Outros Passivos</option>
-                  </select>
-                </div>
-
-                {/* Valores: Original e Atual */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Valor Original (R$)</label>
-                    <input 
-                      type="number" 
-                      placeholder="0,00" 
-                      value={formOriginalAmount}
-                      onChange={(e) => {
-                        setFormOriginalAmount(e.target.value);
-                        if (!formCurrentBalance) setFormCurrentBalance(e.target.value);
-                      }}
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Saldo Restante Atual (R$)</label>
-                    <input 
-                      type="number" 
-                      placeholder="0,00" 
-                      value={formCurrentBalance}
-                      onChange={(e) => setFormCurrentBalance(e.target.value)}
-                      className="w-full bg-[#F1F3F7] border border-[#0F6E4A] rounded-xl px-3 py-2 text-xs text-[#0F6E4A] font-extrabold focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Parcelas e Valor Mensal */}
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Parcela (R$)</label>
-                    <input 
-                      type="number" 
-                      placeholder="0,00" 
-                      value={formMonthlyPayment}
-                      onChange={(e) => setFormMonthlyPayment(e.target.value)}
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Total Parcelas</label>
-                    <input 
-                      type="number" 
-                      placeholder="12" 
-                      value={formTotalInstallments}
-                      onChange={(e) => setFormTotalInstallments(e.target.value)}
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Pagas</label>
-                    <input 
-                      type="number" 
-                      placeholder="0" 
-                      value={formPaidInstallments}
-                      onChange={(e) => setFormPaidInstallments(e.target.value)}
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
-                    />
-                  </div>
-                </div>
-
-                {/* Taxa de Juros */}
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="text-[11px] text-[#64748B] font-bold">Taxa de Juros</label>
-                    <label className="flex items-center gap-1.5 cursor-pointer text-[10px] text-[#64748B] font-semibold">
-                      <input 
-                        type="checkbox" 
-                        checked={formIsZeroInterest} 
-                        onChange={(e) => setFormIsZeroInterest(e.target.checked)}
-                        className="rounded bg-[#F1F3F7] border-[#E5E7EB] accent-[#0F6E4A]"
-                      />
-                      <span>Sem Juros (0%)</span>
-                    </label>
-                  </div>
-                  {!formIsZeroInterest && (
-                    <input 
-                      type="text" 
-                      placeholder="Ex: 1.5% a.m. ou 9.4% a.a." 
-                      value={formInterestRate}
-                      onChange={(e) => setFormInterestRate(e.target.value)}
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
-                    />
-                  )}
-                </div>
-
-                {/* Dívida de Terceiro */}
-                <div className="p-3 bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl space-y-2">
-                  <label className="flex items-center gap-2 cursor-pointer text-xs text-[#181B22] font-bold">
-                    <input 
-                      type="checkbox" 
-                      checked={formIsThirdPartyResponsibility} 
-                      onChange={(e) => setFormIsThirdPartyResponsibility(e.target.checked)}
-                      className="rounded bg-[#FFFFFF] border-[#E5E7EB] accent-amber-600"
-                    />
-                    <span>Esta dívida está no meu nome, mas é paga por outra pessoa</span>
-                  </label>
-
-                  {formIsThirdPartyResponsibility && (
-                    <div>
-                      <input 
-                        type="text" 
-                        placeholder="Nome do responsável real (Ex: Irmão, Amigo, Sócio...)" 
-                        value={formThirdPartyDebtorName}
-                        onChange={(e) => setFormThirdPartyDebtorName(e.target.value)}
-                        className="w-full bg-[#FFFFFF] border border-amber-300 rounded-xl px-3 py-2 text-xs text-[#181B22] placeholder-[#94A3B8] focus:outline-none font-medium"
-                      />
-                    </div>
-                  )}
-                </div>
-
-              </div>
-
-              <div className="p-4 border-t border-[#E5E7EB] bg-[#F8FAFC] flex justify-end gap-2 shrink-0">
-                <button 
-                  type="button" 
-                  onClick={() => setIsNewDebtModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs text-[#64748B] hover:text-[#181B22] transition-colors font-semibold"
+        <DebtModalShell
+          title={editingDebt ? 'Editar contrato' : 'Nova dívida ou empréstimo'}
+          subtitle="Preencha os detalhes do contrato para acompanhar a quitação"
+          icon={<Landmark size={17} />}
+          maxWidth="max-w-lg"
+          onClose={() => {
+            setIsNewDebtModalOpen(false);
+            setEditingDebt(null);
+          }}
+          footer={
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsNewDebtModalOpen(false);
+                  setEditingDebt(null);
+                }}
+                className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveDebt}
+                className="px-5 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
+              >
+                {editingDebt ? 'Salvar alterações' : 'Cadastrar dívida'}
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            {/* Tipo de Credor */}
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-2">Origem do credor</label>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormCreditorType('BANK');
+                    setFormIsZeroInterest(false);
+                  }}
+                  className={`py-2 px-3 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                    formCreditorType === 'BANK'
+                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white shadow-xs'
+                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                  }`}
                 >
-                  Cancelar
+                  <Landmark size={13} />
+                  <span>Banco / Financeira</span>
                 </button>
-                <button 
-                  type="button" 
-                  onClick={handleSaveDebt}
-                  className="px-5 py-2 rounded-xl bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-xs font-semibold transition-all shadow-md active:scale-95"
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormCreditorType('PERSON');
+                    setFormIsZeroInterest(true);
+                  }}
+                  className={`py-2 px-3 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                    formCreditorType === 'PERSON'
+                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white shadow-xs'
+                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                  }`}
                 >
-                  {editingDebt ? 'Salvar Alterações' : 'Cadastrar Dívida'}
+                  <User size={13} />
+                  <span>Pessoa física</span>
                 </button>
               </div>
+            </div>
 
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Título / Motivo</label>
+              <input
+                type="text"
+                placeholder="Ex: Financiamento imóvel, Empréstimo reforma..."
+                value={formName}
+                onChange={e => setFormName(e.target.value)}
+                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                  {formCreditorType === 'PERSON' ? 'Nome do credor' : 'Banco ou instituição'}
+                </label>
+                <input
+                  type="text"
+                  placeholder={formCreditorType === 'PERSON' ? 'Ex: Lucas Ferreira...' : 'Ex: Caixa, Santander...'}
+                  value={formCreditorName}
+                  onChange={e => setFormCreditorName(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Categoria</label>
+                <select
+                  value={formCategory}
+                  onChange={e => setFormCategory(e.target.value as any)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
+                >
+                  <option value="EMPRESTIMO">Empréstimo pessoal</option>
+                  <option value="IMOBILIARIO">Financiamento imobiliário</option>
+                  <option value="VEICULO">Financiamento veicular</option>
+                  <option value="CONSIGNADO">Crédito consignado</option>
+                  <option value="RENEGOCIACAO">Renegociação</option>
+                  <option value="OUTROS">Outros passivos</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Valor original (R$)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="0,00"
+                  value={formOriginalAmount}
+                  onChange={e => {
+                    setFormOriginalAmount(e.target.value);
+                    if (!formCurrentBalance) setFormCurrentBalance(e.target.value);
+                  }}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Saldo restante (R$)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="0,00"
+                  value={formCurrentBalance}
+                  onChange={e => setFormCurrentBalance(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-4 py-2.5 text-sm font-semibold kaxxa-accent-text focus:outline-none transition-colors"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Parcela (R$)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="0,00"
+                  value={formMonthlyPayment}
+                  onChange={e => setFormMonthlyPayment(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Total parc.</label>
+                <input
+                  type="number"
+                  placeholder="12"
+                  value={formTotalInstallments}
+                  onChange={e => setFormTotalInstallments(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Pagas</label>
+                <input
+                  type="number"
+                  placeholder="0"
+                  value={formPaidInstallments}
+                  onChange={e => setFormPaidInstallments(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Vencimento</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="31"
+                  placeholder="10"
+                  value={formDueDay}
+                  onChange={e => setFormDueDay(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-medium text-[var(--kaxxa-muted)]">Taxa de juros</label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs text-[var(--kaxxa-muted)]">
+                  <input
+                    type="checkbox"
+                    checked={formIsZeroInterest}
+                    onChange={e => setFormIsZeroInterest(e.target.checked)}
+                    className="rounded accent-[#0F6E4A]"
+                  />
+                  <span>Sem juros (0%)</span>
+                </label>
+              </div>
+              {!formIsZeroInterest && (
+                <input
+                  type="text"
+                  placeholder="Ex: 1.5% a.m. ou 9.4% a.a."
+                  value={formInterestRate}
+                  onChange={e => setFormInterestRate(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              )}
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] space-y-2.5">
+              <label className="flex items-center gap-2.5 cursor-pointer text-xs text-[var(--kaxxa-ink)] font-medium">
+                <input
+                  type="checkbox"
+                  checked={formIsThirdPartyResponsibility}
+                  onChange={e => setFormIsThirdPartyResponsibility(e.target.checked)}
+                  className="rounded accent-[#0F6E4A]"
+                />
+                <span>Está no meu nome, mas é paga por outra pessoa</span>
+              </label>
+              {formIsThirdPartyResponsibility && (
+                <input
+                  type="text"
+                  placeholder="Nome do responsável real (ex: Irmão, Sócio...)"
+                  value={formThirdPartyDebtorName}
+                  onChange={e => setFormThirdPartyDebtorName(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              )}
             </div>
           </div>
-        </PortalModal>
+        </DebtModalShell>
       )}
 
       {/* =========================================================================
-          MODAL 2: REGISTRAR PAGAMENTO (SEM BOTÃO X)
+          MODAL 2: REGISTRAR PAGAMENTO / AMORTIZAÇÃO
       ========================================================================= */}
       {isAmortizeModalOpen && selectedDebtForAmortize && (
-        <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
-            onClick={() => { setIsAmortizeModalOpen(false); setSelectedDebtForAmortize(null); }}
-          >
-            <div 
-              onClick={e => e.stopPropagation()} 
-              className="w-full max-w-md bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl shadow-2xl flex flex-col max-h-[85dvh] sm:max-h-[88vh] overflow-hidden m-auto animate-scale-in-center shrink-0"
-            >
-              
-              <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex justify-between items-center bg-[#F8FAFC] shrink-0">
-                <div>
-                  <h2 className="text-sm font-bold text-[#181B22] flex items-center gap-2">
-                    <Zap size={15} className="text-[#0F6E4A]" />
-                    Registrar Pagamento
-                  </h2>
-                  <p className="text-[10px] text-[#64748B] mt-0.5 font-medium">{selectedDebtForAmortize.name}</p>
-                </div>
-              </div>
+        <DebtModalShell
+          title="Registrar pagamento"
+          subtitle={selectedDebtForAmortize.name}
+          icon={<Zap size={17} />}
+          maxWidth="max-w-md"
+          onClose={() => {
+            setIsAmortizeModalOpen(false);
+            setSelectedDebtForAmortize(null);
+          }}
+          footer={
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsAmortizeModalOpen(false)}
+                className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmAmortization}
+                className="px-5 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
+              >
+                Confirmar pagamento
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-between text-xs">
+              <span className="text-[var(--kaxxa-muted)] font-medium">Saldo restante atual</span>
+              <span className="text-sm font-semibold text-[var(--kaxxa-ink)] tabular-nums">
+                R$ {formatCurrency(selectedDebtForAmortize.currentBalance)}
+              </span>
+            </div>
 
-              <div className="p-5 overflow-y-auto flex-1 space-y-3.5 custom-scrollbar">
-                
-                {/* Saldo Restante Atual */}
-                <div className="p-3 bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl flex justify-between items-center text-xs">
-                  <span className="text-[#64748B] font-bold">Saldo Restante:</span>
-                  <span className="font-extrabold text-[#181B22]">R$ {formatCurrency(selectedDebtForAmortize.currentBalance)}</span>
-                </div>
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+              <button
+                type="button"
+                onClick={() => setAmortizeType('EXTRAORDINARY')}
+                className={`py-2 px-3 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                  amortizeType === 'EXTRAORDINARY'
+                    ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white shadow-xs'
+                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                }`}
+              >
+                <Sparkles size={13} />
+                <span>Amortização extra</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAmortizeType('REGULAR')}
+                className={`py-2 px-3 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                  amortizeType === 'REGULAR'
+                    ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white shadow-xs'
+                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                }`}
+              >
+                <Clock size={13} />
+                <span>Parcela do mês</span>
+              </button>
+            </div>
 
-                {/* Tipo de Pagamento */}
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAmortizeType('EXTRAORDINARY')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                      amortizeType === 'EXTRAORDINARY'
-                        ? 'border-[#0F6E4A] bg-[#0F6E4A]/10 text-[#0F6E4A]'
-                        : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B]'
-                    }`}
-                  >
-                    <Sparkles size={13} />
-                    Pagamento Extra
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAmortizeType('REGULAR')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                      amortizeType === 'REGULAR'
-                        ? 'border-[#0F6E4A] bg-[#0F6E4A]/10 text-[#0F6E4A]'
-                        : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B]'
-                    }`}
-                  >
-                    <Clock size={13} />
-                    Parcela do Mês
-                  </button>
-                </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                Valor efetivamente pago (R$)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                placeholder="0,00"
+                value={amortizeAmount}
+                onChange={e => setAmortizeAmount(e.target.value)}
+                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-4 py-3 text-sm font-semibold kaxxa-accent-text focus:outline-none"
+              />
+            </div>
 
-                {/* Valor Pago */}
-                <div>
-                  <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Valor Efetivamente Pago (R$)</label>
-                  <input 
-                    type="number" 
-                    placeholder="0,00" 
-                    value={amortizeAmount}
-                    onChange={(e) => setAmortizeAmount(e.target.value)}
-                    className="w-full bg-[#F1F3F7] border border-[#0F6E4A] rounded-xl px-3 py-2 text-xs text-[#0F6E4A] font-extrabold focus:outline-none"
-                  />
-                </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                Desconto / Juros abatidos (R$)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                placeholder="0,00 (opcional)"
+                value={amortizeDiscount}
+                onChange={e => setAmortizeDiscount(e.target.value)}
+                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+              />
+              <p className="text-[11px] text-[var(--kaxxa-muted)] mt-1.5">
+                O desconto somado ao valor pago abate diretamente o saldo devedor.
+              </p>
+            </div>
 
-                {/* Desconto / Juros Economizados */}
-                <div>
-                  <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Desconto Obtido / Juros Abatidos (R$)</label>
-                  <input 
-                    type="number" 
-                    placeholder="0,00 (Opcional)" 
-                    value={amortizeDiscount}
-                    onChange={(e) => setAmortizeDiscount(e.target.value)}
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
-                  />
-                  <span className="text-[9.5px] text-[#64748B] mt-1 block">O desconto somado ao valor pago reduz diretamente o saldo devedor principal.</span>
-                </div>
-
-                {/* Observações */}
-                <div>
-                  <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Anotação / Origem do Recurso</label>
-                  <input 
-                    type="text" 
-                    placeholder="Ex: Pagamento com FGTS, 13º Salário, PIX direto..." 
-                    value={amortizeNotes}
-                    onChange={(e) => setAmortizeNotes(e.target.value)}
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] font-medium"
-                  />
-                </div>
-
-              </div>
-
-              <div className="p-4 border-t border-[#E5E7EB] bg-[#F8FAFC] flex justify-end gap-2 shrink-0">
-                <button 
-                  type="button" 
-                  onClick={() => setIsAmortizeModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs text-[#64748B] hover:text-[#181B22] transition-colors font-semibold"
-                >
-                  Cancelar
-                </button>
-                <button 
-                  type="button" 
-                  onClick={handleConfirmAmortization}
-                  className="px-5 py-2 rounded-xl bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-xs font-semibold transition-all shadow-md active:scale-95"
-                >
-                  Confirmar Pagamento
-                </button>
-              </div>
-
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                Observação / Origem (opcional)
+              </label>
+              <input
+                type="text"
+                placeholder="Ex: FGTS, 13º salário, PIX direto..."
+                value={amortizeNotes}
+                onChange={e => setAmortizeNotes(e.target.value)}
+                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+              />
             </div>
           </div>
-        </PortalModal>
+        </DebtModalShell>
       )}
 
       {/* =========================================================================
-          MODAL 3: HISTÓRICO DE PAGAMENTOS (COMPACTO, CLARO & DIRETO)
+          MODAL 3: HISTÓRICO DE PAGAMENTOS
       ========================================================================= */}
       {viewingHistoryDebt && (
-        <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
-            onClick={() => setViewingHistoryDebt(null)}
-          >
-            <div 
-              onClick={e => e.stopPropagation()} 
-              className="w-full max-w-2xl bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl shadow-2xl flex flex-col max-h-[85dvh] sm:max-h-[88vh] overflow-hidden m-auto animate-scale-in-center shrink-0"
-            >
-              
-              {/* Cabeçalho Compacto */}
-              <div className="px-4 py-3 border-b border-[#E5E7EB] bg-[#F8FAFC] flex items-center justify-between gap-3 shrink-0">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-[#0F6E4A]/10 border border-[#0F6E4A]/20 flex items-center justify-center text-[#0F6E4A] shrink-0 shadow-sm">
-                    <FileSpreadsheet size={15} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <h2 className="text-xs font-bold text-[#181B22] truncate">
-                        {viewingHistoryDebt.name}
-                      </h2>
-                      <span className="text-[8.5px] px-1.5 py-0.2 rounded bg-slate-200 text-slate-700 font-semibold shrink-0">
-                        {CATEGORY_MAP[viewingHistoryDebt.category]?.label || viewingHistoryDebt.category}
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-[#64748B] truncate">
-                      {viewingHistoryDebt.bank} • Histórico de Pagamentos & Amortizações
-                    </p>
-                  </div>
-                </div>
-
-                {/* Ações do Header */}
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {viewingHistoryDebt.status === 'ACTIVE' && (
-                    <button
-                      onClick={() => {
-                        const debtToAmortize = viewingHistoryDebt;
-                        setViewingHistoryDebt(null);
-                        setSelectedDebtForAmortize(debtToAmortize);
-                        setIsAmortizeModalOpen(true);
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white text-[11px] font-semibold transition-all flex items-center gap-1 shadow-sm active:scale-95"
-                    >
-                      <Zap size={11} strokeWidth={2.5} />
-                      Pagar
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setViewingHistoryDebt(null)}
-                    className="p-1 rounded-lg text-[#94A3B8] hover:text-[#181B22] hover:bg-[#E2E8F0] transition-colors"
-                    title="Fechar"
-                  >
-                    <X size={15} />
-                  </button>
-                </div>
-              </div>
-
-              {/* Resumo Financeiro Claro & Imediato (O que foi pago, descontos e saldo) */}
-              <div className="grid grid-cols-3 gap-2 p-3 bg-[#F8FAFC] border-b border-[#E5E7EB] shrink-0">
-                <div className="bg-[#FFFFFF] p-2.5 rounded-xl border border-[#E5E7EB] shadow-sm">
-                  <span className="text-[9px] text-[#64748B] font-semibold uppercase block">Total Já Pago</span>
-                  <span className="text-sm font-extrabold text-[#0F6E4A] tracking-tight block">
-                    R$ {formatCurrency(viewingHistoryDebt.totalPaid)}
-                  </span>
-                  <span className="text-[9px] text-[#94A3B8] block mt-0.5">
-                    {viewingHistoryDebt.paidInstallments} de {viewingHistoryDebt.totalInstallments} parcelas
-                  </span>
-                </div>
-
-                <div className="bg-[#FFFFFF] p-2.5 rounded-xl border border-[#E5E7EB] shadow-sm">
-                  <span className="text-[9px] text-[#64748B] font-semibold uppercase block">Descontos Obtidos</span>
-                  <span className="text-sm font-extrabold text-[#22C55E] tracking-tight block">
-                    R$ {formatCurrency(viewingHistoryDebt.totalDiscounts)}
-                  </span>
-                  <span className="text-[9px] text-emerald-600 font-medium block mt-0.5">
-                    Juros economizados
-                  </span>
-                </div>
-
-                <div className="bg-[#FFFFFF] p-2.5 rounded-xl border border-[#E5E7EB] shadow-sm">
-                  <span className="text-[9px] text-[#64748B] font-semibold uppercase block">Saldo Restante</span>
-                  <span className="text-sm font-extrabold text-[#181B22] tracking-tight block">
-                    R$ {formatCurrency(viewingHistoryDebt.currentBalance)}
-                  </span>
-                  <span className="text-[9px] text-[#94A3B8] block mt-0.5">
-                    Valor em aberto
-                  </span>
-                </div>
-              </div>
-
-              {/* Tabela de Lançamentos Compacta & Fácil de Ler */}
-              <div className="p-3 overflow-y-auto flex-1 custom-scrollbar">
-                {viewingHistoryDebt.amortizations.length === 0 ? (
-                  <div className="text-center py-8 border-2 border-dashed border-[#E5E7EB] rounded-xl">
-                    <FileSpreadsheet size={24} className="mx-auto text-[#94A3B8] mb-1.5" />
-                    <p className="text-xs font-bold text-[#181B22]">Nenhum pagamento registrado ainda</p>
-                    <p className="text-[10px] text-[#64748B] mt-0.5">Clique em &quot;Pagar&quot; acima para registrar parcelas ou amortizações extraordinárias.</p>
-                  </div>
-                ) : (
-                  <div className="border border-[#E5E7EB] rounded-xl overflow-hidden shadow-sm">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="bg-[#F8FAFC] border-b border-[#E5E7EB] text-[9.5px] uppercase tracking-wider text-[#64748B] select-none">
-                          <th className="py-2 px-2.5 font-bold w-24">Data</th>
-                          <th className="py-2 px-2.5 font-bold">Tipo</th>
-                          <th className="py-2 px-2.5 font-bold text-right">Valor Pago</th>
-                          <th className="py-2 px-2.5 font-bold text-right">Desconto</th>
-                          <th className="py-2 px-2.5 font-bold">Anotação</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E5E7EB] text-[11px]">
-                        {viewingHistoryDebt.amortizations.map((am, index) => {
-                          return (
-                            <tr key={am.id} className="hover:bg-[#F8FAFC] transition-colors">
-                              <td className="py-2 px-2.5 text-[#181B22] font-semibold whitespace-nowrap">
-                                <span className="text-[9.5px] text-[#94A3B8] mr-1.5 font-normal">#{index + 1}</span>
-                                {am.date}
-                              </td>
-                              <td className="py-2 px-2.5 whitespace-nowrap">
-                                <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${
-                                  am.type === 'EXTRAORDINARY'
-                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                    : 'bg-[#0F6E4A]/10 text-[#0F6E4A] border-[#0F6E4A]/20'
-                                }`}>
-                                  {am.type === 'EXTRAORDINARY' ? 'Extra' : 'Parcela'}
-                                </span>
-                              </td>
-                              <td className="py-2 px-2.5 text-right font-extrabold text-[#181B22] whitespace-nowrap">
-                                R$ {formatCurrency(am.amountPaid)}
-                              </td>
-                              <td className="py-2 px-2.5 text-right whitespace-nowrap">
-                                {am.discountOrSavedInterest > 0 ? (
-                                  <span className="text-[10px] font-bold text-[#22C55E] bg-[#22C55E]/10 px-1.5 py-0.5 rounded border border-[#22C55E]/20">
-                                    -R$ {formatCurrency(am.discountOrSavedInterest)}
-                                  </span>
-                                ) : (
-                                  <span className="text-[#94A3B8]">—</span>
-                                )}
-                              </td>
-                              <td className="py-2 px-2.5 text-[#64748B] text-[10px] truncate max-w-[160px]">
-                                {am.notes || '—'}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                      <tfoot>
-                        <tr className="bg-[#F8FAFC] border-t-2 border-[#CBD5E1] text-[11px] font-bold">
-                          <td colSpan={2} className="py-2 px-2.5 text-right text-[10px] uppercase text-[#64748B]">
-                            Totais:
-                          </td>
-                          <td className="py-2 px-2.5 text-right text-[#181B22] font-black">
-                            R$ {formatCurrency(viewingHistoryDebt.amortizations.reduce((acc, a) => acc + a.amountPaid, 0))}
-                          </td>
-                          <td className="py-2 px-2.5 text-right text-[#22C55E] font-black">
-                            -R$ {formatCurrency(viewingHistoryDebt.amortizations.reduce((acc, a) => acc + a.discountOrSavedInterest, 0))}
-                          </td>
-                          <td></td>
-                        </tr>
-                      </tfoot>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              {/* Rodapé Compacto */}
-              <div className="px-4 py-2.5 border-t border-[#E5E7EB] bg-[#F8FAFC] flex justify-between items-center shrink-0">
-                <span className="text-[10px] text-[#64748B]">
-                  {viewingHistoryDebt.amortizations.length} registro(s) arquivado(s)
-                </span>
-                <button 
-                  onClick={() => setViewingHistoryDebt(null)} 
-                  className="px-4 py-1 rounded-xl text-xs bg-[#FFFFFF] hover:bg-[#F1F3F7] text-[#181B22] font-semibold border border-[#E5E7EB] shadow-sm transition-all"
-                >
-                  Fechar
-                </button>
-              </div>
-
+        <DebtModalShell
+          title={viewingHistoryDebt.name}
+          subtitle={`${viewingHistoryDebt.bank} · ${CATEGORY_MAP[viewingHistoryDebt.category]?.label || viewingHistoryDebt.category}`}
+          icon={<FileSpreadsheet size={17} />}
+          maxWidth="max-w-2xl"
+          onClose={() => setViewingHistoryDebt(null)}
+          headerAction={
+            viewingHistoryDebt.status === 'ACTIVE' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const target = viewingHistoryDebt;
+                  setViewingHistoryDebt(null);
+                  setSelectedDebtForAmortize(target);
+                  setIsAmortizeModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full kaxxa-btn-primary text-xs font-semibold"
+              >
+                <Zap size={12} />
+                <span>Pagar</span>
+              </button>
+            ) : null
+          }
+          footer={
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-[var(--kaxxa-muted)]">
+                {viewingHistoryDebt.amortizations.length}{' '}
+                {viewingHistoryDebt.amortizations.length === 1 ? 'registro' : 'registros'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setViewingHistoryDebt(null)}
+                className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] hover:opacity-85 transition-opacity"
+              >
+                Fechar
+              </button>
             </div>
+          }
+        >
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                <span className="text-[11px] text-[var(--kaxxa-muted)] block">Total pago</span>
+                <span className="text-base font-semibold kaxxa-accent-text tabular-nums block mt-0.5">
+                  R$ {formatCurrency(viewingHistoryDebt.totalPaid)}
+                </span>
+                <span className="text-[11px] text-[var(--kaxxa-muted)]">
+                  {viewingHistoryDebt.paidInstallments} de {viewingHistoryDebt.totalInstallments} parcelas
+                </span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                <span className="text-[11px] text-[var(--kaxxa-muted)] block">Descontos obtidos</span>
+                <span className="text-base font-semibold text-[var(--kaxxa-ink)] tabular-nums block mt-0.5">
+                  R$ {formatCurrency(viewingHistoryDebt.totalDiscounts)}
+                </span>
+                <span className="text-[11px] kaxxa-accent-text">Juros economizados</span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                <span className="text-[11px] text-[var(--kaxxa-muted)] block">Saldo restante</span>
+                <span className="text-base font-semibold text-[var(--kaxxa-ink)] tabular-nums block mt-0.5">
+                  R$ {formatCurrency(viewingHistoryDebt.currentBalance)}
+                </span>
+                <span className="text-[11px] text-[var(--kaxxa-muted)]">Em aberto</span>
+              </div>
+            </div>
+
+            {viewingHistoryDebt.amortizations.length === 0 ? (
+              <div className="text-center py-10 rounded-2xl border border-dashed border-[var(--kaxxa-border)]">
+                <FileSpreadsheet size={24} className="mx-auto text-[var(--kaxxa-muted)] mb-2" />
+                <p className="text-sm font-semibold text-[var(--kaxxa-ink)]">Nenhum pagamento registrado</p>
+                <p className="text-xs text-[var(--kaxxa-muted)] mt-1">
+                  Registre parcelas mensais ou amortizações extras para acompanhar o histórico.
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-[var(--kaxxa-border)] overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[var(--kaxxa-surface-muted)] border-b border-[var(--kaxxa-border)] text-[11px] font-semibold text-[var(--kaxxa-muted)]">
+                        <th className="py-2.5 px-3.5">Data</th>
+                        <th className="py-2.5 px-3.5">Tipo</th>
+                        <th className="py-2.5 px-3.5 text-right">Valor pago</th>
+                        <th className="py-2.5 px-3.5 text-right">Desconto</th>
+                        <th className="py-2.5 px-3.5">Anotação</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--kaxxa-border)]">
+                      {viewingHistoryDebt.amortizations.map((am, index) => (
+                        <tr key={am.id} className="hover:bg-[var(--kaxxa-surface-muted)] transition-colors">
+                          <td className="py-2.5 px-3.5 text-[var(--kaxxa-ink)] font-medium whitespace-nowrap tabular-nums">
+                            <span className="text-[10px] text-[var(--kaxxa-muted)] mr-1.5">#{index + 1}</span>
+                            {am.date}
+                          </td>
+                          <td className="py-2.5 px-3.5 whitespace-nowrap">
+                            <span
+                              className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full ${
+                                am.type === 'EXTRAORDINARY'
+                                  ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                                  : 'kaxxa-accent-bg-soft'
+                              }`}
+                            >
+                              {am.type === 'EXTRAORDINARY' ? 'Extra' : 'Parcela'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right font-semibold text-[var(--kaxxa-ink)] whitespace-nowrap tabular-nums">
+                            R$ {formatCurrency(am.amountPaid)}
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right whitespace-nowrap tabular-nums">
+                            {am.discountOrSavedInterest > 0 ? (
+                              <span className="kaxxa-accent-text font-semibold">
+                                -R$ {formatCurrency(am.discountOrSavedInterest)}
+                              </span>
+                            ) : (
+                              <span className="text-[var(--kaxxa-muted)]">—</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3.5 text-[var(--kaxxa-muted)] truncate max-w-[180px]">
+                            {am.notes || '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
-        </PortalModal>
+        </DebtModalShell>
       )}
 
       {/* =========================================================================
-          MODAL 4: CONFIRMAÇÃO DE EXCLUSÃO (SEM BOTÃO X)
+          MODAL 4: CONFIRMAÇÃO DE EXCLUSÃO
       ========================================================================= */}
       {deleteCandidate && (
         <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
+          <div
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
             onClick={() => setDeleteCandidate(null)}
           >
-            <div 
-              onClick={e => e.stopPropagation()} 
-              className="w-full max-w-sm bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl p-5 shadow-2xl space-y-4 flex flex-col max-h-[85dvh] sm:max-h-[88vh] overflow-hidden m-auto animate-scale-in-center shrink-0"
+            <div
+              onClick={e => e.stopPropagation()}
+              className="w-full max-w-sm rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl p-6 text-center space-y-5 my-auto kaxxa-reveal"
             >
-              <div className="flex items-center gap-3 text-rose-600 shrink-0">
-                <div className="w-10 h-10 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center shrink-0">
-                  <Trash2 size={18} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-[#181B22]">Excluir Dívida</h3>
-                  <p className="text-xs text-[#64748B]">Tem certeza que deseja remover?</p>
-                </div>
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/10 flex items-center justify-center mx-auto text-rose-500">
+                <Trash2 size={20} />
               </div>
 
-              <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
-                <p className="text-xs text-[#64748B] bg-[#F8FAFC] p-3 rounded-xl border border-[#E5E7EB]">
-                  O contrato <strong className="text-[#181B22]">{deleteCandidate.name}</strong> será excluído permanentemente do painel.
+              <div className="space-y-1.5">
+                <h3 className="text-base font-semibold text-[var(--kaxxa-ink)]">Excluir contrato</h3>
+                <p className="text-xs text-[var(--kaxxa-muted)] leading-relaxed">
+                  Tem certeza que deseja excluir{' '}
+                  <strong className="text-[var(--kaxxa-ink)]">&quot;{deleteCandidate.name}&quot;</strong>? Esta ação não
+                  poderá ser desfeita.
                 </p>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 shrink-0">
-                <button 
+              <div className="flex gap-2.5 pt-1">
+                <button
+                  type="button"
                   onClick={() => setDeleteCandidate(null)}
-                  className="px-4 py-2 rounded-xl text-xs text-[#64748B] hover:text-[#181B22] font-semibold"
+                  className="flex-1 py-2.5 px-4 rounded-full bg-[var(--kaxxa-surface-muted)] hover:opacity-85 text-[var(--kaxxa-ink)] text-xs font-semibold transition-opacity"
                 >
                   Cancelar
                 </button>
-                <button 
+                <button
+                  type="button"
                   onClick={() => handleDeleteDebt(deleteCandidate.id)}
-                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow-md"
+                  className="flex-1 py-2.5 px-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors shadow-sm"
                 >
-                  Excluir Definitivamente
+                  Excluir
                 </button>
               </div>
             </div>
           </div>
         </PortalModal>
       )}
-
     </>
+  );
+}
+
+function DebtModalShell({
+  title,
+  subtitle,
+  icon,
+  maxWidth = 'max-w-md',
+  headerAction,
+  footer,
+  onClose,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  icon: ReactNode;
+  maxWidth?: string;
+  headerAction?: ReactNode;
+  footer?: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <PortalModal>
+      <div
+        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
+        onClick={onClose}
+      >
+        <div
+          onClick={e => e.stopPropagation()}
+          className={`w-full ${maxWidth} rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl flex flex-col max-h-[88dvh] overflow-hidden m-auto kaxxa-reveal shrink-0`}
+        >
+          <div className="px-6 py-5 border-b border-[var(--kaxxa-border)] flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
+                {icon}
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold tracking-tight text-[var(--kaxxa-ink)] truncate">{title}</h2>
+                {subtitle && <p className="text-xs text-[var(--kaxxa-muted)] truncate mt-0.5">{subtitle}</p>}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {headerAction}
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                aria-label="Fechar"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+
+          <div className="p-6 overflow-y-auto flex-1 custom-scrollbar">{children}</div>
+
+          {footer && (
+            <div className="px-6 py-4 border-t border-[var(--kaxxa-border)] shrink-0">{footer}</div>
+          )}
+        </div>
+      </div>
+    </PortalModal>
   );
 }
