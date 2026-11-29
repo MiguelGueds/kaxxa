@@ -184,23 +184,26 @@ export default function SaldoExtratoPage() {
   const [editAccountBalance, setEditAccountBalance] = useState('');
   const [isManagingAccount, setIsManagingAccount] = useState(false);
 
-  // Lista de Transações (inicia com cache local para exibição instantânea a 0ms no F5)
+  // Lista de Transações de Conta (exclui compras lançadas em Faturas de Cartão!)
   const [transactions, setTransactions] = useState<TransactionItem[]>(() => {
     if (typeof window === 'undefined') return [];
     const cached = transactionsService.getCachedTransactions();
     if (!cached || cached.length === 0) return [];
-    return cached.map(t => ({
-      id: t.id,
-      name: t.description,
-      date: t.date ? new Date(t.date + 'T12:00:00').toLocaleDateString('pt-BR') : 'Hoje',
-      rawDate: t.date,
-      amount: t.type === 'EXPENSE' ? -Math.abs(t.amount) : Math.abs(t.amount),
-      bank: t.category_name || 'Conta Corrente',
-      category: t.category_name || 'Geral',
-      type: t.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
-      isThirdParty: !!t.third_party_name,
-      thirdPartyName: t.third_party_name
-    }));
+    const cachedAccMap = new Map(accountsService.getCachedAccounts().map(a => [a.id, a.name]));
+    return cached
+      .filter(t => !t.credit_card_id)
+      .map(t => ({
+        id: t.id,
+        name: t.description,
+        date: t.date ? new Date(t.date + 'T12:00:00').toLocaleDateString('pt-BR') : 'Hoje',
+        rawDate: t.date,
+        amount: t.type === 'EXPENSE' ? -Math.abs(t.amount) : Math.abs(t.amount),
+        bank: cachedAccMap.get(t.account_id || '') || 'Conta Corrente',
+        category: t.category_name || 'Geral',
+        type: t.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
+        isThirdParty: !!t.third_party_name,
+        thirdPartyName: t.third_party_name
+      }));
   });
 
   const [expenseCategories, setExpenseCategories] = useState<CategoryOption[]>([]);
@@ -269,18 +272,22 @@ export default function SaldoExtratoPage() {
 
         if (dbTransactions !== null) {
           const accountNames = new Map((dbAccounts || []).map(account => [account.id, account.name]));
-          setTransactions(dbTransactions.map(t => ({
-            id: t.id,
-            name: t.description,
-            date: t.date ? new Date(t.date + 'T12:00:00').toLocaleDateString('pt-BR') : 'Hoje',
-            rawDate: t.date,
-            amount: t.type === 'EXPENSE' ? -Math.abs(t.amount) : Math.abs(t.amount),
-            bank: accountNames.get(t.account_id || '') || 'Conta Corrente',
-            category: t.category_name || 'Geral',
-            type: t.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
-            isThirdParty: !!t.third_party_name,
-            thirdPartyName: t.third_party_name
-          })));
+          setTransactions(
+            dbTransactions
+              .filter(t => !t.credit_card_id)
+              .map(t => ({
+                id: t.id,
+                name: t.description,
+                date: t.date ? new Date(t.date + 'T12:00:00').toLocaleDateString('pt-BR') : 'Hoje',
+                rawDate: t.date,
+                amount: t.type === 'EXPENSE' ? -Math.abs(t.amount) : Math.abs(t.amount),
+                bank: accountNames.get(t.account_id || '') || 'Conta Corrente',
+                category: t.category_name || 'Geral',
+                type: t.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
+                isThirdParty: !!t.third_party_name,
+                thirdPartyName: t.third_party_name
+              }))
+          );
         }
       } catch (err) {
         console.error('Erro ao carregar dados do Supabase:', err);
