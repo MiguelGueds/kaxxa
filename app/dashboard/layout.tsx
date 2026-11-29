@@ -528,15 +528,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       <span>Minha Conta</span>
                     </Link>
 
-                    <Link
-                      href="/dashboard/configuracoes"
-                      onClick={() => setIsUserMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors font-medium"
-                    >
-                      <Settings size={14} className="text-[var(--kaxxa-muted)]" />
-                      <span>Configurações</span>
-                    </Link>
-
                     {isAdmin && (
                       <>
                         <Link

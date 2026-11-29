@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { supabase, supabaseAdmin } from '@/lib/supabase';
+import { createClient } from '@supabase/supabase-js';
+import { supabaseAdmin } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,7 +9,7 @@ const UNIFIED_USER_IDS = [
   'b141c1ba-97c9-4b20-a662-aedeb4b38acd',
 ];
 
-// Ordem estrita filho -> pai para respeitar chaves estrangeiras (FKs) no PostgreSQL
+// Ordem estrita filho -> pai para respeitar FKs no PostgreSQL
 const FINANCIAL_TABLES_IN_ORDER = [
   'transactions',
   'card_expenses',
@@ -24,6 +25,9 @@ const FINANCIAL_TABLES_IN_ORDER = [
 
 export async function POST(req: Request) {
   try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+
     const authHeader = req.headers.get('authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
@@ -31,40 +35,71 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Sessão inválida. Faça login novamente.' }, { status: 401 });
     }
 
-    const client = supabaseAdmin || supabase;
+    // Cliente autenticado com o JWT do próprio usuário (funciona com RLS mesmo sem SERVICE_ROLE_KEY)
+    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+
     const {
       data: { user },
       error: authError,
-    } = await client.auth.getUser(token);
+    } = await userClient.auth.getUser(token);
 
     if (authError || !user) {
-      return NextResponse.json({ error: 'Não foi possível autenticar sua sessão.' }, { status: 401 });
+      return NextResponse.json(
+        { error: authError?.message || 'Não foi possível validar sua sessão.' },
+        { status: 401 }
+      );
     }
 
-    const targetIds = UNIFIED_USER_IDS.includes(user.id)
+    const isMiguel =
+      user.email?.toLowerCase().trim() === 'miguelguedes110@gmail.com' ||
+      UNIFIED_USER_IDS.includes(user.id);
+
+    const targetIds = isMiguel
       ? Array.from(new Set([user.id, ...UNIFIED_USER_IDS]))
       : [user.id];
 
+    const primaryClient = supabaseAdmin || userClient;
     const deletedTables: string[] = [];
-    const warnings: string[] = [];
+    const errors: string[] = [];
 
     for (const table of FINANCIAL_TABLES_IN_ORDER) {
-      const { error } = await client.from(table).delete().in('user_id', targetIds);
+      // Tenta primeiro com primaryClient (Service Role se disponível)
+      let { error } = await primaryClient.from(table).delete().in('user_id', targetIds);
+
+      // Se deu erro e estávamos usando supabaseAdmin, tenta com userClient autenticado (ou vice-versa)
+      if (error && primaryClient !== userClient) {
+        const retry = await userClient.from(table).delete().in('user_id', targetIds);
+        error = retry.error;
+      }
+
       if (error) {
-        // Ignora apenas tabela opcional inexistente no schema (ex: card_expenses se consolidado em transactions)
         const msg = String(error.message || '');
-        if (msg.includes('does not exist') || msg.includes('Could not find the table')) {
+        if (
+          msg.includes('does not exist') ||
+          msg.includes('Could not find the table') ||
+          msg.includes('schema cache')
+        ) {
           continue;
         }
-        warnings.push(`${table}: ${msg}`);
+        errors.push(`${table}: ${msg}`);
       } else {
         deletedTables.push(table);
       }
     }
 
-    if (warnings.length > 0 && deletedTables.length === 0) {
+    if (deletedTables.length === 0 && errors.length > 0) {
       return NextResponse.json(
-        { error: `Não foi possível excluir os dados: ${warnings.join('; ')}` },
+        { error: `Erro ao excluir tabelas: ${errors.join(' | ')}` },
         { status: 500 }
       );
     }
@@ -72,7 +107,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       deletedTables,
-      warnings,
+      warnings: errors,
     });
   } catch (err: any) {
     console.error('Erro em /api/user/reset-data:', err);
