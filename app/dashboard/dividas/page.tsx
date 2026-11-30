@@ -386,14 +386,28 @@ export default function DividasPage() {
   };
 
   const handleSaveDebt = async () => {
-    const orig = parseFloat(formOriginalAmount.replace(',', '.')) || 0;
-    const cur = formCurrentBalance.trim() === '' ? orig : parseFloat(formCurrentBalance.replace(',', '.')) || 0;
     const monthly = parseFloat(formMonthlyPayment.replace(',', '.')) || 0;
-    const totalInst = parseInt(formTotalInstallments, 10) || 12;
-    const paidInst = parseInt(formPaidInstallments, 10) || 0;
-    const due = parseInt(formDueDay, 10) || 10;
+    const totalInst = Math.max(1, parseInt(formTotalInstallments, 10) || 1);
+    const paidInst = Math.min(totalInst, Math.max(0, parseInt(formPaidInstallments, 10) || 0));
+    const due = Math.min(31, Math.max(1, parseInt(formDueDay, 10) || 10));
 
-    if (!formName.trim() || orig <= 0) return;
+    if (!formName.trim() || monthly <= 0) return;
+
+    const orig = Number((monthly * totalInst).toFixed(2));
+    let cur = Number((Math.max(0, totalInst - paidInst) * monthly).toFixed(2));
+
+    if (editingDebt && editingDebt.amortizations.length > 0) {
+      const reducedByAmorts = editingDebt.amortizations.reduce(
+        (sum, a) => sum + Number(a.amountPaid || 0) + Number(a.discountOrSavedInterest || 0),
+        0
+      );
+      const coveredByAmorts = editingDebt.amortizations.reduce(
+        (sum, a) => sum + Math.max(1, Number(a.installmentsCovered ?? 1)),
+        0
+      );
+      const priorPaidCount = Math.max(0, paidInst - coveredByAmorts);
+      cur = Math.max(0, Number((orig - reducedByAmorts - priorPaidCount * monthly).toFixed(2)));
+    }
 
     const rateStr = formIsZeroInterest ? 'Sem juros (0%)' : formInterestRate.trim() || '1.5% a.m.';
     const rateNum = formIsZeroInterest ? 0 : parseFloat(formInterestRate.replace(',', '.')) || 1.5;
@@ -1506,34 +1520,6 @@ export default function DividasPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Valor original (R$)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  placeholder="0,00"
-                  value={formOriginalAmount}
-                  onChange={e => {
-                    setFormOriginalAmount(e.target.value);
-                    if (!formCurrentBalance) setFormCurrentBalance(e.target.value);
-                  }}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Saldo restante (R$)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  placeholder="0,00"
-                  value={formCurrentBalance}
-                  onChange={e => setFormCurrentBalance(e.target.value)}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-4 py-2.5 text-sm font-semibold kaxxa-accent-text focus:outline-none transition-colors"
-                />
-              </div>
-            </div>
-
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Parcela (R$)</label>
@@ -1543,23 +1529,25 @@ export default function DividasPage() {
                   placeholder="0,00"
                   value={formMonthlyPayment}
                   onChange={e => setFormMonthlyPayment(e.target.value)}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-3.5 py-2.5 text-sm font-semibold text-[var(--kaxxa-ink)] focus:outline-none"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Total parc.</label>
                 <input
                   type="number"
-                  placeholder="12"
+                  min="1"
+                  placeholder="60"
                   value={formTotalInstallments}
                   onChange={e => setFormTotalInstallments(e.target.value)}
                   className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Pagas</label>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Já pagas</label>
                 <input
                   type="number"
+                  min="0"
                   placeholder="0"
                   value={formPaidInstallments}
                   onChange={e => setFormPaidInstallments(e.target.value)}
@@ -1579,6 +1567,28 @@ export default function DividasPage() {
                 />
               </div>
             </div>
+
+            {/* Resumo calculado automaticamente pelo Kaxxa */}
+            {(() => {
+              const m = parseFloat(formMonthlyPayment.replace(',', '.')) || 0;
+              const t = Math.max(1, parseInt(formTotalInstallments, 10) || 1);
+              const p = Math.min(t, Math.max(0, parseInt(formPaidInstallments, 10) || 0));
+              if (m <= 0) return null;
+              const totalContract = m * t;
+              const remainingVal = Math.max(0, t - p) * m;
+              return (
+                <div className="rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 flex items-center justify-between gap-4 text-xs tabular-nums">
+                  <div>
+                    <span className="text-[var(--kaxxa-muted)] block text-[11px]">Total do contrato</span>
+                    <span className="font-semibold text-[var(--kaxxa-ink)]">R$ {formatCurrency(totalContract)}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[var(--kaxxa-muted)] block text-[11px]">Saldo restante ({t - p}x)</span>
+                    <span className="font-semibold kaxxa-accent-text">R$ {formatCurrency(remainingVal)}</span>
+                  </div>
+                </div>
+              );
+            })()}
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
