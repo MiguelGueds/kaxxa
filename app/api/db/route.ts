@@ -110,7 +110,7 @@ export async function POST(req: Request) {
           client.from('credit_cards').select('*').eq('user_id', targetId).order('name', { ascending: true }),
           client.from('transactions').select('*').eq('user_id', targetId).order('date', { ascending: false }).limit(500),
           client.from('investments').select('*').eq('user_id', targetId).order('created_at', { ascending: false }),
-          client.from('debts').select('*').eq('user_id', targetId).order('created_at', { ascending: false }),
+          client.from('debts').select('*, amortizations(*)').eq('user_id', targetId).order('created_at', { ascending: false }),
           client.from('third_parties').select('*').eq('user_id', targetId).order('name', { ascending: true }),
           client.from('third_party_debts').select('*').eq('user_id', targetId).order('created_at', { ascending: false }),
           client.from('categories').select('*').eq('user_id', targetId).order('name', { ascending: true }),
@@ -194,7 +194,8 @@ export async function POST(req: Request) {
     }
 
     if (action === 'select') {
-      let query = client.from(table).select('*');
+      const selectCols = table === 'debts' ? '*, amortizations(*)' : '*';
+      let query = client.from(table).select(selectCols);
       if (filters?.user_id) {
         const targetId = filters.user_id === 'b141c1ba-97c9-4b20-a662-aedeb4b38acd'
           ? 'b0a91108-2b2f-4e43-86a8-260969705b7f'

@@ -174,6 +174,7 @@ export default function DividasPage() {
   const [amortizeAmount, setAmortizeAmount] = useState('');
   const [amortizeDiscount, setAmortizeDiscount] = useState('');
   const [amortizeType, setAmortizeType] = useState<'EXTRAORDINARY' | 'REGULAR'>('EXTRAORDINARY');
+  const [amortizeInstallmentsCount, setAmortizeInstallmentsCount] = useState('1');
   const [amortizeDate, setAmortizeDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [amortizeNotes, setAmortizeNotes] = useState('');
 
@@ -443,10 +444,18 @@ export default function DividasPage() {
     const totalReduction = paidVal + discVal;
     const newBalance = Math.max(0, selectedDebtForAmortize.currentBalance - totalReduction);
     const isNowPaidOff = newBalance <= 0;
+    const installmentsPaidCount = Math.max(0, parseInt(amortizeInstallmentsCount || '0', 10) || 0);
 
     const formattedPaymentDate = amortizeDate
       ? new Date(`${amortizeDate}T12:00:00`).toLocaleDateString('pt-BR')
       : new Date().toLocaleDateString('pt-BR');
+
+    const defaultNote =
+      amortizeType === 'EXTRAORDINARY'
+        ? discVal > 0
+          ? `Antecipação com desconto (${installmentsPaidCount || 1}x)`
+          : 'Pagamento extra'
+        : 'Parcela do mês';
 
     debtsService
       .addAmortization(selectedDebtForAmortize.id, {
@@ -454,7 +463,8 @@ export default function DividasPage() {
         amountPaid: paidVal,
         discountOrSavedInterest: discVal,
         type: amortizeType,
-        notes: amortizeNotes.trim() || (amortizeType === 'EXTRAORDINARY' ? 'Pagamento extra' : 'Parcela do mês'),
+        installmentsPaid: installmentsPaidCount,
+        notes: amortizeNotes.trim() || defaultNote,
       })
       .then(() => notifyDashboardRefresh())
       .catch(err => console.error('Erro ao salvar amortização:', err));
@@ -465,14 +475,13 @@ export default function DividasPage() {
       type: amortizeType,
       amountPaid: paidVal,
       discountOrSavedInterest: discVal,
-      notes: amortizeNotes.trim() || (amortizeType === 'EXTRAORDINARY' ? 'Pagamento extra' : 'Parcela do mês'),
+      notes: amortizeNotes.trim() || defaultNote,
     };
 
     setDebts(prev =>
       prev.map(d => {
         if (d.id !== selectedDebtForAmortize.id) return d;
-        const nextPaidInst =
-          amortizeType === 'REGULAR' ? Math.min(d.totalInstallments, d.paidInstallments + 1) : d.paidInstallments;
+        const nextPaidInst = Math.min(d.totalInstallments, d.paidInstallments + installmentsPaidCount);
         return {
           ...d,
           currentBalance: newBalance,
@@ -489,6 +498,7 @@ export default function DividasPage() {
     setSelectedDebtForAmortize(null);
     setAmortizeAmount('');
     setAmortizeDiscount('');
+    setAmortizeInstallmentsCount('1');
     setAmortizeDate(new Date().toISOString().split('T')[0]);
     setAmortizeNotes('');
   };
@@ -1481,22 +1491,59 @@ export default function DividasPage() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
-                Desconto / Juros abatidos (R$)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                placeholder="0,00 (opcional)"
-                value={amortizeDiscount}
-                onChange={e => setAmortizeDiscount(e.target.value)}
-                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-              />
-              <p className="text-[11px] text-[var(--kaxxa-muted)] mt-1.5">
-                O desconto somado ao valor pago abate diretamente o saldo devedor.
-              </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                  Desconto / Juros abatidos (R$)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="0,00 (opcional)"
+                  value={amortizeDiscount}
+                  onChange={e => setAmortizeDiscount(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                  Parcelas quitadas/antecipadas
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={Math.max(1, selectedDebtForAmortize.totalInstallments - selectedDebtForAmortize.paidInstallments)}
+                  value={amortizeInstallmentsCount}
+                  onChange={e => setAmortizeInstallmentsCount(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)] tabular-nums"
+                />
+              </div>
             </div>
+
+            {(() => {
+              const paidNum = parseFloat(amortizeAmount.replace(',', '.')) || 0;
+              const instCountNum = Math.max(1, parseInt(amortizeInstallmentsCount || '1', 10) || 1);
+              const expectedFull = selectedDebtForAmortize.monthlyPayment * instCountNum;
+              const suggestedDiscount = expectedFull > paidNum && paidNum > 0 ? Number((expectedFull - paidNum).toFixed(2)) : 0;
+              return (
+                <div className="space-y-1.5">
+                  {suggestedDiscount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setAmortizeDiscount(suggestedDiscount.toFixed(2))}
+                      className="w-full px-3.5 py-2 rounded-xl bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold text-left flex items-center justify-between gap-2 transition-colors"
+                    >
+                      <span>Antecipação detectada: aplicar desconto de juros</span>
+                      <span className="tabular-nums shrink-0">+ R$ {formatCurrency(suggestedDiscount)}</span>
+                    </button>
+                  )}
+                  <p className="text-[11px] text-[var(--kaxxa-muted)]">
+                    Ex.: parcela de R$ 2.000 antecipada por R$ 800 → informe <strong>800</strong> em pago e <strong>1.200</strong> em desconto para abater os R$ 2.000 e quitar 1 parcela.
+                  </p>
+                </div>
+              );
+            })()}
 
             <div>
               <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">

@@ -282,6 +282,7 @@ export const debtsService = {
     amountPaid: number;
     discountOrSavedInterest: number;
     type: 'REGULAR' | 'EXTRAORDINARY';
+    installmentsPaid?: number;
     notes?: string;
   }): Promise<boolean> {
     const user = await getAuthenticatedUser();
@@ -292,62 +293,76 @@ export const debtsService = {
       debt_id: debtId,
       user_id: user.id,
       date: amortData.date,
-      amount_paid: amortData.amountPaid,
-      discount_or_saved_interest: amortData.discountOrSavedInterest,
+      amount_paid: Number(amortData.amountPaid || 0),
+      discount_or_saved_interest: Number(amortData.discountOrSavedInterest || 0),
       type: amortData.type,
       notes: amortData.notes || '',
     };
 
-    const client = supabaseAdmin || supabase;
-    const { error: amortError } = await client
-      .from('amortizations')
-      .insert(amortPayload);
-
-    if (amortError) {
-      await dbProxyInsert('amortizations', amortPayload);
-    }
-
     const currentLocal = getLocalDebts(user.id);
-    const localDebt = currentLocal.find(d => d.id === debtId);
-    const { data: remoteDebt } = await client
-      .from('debts')
-      .select('*')
-      .eq('id', debtId)
-      .eq('user_id', user.id)
-      .single();
-
-    const debt = remoteDebt || localDebt;
-    if (!debt) return true;
-
-    const newPaid = Number(debt.total_paid || 0) + Number(amortData.amountPaid);
-    const newDiscounts = Number(debt.total_discounts || 0) + Number(amortData.discountOrSavedInterest);
-    const reduction = Number(amortData.amountPaid) + Number(amortData.discountOrSavedInterest);
-    const newBalance = Math.max(0, Number(debt.current_balance || 0) - reduction);
-    const newPaidInstallments = Number(debt.paid_installments || 0) + (amortData.type === 'REGULAR' ? 1 : 0);
-    const isPaidOff = newBalance <= 0;
-
-    const debtUpdates = {
-      current_balance: newBalance,
-      total_paid: newPaid,
-      total_discounts: newDiscounts,
-      paid_installments: newPaidInstallments,
-      status: (isPaidOff ? 'PAID_OFF' : debt.status) as 'ACTIVE' | 'PAID_OFF',
-    };
-
-    saveLocalDebts(
-      user.id,
-      currentLocal.map(d => (d.id === debtId ? { ...d, ...debtUpdates } : d))
-    );
-
-    const { error: updateErr } = await client
-      .from('debts')
-      .update(debtUpdates)
-      .eq('id', debtId)
-      .eq('user_id', user.id);
-
-    if (updateErr) {
-      await dbProxyUpdate('debts', debtId, debtUpdates);
+    let debt: any = currentLocal.find(d => d.id === debtId);
+    if (!debt && typeof window !== 'undefined') {
+      const remoteRows = await dbProxySelect<any>('debts', user.id);
+      debt = remoteRows?.find(d => String(d.id) === String(debtId));
     }
+
+    const instIncrement =
+      amortData.installmentsPaid !== undefined
+        ? Math.max(0, Number(amortData.installmentsPaid || 0))
+        : amortData.type === 'REGULAR'
+          ? 1
+          : 0;
+
+    let debtUpdates: Record<string, any> | null = null;
+    if (debt) {
+      const newPaid = Number(debt.total_paid || 0) + Number(amortData.amountPaid || 0);
+      const newDiscounts = Number(debt.total_discounts || 0) + Number(amortData.discountOrSavedInterest || 0);
+      const reduction = Number(amortData.amountPaid || 0) + Number(amortData.discountOrSavedInterest || 0);
+      const newBalance = Math.max(0, Number(debt.current_balance || 0) - reduction);
+      const totalInst = Number(debt.total_installments || 0);
+      const rawPaidInst = Number(debt.paid_installments || 0) + instIncrement;
+      const newPaidInstallments = totalInst > 0 ? Math.min(totalInst, rawPaidInst) : rawPaidInst;
+      const isPaidOff = newBalance <= 0;
+
+      debtUpdates = {
+        current_balance: newBalance,
+        total_paid: newPaid,
+        total_discounts: newDiscounts,
+        paid_installments: newPaidInstallments,
+        status: (isPaidOff ? 'PAID_OFF' : debt.status) as 'ACTIVE' | 'PAID_OFF',
+      };
+
+      // Atualiza cache local imediatamente (incluindo o novo registro de amortização)
+      saveLocalDebts(
+        user.id,
+        currentLocal.map(d =>
+          d.id === debtId
+            ? {
+                ...d,
+                ...debtUpdates,
+                amortizations: [amortPayload as DbAmortization, ...(d.amortizations || [])],
+              }
+            : d
+        )
+      );
+    }
+
+    // No navegador, envia insert da amortização + update da dívida em PARALELO direto para /api/db (zero delay de RLS)
+    if (typeof window !== 'undefined') {
+      await Promise.all([
+        dbProxyInsert('amortizations', amortPayload),
+        debtUpdates ? dbProxyUpdate('debts', debtId, debtUpdates) : Promise.resolve(true),
+      ]);
+      return true;
+    }
+
+    const client = supabaseAdmin || supabase;
+    await Promise.all([
+      client.from('amortizations').insert(amortPayload),
+      debtUpdates
+        ? client.from('debts').update(debtUpdates).eq('id', debtId).eq('user_id', user.id)
+        : Promise.resolve(null),
+    ]);
 
     return true;
   }
