@@ -405,7 +405,8 @@ export default function SaldoExtratoPage() {
   // Salvar Lançamento
   const handleSaveTransaction = async () => {
     const parsedAmount = parseFloat(amount.replace(',', '.')) || 0;
-    if (parsedAmount <= 0 || !selectedCategory) return;
+    const isThirdPartyExpense = transactionType === 'EXPENSE' && isThirdParty;
+    if (parsedAmount <= 0 || (!isThirdPartyExpense && !selectedCategory)) return;
 
     const matchedBank = banks.find(bank => bank.name === selectedBank);
     if (!selectedBank || !matchedBank) {
@@ -420,7 +421,7 @@ export default function SaldoExtratoPage() {
     setAccountError('');
 
     const finalAmount = transactionType === 'EXPENSE' ? -parsedAmount : parsedAmount;
-    const categoryName = selectedCategory;
+    const categoryName = isThirdPartyExpense ? 'Terceiros' : selectedCategory;
 
     if (editingTransaction) {
       const accountId = matchedBank.id;
@@ -1279,44 +1280,53 @@ export default function SaldoExtratoPage() {
               </div>
 
               {/* Categoria e Subcategoria */}
-              <div>
-                <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Categoria</label>
-                <select 
-                  value={selectedParentCategoryId}
-                  onChange={(e) => {
-                    const availableCategories = transactionType === 'EXPENSE' ? expenseCategories : incomeCategories;
-                    const parent = availableCategories.find(category => category.id === e.target.value);
-                    if (parent) selectCategory(parent.name, availableCategories);
-                  }}
-                  className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium"
-                >
-                  {(transactionType === 'EXPENSE' ? expenseCategories : incomeCategories)
-                    .filter(category => !category.parentId)
-                    .map(cat => (
-                    <option key={cat.id} value={cat.id}>{cat.name}</option>
-                  ))}
-                </select>
+              {transactionType === 'EXPENSE' && isThirdParty ? (
+                <div className="rounded-xl bg-[#F1F3F7] border border-[#E5E7EB] px-3 py-2.5 flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-[#64748B] font-bold">Categoria</span>
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#0F6E4A]/10 text-[#0F6E4A]">
+                    Terceiros (automático)
+                  </span>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Categoria</label>
+                  <select 
+                    value={selectedParentCategoryId}
+                    onChange={(e) => {
+                      const availableCategories = transactionType === 'EXPENSE' ? expenseCategories : incomeCategories;
+                      const parent = availableCategories.find(category => category.id === e.target.value);
+                      if (parent) selectCategory(parent.name, availableCategories);
+                    }}
+                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium"
+                  >
+                    {(transactionType === 'EXPENSE' ? expenseCategories : incomeCategories)
+                      .filter(category => !category.parentId)
+                      .map(cat => (
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                    ))}
+                  </select>
 
-                <label className="block text-[11px] text-[#64748B] mt-2 mb-1 font-bold">Subcategoria</label>
-                <select
-                  value={selectedSubcategoryId}
-                  onChange={(e) => {
-                    const availableCategories = transactionType === 'EXPENSE' ? expenseCategories : incomeCategories;
-                    const subcategory = availableCategories.find(category => category.id === e.target.value);
-                    if (subcategory) setSelectedCategory(subcategory.name);
-                    setSelectedSubcategoryId(e.target.value);
-                  }}
-                  disabled={!selectedParentCategoryId || !(transactionType === 'EXPENSE' ? expenseCategories : incomeCategories).some(category => category.parentId === selectedParentCategoryId)}
-                  className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  <option value="">Sem subcategoria</option>
-                  {(transactionType === 'EXPENSE' ? expenseCategories : incomeCategories)
-                    .filter(category => category.parentId === selectedParentCategoryId)
-                    .map(cat => (
-                    <option key={cat.id} value={cat.id}>{cat.name}</option>
-                  ))}
-                </select>
-              </div>
+                  <label className="block text-[11px] text-[#64748B] mt-2 mb-1 font-bold">Subcategoria</label>
+                  <select
+                    value={selectedSubcategoryId}
+                    onChange={(e) => {
+                      const availableCategories = transactionType === 'EXPENSE' ? expenseCategories : incomeCategories;
+                      const subcategory = availableCategories.find(category => category.id === e.target.value);
+                      if (subcategory) setSelectedCategory(subcategory.name);
+                      setSelectedSubcategoryId(e.target.value);
+                    }}
+                    disabled={!selectedParentCategoryId || !(transactionType === 'EXPENSE' ? expenseCategories : incomeCategories).some(category => category.parentId === selectedParentCategoryId)}
+                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    <option value="">Sem subcategoria</option>
+                    {(transactionType === 'EXPENSE' ? expenseCategories : incomeCategories)
+                      .filter(category => category.parentId === selectedParentCategoryId)
+                      .map(cat => (
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* Conta Bancária (obrigatória + criação rápida no próprio popup) */}
               <div className="space-y-2">
@@ -1477,7 +1487,7 @@ export default function SaldoExtratoPage() {
               <button 
                 type="button" 
                 onClick={handleSaveTransaction}
-                disabled={!selectedCategory}
+                disabled={!(transactionType === 'EXPENSE' && isThirdParty) && !selectedCategory}
                 className="flex-1 px-3 py-2 rounded-xl bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-semibold text-xs transition-all shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Salvar Lançamento

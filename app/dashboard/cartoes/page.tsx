@@ -1052,8 +1052,12 @@ export default function MinhasFaturasPage() {
           const nextCardName = isPrimary || bulkReplicateFields.card ? targetCard.name : item.cardName;
           const nextDesc = isPrimary || bulkReplicateFields.description ? formDesc.trim() : item.description;
           const nextAmount = isPrimary || bulkReplicateFields.amount ? parsedAmount : item.amount;
-          const nextCategory = isPrimary || bulkReplicateFields.category ? formCategory : item.category;
           const nextIsThirdParty = isPrimary || bulkReplicateFields.responsible ? formIsThirdParty : !!item.isThirdParty;
+          const nextCategory = nextIsThirdParty
+            ? 'Terceiros'
+            : isPrimary || bulkReplicateFields.category
+              ? formCategory
+              : item.category;
           const nextThirdPartyName =
             isPrimary || bulkReplicateFields.responsible
               ? formIsThirdParty
@@ -1136,7 +1140,7 @@ export default function MinhasFaturasPage() {
             description: formDesc.trim(),
             amount: instAmount,
             date: `${y}-${m}-${day}`,
-            category: formCategory,
+            category: formIsThirdParty ? 'Terceiros' : formCategory,
             month: targetInvoiceMonth,
             isInstallment: true,
             currentInstallment: instNum,
@@ -1206,7 +1210,7 @@ export default function MinhasFaturasPage() {
           amount: parsedAmount,
           date: formDate,
           invoice_month: formInvoiceMonth,
-          category_name: formCategory,
+          category_name: formIsThirdParty ? 'Terceiros' : formCategory,
           installments: 1,
           current_installment: 1,
           third_party_name: formIsThirdParty ? formThirdPartyName : undefined,
@@ -2778,20 +2782,29 @@ export default function MinhasFaturasPage() {
                   );
                 })()}
 
-                <div>
-                  <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Categoria</label>
-                  <select
-                    value={formCategory}
-                    onChange={e => setFormCategory(e.target.value)}
-                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                  >
-                    {categoriesList.map(c => (
-                      <option key={c.id} value={c.name}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {formIsThirdParty ? (
+                  <div className="rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[var(--kaxxa-muted)]">Categoria</span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold kaxxa-accent-bg-soft">
+                      Terceiros (automático)
+                    </span>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Categoria</label>
+                    <select
+                      value={formCategory}
+                      onChange={e => setFormCategory(e.target.value)}
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    >
+                      {categoriesList.map(c => (
+                        <option key={c.id} value={c.name}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {/* Parcelamento (apenas para nova compra) */}
                 {!editingExpense && (
