@@ -2035,20 +2035,22 @@ export default function InvestimentosPage() {
                 </div>
               </div>
 
-              {/* Área do Gráfico de Barras Ampliado (Jan a Dez completos) */}
-              <div className="overflow-x-auto pb-1">
-                <div className="relative min-w-[600px] pt-6">
-                  {/* Linhas de grade sutis + Linha horizontal de Média */}
-                  <div className="pointer-events-none absolute inset-x-0 top-6 bottom-8 flex flex-col justify-between">
+              {/* Área do Gráfico de Barras Ampliado (Jan a Dez completos, sem scroll interno) */}
+              <div className="w-full pt-7 pb-1">
+                {/* Palco das barras + linhas de grade + linha de média (168px exatos) */}
+                <div className="relative h-[168px] w-full">
+                  {/* Linhas de grade sutis */}
+                  <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
                     <div className="border-t border-dashed border-[var(--kaxxa-border)]" />
                     <div className="border-t border-dashed border-[var(--kaxxa-border)]" />
-                    <div className="border-t border-[var(--kaxxa-border)]" />
+                    <div className="border-t border-dashed border-[var(--kaxxa-border)]" />
                   </div>
 
+                  {/* Linha horizontal de Média alinhada exatamente à altura das barras */}
                   {annualAportesData.avgLinePct > 0 && (
                     <div
-                      className="pointer-events-none absolute inset-x-0 z-10 flex items-center"
-                      style={{ bottom: `calc(32px + ${annualAportesData.avgLinePct * 0.01} * 168px)` }}
+                      className="pointer-events-none absolute inset-x-0 z-10 flex items-center -translate-y-1/2"
+                      style={{ bottom: `${annualAportesData.avgLinePct}%` }}
                     >
                       <div className="w-full border-t border-dashed border-[#10B981]/60" />
                       <span className="ml-2 px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface)] border border-[#10B981]/40 text-[9.5px] font-semibold kaxxa-accent-text whitespace-nowrap tabular-nums shadow-xs">
@@ -2057,15 +2059,16 @@ export default function InvestimentosPage() {
                     </div>
                   )}
 
-                  <div className="relative z-20 grid grid-cols-12 gap-2.5 items-end h-[200px]">
+                  {/* 12 colunas responsivas */}
+                  <div className="relative z-20 grid grid-cols-12 gap-1 sm:gap-2.5 h-full items-end">
                     {annualAportesData.months.map((m, idx) => {
-                      const heightPct = m.total > 0 ? Math.max(10, (m.total / annualAportesData.maxMonth) * 100) : 4;
+                      const heightPct = m.total > 0 ? Math.max(8, (m.total / annualAportesData.maxMonth) * 100) : 4;
                       const isHovered = hoveredAporteIdx === idx;
                       const compactLabel =
                         m.total >= 1000
-                          ? `R$ ${(m.total / 1000).toFixed(1).replace('.', ',')}k`
+                          ? `${(m.total / 1000).toFixed(1).replace('.', ',')}k`
                           : m.total > 0
-                            ? `R$ ${Math.round(m.total)}`
+                            ? `${Math.round(m.total)}`
                             : '';
 
                       return (
@@ -2073,67 +2076,77 @@ export default function InvestimentosPage() {
                           key={m.label}
                           onMouseEnter={() => setHoveredAporteIdx(idx)}
                           onMouseLeave={() => setHoveredAporteIdx(null)}
-                          className="flex flex-col items-center gap-1.5 h-full justify-end cursor-pointer group"
+                          className="relative h-full flex items-end justify-center cursor-pointer group px-0.5 sm:px-1"
                           title={`${m.fullName} de ${selectedAporteYear}: R$ ${formatCurrency(m.total)} (${m.count} ${m.count === 1 ? 'aporte' : 'aportes'})`}
                         >
-                          {/* Valor acima da barra */}
-                          <span
-                            className={`text-[10px] tabular-nums whitespace-nowrap transition-all ${
-                              isHovered
-                                ? 'text-[var(--kaxxa-ink)] font-semibold -translate-y-0.5'
-                                : m.isBest
-                                  ? 'kaxxa-accent-text font-semibold'
-                                  : m.total > 0
-                                    ? 'text-[var(--kaxxa-muted)] font-medium'
-                                    : 'opacity-0'
+                          {/* Barra principal com valor flutuando exatamente acima */}
+                          <div
+                            className={`relative w-full max-w-[38px] rounded-t-xl rounded-b-md transition-all duration-300 ${
+                              m.total > 0
+                                ? m.isBest
+                                  ? 'bg-gradient-to-t from-[#064E3B] via-[#0F6E4A] to-[#34D399] shadow-md ring-2 ring-[#22C55E]/30'
+                                  : isHovered
+                                    ? 'bg-gradient-to-t from-[#0F6E4A] to-[#34D399] shadow-sm'
+                                    : 'bg-gradient-to-t from-[#0F6E4A]/90 to-[#22C55E]/90 group-hover:from-[#0F6E4A] group-hover:to-[#34D399]'
+                                : 'bg-[var(--kaxxa-surface-muted)] border border-dashed border-[var(--kaxxa-border)]'
                             }`}
+                            style={{ height: `${heightPct}%` }}
                           >
-                            {compactLabel}
-                          </span>
-
-                          {/* Barra principal */}
-                          <div className="w-full h-[168px] flex items-end justify-center px-1">
-                            <div
-                              className={`w-full max-w-[38px] rounded-t-xl rounded-b-md transition-all duration-300 ${
-                                m.total > 0
-                                  ? m.isBest
-                                    ? 'bg-gradient-to-t from-[#064E3B] via-[#0F6E4A] to-[#34D399] shadow-md ring-2 ring-[#22C55E]/30'
-                                    : isHovered
-                                      ? 'bg-gradient-to-t from-[#0F6E4A] to-[#34D399] shadow-sm'
-                                      : 'bg-gradient-to-t from-[#0F6E4A]/90 to-[#22C55E]/90 group-hover:from-[#0F6E4A] group-hover:to-[#34D399]'
-                                  : 'bg-[var(--kaxxa-surface-muted)] border border-dashed border-[var(--kaxxa-border)]'
-                              }`}
-                              style={{ height: `${heightPct}%` }}
-                            />
-                          </div>
-
-                          {/* Sigla completa de 3 letras (Jan, Fev, Mar...) */}
-                          <div className="flex flex-col items-center leading-tight h-6 justify-start">
-                            <span
-                              className={`text-[11px] whitespace-nowrap transition-colors ${
-                                isHovered || m.isCurrentMonth
-                                  ? 'text-[var(--kaxxa-ink)] font-semibold'
-                                  : m.total > 0
-                                    ? 'text-[var(--kaxxa-ink)]/80 font-medium'
-                                    : 'text-[var(--kaxxa-muted)]'
-                              }`}
-                            >
-                              {m.label}
-                            </span>
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
-                                m.isCurrentMonth
-                                  ? 'bg-[#22C55E]'
-                                  : m.isBest
-                                    ? 'bg-[#0F6E4A] dark:bg-[#34D399]'
-                                    : 'bg-transparent'
-                              }`}
-                            />
+                            {compactLabel && (
+                              <span
+                                className={`pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] sm:text-[10px] tabular-nums whitespace-nowrap transition-all ${
+                                  isHovered
+                                    ? 'text-[var(--kaxxa-ink)] font-semibold -translate-y-0.5'
+                                    : m.isBest
+                                      ? 'kaxxa-accent-text font-semibold'
+                                      : 'text-[var(--kaxxa-muted)] font-medium'
+                                }`}
+                              >
+                                <span className="hidden sm:inline">R$ </span>
+                                {compactLabel}
+                              </span>
+                            )}
                           </div>
                         </div>
                       );
                     })}
                   </div>
+                </div>
+
+                {/* Linha dedicada de rótulos dos meses (Jan a Dez), sem cortes */}
+                <div className="grid grid-cols-12 gap-1 sm:gap-2.5 mt-2.5">
+                  {annualAportesData.months.map((m, idx) => {
+                    const isHovered = hoveredAporteIdx === idx;
+                    return (
+                      <div
+                        key={`label-${m.label}`}
+                        onMouseEnter={() => setHoveredAporteIdx(idx)}
+                        onMouseLeave={() => setHoveredAporteIdx(null)}
+                        className="flex flex-col items-center justify-start cursor-pointer"
+                      >
+                        <span
+                          className={`text-[10px] sm:text-[11px] leading-none whitespace-nowrap transition-colors ${
+                            isHovered || m.isCurrentMonth
+                              ? 'text-[var(--kaxxa-ink)] font-semibold'
+                              : m.total > 0
+                                ? 'text-[var(--kaxxa-ink)] font-medium'
+                                : 'text-[var(--kaxxa-muted)]'
+                          }`}
+                        >
+                          {m.label}
+                        </span>
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full mt-1.5 ${
+                            m.isCurrentMonth
+                              ? 'bg-[#22C55E]'
+                              : m.isBest
+                                ? 'bg-[#0F6E4A] dark:bg-[#34D399]'
+                                : 'bg-transparent'
+                          }`}
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
