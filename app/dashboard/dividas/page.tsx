@@ -94,6 +94,28 @@ const CATEGORY_MAP: Record<string, { label: string }> = {
 
 const SHORT_MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
+function isFutureStartDate(startDate?: string): boolean {
+  if (!startDate || !/^\d{4}-\d{2}/.test(startDate)) return false;
+  const [y, m] = startDate.split('-').map(Number);
+  const now = new Date();
+  return y > now.getFullYear() || (y === now.getFullYear() && m > now.getMonth() + 1);
+}
+
+function formatStartMonthLabel(startDate?: string): string {
+  if (!startDate || !/^\d{4}-\d{2}/.test(startDate)) return '';
+  const [y, m] = startDate.split('-').map(Number);
+  if (!y || !m || m < 1 || m > 12) return '';
+  return `${SHORT_MONTHS[m - 1]}/${y}`;
+}
+
+function getInstallmentMonthLabel(startDate: string | undefined, installmentNumber: number): string {
+  if (!startDate || !/^\d{4}-\d{2}/.test(startDate)) return '';
+  const [y, m] = startDate.split('-').map(Number);
+  if (!y || !m) return '';
+  const d = new Date(y, m - 1 + Math.max(0, installmentNumber - 1), 1);
+  return `${SHORT_MONTHS[d.getMonth()]}/${String(d.getFullYear()).slice(-2)}`;
+}
+
 function notifyDashboardRefresh() {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('kaxxa_refresh_data'));
@@ -281,6 +303,7 @@ export default function DividasPage() {
   const [formTotalInstallments, setFormTotalInstallments] = useState('');
   const [formPaidInstallments, setFormPaidInstallments] = useState('');
   const [formDueDay, setFormDueDay] = useState('10');
+  const [formStartMonth, setFormStartMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [formIsThirdPartyResponsibility, setFormIsThirdPartyResponsibility] = useState(false);
   const [formThirdPartyDebtorName, setFormThirdPartyDebtorName] = useState('');
   const [formMonthlyAdjustmentRate, setFormMonthlyAdjustmentRate] = useState('');
@@ -321,7 +344,7 @@ export default function DividasPage() {
   const totalPaidSum = useMemo(() => debts.reduce((acc, d) => acc + d.totalPaid, 0), [debts]);
   const totalDiscountsSum = useMemo(() => debts.reduce((acc, d) => acc + d.totalDiscounts, 0), [debts]);
   const totalMonthlyCommitment = useMemo(
-    () => activeDebts.reduce((acc, d) => acc + d.monthlyPayment, 0),
+    () => activeDebts.filter(d => !isFutureStartDate(d.startDate)).reduce((acc, d) => acc + d.monthlyPayment, 0),
     [activeDebts]
   );
   const overallProgressPct = totalOriginal > 0 ? Math.min(100, (totalPaidSum / totalOriginal) * 100) : 0;
@@ -419,6 +442,7 @@ export default function DividasPage() {
     setFormTotalInstallments('');
     setFormPaidInstallments('');
     setFormDueDay('10');
+    setFormStartMonth(new Date().toISOString().slice(0, 7));
     setFormIsThirdPartyResponsibility(false);
     setFormThirdPartyDebtorName('');
     setFormMonthlyAdjustmentRate('');
@@ -444,6 +468,7 @@ export default function DividasPage() {
     setFormTotalInstallments(d.totalInstallments > 0 ? d.totalInstallments.toString() : '');
     setFormPaidInstallments(d.paidInstallments > 0 ? d.paidInstallments.toString() : '');
     setFormDueDay(d.dueDay.toString());
+    setFormStartMonth(d.startDate && /^\d{4}-\d{2}/.test(d.startDate) ? d.startDate.slice(0, 7) : new Date().toISOString().slice(0, 7));
     setFormIsThirdPartyResponsibility(!!d.isThirdPartyResponsibility);
     setFormThirdPartyDebtorName(d.thirdPartyDebtorName || '');
     setFormMonthlyAdjustmentRate(d.monthlyAdjustmentRate ? String(d.monthlyAdjustmentRate) : '');
@@ -565,6 +590,14 @@ export default function DividasPage() {
     const rateNum = formIsZeroInterest ? 0 : parseFloat(formInterestRate.replace(',', '.')) || 1.5;
     const isPaid = cur <= 0 || (!isFlexible && paidInst >= totalInst && unpaidBalloonsTotal <= 0);
 
+    const startDateIso =
+      formStartMonth && /^\d{4}-\d{2}$/.test(formStartMonth)
+        ? `${formStartMonth}-${String(due).padStart(2, '0')}`
+        : new Date().toISOString().split('T')[0];
+    const [sy, sm] = startDateIso.split('-').map(Number);
+    const estEndDateObj = new Date(sy || new Date().getFullYear(), (sm || 1) - 1 + Math.max(1, totalInst), Math.min(28, due));
+    const estimatedEndDateIso = estEndDateObj.toISOString().split('T')[0];
+
     const existingFees = editingDebt?.constructionFees || [];
     const packedNotes = packNotesWithMeta(editingDebt?.rawNotes || '', {
       monthly_adjustment_rate: monthlyAdjRate > 0 ? monthlyAdjRate : undefined,
@@ -587,6 +620,8 @@ export default function DividasPage() {
           total_installments: totalInst,
           paid_installments: paidInst,
           due_day: due,
+          start_date: startDateIso,
+          estimated_end_date: estimatedEndDateIso,
           status: isPaid ? 'PAID_OFF' : 'ACTIVE',
           is_third_party_responsibility: formIsThirdPartyResponsibility,
           third_party_debtor_name: formIsThirdPartyResponsibility ? formThirdPartyDebtorName.trim() : undefined,
@@ -612,6 +647,8 @@ export default function DividasPage() {
             totalInstallments: totalInst,
             paidInstallments: paidInst,
             dueDay: due,
+            startDate: startDateIso,
+            estimatedEndDate: estimatedEndDateIso,
             status: isPaid ? 'PAID_OFF' : 'ACTIVE',
             isThirdPartyResponsibility: formIsThirdPartyResponsibility,
             thirdPartyDebtorName: formIsThirdPartyResponsibility ? formThirdPartyDebtorName.trim() : undefined,
@@ -642,8 +679,8 @@ export default function DividasPage() {
           is_third_party_responsibility: formIsThirdPartyResponsibility,
           third_party_debtor_name: formIsThirdPartyResponsibility ? formThirdPartyDebtorName.trim() : undefined,
           notes: packedNotes || '',
-          start_date: new Date().toISOString().split('T')[0],
-          estimated_end_date: new Date(Date.now() + Math.max(1, totalInst) * 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
+          start_date: startDateIso,
+          estimated_end_date: estimatedEndDateIso,
         });
         if (created) {
           createdId = created.id;
@@ -669,8 +706,8 @@ export default function DividasPage() {
         totalInstallments: totalInst,
         paidInstallments: paidInst,
         dueDay: due,
-        startDate: new Date().toISOString().split('T')[0],
-        estimatedEndDate: new Date(Date.now() + Math.max(1, totalInst) * 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
+        startDate: startDateIso,
+        estimatedEndDate: estimatedEndDateIso,
         status: isPaid ? 'PAID_OFF' : 'ACTIVE',
         isThirdPartyResponsibility: formIsThirdPartyResponsibility,
         thirdPartyDebtorName: formIsThirdPartyResponsibility ? formThirdPartyDebtorName.trim() : undefined,
@@ -1359,9 +1396,15 @@ export default function DividasPage() {
                       </span>
                     </div>
 
-                    {/* Badges discretos (Terceiro, INCC, Intercaladas, Fase de Obra) */}
-                    {(debt.isThirdPartyResponsibility || (debt.monthlyAdjustmentRate || 0) > 0 || balloonsCount > 0 || constructionFeesTotal > 0) && (
+                    {/* Badges discretos (Início futuro, Terceiro, INCC, Intercaladas, Fase de Obra) */}
+                    {(isFutureStartDate(debt.startDate) || debt.isThirdPartyResponsibility || (debt.monthlyAdjustmentRate || 0) > 0 || balloonsCount > 0 || constructionFeesTotal > 0) && (
                       <div className="flex flex-wrap gap-1.5">
+                        {isFutureStartDate(debt.startDate) && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0F6E4A]/12 text-[#0F6E4A] dark:text-[#34D399] text-[10.5px] font-semibold">
+                            <Clock size={10} />
+                            Inicia em {formatStartMonthLabel(debt.startDate)}
+                          </span>
+                        )}
                         {debt.isThirdPartyResponsibility && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10.5px] font-medium">
                             <Users size={11} />
@@ -1851,6 +1894,24 @@ export default function DividasPage() {
                 })()}
               </>
             )}
+
+            {/* Mês de início dos pagamentos (útil para Caixa / Pós-chaves em 2029) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+              <div>
+                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                  Início dos pagamentos (mês/ano)
+                </label>
+                <input
+                  type="month"
+                  value={formStartMonth}
+                  onChange={e => setFormStartMonth(e.target.value)}
+                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                />
+              </div>
+              <p className="text-[11px] text-[var(--kaxxa-muted)] leading-snug sm:pt-5">
+                Se iniciar no futuro (ex.: 2029 para Caixa ou pós-chaves), não soma no seu compromisso mensal atual até chegar a data.
+              </p>
+            </div>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
@@ -2641,7 +2702,14 @@ export default function DividasPage() {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-[11px] font-bold text-[var(--kaxxa-ink)] tabular-nums">#{num}</span>
+                          <span className="text-[11px] font-bold text-[var(--kaxxa-ink)] tabular-nums">
+                            #{num}
+                            {activeHistoryDebt.startDate && (
+                              <span className="ml-1 text-[9.5px] font-normal text-[var(--kaxxa-muted)]">
+                                {getInstallmentMonthLabel(activeHistoryDebt.startDate, num)}
+                              </span>
+                            )}
+                          </span>
                           {isDiscounted ? (
                             <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 tabular-nums">
                               -{pctSaved}%
