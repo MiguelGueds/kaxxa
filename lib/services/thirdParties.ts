@@ -373,29 +373,7 @@ export const thirdPartiesService = {
         };
       });
 
-    // 1. Tenta Supabase direto
-    try {
-      const client = supabaseAdmin || supabase;
-      const { data, error } = await client
-        .from('third_parties')
-        .select('id, name, contact_info')
-        .eq('user_id', user.id)
-        .order('name', { ascending: true });
-
-      if (!error && data && data.length > 0) {
-        const cleanData = mergeWithCache(
-          data.filter((p: any) => p?.name && !p.name.startsWith('__')).map((p: any) => mapPersonRow(p))
-        );
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('kaxxa_third_parties_backup', JSON.stringify(cleanData));
-        }
-        return cleanData;
-      }
-    } catch (err) {
-      console.warn('Supabase direto falhou para terceiros, tentando /api/db:', err);
-    }
-
-    // 2. Fallback via /api/db do mesmo domínio (à prova de adblock / falhas cliente)
+    // 1. No navegador, vai direto ao /api/db (1 única chamada rápida, sempre retorna fotos atualizadas sem bloqueio de RLS)
     if (typeof window !== 'undefined') {
       try {
         const res = await fetch('/api/db', {
@@ -405,12 +383,11 @@ export const thirdPartiesService = {
         });
         if (res.ok) {
           const json = await res.json();
-          if (json?.data && Array.isArray(json.data) && json.data.length > 0) {
-            const cleanList = mergeWithCache(
-              json.data
-                .filter((p: any) => p?.name && !p.name.startsWith('__'))
-                .map((p: any) => mapPersonRow(p))
-            );
+          if (json?.data && Array.isArray(json.data)) {
+            const cleanList = json.data
+              .filter((p: any) => p?.name && !p.name.startsWith('__'))
+              .map((p: any) => mapPersonRow(p))
+              .sort((a: ThirdPartyPerson, b: ThirdPartyPerson) => a.name.localeCompare(b.name, 'pt-BR'));
             localStorage.setItem('kaxxa_third_parties_backup', JSON.stringify(cleanList));
             return cleanList;
           }
@@ -418,6 +395,28 @@ export const thirdPartiesService = {
       } catch (proxyErr) {
         console.warn('Fallback /api/db para terceiros falhou:', proxyErr);
       }
+    }
+
+    // 2. Fallback Supabase direto (servidor)
+    try {
+      const client = supabaseAdmin || supabase;
+      const { data, error } = await client
+        .from('third_parties')
+        .select('id, name, contact_info')
+        .eq('user_id', user.id)
+        .order('name', { ascending: true });
+
+      if (!error && data) {
+        const cleanData = data
+          .filter((p: any) => p?.name && !p.name.startsWith('__'))
+          .map((p: any) => mapPersonRow(p));
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('kaxxa_third_parties_backup', JSON.stringify(cleanData));
+        }
+        return cleanData;
+      }
+    } catch (err) {
+      console.warn('Supabase direto falhou para terceiros:', err);
     }
 
     return cachedPeople;

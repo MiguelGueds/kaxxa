@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PixIcon } from './PixLogo';
 
 interface BankLogoProps {
@@ -64,6 +64,21 @@ function getBankBadgeConfig(rawName: string): { label: string; bg: string; text:
   if (n.includes('sofisa')) return { label: 'SF', bg: 'bg-[#E30613]', text: 'text-white' };
   if (n.includes('renner')) return { label: 'RN', bg: 'bg-[#CC0000]', text: 'text-white' };
   if (n.includes('riachuelo')) return { label: 'RH', bg: 'bg-[#1E1E1E]', text: 'text-white' };
+  if (n.includes('magalu') || n.includes('luiza')) return { label: 'ML', bg: 'bg-[#0086FF]', text: 'text-white' };
+  if (n.includes('will')) return { label: 'will', bg: 'bg-[#FFD700]', text: 'text-[#111827]' };
+  if (n.includes('neon')) return { label: 'NE', bg: 'bg-[#00A8E8]', text: 'text-white' };
+  if (n.includes('pan')) return { label: 'PAN', bg: 'bg-[#00AEEF]', text: 'text-white' };
+  if (n.includes('digio')) return { label: 'DG', bg: 'bg-[#1B3B82]', text: 'text-white' };
+  if (n.includes('carrefour')) return { label: 'CF', bg: 'bg-[#004E9A]', text: 'text-white' };
+  if (n.includes('atacad')) return { label: 'AT', bg: 'bg-[#F58220]', text: 'text-white' };
+  if (n.includes('amazon')) return { label: 'AZ', bg: 'bg-[#232F3E]', text: 'text-[#FF9900]' };
+  if (n.includes('casas bahia') || n.includes('bahia')) return { label: 'CB', bg: 'bg-[#0033C6]', text: 'text-white' };
+  if (n.includes('samsung')) return { label: 'SM', bg: 'bg-[#1428A0]', text: 'text-white' };
+  if (n.includes('hipercard')) return { label: 'HC', bg: 'bg-[#B3131B]', text: 'text-white' };
+  if (n.includes('amex') || n.includes('american')) return { label: 'AX', bg: 'bg-[#016FD0]', text: 'text-white' };
+  if (n.includes('azul')) return { label: 'AZ', bg: 'bg-[#003DA5]', text: 'text-white' };
+  if (n.includes('latam')) return { label: 'LA', bg: 'bg-[#1B0088]', text: 'text-white' };
+  if (n.includes('smiles')) return { label: 'SM', bg: 'bg-[#FF5A00]', text: 'text-white' };
   if (n.includes('99')) return { label: '99', bg: 'bg-[#FFDE00]', text: 'text-black' };
 
   // Fallback genérico
@@ -80,6 +95,11 @@ function getBankBadgeConfig(rawName: string): { label: string; bg: string; text:
 
 export function BankLogo({ name, size = 'md', className = '' }: BankLogoProps) {
   const [imgError, setImgError] = useState(false);
+  useEffect(() => {
+    setImgError(false);
+  }, [name]);
+
+  const lower = (name || '').toLowerCase().trim();
   const slug = getBankSlug(name);
   const badgeConfig = getBankBadgeConfig(name);
 
@@ -91,6 +111,85 @@ export function BankLogo({ name, size = 'md', className = '' }: BankLogoProps) {
     lg: { wrapper: 'w-12 h-12 min-w-[48px] min-h-[48px] p-2', text: 'text-sm' },
     xl: { wrapper: 'w-16 h-16 min-w-[64px] min-h-[64px] p-2.5', text: 'text-base' },
   }[size];
+
+  // Logos vetoriais dedicados para bandeiras e cartões sem PNG local (ex: Magalu, Mastercard, Visa, Elo)
+  if (lower.includes('magalu') || lower.includes('luiza')) {
+    return (
+      <div
+        className={`rounded-full aspect-square shrink-0 flex items-center justify-center bg-[#0086FF] border border-[#0086FF]/30 shadow-xs select-none ${sizeConfig.wrapper} ${className}`}
+        title={name}
+      >
+        <svg viewBox="0 0 32 32" className="w-full h-full">
+          <text
+            x="16"
+            y="21"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="system-ui, -apple-system, sans-serif"
+            fontWeight="900"
+            fontSize="15"
+            letterSpacing="-0.8"
+          >
+            M
+          </text>
+          <path d="M8 24.5 Q16 27.5 24 24.5" stroke="#FFDE00" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (lower === 'mastercard' || lower.startsWith('mastercard ') || lower.includes('master ')) {
+    return (
+      <div
+        className={`rounded-full aspect-square shrink-0 flex items-center justify-center bg-[#14171A] border border-white/10 shadow-xs select-none ${sizeConfig.wrapper} ${className}`}
+        title={name}
+      >
+        <svg viewBox="0 0 32 32" className="w-full h-full">
+          <circle cx="12.2" cy="16" r="7.2" fill="#EB001B" />
+          <circle cx="19.8" cy="16" r="7.2" fill="#F79E1B" fillOpacity="0.9" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (lower === 'visa' || lower.startsWith('visa ')) {
+    return (
+      <div
+        className={`rounded-full aspect-square shrink-0 flex items-center justify-center bg-[#1A1F71] border border-[#1A1F71]/30 shadow-xs select-none ${sizeConfig.wrapper} ${className}`}
+        title={name}
+      >
+        <svg viewBox="0 0 32 32" className="w-full h-full">
+          <text
+            x="16"
+            y="20"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="system-ui, sans-serif"
+            fontStyle="italic"
+            fontWeight="900"
+            fontSize="10.5"
+          >
+            VISA
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (lower === 'elo' || lower.startsWith('elo ')) {
+    return (
+      <div
+        className={`rounded-full aspect-square shrink-0 flex items-center justify-center bg-[#111827] border border-white/10 shadow-xs select-none ${sizeConfig.wrapper} ${className}`}
+        title={name}
+      >
+        <svg viewBox="0 0 32 32" className="w-full h-full">
+          <circle cx="10" cy="16" r="3.4" fill="#FFCB05" />
+          <circle cx="16" cy="16" r="3.4" fill="#00A4E0" />
+          <circle cx="22" cy="16" r="3.4" fill="#EF4123" />
+        </svg>
+      </div>
+    );
+  }
 
   // Se o método for PIX, renderiza o logo oficial vetorial do Banco Central
   if ((name || '').toLowerCase().includes('pix')) {
