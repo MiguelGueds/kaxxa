@@ -80,16 +80,40 @@ function notifyDashboardRefresh() {
 }
 
 function mapDbDebtToItem(d: any): DebtItem {
+  const amortizations: AmortizationRecord[] = (d.amortizations || []).map((a: any) => ({
+    id: a.id,
+    date: a.date,
+    type: a.type,
+    amountPaid: Number(a.amount_paid || 0),
+    discountOrSavedInterest: Number(a.discount_or_saved_interest || 0),
+    installmentNumber: a.installment_number !== undefined ? Number(a.installment_number) : undefined,
+    installmentsCovered: a.installments_covered !== undefined ? Number(a.installments_covered) : undefined,
+    originalInstallmentValue: a.original_installment_value !== undefined ? Number(a.original_installment_value) : undefined,
+    notes: a.notes,
+  }));
+
+  const sumAmortPaid = amortizations.reduce((sum, a) => sum + Number(a.amountPaid || 0), 0);
+  const sumAmortDiscounts = amortizations.reduce((sum, a) => sum + Number(a.discountOrSavedInterest || 0), 0);
+  const originalAmount = Number(d.original_amount || 0);
+  const currentBalance = Number(d.current_balance || 0);
+  const totalPaid = Math.max(Number(d.total_paid || 0), sumAmortPaid);
+  let totalDiscounts = Math.max(Number(d.total_discounts || 0), sumAmortDiscounts);
+
+  // Fallback para contratos quitados cujo valor pago foi menor que o original (desconto de quitação)
+  if (totalDiscounts === 0 && (d.status === 'PAID_OFF' || currentBalance <= 0) && originalAmount > totalPaid && totalPaid > 0) {
+    totalDiscounts = Number((originalAmount - totalPaid).toFixed(2));
+  }
+
   return {
     id: d.id,
     name: d.name,
     creditorType: d.creditor_type,
     bank: d.bank,
     category: (d.category as any) || 'EMPRESTIMO',
-    originalAmount: Number(d.original_amount || 0),
-    currentBalance: Number(d.current_balance || 0),
-    totalPaid: Number(d.total_paid || 0),
-    totalDiscounts: Number(d.total_discounts || 0),
+    originalAmount,
+    currentBalance,
+    totalPaid,
+    totalDiscounts,
     monthlyPayment: Number(d.monthly_payment || 0),
     interestRate: d.interest_rate,
     interestNumeric: Number(d.interest_numeric || 0),
@@ -101,17 +125,7 @@ function mapDbDebtToItem(d: any): DebtItem {
     status: d.status,
     isThirdPartyResponsibility: d.is_third_party_responsibility,
     thirdPartyDebtorName: d.third_party_debtor_name,
-    amortizations: (d.amortizations || []).map((a: any) => ({
-      id: a.id,
-      date: a.date,
-      type: a.type,
-      amountPaid: Number(a.amount_paid || 0),
-      discountOrSavedInterest: Number(a.discount_or_saved_interest || 0),
-      installmentNumber: a.installment_number !== undefined ? Number(a.installment_number) : undefined,
-      installmentsCovered: a.installments_covered !== undefined ? Number(a.installments_covered) : undefined,
-      originalInstallmentValue: a.original_installment_value !== undefined ? Number(a.original_installment_value) : undefined,
-      notes: a.notes,
-    })),
+    amortizations,
   };
 }
 
@@ -345,6 +359,10 @@ export default function DividasPage() {
         );
       }
       return true;
+    }).sort((a, b) => {
+      const aPaid = a.status === 'PAID_OFF' || a.currentBalance <= 0 ? 1 : 0;
+      const bPaid = b.status === 'PAID_OFF' || b.currentBalance <= 0 ? 1 : 0;
+      return aPaid - bPaid;
     });
   }, [debts, filterStatus, searchQuery]);
 
@@ -1177,8 +1195,8 @@ export default function DividasPage() {
                 <div
                   key={debt.id}
                   onClick={() => setViewingHistoryDebt(debt)}
-                  className={`kaxxa-card kaxxa-card-interactive p-5 flex flex-col justify-between gap-4 cursor-pointer min-w-0 group relative overflow-hidden ${
-                    isPaidOff ? 'ring-1 ring-[#0F6E4A]/35 dark:ring-[#22C55E]/35' : ''
+                  className={`kaxxa-card kaxxa-card-interactive p-5 flex flex-col justify-between gap-4 cursor-pointer min-w-0 group relative overflow-hidden transition-all ${
+                    isPaidOff ? 'opacity-60 hover:opacity-100 saturate-50 hover:saturate-100' : ''
                   }`}
                 >
                   {/* Barra superior de status */}
