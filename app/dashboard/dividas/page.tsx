@@ -171,6 +171,7 @@ export default function DividasPage() {
   const [formThirdPartyDebtorName, setFormThirdPartyDebtorName] = useState('');
 
   // Form Pagamento
+  const [editingAmortization, setEditingAmortization] = useState<{ debtId: string; amort: AmortizationRecord } | null>(null);
   const [amortizeAmount, setAmortizeAmount] = useState('');
   const [amortizeDiscount, setAmortizeDiscount] = useState('');
   const [amortizeType, setAmortizeType] = useState<'EXTRAORDINARY' | 'REGULAR'>('EXTRAORDINARY');
@@ -433,6 +434,53 @@ export default function DividasPage() {
     setEditingDebt(null);
   };
 
+  const brDateToIso = (dateStr: string): string => {
+    if (!dateStr) return new Date().toISOString().split('T')[0];
+    if (/^\d{4}-\d{2}-\d{2}/.test(dateStr)) return dateStr.slice(0, 10);
+    const m = dateStr.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+    return new Date().toISOString().split('T')[0];
+  };
+
+  const handleOpenEditAmortization = (debt: DebtItem, amort: AmortizationRecord) => {
+    setEditingAmortization({ debtId: debt.id, amort });
+    setSelectedDebtForAmortize(debt);
+    setAmortizeAmount(String(amort.amountPaid));
+    setAmortizeDiscount(amort.discountOrSavedInterest > 0 ? String(amort.discountOrSavedInterest) : '');
+    setAmortizeType(amort.type);
+    setAmortizeInstallmentsCount('0');
+    setAmortizeDate(brDateToIso(amort.date));
+    setAmortizeNotes(amort.notes || '');
+    setIsAmortizeModalOpen(true);
+  };
+
+  const handleDeleteAmortization = async (debt: DebtItem, amort: AmortizationRecord) => {
+    const oldPaid = Number(amort.amountPaid || 0);
+    const oldDisc = Number(amort.discountOrSavedInterest || 0);
+
+    setDebts(prev =>
+      prev.map(d => {
+        if (d.id !== debt.id) return d;
+        const nextPaid = Math.max(0, d.totalPaid - oldPaid);
+        const nextDiscounts = Math.max(0, d.totalDiscounts - oldDisc);
+        const nextBalance = Math.min(d.originalAmount || d.currentBalance + oldPaid + oldDisc, d.currentBalance + oldPaid + oldDisc);
+        const nextPaidInst = amort.type === 'REGULAR' ? Math.max(0, d.paidInstallments - 1) : d.paidInstallments;
+        return {
+          ...d,
+          currentBalance: nextBalance,
+          totalPaid: nextPaid,
+          totalDiscounts: nextDiscounts,
+          paidInstallments: nextPaidInst,
+          status: nextBalance <= 0 ? 'PAID_OFF' : 'ACTIVE',
+          amortizations: d.amortizations.filter(a => a.id !== amort.id),
+        };
+      })
+    );
+
+    await debtsService.deleteAmortization(debt.id, amort.id);
+    notifyDashboardRefresh();
+  };
+
   const handleConfirmAmortization = async () => {
     if (!selectedDebtForAmortize) return;
 
@@ -441,14 +489,70 @@ export default function DividasPage() {
 
     if (paidVal <= 0) return;
 
+    const formattedPaymentDate = amortizeDate
+      ? new Date(`${amortizeDate}T12:00:00`).toLocaleDateString('pt-BR')
+      : new Date().toLocaleDateString('pt-BR');
+
+    // MODO EDIÇÃO DE PAGAMENTO EXISTENTE
+    if (editingAmortization) {
+      const oldAmort = editingAmortization.amort;
+      const deltaPaid = paidVal - Number(oldAmort.amountPaid || 0);
+      const deltaDisc = discVal - Number(oldAmort.discountOrSavedInterest || 0);
+      const deltaTotal = deltaPaid + deltaDisc;
+      const nextNotes = amortizeNotes.trim() || oldAmort.notes || (amortizeType === 'EXTRAORDINARY' ? 'Pagamento extra' : 'Parcela do mês');
+
+      setDebts(prev =>
+        prev.map(d => {
+          if (d.id !== editingAmortization.debtId) return d;
+          const nextBalance = Math.max(0, d.currentBalance - deltaTotal);
+          return {
+            ...d,
+            currentBalance: nextBalance,
+            totalPaid: Math.max(0, d.totalPaid + deltaPaid),
+            totalDiscounts: Math.max(0, d.totalDiscounts + deltaDisc),
+            status: nextBalance <= 0 ? 'PAID_OFF' : 'ACTIVE',
+            amortizations: d.amortizations.map(a =>
+              a.id === oldAmort.id
+                ? {
+                    ...a,
+                    date: formattedPaymentDate,
+                    type: amortizeType,
+                    amountPaid: paidVal,
+                    discountOrSavedInterest: discVal,
+                    notes: nextNotes,
+                  }
+                : a
+            ),
+          };
+        })
+      );
+
+      debtsService
+        .updateAmortization(editingAmortization.debtId, oldAmort.id, {
+          date: formattedPaymentDate,
+          amountPaid: paidVal,
+          discountOrSavedInterest: discVal,
+          type: amortizeType,
+          notes: nextNotes,
+        })
+        .then(() => notifyDashboardRefresh())
+        .catch(err => console.error('Erro ao editar amortização:', err));
+
+      setIsAmortizeModalOpen(false);
+      setSelectedDebtForAmortize(null);
+      setEditingAmortization(null);
+      setAmortizeAmount('');
+      setAmortizeDiscount('');
+      setAmortizeInstallmentsCount('1');
+      setAmortizeDate(new Date().toISOString().split('T')[0]);
+      setAmortizeNotes('');
+      return;
+    }
+
     const totalReduction = paidVal + discVal;
     const newBalance = Math.max(0, selectedDebtForAmortize.currentBalance - totalReduction);
     const isNowPaidOff = newBalance <= 0;
     const installmentsPaidCount = Math.max(0, parseInt(amortizeInstallmentsCount || '0', 10) || 0);
-
-    const formattedPaymentDate = amortizeDate
-      ? new Date(`${amortizeDate}T12:00:00`).toLocaleDateString('pt-BR')
-      : new Date().toLocaleDateString('pt-BR');
 
     const defaultNote =
       amortizeType === 'EXTRAORDINARY'
@@ -457,20 +561,9 @@ export default function DividasPage() {
           : 'Pagamento extra'
         : 'Parcela do mês';
 
-    debtsService
-      .addAmortization(selectedDebtForAmortize.id, {
-        date: formattedPaymentDate,
-        amountPaid: paidVal,
-        discountOrSavedInterest: discVal,
-        type: amortizeType,
-        installmentsPaid: installmentsPaidCount,
-        notes: amortizeNotes.trim() || defaultNote,
-      })
-      .then(() => notifyDashboardRefresh())
-      .catch(err => console.error('Erro ao salvar amortização:', err));
-
+    const tempId = 'am-' + Date.now();
     const newAmortRecord: AmortizationRecord = {
-      id: 'am-' + Date.now(),
+      id: tempId,
       date: formattedPaymentDate,
       type: amortizeType,
       amountPaid: paidVal,
@@ -478,9 +571,11 @@ export default function DividasPage() {
       notes: amortizeNotes.trim() || defaultNote,
     };
 
+    const targetDebtId = selectedDebtForAmortize.id;
+
     setDebts(prev =>
       prev.map(d => {
-        if (d.id !== selectedDebtForAmortize.id) return d;
+        if (d.id !== targetDebtId) return d;
         const nextPaidInst = Math.min(d.totalInstallments, d.paidInstallments + installmentsPaidCount);
         return {
           ...d,
@@ -494,8 +589,32 @@ export default function DividasPage() {
       })
     );
 
+    debtsService
+      .addAmortization(targetDebtId, {
+        date: formattedPaymentDate,
+        amountPaid: paidVal,
+        discountOrSavedInterest: discVal,
+        type: amortizeType,
+        installmentsPaid: installmentsPaidCount,
+        notes: amortizeNotes.trim() || defaultNote,
+      })
+      .then(saved => {
+        if (saved?.id) {
+          setDebts(prev =>
+            prev.map(d =>
+              d.id === targetDebtId
+                ? { ...d, amortizations: d.amortizations.map(a => (a.id === tempId ? { ...a, id: saved.id } : a)) }
+                : d
+            )
+          );
+        }
+        notifyDashboardRefresh();
+      })
+      .catch(err => console.error('Erro ao salvar amortização:', err));
+
     setIsAmortizeModalOpen(false);
     setSelectedDebtForAmortize(null);
+    setEditingAmortization(null);
     setAmortizeAmount('');
     setAmortizeDiscount('');
     setAmortizeInstallmentsCount('1');
@@ -1401,19 +1520,23 @@ export default function DividasPage() {
       ========================================================================= */}
       {isAmortizeModalOpen && selectedDebtForAmortize && (
         <DebtModalShell
-          title="Registrar pagamento"
+          title={editingAmortization ? 'Editar pagamento' : 'Registrar pagamento'}
           subtitle={selectedDebtForAmortize.name}
-          icon={<Zap size={17} />}
+          icon={editingAmortization ? <Pencil size={16} /> : <Zap size={17} />}
           maxWidth="max-w-md"
           onClose={() => {
             setIsAmortizeModalOpen(false);
             setSelectedDebtForAmortize(null);
+            setEditingAmortization(null);
           }}
           footer={
             <div className="flex items-center justify-end gap-2.5">
               <button
                 type="button"
-                onClick={() => setIsAmortizeModalOpen(false)}
+                onClick={() => {
+                  setIsAmortizeModalOpen(false);
+                  setEditingAmortization(null);
+                }}
                 className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
               >
                 Cancelar
@@ -1423,7 +1546,7 @@ export default function DividasPage() {
                 onClick={handleConfirmAmortization}
                 className="px-5 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
               >
-                Confirmar pagamento
+                {editingAmortization ? 'Salvar alterações' : 'Confirmar pagamento'}
               </button>
             </div>
           }
@@ -1562,23 +1685,30 @@ export default function DividasPage() {
       )}
 
       {/* =========================================================================
-          MODAL 3: HISTÓRICO DE PAGAMENTOS
+          MODAL 3: HISTÓRICO DE PAGAMENTOS (COM EDITAR E EXCLUIR)
       ========================================================================= */}
-      {viewingHistoryDebt && (
+      {viewingHistoryDebt && (() => {
+        const activeHistoryDebt = debts.find(d => d.id === viewingHistoryDebt.id) || viewingHistoryDebt;
+        return (
         <DebtModalShell
-          title={viewingHistoryDebt.name}
-          subtitle={`${viewingHistoryDebt.bank} · ${CATEGORY_MAP[viewingHistoryDebt.category]?.label || viewingHistoryDebt.category}`}
+          title={activeHistoryDebt.name}
+          subtitle={`${activeHistoryDebt.bank} · ${CATEGORY_MAP[activeHistoryDebt.category]?.label || activeHistoryDebt.category}`}
           icon={<FileSpreadsheet size={17} />}
           maxWidth="max-w-2xl"
           onClose={() => setViewingHistoryDebt(null)}
           headerAction={
-            viewingHistoryDebt.status === 'ACTIVE' ? (
+            activeHistoryDebt.status === 'ACTIVE' ? (
               <button
                 type="button"
                 onClick={() => {
-                  const target = viewingHistoryDebt;
-                  setViewingHistoryDebt(null);
+                  const target = activeHistoryDebt;
+                  setEditingAmortization(null);
                   setSelectedDebtForAmortize(target);
+                  setAmortizeAmount('');
+                  setAmortizeDiscount('');
+                  setAmortizeInstallmentsCount('1');
+                  setAmortizeDate(new Date().toISOString().split('T')[0]);
+                  setAmortizeNotes('');
                   setIsAmortizeModalOpen(true);
                 }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full kaxxa-btn-primary text-xs font-semibold"
@@ -1591,8 +1721,8 @@ export default function DividasPage() {
           footer={
             <div className="flex items-center justify-between">
               <span className="text-xs text-[var(--kaxxa-muted)]">
-                {viewingHistoryDebt.amortizations.length}{' '}
-                {viewingHistoryDebt.amortizations.length === 1 ? 'registro' : 'registros'}
+                {activeHistoryDebt.amortizations.length}{' '}
+                {activeHistoryDebt.amortizations.length === 1 ? 'registro' : 'registros'}
               </span>
               <button
                 type="button"
@@ -1609,17 +1739,17 @@ export default function DividasPage() {
               <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
                 <span className="text-[11px] text-[var(--kaxxa-muted)] block">Total pago</span>
                 <span className="text-base font-semibold kaxxa-accent-text tabular-nums block mt-0.5">
-                  R$ {formatCurrency(viewingHistoryDebt.totalPaid)}
+                  R$ {formatCurrency(activeHistoryDebt.totalPaid)}
                 </span>
                 <span className="text-[11px] text-[var(--kaxxa-muted)]">
-                  {viewingHistoryDebt.paidInstallments} de {viewingHistoryDebt.totalInstallments} parcelas
+                  {activeHistoryDebt.paidInstallments} de {activeHistoryDebt.totalInstallments} parcelas
                 </span>
               </div>
 
               <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
                 <span className="text-[11px] text-[var(--kaxxa-muted)] block">Descontos obtidos</span>
                 <span className="text-base font-semibold text-[var(--kaxxa-ink)] tabular-nums block mt-0.5">
-                  R$ {formatCurrency(viewingHistoryDebt.totalDiscounts)}
+                  R$ {formatCurrency(activeHistoryDebt.totalDiscounts)}
                 </span>
                 <span className="text-[11px] kaxxa-accent-text">Juros economizados</span>
               </div>
@@ -1627,13 +1757,13 @@ export default function DividasPage() {
               <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
                 <span className="text-[11px] text-[var(--kaxxa-muted)] block">Saldo restante</span>
                 <span className="text-base font-semibold text-[var(--kaxxa-ink)] tabular-nums block mt-0.5">
-                  R$ {formatCurrency(viewingHistoryDebt.currentBalance)}
+                  R$ {formatCurrency(activeHistoryDebt.currentBalance)}
                 </span>
                 <span className="text-[11px] text-[var(--kaxxa-muted)]">Em aberto</span>
               </div>
             </div>
 
-            {viewingHistoryDebt.amortizations.length === 0 ? (
+            {activeHistoryDebt.amortizations.length === 0 ? (
               <div className="text-center py-10 rounded-2xl border border-dashed border-[var(--kaxxa-border)]">
                 <FileSpreadsheet size={24} className="mx-auto text-[var(--kaxxa-muted)] mb-2" />
                 <p className="text-sm font-semibold text-[var(--kaxxa-ink)]">Nenhum pagamento registrado</p>
@@ -1652,10 +1782,11 @@ export default function DividasPage() {
                         <th className="py-2.5 px-3.5 text-right">Valor pago</th>
                         <th className="py-2.5 px-3.5 text-right">Desconto</th>
                         <th className="py-2.5 px-3.5">Anotação</th>
+                        <th className="py-2.5 px-3 text-right">Ações</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--kaxxa-border)]">
-                      {viewingHistoryDebt.amortizations.map((am, index) => (
+                      {activeHistoryDebt.amortizations.map((am, index) => (
                         <tr key={am.id} className="hover:bg-[var(--kaxxa-surface-muted)] transition-colors">
                           <td className="py-2.5 px-3.5 text-[var(--kaxxa-ink)] font-medium whitespace-nowrap tabular-nums">
                             <span className="text-[10px] text-[var(--kaxxa-muted)] mr-1.5">#{index + 1}</span>
@@ -1684,8 +1815,28 @@ export default function DividasPage() {
                               <span className="text-[var(--kaxxa-muted)]">—</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3.5 text-[var(--kaxxa-muted)] truncate max-w-[180px]">
+                          <td className="py-2.5 px-3.5 text-[var(--kaxxa-muted)] truncate max-w-[150px]">
                             {am.notes || '—'}
+                          </td>
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditAmortization(activeHistoryDebt, am)}
+                                title="Editar pagamento"
+                                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
+                              >
+                                <Pencil size={12.5} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAmortization(activeHistoryDebt, am)}
+                                title="Excluir pagamento e estornar saldo"
+                                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                              >
+                                <Trash2 size={12.5} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -1696,7 +1847,8 @@ export default function DividasPage() {
             )}
           </div>
         </DebtModalShell>
-      )}
+        );
+      })()}
 
       {/* =========================================================================
           MODAL 4: CONFIRMAÇÃO DE EXCLUSÃO

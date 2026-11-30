@@ -284,11 +284,11 @@ export const debtsService = {
     type: 'REGULAR' | 'EXTRAORDINARY';
     installmentsPaid?: number;
     notes?: string;
-  }): Promise<boolean> {
+  }): Promise<DbAmortization | null> {
     const user = await getAuthenticatedUser();
-    if (!user) return false;
+    if (!user) return null;
 
-    const amortPayload = {
+    const amortPayload: DbAmortization = {
       id: generateUuid(),
       debt_id: debtId,
       user_id: user.id,
@@ -332,7 +332,6 @@ export const debtsService = {
         status: (isPaidOff ? 'PAID_OFF' : debt.status) as 'ACTIVE' | 'PAID_OFF',
       };
 
-      // Atualiza cache local imediatamente (incluindo o novo registro de amortização)
       saveLocalDebts(
         user.id,
         currentLocal.map(d =>
@@ -340,20 +339,19 @@ export const debtsService = {
             ? {
                 ...d,
                 ...debtUpdates,
-                amortizations: [amortPayload as DbAmortization, ...(d.amortizations || [])],
+                amortizations: [amortPayload, ...(d.amortizations || [])],
               }
             : d
         )
       );
     }
 
-    // No navegador, envia insert da amortização + update da dívida em PARALELO direto para /api/db (zero delay de RLS)
     if (typeof window !== 'undefined') {
       await Promise.all([
         dbProxyInsert('amortizations', amortPayload),
         debtUpdates ? dbProxyUpdate('debts', debtId, debtUpdates) : Promise.resolve(true),
       ]);
-      return true;
+      return amortPayload;
     }
 
     const client = supabaseAdmin || supabase;
@@ -363,6 +361,149 @@ export const debtsService = {
         ? client.from('debts').update(debtUpdates).eq('id', debtId).eq('user_id', user.id)
         : Promise.resolve(null),
     ]);
+
+    return amortPayload;
+  },
+
+  async updateAmortization(
+    debtId: string,
+    amortId: string,
+    updates: {
+      date: string;
+      amountPaid: number;
+      discountOrSavedInterest: number;
+      type: 'REGULAR' | 'EXTRAORDINARY';
+      notes?: string;
+    }
+  ): Promise<boolean> {
+    const user = await getAuthenticatedUser();
+    if (!user) return false;
+
+    const currentLocal = getLocalDebts(user.id);
+    let debt: any = currentLocal.find(d => d.id === debtId);
+    if (!debt && typeof window !== 'undefined') {
+      const remoteRows = await dbProxySelect<any>('debts', user.id);
+      debt = remoteRows?.find(d => String(d.id) === String(debtId));
+    }
+
+    const oldAmort = (debt?.amortizations || []).find((a: any) => String(a.id) === String(amortId));
+    const oldPaid = Number(oldAmort?.amount_paid || 0);
+    const oldDisc = Number(oldAmort?.discount_or_saved_interest || 0);
+    const newPaid = Number(updates.amountPaid || 0);
+    const newDisc = Number(updates.discountOrSavedInterest || 0);
+
+    const deltaPaid = newPaid - oldPaid;
+    const deltaDisc = newDisc - oldDisc;
+    const deltaTotal = deltaPaid + deltaDisc;
+
+    const amortUpdates = {
+      date: updates.date,
+      amount_paid: newPaid,
+      discount_or_saved_interest: newDisc,
+      type: updates.type,
+      notes: updates.notes || '',
+    };
+
+    let debtUpdates: Record<string, any> | null = null;
+    if (debt) {
+      const nextPaid = Math.max(0, Number(debt.total_paid || 0) + deltaPaid);
+      const nextDiscounts = Math.max(0, Number(debt.total_discounts || 0) + deltaDisc);
+      const nextBalance = Math.max(0, Number(debt.current_balance || 0) - deltaTotal);
+      debtUpdates = {
+        current_balance: nextBalance,
+        total_paid: nextPaid,
+        total_discounts: nextDiscounts,
+        status: nextBalance <= 0 ? 'PAID_OFF' : 'ACTIVE',
+      };
+
+      saveLocalDebts(
+        user.id,
+        currentLocal.map(d =>
+          d.id === debtId
+            ? {
+                ...d,
+                ...debtUpdates,
+                amortizations: (d.amortizations || []).map(a =>
+                  String(a.id) === String(amortId) ? { ...a, ...amortUpdates } : a
+                ),
+              }
+            : d
+        )
+      );
+    }
+
+    if (typeof window !== 'undefined') {
+      await Promise.all([
+        dbProxyUpdate('amortizations', amortId, amortUpdates),
+        debtUpdates ? dbProxyUpdate('debts', debtId, debtUpdates) : Promise.resolve(true),
+      ]);
+      return true;
+    }
+
+    return true;
+  },
+
+  async deleteAmortization(debtId: string, amortId: string): Promise<boolean> {
+    const user = await getAuthenticatedUser();
+    if (!user) return false;
+
+    const currentLocal = getLocalDebts(user.id);
+    let debt: any = currentLocal.find(d => d.id === debtId);
+    if (!debt && typeof window !== 'undefined') {
+      const remoteRows = await dbProxySelect<any>('debts', user.id);
+      debt = remoteRows?.find(d => String(d.id) === String(debtId));
+    }
+
+    const oldAmort = (debt?.amortizations || []).find((a: any) => String(a.id) === String(amortId));
+    const oldPaid = Number(oldAmort?.amount_paid || 0);
+    const oldDisc = Number(oldAmort?.discount_or_saved_interest || 0);
+
+    let debtUpdates: Record<string, any> | null = null;
+    if (debt && oldAmort) {
+      const nextPaid = Math.max(0, Number(debt.total_paid || 0) - oldPaid);
+      const nextDiscounts = Math.max(0, Number(debt.total_discounts || 0) - oldDisc);
+      const nextBalance = Math.min(
+        Number(debt.original_amount || 0) || Number(debt.current_balance || 0) + oldPaid + oldDisc,
+        Number(debt.current_balance || 0) + oldPaid + oldDisc
+      );
+      const nextPaidInst =
+        oldAmort.type === 'REGULAR'
+          ? Math.max(0, Number(debt.paid_installments || 0) - 1)
+          : Number(debt.paid_installments || 0);
+
+      debtUpdates = {
+        current_balance: nextBalance,
+        total_paid: nextPaid,
+        total_discounts: nextDiscounts,
+        paid_installments: nextPaidInst,
+        status: nextBalance <= 0 ? 'PAID_OFF' : 'ACTIVE',
+      };
+
+      saveLocalDebts(
+        user.id,
+        currentLocal.map(d =>
+          d.id === debtId
+            ? {
+                ...d,
+                ...debtUpdates,
+                amortizations: (d.amortizations || []).filter(a => String(a.id) !== String(amortId)),
+              }
+            : d
+        )
+      );
+    }
+
+    if (typeof window !== 'undefined') {
+      await Promise.all([
+        fetch('/api/db', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', table: 'amortizations', id: amortId }),
+        }).catch(() => null),
+        debtUpdates ? dbProxyUpdate('debts', debtId, debtUpdates) : Promise.resolve(true),
+      ]);
+      return true;
+    }
 
     return true;
   }
