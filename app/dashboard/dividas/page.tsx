@@ -228,6 +228,7 @@ export default function DividasPage() {
   const [formCreditorType, setFormCreditorType] = useState<'BANK' | 'PERSON'>('BANK');
   const [formCreditorName, setFormCreditorName] = useState('');
   const [formCategory, setFormCategory] = useState<DebtItem['category']>('EMPRESTIMO');
+  const [formPaymentPlan, setFormPaymentPlan] = useState<'INSTALLMENTS' | 'FLEXIBLE'>('INSTALLMENTS');
   const [formOriginalAmount, setFormOriginalAmount] = useState('');
   const [formCurrentBalance, setFormCurrentBalance] = useState('');
   const [formMonthlyPayment, setFormMonthlyPayment] = useState('');
@@ -353,6 +354,7 @@ export default function DividasPage() {
     setFormCreditorType('BANK');
     setFormCreditorName('');
     setFormCategory('EMPRESTIMO');
+    setFormPaymentPlan('INSTALLMENTS');
     setFormOriginalAmount('');
     setFormCurrentBalance('');
     setFormMonthlyPayment('');
@@ -372,13 +374,14 @@ export default function DividasPage() {
     setFormCreditorType(d.creditorType);
     setFormCreditorName(d.bank);
     setFormCategory(d.category);
+    setFormPaymentPlan(d.totalInstallments > 0 && d.monthlyPayment > 0 ? 'INSTALLMENTS' : 'FLEXIBLE');
     setFormOriginalAmount(d.originalAmount.toString());
     setFormCurrentBalance(d.currentBalance.toString());
     setFormMonthlyPayment(d.monthlyPayment.toString());
     setFormIsZeroInterest(d.interestNumeric === 0);
     setFormInterestRate(d.interestRate);
-    setFormTotalInstallments(d.totalInstallments.toString());
-    setFormPaidInstallments(d.paidInstallments.toString());
+    setFormTotalInstallments(d.totalInstallments > 0 ? d.totalInstallments.toString() : '');
+    setFormPaidInstallments(d.paidInstallments > 0 ? d.paidInstallments.toString() : '');
     setFormDueDay(d.dueDay.toString());
     setFormIsThirdPartyResponsibility(!!d.isThirdPartyResponsibility);
     setFormThirdPartyDebtorName(d.thirdPartyDebtorName || '');
@@ -386,32 +389,55 @@ export default function DividasPage() {
   };
 
   const handleSaveDebt = async () => {
-    const monthly = parseFloat(formMonthlyPayment.replace(',', '.')) || 0;
-    const totalInst = Math.max(1, parseInt(formTotalInstallments, 10) || 1);
-    const paidInst = Math.min(totalInst, Math.max(0, parseInt(formPaidInstallments, 10) || 0));
     const due = Math.min(31, Math.max(1, parseInt(formDueDay, 10) || 10));
+    const isFlexible = formPaymentPlan === 'FLEXIBLE';
 
-    if (!formName.trim() || monthly <= 0) return;
+    let monthly = 0;
+    let totalInst = 0;
+    let paidInst = 0;
+    let orig = 0;
+    let cur = 0;
 
-    const orig = Number((monthly * totalInst).toFixed(2));
-    let cur = Number((Math.max(0, totalInst - paidInst) * monthly).toFixed(2));
+    if (isFlexible) {
+      orig = parseFloat(formOriginalAmount.replace(',', '.')) || 0;
+      if (!formName.trim() || orig <= 0) return;
 
-    if (editingDebt && editingDebt.amortizations.length > 0) {
-      const reducedByAmorts = editingDebt.amortizations.reduce(
-        (sum, a) => sum + Number(a.amountPaid || 0) + Number(a.discountOrSavedInterest || 0),
-        0
-      );
-      const coveredByAmorts = editingDebt.amortizations.reduce(
-        (sum, a) => sum + Math.max(1, Number(a.installmentsCovered ?? 1)),
-        0
-      );
-      const priorPaidCount = Math.max(0, paidInst - coveredByAmorts);
-      cur = Math.max(0, Number((orig - reducedByAmorts - priorPaidCount * monthly).toFixed(2)));
+      if (editingDebt && editingDebt.amortizations.length > 0) {
+        const reducedByAmorts = editingDebt.amortizations.reduce(
+          (sum, a) => sum + Number(a.amountPaid || 0) + Number(a.discountOrSavedInterest || 0),
+          0
+        );
+        cur = Math.max(0, Number((orig - reducedByAmorts).toFixed(2)));
+      } else {
+        cur = orig;
+      }
+    } else {
+      monthly = parseFloat(formMonthlyPayment.replace(',', '.')) || 0;
+      totalInst = Math.max(1, parseInt(formTotalInstallments, 10) || 1);
+      paidInst = Math.min(totalInst, Math.max(0, parseInt(formPaidInstallments, 10) || 0));
+
+      if (!formName.trim() || monthly <= 0) return;
+
+      orig = Number((monthly * totalInst).toFixed(2));
+      cur = Number((Math.max(0, totalInst - paidInst) * monthly).toFixed(2));
+
+      if (editingDebt && editingDebt.amortizations.length > 0) {
+        const reducedByAmorts = editingDebt.amortizations.reduce(
+          (sum, a) => sum + Number(a.amountPaid || 0) + Number(a.discountOrSavedInterest || 0),
+          0
+        );
+        const coveredByAmorts = editingDebt.amortizations.reduce(
+          (sum, a) => sum + Math.max(1, Number(a.installmentsCovered ?? 1)),
+          0
+        );
+        const priorPaidCount = Math.max(0, paidInst - coveredByAmorts);
+        cur = Math.max(0, Number((orig - reducedByAmorts - priorPaidCount * monthly).toFixed(2)));
+      }
     }
 
     const rateStr = formIsZeroInterest ? 'Sem juros (0%)' : formInterestRate.trim() || '1.5% a.m.';
     const rateNum = formIsZeroInterest ? 0 : parseFloat(formInterestRate.replace(',', '.')) || 1.5;
-    const isPaid = cur <= 0 || paidInst >= totalInst;
+    const isPaid = cur <= 0 || (!isFlexible && paidInst >= totalInst);
 
     if (editingDebt) {
       debtsService
@@ -1137,19 +1163,36 @@ export default function DividasPage() {
         ) : viewMode === 'GRID' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {filteredDebts.map(debt => {
-              const progress = debt.originalAmount > 0 ? Math.min(100, (debt.totalPaid / debt.originalAmount) * 100) : 0;
-              const isPaidOff = debt.status === 'PAID_OFF';
+              const isPaidOff = debt.status === 'PAID_OFF' || debt.currentBalance <= 0;
               const isPerson = debt.creditorType === 'PERSON';
+              const isFlexible = !debt.totalInstallments || debt.totalInstallments <= 0;
+              const settledAmount = Math.max(0, debt.originalAmount - debt.currentBalance);
+              const progress = isPaidOff
+                ? 100
+                : debt.originalAmount > 0
+                  ? Math.min(100, Math.max(0, (settledAmount / debt.originalAmount) * 100))
+                  : 0;
 
               return (
                 <div
                   key={debt.id}
                   onClick={() => setViewingHistoryDebt(debt)}
-                  className="kaxxa-card kaxxa-card-interactive p-5 sm:p-6 flex flex-col justify-between gap-4 cursor-pointer min-w-0 group"
+                  className={`kaxxa-card kaxxa-card-interactive p-5 flex flex-col justify-between gap-4 cursor-pointer min-w-0 group relative overflow-hidden ${
+                    isPaidOff ? 'ring-1 ring-[#0F6E4A]/35 dark:ring-[#22C55E]/35' : ''
+                  }`}
                 >
-                  <div className="space-y-4 min-w-0">
+                  {/* Barra superior de status */}
+                  <div
+                    className={`absolute inset-x-0 top-0 h-1 ${
+                      isPaidOff
+                        ? 'bg-gradient-to-r from-[#0F6E4A] via-[#10B981] to-[#22C55E]'
+                        : 'bg-gradient-to-r from-[#111827] via-[#0F6E4A] to-[#22C55E] opacity-70'
+                    }`}
+                  />
+
+                  <div className="space-y-3.5 min-w-0 pt-0.5">
                     {/* Topo: Logo / Pessoa + Nome + Status */}
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start justify-between gap-2.5">
                       <div className="flex items-center gap-3 min-w-0">
                         {isPerson ? (
                           <div className="w-10 h-10 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
@@ -1164,20 +1207,21 @@ export default function DividasPage() {
                           <h3 className="text-[15px] font-semibold text-[var(--kaxxa-ink)] group-hover:text-[var(--kaxxa-accent)] transition-colors truncate">
                             {debt.name}
                           </h3>
-                          <p className="text-xs text-[var(--kaxxa-muted)] truncate mt-0.5">
+                          <p className="text-[11.5px] text-[var(--kaxxa-muted)] truncate mt-0.5">
                             {debt.bank} · {CATEGORY_MAP[debt.category]?.label || debt.category}
                           </p>
                         </div>
                       </div>
 
                       <span
-                        className={`text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${
+                        className={`inline-flex items-center gap-1 text-[10.5px] font-semibold px-2.5 py-1 rounded-full shrink-0 ${
                           isPaidOff
-                            ? 'kaxxa-accent-bg-soft'
-                            : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
+                            ? 'bg-[#0F6E4A] text-white shadow-xs'
+                            : 'bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-ink)]'
                         }`}
                       >
-                        {isPaidOff ? 'Quitada' : 'Ativa'}
+                        {isPaidOff && <CheckCheck size={11} />}
+                        <span>{isPaidOff ? 'Quitada' : 'Em aberto'}</span>
                       </span>
                     </div>
 
@@ -1188,47 +1232,91 @@ export default function DividasPage() {
                       </div>
                     )}
 
-                    {/* Saldo Devedor + Progresso */}
+                    {/* Saldo Devedor + Indicador % */}
                     <div className="space-y-2">
-                      <div className="flex items-baseline justify-between gap-2">
+                      <div className="flex items-end justify-between gap-2">
                         <div>
-                          <span className="text-[11px] text-[var(--kaxxa-muted)] block">Saldo restante</span>
-                          <span className="text-xl font-semibold tracking-[-0.02em] text-[var(--kaxxa-ink)] tabular-nums">
+                          <span className="text-[11px] text-[var(--kaxxa-muted)] block">
+                            {isPaidOff ? 'Saldo quitado' : 'Saldo restante'}
+                          </span>
+                          <span
+                            className={`text-2xl font-bold tracking-[-0.02em] tabular-nums ${
+                              isPaidOff ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-ink)]'
+                            }`}
+                          >
                             R$ {formatCurrency(debt.currentBalance)}
                           </span>
                         </div>
-                        <span className="text-xs font-semibold kaxxa-accent-text tabular-nums">
-                          {progress.toFixed(0)}% pago
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums ${
+                            isPaidOff
+                              ? 'bg-[#0F6E4A]/15 text-[#0F6E4A] dark:text-[#34D399]'
+                              : 'bg-[var(--kaxxa-dark)] dark:bg-[#0F6E4A]/25 text-white dark:text-[#34D399]'
+                          }`}
+                        >
+                          {progress.toFixed(0)}% quitado
                         </span>
                       </div>
 
-                      <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
+                      <div className="w-full h-2 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] transition-all duration-500"
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            isPaidOff
+                              ? 'bg-gradient-to-r from-[#0F6E4A] via-[#10B981] to-[#22C55E]'
+                              : 'bg-gradient-to-r from-[#0F6E4A] to-[#22C55E]'
+                          }`}
                           style={{ width: `${progress}%` }}
                         />
                       </div>
+                    </div>
 
-                      <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-                        <span>Pago: R$ {formatCurrency(debt.totalPaid)}</span>
-                        <span>
-                          {debt.paidInstallments}/{debt.totalInstallments} parcelas
+                    {/* Grid 3 métricas: Pago, Descontos e Total */}
+                    <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] p-2.5 tabular-nums">
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-[var(--kaxxa-muted)] block">Já pago</span>
+                        <span className="text-xs font-semibold text-[var(--kaxxa-ink)] truncate block">
+                          R$ {formatCurrency(debt.totalPaid)}
+                        </span>
+                      </div>
+                      <div className="min-w-0 border-x border-[var(--kaxxa-border)] px-2">
+                        <span className="text-[10px] text-[var(--kaxxa-muted)] block">Descontos</span>
+                        <span
+                          className={`text-xs font-semibold truncate block ${
+                            debt.totalDiscounts > 0 ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-muted)]'
+                          }`}
+                        >
+                          {debt.totalDiscounts > 0 ? `+R$ ${formatCurrency(debt.totalDiscounts)}` : 'R$ 0,00'}
+                        </span>
+                      </div>
+                      <div className="min-w-0 pl-1 text-right">
+                        <span className="text-[10px] text-[var(--kaxxa-muted)] block">Contrato</span>
+                        <span className="text-xs font-semibold text-[var(--kaxxa-ink)] truncate block">
+                          R$ {formatCurrency(debt.originalAmount)}
                         </span>
                       </div>
                     </div>
 
-                    {/* Linha de Métricas */}
-                    <div className="pt-3 border-t border-[var(--kaxxa-border)] flex items-center justify-between gap-2 text-xs text-[var(--kaxxa-muted)]">
-                      <span className="truncate">
-                        Parcela:{' '}
-                        <strong className="text-[var(--kaxxa-ink)] font-semibold tabular-nums">
-                          {debt.monthlyPayment > 0 ? `R$ ${formatCurrency(debt.monthlyPayment)}` : '—'}
-                        </strong>
-                      </span>
-                      <span className="shrink-0">Dia {debt.dueDay}</span>
+                    {/* Linha de Modalidade (Parcelado vs Pagamento Livre) */}
+                    <div className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--kaxxa-muted)]">
+                      {isFlexible ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[11px] font-medium text-[var(--kaxxa-ink)]">
+                          Pagamento livre
+                        </span>
+                      ) : (
+                        <span className="truncate tabular-nums">
+                          <strong className="text-[var(--kaxxa-ink)] font-semibold">
+                            {debt.paidInstallments}/{debt.totalInstallments}
+                          </strong>{' '}
+                          parc. ·{' '}
+                          <strong className="text-[var(--kaxxa-ink)] font-semibold">
+                            R$ {formatCurrency(debt.monthlyPayment)}
+                          </strong>
+                          /mês · Dia {debt.dueDay}
+                        </span>
+                      )}
                       <span
-                        className={`shrink-0 font-medium ${
-                          debt.interestNumeric === 0 ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-ink)]'
+                        className={`shrink-0 text-[11px] font-medium ${
+                          debt.interestNumeric === 0 ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-muted)]'
                         }`}
                       >
                         {debt.interestRate}
@@ -1345,13 +1433,18 @@ export default function DividasPage() {
                         </td>
                         <td className="py-3.5 px-4 text-[var(--kaxxa-muted)]">{debt.interestRate}</td>
                         <td className="py-3.5 px-4 text-[var(--kaxxa-muted)] tabular-nums">
-                          {debt.paidInstallments}/{debt.totalInstallments}
+                          {debt.totalInstallments > 0 ? `${debt.paidInstallments}/${debt.totalInstallments}` : 'Livre'}
                         </td>
                         <td className="py-3.5 px-4 text-right font-semibold text-[var(--kaxxa-ink)] tabular-nums">
                           R$ {formatCurrency(debt.currentBalance)}
                         </td>
-                        <td className="py-3.5 px-4 text-right text-[var(--kaxxa-muted)] tabular-nums">
-                          R$ {formatCurrency(debt.totalPaid)}
+                        <td className="py-3.5 px-4 text-right tabular-nums">
+                          <span className="text-[var(--kaxxa-ink)] block">R$ {formatCurrency(debt.totalPaid)}</span>
+                          {debt.totalDiscounts > 0 && (
+                            <span className="text-[10.5px] font-semibold kaxxa-accent-text block">
+                              -R$ {formatCurrency(debt.totalDiscounts)} desc.
+                            </span>
+                          )}
                         </td>
                         <td className="py-3.5 px-4 text-center">
                           <span
@@ -1520,75 +1613,125 @@ export default function DividasPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Parcela (R$)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  placeholder="0,00"
-                  value={formMonthlyPayment}
-                  onChange={e => setFormMonthlyPayment(e.target.value)}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-3.5 py-2.5 text-sm font-semibold text-[var(--kaxxa-ink)] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Total parc.</label>
-                <input
-                  type="number"
-                  min="1"
-                  placeholder="60"
-                  value={formTotalInstallments}
-                  onChange={e => setFormTotalInstallments(e.target.value)}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Já pagas</label>
-                <input
-                  type="number"
-                  min="0"
-                  placeholder="0"
-                  value={formPaidInstallments}
-                  onChange={e => setFormPaidInstallments(e.target.value)}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Vencimento</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="31"
-                  placeholder="10"
-                  value={formDueDay}
-                  onChange={e => setFormDueDay(e.target.value)}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                />
+            {/* Forma de pagamento: Parcelado fixo vs Sem parcelas (livre) */}
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Forma de pagamento</label>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                <button
+                  type="button"
+                  onClick={() => setFormPaymentPlan('INSTALLMENTS')}
+                  className={`py-1.5 px-3 rounded-full text-xs font-semibold transition-all ${
+                    formPaymentPlan === 'INSTALLMENTS'
+                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[#0F6E4A] text-white shadow-xs'
+                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                  }`}
+                >
+                  Parcelado (fixo)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormPaymentPlan('FLEXIBLE')}
+                  className={`py-1.5 px-3 rounded-full text-xs font-semibold transition-all ${
+                    formPaymentPlan === 'FLEXIBLE'
+                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[#0F6E4A] text-white shadow-xs'
+                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                  }`}
+                >
+                  Sem parcelas (livre)
+                </button>
               </div>
             </div>
 
-            {/* Resumo calculado automaticamente pelo Kaxxa */}
-            {(() => {
-              const m = parseFloat(formMonthlyPayment.replace(',', '.')) || 0;
-              const t = Math.max(1, parseInt(formTotalInstallments, 10) || 1);
-              const p = Math.min(t, Math.max(0, parseInt(formPaidInstallments, 10) || 0));
-              if (m <= 0) return null;
-              const totalContract = m * t;
-              const remainingVal = Math.max(0, t - p) * m;
-              return (
-                <div className="rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 flex items-center justify-between gap-4 text-xs tabular-nums">
+            {formPaymentPlan === 'FLEXIBLE' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Valor da dívida (R$)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    placeholder="0,00"
+                    value={formOriginalAmount}
+                    onChange={e => setFormOriginalAmount(e.target.value)}
+                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[#0F6E4A] px-3.5 py-2.5 text-sm font-semibold text-[var(--kaxxa-ink)] focus:outline-none"
+                  />
+                </div>
+                <div className="rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 flex items-center text-[11px] text-[var(--kaxxa-muted)] leading-snug">
+                  Sem parcelas fixas: você abate qualquer valor quando quiser e o saldo atualiza automaticamente.
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <span className="text-[var(--kaxxa-muted)] block text-[11px]">Total do contrato</span>
-                    <span className="font-semibold text-[var(--kaxxa-ink)]">R$ {formatCurrency(totalContract)}</span>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Parcela (R$)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      placeholder="0,00"
+                      value={formMonthlyPayment}
+                      onChange={e => setFormMonthlyPayment(e.target.value)}
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-3.5 py-2.5 text-sm font-semibold text-[var(--kaxxa-ink)] focus:outline-none"
+                    />
                   </div>
-                  <div className="text-right">
-                    <span className="text-[var(--kaxxa-muted)] block text-[11px]">Saldo restante ({t - p}x)</span>
-                    <span className="font-semibold kaxxa-accent-text">R$ {formatCurrency(remainingVal)}</span>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Total parc.</label>
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="60"
+                      value={formTotalInstallments}
+                      onChange={e => setFormTotalInstallments(e.target.value)}
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Já pagas</label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="0"
+                      value={formPaidInstallments}
+                      onChange={e => setFormPaidInstallments(e.target.value)}
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Vencimento</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="31"
+                      placeholder="10"
+                      value={formDueDay}
+                      onChange={e => setFormDueDay(e.target.value)}
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    />
                   </div>
                 </div>
-              );
-            })()}
+
+                {/* Resumo calculado automaticamente pelo Kaxxa */}
+                {(() => {
+                  const m = parseFloat(formMonthlyPayment.replace(',', '.')) || 0;
+                  const t = Math.max(1, parseInt(formTotalInstallments, 10) || 1);
+                  const p = Math.min(t, Math.max(0, parseInt(formPaidInstallments, 10) || 0));
+                  if (m <= 0) return null;
+                  const totalContract = m * t;
+                  const remainingVal = Math.max(0, t - p) * m;
+                  return (
+                    <div className="rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 flex items-center justify-between gap-4 text-xs tabular-nums">
+                      <div>
+                        <span className="text-[var(--kaxxa-muted)] block text-[11px]">Total do contrato</span>
+                        <span className="font-semibold text-[var(--kaxxa-ink)]">R$ {formatCurrency(totalContract)}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[var(--kaxxa-muted)] block text-[11px]">Saldo restante ({t - p}x)</span>
+                        <span className="font-semibold kaxxa-accent-text">R$ {formatCurrency(remainingVal)}</span>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </>
+            )}
 
             <div>
               <div className="flex items-center justify-between mb-1.5">

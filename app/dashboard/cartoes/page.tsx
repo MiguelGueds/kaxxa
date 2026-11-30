@@ -34,6 +34,7 @@ import {
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
 import { PortalModal } from '@/app/components/PortalModal';
+import { CategoryPicker } from '@/app/components/CategoryPicker';
 
 type CategoryOption = {
   id: string;
@@ -2624,18 +2625,19 @@ export default function MinhasFaturasPage() {
           >
             <div
               onClick={e => e.stopPropagation()}
-              className="w-full max-w-md rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl flex flex-col max-h-[88dvh] overflow-hidden my-auto kaxxa-reveal shrink-0"
+              className="w-full max-w-md rounded-[24px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl flex flex-col max-h-[88dvh] overflow-hidden my-auto kaxxa-reveal shrink-0"
             >
-              <div className="px-6 py-5 border-b border-[var(--kaxxa-border)] flex justify-between items-center gap-3 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
-                    {editingExpense ? <Pencil size={16} /> : <Plus size={17} />}
+              {/* Cabeçalho Executivo Preto + Esmeralda */}
+              <div className="px-5 py-3.5 bg-[#0B120F] text-white flex justify-between items-center gap-3 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#0F6E4A] text-[#34D399] flex items-center justify-center shrink-0">
+                    {editingExpense ? <Pencil size={15} /> : <CreditCard size={15} />}
                   </div>
-                  <div>
-                    <h2 className="text-base font-semibold text-[var(--kaxxa-ink)]">
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-semibold tracking-tight truncate">
                       {editingExpense ? 'Editar compra' : 'Nova compra no cartão'}
                     </h2>
-                    <p className="text-xs text-[var(--kaxxa-muted)]">Lance despesas à vista ou parceladas</p>
+                    <p className="text-[11px] text-white/60 truncate">À vista ou parcelada na fatura</p>
                   </div>
                 </div>
                 <button
@@ -2644,42 +2646,44 @@ export default function MinhasFaturasPage() {
                     setIsNewExpenseModalOpen(false);
                     setEditingExpense(null);
                   }}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:bg-[var(--kaxxa-surface-muted)]"
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-white/65 hover:text-white hover:bg-white/10 transition-colors"
                 >
-                  <X size={16} />
+                  <X size={15} />
                 </button>
               </div>
 
-              <div className="p-6 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
-                <div>
-                  <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Cartão</label>
-                  <select
-                    value={formCardId}
-                    onChange={e => setFormCardId(e.target.value)}
-                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                  >
-                    {cards.map(c => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} (•••• {c.lastDigits})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Descrição</label>
-                  <input
-                    type="text"
-                    value={formDesc}
-                    onChange={e => setFormDesc(e.target.value)}
-                    placeholder="Ex: iFood, Uber, Amazon..."
-                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
+              <div className="p-4 space-y-3 overflow-y-auto flex-1 custom-scrollbar">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                    <label className="block text-[11px] font-semibold text-[var(--kaxxa-muted)] mb-1">Cartão</label>
+                    <select
+                      value={formCardId}
+                      onChange={e => setFormCardId(e.target.value)}
+                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs font-medium text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
+                    >
+                      {cards.map(c => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} (•••• {c.lastDigits})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--kaxxa-muted)] mb-1">Descrição</label>
+                    <input
+                      type="text"
+                      value={formDesc}
+                      onChange={e => setFormDesc(e.target.value)}
+                      placeholder="Ex: iFood, Uber, Amazon..."
+                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#0F6E4A]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--kaxxa-muted)] mb-1">
                       {!editingExpense && formIsInstallment
                         ? formInstallmentValueMode === 'INSTALLMENT'
                           ? 'Valor da parcela (R$)'
@@ -2694,16 +2698,16 @@ export default function MinhasFaturasPage() {
                       value={formAmount}
                       onChange={e => setFormAmount(e.target.value)}
                       placeholder="0,00"
-                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm font-semibold text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)] tabular-nums"
+                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[#0F6E4A]/50 px-3 py-2 text-sm font-bold text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Data da compra</label>
+                    <label className="block text-[11px] font-semibold text-[var(--kaxxa-muted)] mb-1">Data da compra</label>
                     <input
                       type="date"
                       value={formDate}
                       onChange={e => setFormDate(e.target.value)}
-                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
                     />
                   </div>
                 </div>
@@ -2783,26 +2787,23 @@ export default function MinhasFaturasPage() {
                 })()}
 
                 {formIsThirdParty ? (
-                  <div className="rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-[var(--kaxxa-muted)]">Categoria</span>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold kaxxa-accent-bg-soft">
+                  <div className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-[var(--kaxxa-muted)]">Categoria</span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold kaxxa-accent-bg-soft">
                       Terceiros (automático)
                     </span>
                   </div>
                 ) : (
                   <div>
-                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Categoria</label>
-                    <select
+                    <label className="block text-[11px] font-semibold text-[var(--kaxxa-muted)] mb-1">
+                      Categoria e subcategoria
+                    </label>
+                    <CategoryPicker
+                      categories={categoriesList}
                       value={formCategory}
-                      onChange={e => setFormCategory(e.target.value)}
-                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                    >
-                      {categoriesList.map(c => (
-                        <option key={c.id} value={c.name}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
+                      accent="emerald"
+                      onChange={(catName) => setFormCategory(catName)}
+                    />
                   </div>
                 )}
 

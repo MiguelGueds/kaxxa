@@ -24,6 +24,7 @@ import {
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
 import { PortalModal } from '@/app/components/PortalModal';
+import { CategoryPicker } from '@/app/components/CategoryPicker';
 import { transactionsService } from '@/lib/services/transactions';
 import { accountsService } from '@/lib/services/accounts';
 import { categoriesService } from '@/lib/services/categories';
@@ -1144,65 +1145,136 @@ export default function SaldoExtratoPage() {
       {isModalOpen && (
         <PortalModal>
           <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 transition-all duration-200"
             onClick={() => { setIsModalOpen(false); setEditingTransaction(null); }}
           >
             <div 
               onClick={e => e.stopPropagation()} 
-              className="w-full max-w-md bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl shadow-2xl flex flex-col max-h-[85dvh] sm:max-h-[88vh] overflow-hidden my-auto animate-scale-in-center shrink-0"
+              className="w-full max-w-md bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-[24px] shadow-2xl flex flex-col max-h-[88dvh] overflow-hidden my-auto kaxxa-reveal shrink-0"
             >
             
-            <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex justify-between items-center bg-[#F8FAFC] shrink-0">
-              <h2 className="text-sm font-bold text-[#181B22] flex items-center gap-2">
-                <Wallet size={15} className="text-[#0F6E4A]" />
-                {editingTransaction ? 'Editar Lançamento' : 'Novo Lançamento no Saldo'}
-              </h2>
+            {/* Cabeçalho Executivo Preto + Esmeralda */}
+            <div className="px-5 py-3.5 bg-[#0B120F] text-white flex justify-between items-center gap-3 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-[#0F6E4A] text-[#34D399] flex items-center justify-center shrink-0">
+                  <Wallet size={15} />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold tracking-tight truncate">
+                    {editingTransaction ? 'Editar lançamento' : 'Novo lançamento no saldo'}
+                  </h2>
+                  <p className="text-[11px] text-white/60 truncate">Preenchimento rápido em conta</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setIsModalOpen(false); setEditingTransaction(null); }}
+                className="w-7 h-7 rounded-full flex items-center justify-center text-white/65 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <X size={15} />
+              </button>
             </div>
 
-            <div className="p-5 space-y-3.5 overflow-y-auto flex-1 custom-scrollbar">
+            <div className="p-4 space-y-3 overflow-y-auto flex-1 custom-scrollbar">
               
               {/* Tipo de Transação */}
-              <div>
-                <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Tipo de Operação</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button 
-                    type="button"
-                    onClick={() => {
-                      setTransactionType('EXPENSE');
-                      selectCategory(expenseCategories[0]?.name || '', expenseCategories);
-                    }}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                      transactionType === 'EXPENSE' 
-                        ? 'border-rose-300 bg-rose-50 text-rose-600' 
-                        : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B] hover:border-[#CBD5E1]'
-                    }`}
-                  >
-                    <ArrowDown size={13} />
-                    Saída / Despesa
-                  </button>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
+                <button 
+                  type="button"
+                  onClick={() => {
+                    setTransactionType('EXPENSE');
+                    selectCategory(expenseCategories[0]?.name || '', expenseCategories);
+                  }}
+                  className={`py-1.5 px-3 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                    transactionType === 'EXPENSE' 
+                      ? 'bg-[#111827] dark:bg-rose-600 text-white shadow-xs' 
+                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                  }`}
+                >
+                  <ArrowDown size={13} className={transactionType === 'EXPENSE' ? 'text-rose-400 dark:text-white' : ''} />
+                  Saída / Despesa
+                </button>
 
-                  <button 
-                    type="button"
-                    onClick={() => {
-                      setTransactionType('INCOME');
-                      selectCategory(incomeCategories[0]?.name || '', incomeCategories);
-                      setIsThirdParty(false);
-                    }}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                      transactionType === 'INCOME' 
-                        ? 'border-[#0F6E4A]/30 bg-[#0F6E4A]/10 text-[#0F6E4A]' 
-                        : 'border-[#E5E7EB] bg-[#F8FAFC] text-[#64748B] hover:border-[#CBD5E1]'
-                    }`}
-                  >
-                    <ArrowUp size={13} />
-                    Entrada / Receita
-                  </button>
+                <button 
+                  type="button"
+                  onClick={() => {
+                    setTransactionType('INCOME');
+                    selectCategory(incomeCategories[0]?.name || '', incomeCategories);
+                    setIsThirdParty(false);
+                  }}
+                  className={`py-1.5 px-3 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                    transactionType === 'INCOME' 
+                      ? 'bg-[#0F6E4A] text-white shadow-xs' 
+                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                  }`}
+                >
+                  <ArrowUp size={13} className={transactionType === 'INCOME' ? 'text-emerald-200' : ''} />
+                  Entrada / Receita
+                </button>
+              </div>
+
+              {/* Valor e Data lado a lado */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] text-[var(--kaxxa-muted)] mb-1 font-semibold">Valor (R$)</label>
+                  <input 
+                    type="number" 
+                    step="0.01"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="0,00"
+                    className="w-full bg-[var(--kaxxa-surface-muted)] border border-[#0F6E4A]/50 rounded-xl py-2 px-3 text-sm text-[var(--kaxxa-ink)] font-bold tabular-nums placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#0F6E4A]"
+                  />
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {[50, 100, 200, 500].map(val => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setAmount(val.toString())}
+                        className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] border border-[var(--kaxxa-border)] font-semibold transition-all tabular-nums"
+                      >
+                        {val}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="block text-[11px] text-[var(--kaxxa-muted)] font-semibold">Data</label>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setDate(new Date().toISOString().split('T')[0])}
+                        className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-[#0F6E4A]/12 text-[#0F6E4A] dark:text-[#34D399] font-semibold"
+                      >
+                        Hoje
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const d = new Date();
+                          d.setDate(d.getDate() - 1);
+                          setDate(d.toISOString().split('T')[0]);
+                        }}
+                        className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-semibold"
+                      >
+                        Ontem
+                      </button>
+                    </div>
+                  </div>
+                  <input 
+                    type="date" 
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] rounded-xl py-2 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium"
+                  />
                 </div>
               </div>
 
               {/* Descrição */}
               <div>
-                <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Descrição</label>
+                <label className="block text-[11px] text-[var(--kaxxa-muted)] mb-1 font-semibold">Descrição</label>
                 <input 
                   type="text" 
                   value={description}
@@ -1216,131 +1288,48 @@ export default function SaldoExtratoPage() {
                     }
                   }}
                   placeholder="Ex: Supermercado, Uber, iFood, Salário..."
-                  className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] font-medium"
+                  className="w-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] rounded-xl py-2 px-3 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#0F6E4A] font-medium"
                 />
               </div>
 
-              {/* Valor e Data */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Valor (R$)</label>
-                  <input 
-                    type="number" 
-                    step="0.01"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder="0,00"
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] font-bold placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F6E4A] mb-1"
-                  />
-                  <div className="flex flex-wrap gap-1">
-                    {[20, 50, 100, 200, 500].map(val => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setAmount(val.toString())}
-                        className="text-[9px] px-1.5 py-0.5 rounded bg-[#F8FAFC] text-[#64748B] hover:text-[#181B22] hover:bg-[#E2E8F0] border border-[#E5E7EB] font-bold transition-all"
-                      >
-                        +R$ {val}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="block text-[11px] text-[#64748B] font-bold">Data</label>
-                    <div className="flex gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setDate(new Date().toISOString().split('T')[0])}
-                        className="text-[8.5px] px-1.5 py-0.5 rounded bg-[#0F6E4A]/10 text-[#0F6E4A] font-bold hover:bg-[#0F6E4A]/20"
-                      >
-                        Hoje
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const d = new Date();
-                          d.setDate(d.getDate() - 1);
-                          setDate(d.toISOString().split('T')[0]);
-                        }}
-                        className="text-[8.5px] px-1.5 py-0.5 rounded bg-[#F1F3F7] text-[#64748B] font-bold hover:bg-[#E2E8F0]"
-                      >
-                        Ontem
-                      </button>
-                    </div>
-                  </div>
-                  <input 
-                    type="date" 
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none cursor-pointer font-medium mb-1"
-                  />
-                </div>
-              </div>
-
-              {/* Categoria e Subcategoria */}
+              {/* Categoria e Subcategoria com busca rápida */}
               {transactionType === 'EXPENSE' && isThirdParty ? (
-                <div className="rounded-xl bg-[#F1F3F7] border border-[#E5E7EB] px-3 py-2.5 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-[#64748B] font-bold">Categoria</span>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#0F6E4A]/10 text-[#0F6E4A]">
+                <div className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-[var(--kaxxa-muted)] font-semibold">Categoria</span>
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold kaxxa-accent-bg-soft">
                     Terceiros (automático)
                   </span>
                 </div>
               ) : (
                 <div>
-                  <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Categoria</label>
-                  <select 
-                    value={selectedParentCategoryId}
-                    onChange={(e) => {
+                  <label className="block text-[11px] text-[var(--kaxxa-muted)] mb-1 font-semibold">
+                    Categoria e subcategoria
+                  </label>
+                  <CategoryPicker
+                    categories={transactionType === 'EXPENSE' ? expenseCategories : incomeCategories}
+                    value={selectedCategory}
+                    accent={transactionType === 'EXPENSE' ? 'rose' : 'emerald'}
+                    onChange={(catName) => {
                       const availableCategories = transactionType === 'EXPENSE' ? expenseCategories : incomeCategories;
-                      const parent = availableCategories.find(category => category.id === e.target.value);
-                      if (parent) selectCategory(parent.name, availableCategories);
+                      selectCategory(catName, availableCategories);
                     }}
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium"
-                  >
-                    {(transactionType === 'EXPENSE' ? expenseCategories : incomeCategories)
-                      .filter(category => !category.parentId)
-                      .map(cat => (
-                      <option key={cat.id} value={cat.id}>{cat.name}</option>
-                    ))}
-                  </select>
-
-                  <label className="block text-[11px] text-[#64748B] mt-2 mb-1 font-bold">Subcategoria</label>
-                  <select
-                    value={selectedSubcategoryId}
-                    onChange={(e) => {
-                      const availableCategories = transactionType === 'EXPENSE' ? expenseCategories : incomeCategories;
-                      const subcategory = availableCategories.find(category => category.id === e.target.value);
-                      if (subcategory) setSelectedCategory(subcategory.name);
-                      setSelectedSubcategoryId(e.target.value);
-                    }}
-                    disabled={!selectedParentCategoryId || !(transactionType === 'EXPENSE' ? expenseCategories : incomeCategories).some(category => category.parentId === selectedParentCategoryId)}
-                    className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium disabled:opacity-60 disabled:cursor-not-allowed"
-                  >
-                    <option value="">Sem subcategoria</option>
-                    {(transactionType === 'EXPENSE' ? expenseCategories : incomeCategories)
-                      .filter(category => category.parentId === selectedParentCategoryId)
-                      .map(cat => (
-                      <option key={cat.id} value={cat.id}>{cat.name}</option>
-                    ))}
-                  </select>
+                  />
                 </div>
               )}
 
               {/* Conta Bancária (obrigatória + criação rápida no próprio popup) */}
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="block text-[11px] text-[#64748B] font-bold">
+                  <label className="block text-[11px] text-[var(--kaxxa-muted)] font-semibold">
                     Conta Bancária <span className="text-rose-500">*</span>
                   </label>
                   <button
                     type="button"
                     onClick={() => setIsQuickAccountOpen(v => !v)}
-                    className="text-[10.5px] font-semibold text-[#0F6E4A] dark:text-emerald-400 hover:underline flex items-center gap-1"
+                    className="text-[10.5px] font-semibold text-[#0F6E4A] dark:text-[#34D399] hover:underline flex items-center gap-1"
                   >
                     <Plus size={11} />
-                    {isQuickAccountOpen ? 'Fechar criação' : 'Criar conta'}
+                    {isQuickAccountOpen ? 'Fechar' : 'Nova conta'}
                   </button>
                 </div>
 
@@ -1351,8 +1340,8 @@ export default function SaldoExtratoPage() {
                       setSelectedBank(e.target.value);
                       if (e.target.value) setAccountError('');
                     }}
-                    className={`w-full bg-[#F1F3F7] border rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium ${
-                      accountError ? 'border-rose-500 ring-1 ring-rose-500/30' : 'border-[#E5E7EB]'
+                    className={`w-full bg-[var(--kaxxa-surface-muted)] border rounded-xl py-2 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium ${
+                      accountError ? 'border-rose-500 ring-1 ring-rose-500/30' : 'border-[var(--kaxxa-border)]'
                     }`}
                   >
                     <option value="">Selecione a conta bancária...</option>
@@ -1361,8 +1350,8 @@ export default function SaldoExtratoPage() {
                     ))}
                   </select>
                 ) : (
-                  <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-[11px] text-amber-800 dark:text-amber-300 font-medium leading-relaxed">
-                    Você ainda não tem nenhuma conta bancária cadastrada. Crie uma conta abaixo para poder registrar este lançamento.
+                  <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-2.5 text-[11px] text-amber-800 dark:text-amber-300 font-medium">
+                    Crie uma conta bancária abaixo para registrar este lançamento.
                   </div>
                 )}
 
@@ -1371,16 +1360,13 @@ export default function SaldoExtratoPage() {
                 )}
 
                 {isQuickAccountOpen && (
-                  <div className="rounded-2xl border border-[#0F6E4A]/25 bg-[var(--kaxxa-surface-muted)] p-3 space-y-2.5">
-                    <p className="text-[11px] font-semibold text-[var(--kaxxa-ink)]">
-                      Nova conta bancária rápida
-                    </p>
+                  <div className="rounded-xl border border-[#0F6E4A]/30 bg-[var(--kaxxa-surface-muted)] p-2.5 space-y-2">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <input
                         type="text"
                         value={quickAccountName}
                         onChange={(e) => setQuickAccountName(e.target.value)}
-                        placeholder="Nome (ex: Itaú, Inter, Caixa...)"
+                        placeholder="Nome (ex: Itaú, Inter...)"
                         className="w-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-xl py-1.5 px-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
                       />
                       <select
@@ -1407,9 +1393,9 @@ export default function SaldoExtratoPage() {
                         type="button"
                         disabled={creatingQuickAccount || !quickAccountName.trim()}
                         onClick={handleQuickCreateAccount}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#0F6E4A] hover:bg-[#0B563A] disabled:opacity-50 text-white text-xs font-semibold shrink-0 transition-colors"
+                        className="px-3 py-1.5 rounded-xl bg-[#0F6E4A] hover:bg-[#0B563A] disabled:opacity-50 text-white text-xs font-semibold shrink-0"
                       >
-                        {creatingQuickAccount ? 'Criando...' : 'Salvar conta'}
+                        {creatingQuickAccount ? '...' : 'Salvar'}
                       </button>
                     </div>
                   </div>
@@ -1418,54 +1404,47 @@ export default function SaldoExtratoPage() {
 
               {/* Toggle de Terceiros (apenas se for despesa) */}
               {transactionType === 'EXPENSE' && (
-                <div className="pt-2 border-t border-[#E5E7EB] space-y-2">
-                  <div className="flex items-center justify-between">
+                <div className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] p-3 space-y-2">
+                  <label className="flex items-center justify-between gap-2 cursor-pointer">
                     <div>
-                      <span className="text-xs font-bold text-[#181B22]">Esta despesa é de Terceiros?</span>
-                      <p className="text-[10px] text-[#64748B]">Marque se comprou algo para outra pessoa te pagar</p>
+                      <span className="text-xs font-semibold text-[var(--kaxxa-ink)] block">Despesa de Terceiros</span>
+                      <span className="text-[10.5px] text-[var(--kaxxa-muted)]">Define categoria automática e registra a receber</span>
                     </div>
                     <input 
                       type="checkbox" 
                       checked={isThirdParty}
                       onChange={(e) => setIsThirdParty(e.target.checked)}
-                      className="rounded text-[#0F6E4A] focus:ring-[#0F6E4A] w-4 h-4 cursor-pointer"
+                      className="rounded accent-[#0F6E4A] w-4 h-4 cursor-pointer shrink-0"
                     />
-                  </div>
+                  </label>
 
                   {isThirdParty && (
-                    <div className="mt-2 space-y-2 animate-fade-in">
-                      <label className="block text-[11px] text-[var(--kaxxa-muted)] font-semibold">
-                        Pessoa responsável
-                      </label>
+                    <div className="space-y-1.5 pt-1">
                       {registeredThirdParties.length > 0 ? (
                         <select
                           value={thirdPartyName}
                           onChange={(e) => setThirdPartyName(e.target.value)}
-                          className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] py-2.5 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)] font-medium"
+                          className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] py-2 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] font-medium"
                         >
-                          <option value="">Selecione uma pessoa cadastrada...</option>
+                          <option value="">Selecione a pessoa...</option>
                           {registeredThirdParties.map(r => (
                             <option key={r} value={r}>{r}</option>
                           ))}
                         </select>
                       ) : (
-                        <div className="space-y-1.5">
+                        <div className="space-y-1">
                           <input
                             type="text"
                             value={thirdPartyName}
                             onChange={(e) => setThirdPartyName(e.target.value)}
-                            placeholder="Digite o nome da pessoa..."
-                            className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] py-2 px-3 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] font-medium"
+                            placeholder="Nome da pessoa..."
+                            className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] py-2 px-3 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#0F6E4A] font-medium"
                           />
                           <p className="text-[10.5px] text-[var(--kaxxa-muted)]">
-                            Nenhuma pessoa cadastrada ainda. Você pode cadastrar em{' '}
-                            <Link
-                              href="/dashboard/configuracoes?tab=terceiros"
-                              className="kaxxa-accent-text font-semibold hover:underline"
-                            >
+                            Cadastre em{' '}
+                            <Link href="/dashboard/configuracoes?tab=terceiros" className="kaxxa-accent-text font-semibold hover:underline">
                               Ajustes → Pessoas
                             </Link>
-                            .
                           </p>
                         </div>
                       )}
@@ -1476,11 +1455,11 @@ export default function SaldoExtratoPage() {
 
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#E5E7EB] bg-[#F8FAFC] flex gap-2.5 shrink-0">
+            <div className="px-4 py-3 border-t border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] flex gap-2 shrink-0">
               <button 
                 type="button" 
                 onClick={() => setIsModalOpen(false)}
-                className="flex-1 px-3 py-2 rounded-xl border border-[#E5E7EB] text-[#181B22] font-semibold text-xs hover:bg-[#EAEAEA] transition-all"
+                className="flex-1 px-3 py-2 rounded-full border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-semibold text-xs transition-all"
               >
                 Cancelar
               </button>
@@ -1488,9 +1467,9 @@ export default function SaldoExtratoPage() {
                 type="button" 
                 onClick={handleSaveTransaction}
                 disabled={!(transactionType === 'EXPENSE' && isThirdParty) && !selectedCategory}
-                className="flex-1 px-3 py-2 rounded-xl bg-[#0F6E4A] hover:bg-[#0C5A3C] text-white font-semibold text-xs transition-all shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 px-3 py-2 rounded-full bg-[#0F6E4A] hover:bg-[#0B563A] text-white font-semibold text-xs transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Salvar Lançamento
+                Salvar lançamento
               </button>
             </div>
 
