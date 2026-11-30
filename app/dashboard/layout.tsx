@@ -138,9 +138,22 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   }, []);
 
   const [accessGranted, setAccessGranted] = useState<boolean | null>(null);
-  const [subInfo, setSubInfo] = useState<{ isRecurringPro: boolean; daysRemaining: number; periodEnd?: string }>({
-    isRecurringPro: false,
-    daysRemaining: 0,
+  const [subInfo, setSubInfo] = useState<{ isRecurringPro: boolean; daysRemaining: number; periodEnd?: string }>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = localStorage.getItem('kaxxa_sub_info_cache');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed && typeof parsed.daysRemaining === 'number') {
+            return parsed;
+          }
+        }
+      } catch {}
+    }
+    return {
+      isRecurringPro: false,
+      daysRemaining: 0,
+    };
   });
 
   useEffect(() => {
@@ -199,11 +212,17 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             remaining = Math.max(0, Math.ceil((end - Date.now()) / (1000 * 60 * 60 * 24)));
           }
           if (isMounted) {
-            setSubInfo({
+            const nextSub = {
               isRecurringPro: isCreditCardPro || isAdminEmail(userInfo.email),
               daysRemaining: remaining,
               periodEnd: subscription.current_period_end,
-            });
+            };
+            setSubInfo(nextSub);
+            if (typeof window !== 'undefined') {
+              try {
+                localStorage.setItem('kaxxa_sub_info_cache', JSON.stringify(nextSub));
+              } catch {}
+            }
           }
         }
         if (isMounted) {

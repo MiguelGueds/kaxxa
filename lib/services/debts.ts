@@ -1,6 +1,6 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
-import { dbProxyUpsert, dbProxyBatchUpsert, dbProxyUpdate, dbProxyInsert, dbProxySelect } from './dbSyncHelper';
+import { dbProxyUpsert, dbProxyBatchUpsert, dbProxyUpdate, dbProxyInsert, dbProxySelect, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
 
 export interface DbAmortization {
   id: string;
@@ -10,7 +10,42 @@ export interface DbAmortization {
   amount_paid: number;
   discount_or_saved_interest: number;
   type: 'REGULAR' | 'EXTRAORDINARY';
+  installment_number?: number;
+  installments_covered?: number;
+  original_installment_value?: number;
   notes?: string;
+}
+
+function mapAmortizationRow(raw: any): DbAmortization {
+  const { cleanNotes, meta } = unpackNotesWithMeta(raw?.notes);
+  return {
+    id: raw.id,
+    debt_id: raw.debt_id,
+    user_id: raw.user_id,
+    date: raw.date,
+    amount_paid: Number(raw.amount_paid || 0),
+    discount_or_saved_interest: Number(raw.discount_or_saved_interest || 0),
+    type: raw.type === 'REGULAR' ? 'REGULAR' : 'EXTRAORDINARY',
+    installment_number:
+      raw.installment_number !== undefined
+        ? Number(raw.installment_number)
+        : meta.installment_number !== undefined
+          ? Number(meta.installment_number)
+          : undefined,
+    installments_covered:
+      raw.installments_covered !== undefined
+        ? Number(raw.installments_covered)
+        : meta.installments_covered !== undefined
+          ? Number(meta.installments_covered)
+          : undefined,
+    original_installment_value:
+      raw.original_installment_value !== undefined
+        ? Number(raw.original_installment_value)
+        : meta.original_installment_value !== undefined
+          ? Number(meta.original_installment_value)
+          : undefined,
+    notes: cleanNotes,
+  };
 }
 
 export interface DbDebt {
@@ -139,6 +174,7 @@ export const debtsService = {
       total_installments: Number(debt.total_installments || 0),
       paid_installments: Number(debt.paid_installments || 0),
       interest_numeric: Number(debt.interest_numeric || 0),
+      amortizations: Array.isArray(debt.amortizations) ? debt.amortizations.map(mapAmortizationRow) : [],
     }) as DbDebt;
 
     if (typeof window !== 'undefined') {
@@ -283,12 +319,28 @@ export const debtsService = {
     discountOrSavedInterest: number;
     type: 'REGULAR' | 'EXTRAORDINARY';
     installmentsPaid?: number;
+    installmentNumber?: number;
+    originalInstallmentValue?: number;
     notes?: string;
   }): Promise<DbAmortization | null> {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 
-    const amortPayload: DbAmortization = {
+    const instIncrement =
+      amortData.installmentsPaid !== undefined
+        ? Math.max(0, Number(amortData.installmentsPaid || 0))
+        : amortData.type === 'REGULAR'
+          ? 1
+          : 0;
+
+    const packedNotes =
+      packNotesWithMeta(amortData.notes || '', {
+        installment_number: amortData.installmentNumber,
+        installments_covered: instIncrement > 0 ? instIncrement : undefined,
+        original_installment_value: amortData.originalInstallmentValue,
+      }) || '';
+
+    const amortDbPayload = {
       id: generateUuid(),
       debt_id: debtId,
       user_id: user.id,
@@ -296,6 +348,14 @@ export const debtsService = {
       amount_paid: Number(amortData.amountPaid || 0),
       discount_or_saved_interest: Number(amortData.discountOrSavedInterest || 0),
       type: amortData.type,
+      notes: packedNotes,
+    };
+
+    const amortClientObj: DbAmortization = {
+      ...amortDbPayload,
+      installment_number: amortData.installmentNumber,
+      installments_covered: instIncrement > 0 ? instIncrement : undefined,
+      original_installment_value: amortData.originalInstallmentValue,
       notes: amortData.notes || '',
     };
 
@@ -305,13 +365,6 @@ export const debtsService = {
       const remoteRows = await dbProxySelect<any>('debts', user.id);
       debt = remoteRows?.find(d => String(d.id) === String(debtId));
     }
-
-    const instIncrement =
-      amortData.installmentsPaid !== undefined
-        ? Math.max(0, Number(amortData.installmentsPaid || 0))
-        : amortData.type === 'REGULAR'
-          ? 1
-          : 0;
 
     let debtUpdates: Record<string, any> | null = null;
     if (debt) {
@@ -339,7 +392,7 @@ export const debtsService = {
             ? {
                 ...d,
                 ...debtUpdates,
-                amortizations: [amortPayload, ...(d.amortizations || [])],
+                amortizations: [amortClientObj, ...(d.amortizations || [])],
               }
             : d
         )
@@ -348,21 +401,21 @@ export const debtsService = {
 
     if (typeof window !== 'undefined') {
       await Promise.all([
-        dbProxyInsert('amortizations', amortPayload),
+        dbProxyInsert('amortizations', amortDbPayload),
         debtUpdates ? dbProxyUpdate('debts', debtId, debtUpdates) : Promise.resolve(true),
       ]);
-      return amortPayload;
+      return amortClientObj;
     }
 
     const client = supabaseAdmin || supabase;
     await Promise.all([
-      client.from('amortizations').insert(amortPayload),
+      client.from('amortizations').insert(amortDbPayload),
       debtUpdates
         ? client.from('debts').update(debtUpdates).eq('id', debtId).eq('user_id', user.id)
         : Promise.resolve(null),
     ]);
 
-    return amortPayload;
+    return amortClientObj;
   },
 
   async updateAmortization(
@@ -373,6 +426,9 @@ export const debtsService = {
       amountPaid: number;
       discountOrSavedInterest: number;
       type: 'REGULAR' | 'EXTRAORDINARY';
+      installmentNumber?: number;
+      installmentsCovered?: number;
+      originalInstallmentValue?: number;
       notes?: string;
     }
   ): Promise<boolean> {
@@ -396,11 +452,26 @@ export const debtsService = {
     const deltaDisc = newDisc - oldDisc;
     const deltaTotal = deltaPaid + deltaDisc;
 
-    const amortUpdates = {
+    const packedNotes =
+      packNotesWithMeta(updates.notes || '', {
+        installment_number: updates.installmentNumber,
+        installments_covered: updates.installmentsCovered,
+        original_installment_value: updates.originalInstallmentValue,
+      }) || '';
+
+    const amortDbUpdates = {
       date: updates.date,
       amount_paid: newPaid,
       discount_or_saved_interest: newDisc,
       type: updates.type,
+      notes: packedNotes,
+    };
+
+    const amortClientUpdates: Partial<DbAmortization> = {
+      ...amortDbUpdates,
+      installment_number: updates.installmentNumber,
+      installments_covered: updates.installmentsCovered,
+      original_installment_value: updates.originalInstallmentValue,
       notes: updates.notes || '',
     };
 
@@ -424,7 +495,7 @@ export const debtsService = {
                 ...d,
                 ...debtUpdates,
                 amortizations: (d.amortizations || []).map(a =>
-                  String(a.id) === String(amortId) ? { ...a, ...amortUpdates } : a
+                  String(a.id) === String(amortId) ? { ...a, ...amortClientUpdates } : a
                 ),
               }
             : d
@@ -434,7 +505,7 @@ export const debtsService = {
 
     if (typeof window !== 'undefined') {
       await Promise.all([
-        dbProxyUpdate('amortizations', amortId, amortUpdates),
+        dbProxyUpdate('amortizations', amortId, amortDbUpdates),
         debtUpdates ? dbProxyUpdate('debts', debtId, debtUpdates) : Promise.resolve(true),
       ]);
       return true;
@@ -454,9 +525,11 @@ export const debtsService = {
       debt = remoteRows?.find(d => String(d.id) === String(debtId));
     }
 
-    const oldAmort = (debt?.amortizations || []).find((a: any) => String(a.id) === String(amortId));
+    const oldRaw = (debt?.amortizations || []).find((a: any) => String(a.id) === String(amortId));
+    const oldAmort = oldRaw ? mapAmortizationRow(oldRaw) : null;
     const oldPaid = Number(oldAmort?.amount_paid || 0);
     const oldDisc = Number(oldAmort?.discount_or_saved_interest || 0);
+    const oldCovered = oldAmort?.installments_covered ?? (oldAmort?.type === 'REGULAR' ? 1 : 0);
 
     let debtUpdates: Record<string, any> | null = null;
     if (debt && oldAmort) {
@@ -466,10 +539,7 @@ export const debtsService = {
         Number(debt.original_amount || 0) || Number(debt.current_balance || 0) + oldPaid + oldDisc,
         Number(debt.current_balance || 0) + oldPaid + oldDisc
       );
-      const nextPaidInst =
-        oldAmort.type === 'REGULAR'
-          ? Math.max(0, Number(debt.paid_installments || 0) - 1)
-          : Number(debt.paid_installments || 0);
+      const nextPaidInst = Math.max(0, Number(debt.paid_installments || 0) - oldCovered);
 
       debtUpdates = {
         current_balance: nextBalance,

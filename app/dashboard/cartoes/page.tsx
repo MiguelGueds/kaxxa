@@ -304,25 +304,54 @@ export default function MinhasFaturasPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    async function loadData() {
-      setLoading(true);
+    // 1. Hidratação instantânea (0ms) direto do cache local para não travar esperando rede
+    const cachedCards = cardsService.getCachedCards();
+    const cachedTxs = cardsService.getCachedCardExpenses();
+    if (cachedCards.length > 0) {
+      setCards(cachedCards.map(c => ({
+        id: c.id,
+        name: c.name,
+        brand: c.brand || 'Mastercard Black',
+        bank: c.bank,
+        lastDigits: c.last_digits || '0000',
+        limitTotal: c.credit_limit,
+        limitUsed: c.limit_used,
+        closingDay: c.closing_day,
+        dueDay: c.due_day,
+        color: c.color || '#3B6CF0'
+      })));
+    }
+    if (cachedTxs.length > 0) {
+      const cardMap = new Map(cachedCards.map(c => [c.id, c.name]));
+      setExpenses(cachedTxs.map(e => ({
+        id: e.id,
+        cardId: e.credit_card_id,
+        cardName: cardMap.get(e.credit_card_id) || 'Cartão',
+        description: e.description,
+        amount: e.amount,
+        date: e.date,
+        category: e.category_name || '',
+        month: e.invoice_month || e.date.substring(0, 7),
+        isInstallment: (e.installments || 1) > 1,
+        currentInstallment: e.current_installment,
+        totalInstallments: e.installments,
+        isThirdParty: !!e.third_party_name,
+        thirdPartyName: e.third_party_name
+      })));
+    }
+
+    async function loadData(silent = false) {
+      if (!silent && cachedCards.length === 0) setLoading(true);
       try {
-        const [dbCards, dbExpenses, dbCategories] = await Promise.all([
+        const [dbCards, dbExpenses, dbCategories, dbPeople] = await Promise.all([
           cardsService.fetchCards(),
           cardsService.fetchCardExpenses(),
           categoriesService.fetchCategories(),
+          thirdPartiesService.fetchPeople(),
         ]);
 
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user?.id) {
-          const { data: tpData } = await supabase
-            .from('third_parties')
-            .select('name')
-            .eq('user_id', session.user.id)
-            .order('name');
-          if (tpData && tpData.length > 0) {
-            setRegisteredThirdParties(tpData.map(t => t.name));
-          }
+        if (dbPeople && dbPeople.length > 0) {
+          setRegisteredThirdParties(dbPeople.map(p => p.name));
         }
 
         if (dbCategories) {
@@ -392,9 +421,9 @@ export default function MinhasFaturasPage() {
         setLoading(false);
       }
     }
-    loadData();
+    loadData(false);
     const handleRefresh = () => {
-      loadData();
+      loadData(true);
     };
     window.addEventListener('kaxxa_refresh_data', handleRefresh);
     return () => {
