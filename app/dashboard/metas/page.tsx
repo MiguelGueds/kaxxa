@@ -63,9 +63,27 @@ export default function MetasPage() {
       });
     };
     window.addEventListener('kaxxa_refresh_data', onRefresh);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('novo') === '1') {
+      setEditingGoal(null);
+      setGoalName('');
+      setGoalDescription('');
+      setIsGoalModalOpen(true);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    const onQuickCreate = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === '/dashboard/metas') {
+        setEditingGoal(null);
+        setGoalName('');
+        setGoalDescription('');
+        setIsGoalModalOpen(true);
+      }
+    };
+    window.addEventListener('kaxxa_quick_create', onQuickCreate);
     return () => {
       active = false;
       window.removeEventListener('kaxxa_refresh_data', onRefresh);
+      window.removeEventListener('kaxxa_quick_create', onQuickCreate);
     };
   }, []);
 

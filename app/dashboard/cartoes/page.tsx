@@ -998,6 +998,23 @@ export default function MinhasFaturasPage() {
     setIsNewExpenseModalOpen(true);
   };
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('novo') === '1') {
+      handleOpenNewExpense();
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    const onQuickCreate = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === '/dashboard/cartoes') {
+        handleOpenNewExpense();
+      }
+    };
+    window.addEventListener('kaxxa_quick_create', onQuickCreate);
+    return () => window.removeEventListener('kaxxa_quick_create', onQuickCreate);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Abertura para Edição de Lançamento
   const handleEditExpense = (exp: CardExpense) => {
     setEditingExpense(exp);

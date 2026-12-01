@@ -1056,6 +1056,23 @@ export default function InvestimentosPage() {
     setIsModalOpen(true);
   };
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('novo') === '1') {
+      handleOpenNewInvestment('VARIAVEL');
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    const onQuickCreate = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === '/dashboard/investimentos') {
+        handleOpenNewInvestment('VARIAVEL');
+      }
+    };
+    window.addEventListener('kaxxa_quick_create', onQuickCreate);
+    return () => window.removeEventListener('kaxxa_quick_create', onQuickCreate);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleEditInvestment = (item: InvestmentItem) => {
     setEditingInvestment(item);
     setAporteDate(item.createdAt ? item.createdAt.split('T')[0] : new Date().toISOString().split('T')[0]);

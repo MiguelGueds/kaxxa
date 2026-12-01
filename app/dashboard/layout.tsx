@@ -32,6 +32,8 @@ import {
   PanelLeftOpen,
   Target,
   Image as ImageIcon,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 
 import { useTheme } from '@/app/contexts/ThemeContext';
@@ -41,6 +43,13 @@ import { userProfileService } from '@/lib/services/userProfile';
 import { syncCloudBidirectional, pullAllCloudDataToLocal } from '@/lib/services/cloudSync';
 import { isAdminEmail } from '@/lib/admin';
 import { CommandPalette } from '@/app/components/CommandPalette';
+import {
+  isSoundEnabled,
+  setSoundEnabled,
+  playClickSound,
+  playPopSound,
+  playSuccessSound,
+} from '@/lib/utils/sound';
 
 function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -70,7 +79,45 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   };
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const [isQuickCreateOpen, setIsQuickCreateOpen] = useState(false);
+  const [soundOn, setSoundOn] = useState<boolean>(true);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    setSoundOn(isSoundEnabled());
+  }, []);
+
+  // Som tátil + ondulação esmeralda suave em cada clique de botão/link do sistema
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const interactive = target.closest('button, a, [role="button"]');
+      if (!interactive) return;
+
+      playClickSound();
+
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const ripple = document.createElement('span');
+        ripple.className = 'kaxxa-click-ripple';
+        ripple.style.left = `${e.clientX}px`;
+        ripple.style.top = `${e.clientY}px`;
+        document.body.appendChild(ripple);
+        window.setTimeout(() => ripple.remove(), 440);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, []);
+
+  const handleToggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    setSoundEnabled(next);
+    if (next) playSuccessSound();
+  };
   const [userInfo, setUserInfo] = useState<{ name: string; email: string; avatar: string | null }>({
     name: 'Minha Conta',
     email: '',
@@ -276,6 +323,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setIsUserMenuOpen(false);
     setIsMoreMenuOpen(false);
+    setIsQuickCreateOpen(false);
     setMobileMenuOpen(false);
   }, [pathname, searchParams]);
 
@@ -472,6 +520,21 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
+            {/* Botão Som Circular */}
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-95 ${
+                soundOn
+                  ? 'kaxxa-pill-bar text-[var(--kaxxa-ink)] hover:scale-105'
+                  : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
+              }`}
+              title={soundOn ? 'Desativar sons de clique' : 'Ativar sons de clique'}
+              aria-label={soundOn ? 'Desativar sons' : 'Ativar sons'}
+            >
+              {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
+            </button>
+
             {/* Botão Tema Circular */}
             <button
               type="button"
@@ -651,17 +714,116 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
           <div className="hidden lg:block w-5 h-px bg-white/10 my-0.5" />
 
-          <Link
-            href="/dashboard/transacoes"
-            aria-label="Novo lançamento"
-            className="group relative w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-[#10B981] hover:bg-[#0F6E4A] text-white flex items-center justify-center shrink-0 ml-1 lg:ml-0 transition-colors"
-          >
-            <Plus size={16} strokeWidth={2.3} />
-            <span className="hidden lg:flex items-center pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-full bg-[#111312] text-emerald-300 text-xs font-medium border border-emerald-500/25 shadow-xl whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50">
-              Novo lançamento
-            </span>
-          </Link>
+          <div className="relative ml-1 lg:ml-0 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                playPopSound();
+                setIsQuickCreateOpen(prev => !prev);
+              }}
+              aria-label="Novo lançamento"
+              className={`group relative w-8 h-8 lg:w-10 lg:h-10 rounded-full text-white flex items-center justify-center transition-all duration-200 ${
+                isQuickCreateOpen
+                  ? 'bg-white text-[#111312] rotate-45 shadow-md'
+                  : 'bg-[#10B981] hover:bg-[#0F6E4A] hover:scale-105 active:scale-95'
+              }`}
+            >
+              <Plus size={16} strokeWidth={2.3} className={isQuickCreateOpen ? 'text-[#111312]' : 'text-white'} />
+              {!isQuickCreateOpen && (
+                <span className="hidden lg:flex items-center pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-full bg-[#111312] text-emerald-300 text-xs font-medium border border-emerald-500/25 shadow-xl whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50">
+                  Novo lançamento
+                </span>
+              )}
+            </button>
+          </div>
         </div>
+
+        {/* MENU RÁPIDO "+ NOVO" FLUTUANTE (ESCOLHER FATURA, GASTO, DÍVIDA, INVESTIMENTO OU META) */}
+        {isQuickCreateOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-30"
+              onClick={() => setIsQuickCreateOpen(false)}
+            />
+            <div className="kaxxa-pop-in fixed bottom-20 left-1/2 -translate-x-1/2 lg:translate-x-0 lg:bottom-auto lg:left-[74px] lg:top-1/2 lg:-translate-y-1/2 z-50 w-64 rounded-2xl bg-[#111312] border border-white/12 shadow-[0_24px_54px_-14px_rgba(0,0,0,0.7)] p-2 text-white">
+              <div className="px-3 py-1.5 flex items-center justify-between border-b border-white/10 mb-1">
+                <span className="text-[10.5px] uppercase tracking-[0.12em] text-emerald-400 font-medium">
+                  Criar novo
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsQuickCreateOpen(false)}
+                  className="text-zinc-400 hover:text-white p-0.5 rounded-full"
+                  aria-label="Fechar menu"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                {[
+                  {
+                    href: '/dashboard/transacoes?novo=1',
+                    icon: Wallet,
+                    title: 'Novo gasto ou receita',
+                    sub: 'Lançar no saldo e extrato',
+                  },
+                  {
+                    href: '/dashboard/cartoes?novo=1',
+                    icon: CreditCard,
+                    title: 'Nova compra na fatura',
+                    sub: 'Adicionar em um cartão',
+                  },
+                  {
+                    href: '/dashboard/dividas?novo=1',
+                    icon: Landmark,
+                    title: 'Nova dívida / financ.',
+                    sub: 'Parcelas ou empréstimo',
+                  },
+                  {
+                    href: '/dashboard/investimentos?novo=1',
+                    icon: TrendingUp,
+                    title: 'Novo investimento',
+                    sub: 'Renda fixa, caixinha ou ação',
+                  },
+                  {
+                    href: '/dashboard/metas?novo=1',
+                    icon: Target,
+                    title: 'Nova meta / hábito',
+                    sub: 'Acompanhamento mensal',
+                  },
+                ].map(opt => (
+                  <button
+                    key={opt.href}
+                    type="button"
+                    onClick={() => {
+                      playPopSound();
+                      setIsQuickCreateOpen(false);
+                      const [targetPath] = opt.href.split('?');
+                      if (pathname === targetPath) {
+                        window.dispatchEvent(new CustomEvent('kaxxa_quick_create', { detail: targetPath }));
+                      } else {
+                        router.push(opt.href);
+                      }
+                    }}
+                    className="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-left hover:bg-white/10 active:scale-[0.98] transition-all group"
+                  >
+                    <span className="w-8 h-8 rounded-full bg-white/[0.06] group-hover:bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 transition-colors">
+                      <opt.icon size={15} strokeWidth={1.8} />
+                    </span>
+                    <div className="min-w-0">
+                      <span className="text-xs font-medium text-white block leading-tight">
+                        {opt.title}
+                      </span>
+                      <span className="text-[10.5px] text-zinc-400 block truncate">
+                        {opt.sub}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
       </nav>
 
       {/* =========================================================================

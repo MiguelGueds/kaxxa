@@ -459,6 +459,23 @@ export default function DividasPage() {
     setIsNewDebtModalOpen(true);
   };
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('novo') === '1') {
+      handleOpenNewDebt();
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    const onQuickCreate = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === '/dashboard/dividas') {
+        handleOpenNewDebt();
+      }
+    };
+    window.addEventListener('kaxxa_quick_create', onQuickCreate);
+    return () => window.removeEventListener('kaxxa_quick_create', onQuickCreate);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleOpenEditDebt = (d: DebtItem) => {
     setEditingDebt(d);
     setFormName(d.name);
