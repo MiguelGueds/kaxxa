@@ -1145,7 +1145,7 @@ export default function SaldoExtratoPage() {
       {isModalOpen && (
         <PortalModal>
           <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/70 flex items-center justify-center p-3 sm:p-4 transition-all duration-200"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/70 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 transition-all duration-200"
             onClick={() => { setIsModalOpen(false); setEditingTransaction(null); }}
           >
             <div 

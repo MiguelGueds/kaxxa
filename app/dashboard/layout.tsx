@@ -28,6 +28,8 @@ import {
   Moon,
   Plus,
   X,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 
 import { useTheme } from '@/app/contexts/ThemeContext';
@@ -46,6 +48,23 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const { isConcealed, togglePrivacy } = usePrivacy();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return localStorage.getItem('kaxxa_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebar = () => {
+    setSidebarCollapsed(prev => {
+      const next = !prev;
+      try {
+        localStorage.setItem('kaxxa_sidebar_collapsed', next ? '1' : '0');
+      } catch {}
+      return next;
+    });
+  };
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
@@ -348,38 +367,57 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative min-h-screen w-full bg-[var(--kaxxa-canvas)] flex font-sans text-[var(--kaxxa-ink)] selection:bg-[var(--kaxxa-accent)] selection:text-white overflow-x-clip">
       {/* =========================================================================
-          0. SIDEBAR LATERAL EXECUTIVA (DESKTOP — ESTILO ORBIT / FEESPLIT)
+          0. SIDEBAR LATERAL EXECUTIVA RECOLHÍVEL (DESKTOP — ESTILO ORBIT / FEESPLIT)
       ========================================================================= */}
-      <aside className="hidden lg:flex flex-col w-[236px] shrink-0 sticky top-0 h-screen bg-[var(--kaxxa-surface)] border-r border-[var(--kaxxa-border)] z-30 select-none">
-        {/* Topo: Logo + Busca */}
-        <div className="px-4 pt-4 pb-3 space-y-3">
-          <Link
-            href="/dashboard"
-            className="flex items-center px-1 transition-opacity hover:opacity-85"
-            title="kaxxa"
-          >
-            <KaxxaLogo size={22} accentPulse={false} />
-          </Link>
+      <aside
+        className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen bg-[var(--kaxxa-surface)] border-r border-[var(--kaxxa-border)] z-30 select-none transition-[width] duration-150 ${
+          sidebarCollapsed ? 'w-[68px]' : 'w-[236px]'
+        }`}
+      >
+        {/* Topo: Logo + Botão Recolher + Busca (sem legenda K) */}
+        <div className="px-3 pt-4 pb-3 space-y-3">
+          <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between px-1'} gap-2`}>
+            {!sidebarCollapsed && (
+              <Link
+                href="/dashboard"
+                className="flex items-center transition-opacity hover:opacity-85 min-w-0"
+                title="kaxxa"
+              >
+                <KaxxaLogo size={21} accentPulse={false} />
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              className="w-8 h-8 rounded-xl flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors shrink-0"
+              title={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
+              aria-label={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+            </button>
+          </div>
 
           <button
             type="button"
             onClick={() => setIsCommandPaletteOpen(true)}
-            className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors"
+            title="Buscar"
+            className={`w-full flex items-center ${
+              sidebarCollapsed ? 'justify-center px-0 py-2' : 'gap-2 px-3 py-2'
+            } rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors`}
           >
-            <span className="flex items-center gap-2">
-              <Search size={13} />
-              <span>Buscar...</span>
-            </span>
-            <kbd className="text-[10px] font-medium opacity-70">⌘K</kbd>
+            <Search size={13} className="shrink-0" />
+            {!sidebarCollapsed && <span>Buscar...</span>}
           </button>
         </div>
 
         {/* Navegação agrupada */}
-        <div className="flex-1 overflow-y-auto px-3 py-1 space-y-4 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto px-2.5 py-1 space-y-4 custom-scrollbar">
           <div>
-            <span className="px-2.5 pb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--kaxxa-muted)]">
-              Menu
-            </span>
+            {!sidebarCollapsed && (
+              <span className="px-2.5 pb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--kaxxa-muted)]">
+                Menu
+              </span>
+            )}
             <nav className="space-y-0.5">
               {primaryNavItems.map(item => {
                 const active = isItemActive(item.href);
@@ -387,7 +425,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`relative flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] transition-colors ${
+                    title={item.label}
+                    className={`relative flex items-center ${
+                      sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-2.5 py-2'
+                    } rounded-xl text-[13px] transition-colors ${
                       active
                         ? 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold'
                         : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] font-medium'
@@ -401,17 +442,19 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       strokeWidth={active ? 2 : 1.7}
                       className={active ? 'text-[#10B981] shrink-0' : 'shrink-0'}
                     />
-                    <span className="truncate">{item.label}</span>
+                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                   </Link>
                 );
               })}
             </nav>
           </div>
 
-          <div>
-            <span className="px-2.5 pb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--kaxxa-muted)]">
-              Organização
-            </span>
+          <div className={sidebarCollapsed ? 'pt-2 border-t border-[var(--kaxxa-border)]' : ''}>
+            {!sidebarCollapsed && (
+              <span className="px-2.5 pb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--kaxxa-muted)]">
+                Organização
+              </span>
+            )}
             <nav className="space-y-0.5">
               {settingsNavItems.map(sub => {
                 const active = isItemActive(sub.href);
@@ -419,7 +462,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <Link
                     key={sub.href}
                     href={sub.href}
-                    className={`relative flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] transition-colors ${
+                    title={sub.label}
+                    className={`relative flex items-center ${
+                      sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-2.5 py-2'
+                    } rounded-xl text-[13px] transition-colors ${
                       active
                         ? 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold'
                         : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] font-medium'
@@ -429,7 +475,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-r-full bg-[#10B981]" />
                     )}
                     <sub.icon size={15} strokeWidth={active ? 2 : 1.7} className={active ? 'text-[#10B981] shrink-0' : 'shrink-0'} />
-                    <span className="truncate">{sub.label}</span>
+                    {!sidebarCollapsed && <span className="truncate">{sub.label}</span>}
                   </Link>
                 );
               })}
@@ -437,10 +483,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           </div>
 
           {adminNavItems.length > 0 && (
-            <div>
-              <span className="px-2.5 pb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] kaxxa-accent-text">
-                Administração
-              </span>
+            <div className={sidebarCollapsed ? 'pt-2 border-t border-[var(--kaxxa-border)]' : ''}>
+              {!sidebarCollapsed && (
+                <span className="px-2.5 pb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] kaxxa-accent-text">
+                  Administração
+                </span>
+              )}
               <nav className="space-y-0.5">
                 {adminNavItems.map(adm => {
                   const active = isItemActive(adm.href);
@@ -448,7 +496,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     <Link
                       key={adm.href}
                       href={adm.href}
-                      className={`relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-[13px] transition-colors ${
+                      title={adm.label}
+                      className={`relative flex items-center ${
+                        sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'justify-between gap-2 px-2.5 py-2'
+                      } rounded-xl text-[13px] transition-colors ${
                         active
                           ? 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold'
                           : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] font-medium'
@@ -456,9 +507,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
                         <adm.icon size={15} className="text-[#10B981] shrink-0" />
-                        <span className="truncate">{adm.label}</span>
+                        {!sidebarCollapsed && <span className="truncate">{adm.label}</span>}
                       </span>
-                      {adm.badge && (
+                      {!sidebarCollapsed && adm.badge && (
                         <span className="text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981]">
                           {adm.badge}
                         </span>
@@ -471,29 +522,37 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           )}
         </div>
 
-        {/* Rodapé da Sidebar: Dark Mode Switch + Perfil (estilo Feesplit / Orbit) */}
-        <div className="p-3 border-t border-[var(--kaxxa-border)] space-y-2">
+        {/* Rodapé da Sidebar: Dark Mode Switch + Perfil */}
+        <div className="p-2.5 border-t border-[var(--kaxxa-border)] space-y-2">
           <button
             type="button"
             onClick={toggleTheme}
-            className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+            title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
+            className={`w-full flex items-center ${
+              sidebarCollapsed ? 'justify-center px-0 py-2' : 'justify-between px-2.5 py-2'
+            } rounded-xl text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors`}
           >
             <span className="flex items-center gap-2 font-medium">
               {theme === 'dark' ? <Moon size={14} /> : <Sun size={14} />}
-              <span>Modo escuro</span>
+              {!sidebarCollapsed && <span>Modo escuro</span>}
             </span>
-            <span
-              className={`w-8 h-4.5 rounded-full p-0.5 flex items-center transition-colors ${
-                theme === 'dark' ? 'bg-[#10B981] justify-end' : 'bg-[var(--kaxxa-border)] justify-start'
-              }`}
-            >
-              <span className="w-3.5 h-3.5 rounded-full bg-white block" />
-            </span>
+            {!sidebarCollapsed && (
+              <span
+                className={`w-8 h-4.5 rounded-full p-0.5 flex items-center transition-colors ${
+                  theme === 'dark' ? 'bg-[#10B981] justify-end' : 'bg-[var(--kaxxa-border)] justify-start'
+                }`}
+              >
+                <span className="w-3.5 h-3.5 rounded-full bg-white block" />
+              </span>
+            )}
           </button>
 
           <Link
             href="/dashboard/minha-conta"
-            className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+            title={userInfo.name}
+            className={`flex items-center ${
+              sidebarCollapsed ? 'justify-center px-0 py-1.5' : 'gap-2.5 px-2 py-1.5'
+            } rounded-xl hover:bg-[var(--kaxxa-surface-muted)] transition-colors`}
           >
             {userInfo.avatar ? (
               <img src={userInfo.avatar} alt={userInfo.name} className="w-7 h-7 rounded-full object-cover shrink-0" />
@@ -502,12 +561,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 {userInfo.name.slice(0, 2).toUpperCase()}
               </div>
             )}
-            <div className="min-w-0 flex-1">
-              <span className="text-xs font-semibold text-[var(--kaxxa-ink)] block truncate">{userInfo.name}</span>
-              <span className="text-[10.5px] text-[var(--kaxxa-muted)] block truncate">
-                {userInfo.email || 'Minha conta'}
-              </span>
-            </div>
+            {!sidebarCollapsed && (
+              <div className="min-w-0 flex-1">
+                <span className="text-xs font-semibold text-[var(--kaxxa-ink)] block truncate">{userInfo.name}</span>
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)] block truncate">
+                  {userInfo.email || 'Minha conta'}
+                </span>
+              </div>
+            )}
           </Link>
         </div>
       </aside>

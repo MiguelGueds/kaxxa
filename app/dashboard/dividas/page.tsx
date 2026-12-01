@@ -324,6 +324,7 @@ export default function DividasPage() {
   const [historyModalTab, setHistoryModalTab] = useState<'HISTORY' | 'MAP' | 'EXTRAS'>('MAP');
   const [extrasSubTab, setExtrasSubTab] = useState<'BALLOONS' | 'OBRA'>('BALLOONS');
   const [installmentFilter, setInstallmentFilter] = useState<'ALL' | 'OPEN' | 'PAID' | 'ANTICIPATED'>('ALL');
+  const [installmentSearch, setInstallmentSearch] = useState('');
   const [mapPageStart, setMapPageStart] = useState(1);
   const [quickBalloonLabel, setQuickBalloonLabel] = useState('');
   const [quickBalloonDate, setQuickBalloonDate] = useState('');
@@ -2287,11 +2288,27 @@ export default function DividasPage() {
             : Math.min(100, paidPct + discPct);
 
         const allNumbers = Array.from({ length: totalInst }, (_, idx) => idx + 1);
+        const searchQ = installmentSearch.trim().toLowerCase();
         const filteredNumbers = allNumbers.filter(num => {
           const rec = coveredMap.get(num);
-          if (installmentFilter === 'OPEN') return !rec;
-          if (installmentFilter === 'PAID') return Boolean(rec);
-          if (installmentFilter === 'ANTICIPATED') return Boolean(rec && rec.type === 'EXTRAORDINARY');
+          if (installmentFilter === 'OPEN' && rec) return false;
+          if (installmentFilter === 'PAID' && !rec) return false;
+          if (installmentFilter === 'ANTICIPATED' && !(rec && rec.type === 'EXTRAORDINARY')) return false;
+          if (searchQ) {
+            const numStr = `#${num}`;
+            const monthStr = activeHistoryDebt.startDate
+              ? getInstallmentMonthLabel(activeHistoryDebt.startDate, num).toLowerCase()
+              : '';
+            const paidStr = rec ? String(rec.amountPaid) : '';
+            const noteStr = (rec?.notes || '').toLowerCase();
+            return (
+              numStr.includes(searchQ) ||
+              String(num) === searchQ ||
+              monthStr.includes(searchQ) ||
+              paidStr.includes(searchQ) ||
+              noteStr.includes(searchQ)
+            );
+          }
           return true;
         });
 
@@ -2742,8 +2759,31 @@ export default function DividasPage() {
               </div>
             ) : effectiveTab === 'MAP' ? (
               <div className="space-y-2.5">
-                {/* Filtros rápidos + Paginação */}
+                {/* Busca instantânea + Filtros rápidos + Paginação */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="relative flex-1 min-w-[160px] max-w-[240px]">
+                    <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none" />
+                    <input
+                      type="text"
+                      value={installmentSearch}
+                      onChange={e => {
+                        setInstallmentSearch(e.target.value);
+                        setMapPageStart(1);
+                      }}
+                      placeholder="Buscar #parcela ou mês (ex: 60, Jan/29)..."
+                      className="w-full rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-7 pr-6 py-1 text-[11px] text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#10B981]"
+                    />
+                    {installmentSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setInstallmentSearch('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
+                      >
+                        <X size={11} />
+                      </button>
+                    )}
+                  </div>
+
                   <div className="flex flex-wrap items-center gap-1">
                     {(
                       [
@@ -2992,7 +3032,7 @@ export default function DividasPage() {
       {deleteCandidate && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => setDeleteCandidate(null)}
           >
             <div

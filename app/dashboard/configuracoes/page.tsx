@@ -16,6 +16,7 @@ import {
   Search,
   ArrowDownLeft,
   ArrowUpRight,
+  ChevronDown,
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase, getAuthenticatedUser } from '@/lib/supabase';
@@ -133,6 +134,8 @@ function SettingsContent() {
   const [isThirdPartyModalOpen, setIsThirdPartyModalOpen] = useState(false);
   const [editingThirdPartyId, setEditingThirdPartyId] = useState<string | null>(null);
   const [thirdPartyName, setThirdPartyName] = useState('');
+  const [personSearch, setPersonSearch] = useState('');
+  const [expandedCategoryIds, setExpandedCategoryIds] = useState<Record<string, boolean>>({});
   const [thirdPartyPhone, setThirdPartyPhone] = useState('');
   const [thirdPartyAvatar, setThirdPartyAvatar] = useState('');
 
@@ -1003,18 +1006,26 @@ function SettingsContent() {
                   .filter(c => c.parent_id === parent.id)
                   .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
                 const isIncome = parent.type === 'INCOME';
+                const isExpanded = Boolean(q) || Boolean(expandedCategoryIds[parent.id]);
 
                 return (
                   <div
                     key={parent.id}
                     className="kaxxa-card overflow-hidden flex flex-col"
                   >
-                    {/* Cabeçalho editorial da categoria principal */}
-                    <div className="px-4 py-3.5 flex items-center justify-between gap-3 border-b border-[var(--kaxxa-border)]">
+                    {/* Cabeçalho editorial recolhível da categoria principal */}
+                    <div
+                      onClick={() =>
+                        setExpandedCategoryIds(prev => ({ ...prev, [parent.id]: !prev[parent.id] }))
+                      }
+                      className={`px-4 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-[var(--kaxxa-surface-muted)] transition-colors ${
+                        isExpanded ? 'border-b border-[var(--kaxxa-border)]' : ''
+                      }`}
+                    >
                       <div className="flex items-center gap-3 min-w-0">
                         <span
-                          className={`w-1 h-7 rounded-full shrink-0 ${
-                            isIncome ? 'bg-[var(--kaxxa-accent)]' : 'bg-rose-500'
+                          className={`w-1 h-6 rounded-full shrink-0 ${
+                            isIncome ? 'bg-[#10B981]' : 'bg-rose-500'
                           }`}
                         />
                         <div className="min-w-0">
@@ -1023,29 +1034,29 @@ function SettingsContent() {
                           </h4>
                           <span className="text-[11px] text-[var(--kaxxa-muted)] block">
                             {subs.length === 0
-                              ? 'Nenhuma subcategoria'
+                              ? 'Sem subcategorias'
                               : `${subs.length} ${subs.length === 1 ? 'subcategoria' : 'subcategorias'}`}
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
                         <button
                           type="button"
                           onClick={() => handleOpenSubCategoryModal(parent)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] hover:bg-[var(--kaxxa-accent-soft)] text-[var(--kaxxa-ink)] hover:text-[var(--kaxxa-accent)] text-[11px] font-semibold transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--kaxxa-surface-muted)] hover:bg-[var(--kaxxa-accent-soft)] text-[var(--kaxxa-ink)] hover:text-[var(--kaxxa-accent)] text-[11px] font-semibold transition-colors"
                           title="Adicionar subcategoria"
                         >
-                          <Plus size={12} />
-                          <span>Subcategoria</span>
+                          <Plus size={11} />
+                          <span className="hidden sm:inline">Sub</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handleOpenEditCategoryModal(parent)}
-                          className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                          className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
                           title="Editar categoria"
                         >
-                          <Pencil size={13} />
+                          <Pencil size={12.5} />
                         </button>
                         <button
                           type="button"
@@ -1060,69 +1071,84 @@ function SettingsContent() {
                                   : undefined,
                             })
                           }
-                          className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                          className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
                           title="Excluir categoria"
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={12.5} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedCategoryIds(prev => ({ ...prev, [parent.id]: !prev[parent.id] }))
+                          }
+                          className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
+                          title={isExpanded ? 'Recolher subcategorias' : 'Expandir subcategorias'}
+                        >
+                          <ChevronDown
+                            size={14}
+                            className={`transition-transform duration-150 ${isExpanded ? 'rotate-180' : ''}`}
+                          />
                         </button>
                       </div>
                     </div>
 
-                    {/* Lista estruturada em árvore de subcategorias (sem tags/pílulas amontoadas) */}
-                    {subs.length === 0 ? (
-                      <div className="px-4 py-3 bg-[var(--kaxxa-surface-muted)]/45">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenSubCategoryModal(parent)}
-                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-accent)] transition-colors"
-                        >
-                          <Plus size={12} />
-                          <span>Adicionar subcategoria em {parent.name}</span>
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="divide-y divide-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)]/35">
-                        {subs.map(sub => {
-                          const isHighlighted = q && sub.name.toLowerCase().includes(q);
-                          return (
-                            <div
-                              key={sub.id}
-                              className={`px-4 py-2.5 flex items-center justify-between gap-2 transition-colors hover:bg-[var(--kaxxa-surface-muted)] ${
-                                isHighlighted ? 'bg-[var(--kaxxa-accent-soft)]' : ''
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0 pl-2">
-                                <span
-                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                    isIncome ? 'bg-[var(--kaxxa-accent)]' : 'bg-rose-400'
-                                  }`}
-                                />
-                                <span className="text-xs font-medium text-[var(--kaxxa-ink)] truncate">
-                                  {sub.name}
-                                </span>
+                    {/* Subcategorias expansíveis (só aparecem ao abrir ou ao buscar) */}
+                    {isExpanded && (
+                      subs.length === 0 ? (
+                        <div className="px-4 py-2.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSubCategoryModal(parent)}
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-accent)] transition-colors"
+                          >
+                            <Plus size={12} />
+                            <span>Adicionar subcategoria em {parent.name}</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-[var(--kaxxa-border)] max-h-60 overflow-y-auto custom-scrollbar">
+                          {subs.map(sub => {
+                            const isHighlighted = q && sub.name.toLowerCase().includes(q);
+                            return (
+                              <div
+                                key={sub.id}
+                                className={`px-4 py-2 flex items-center justify-between gap-2 transition-colors hover:bg-[var(--kaxxa-surface-muted)] ${
+                                  isHighlighted ? 'bg-[var(--kaxxa-accent-soft)]' : ''
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0 pl-2">
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                      isIncome ? 'bg-[#10B981]' : 'bg-rose-400'
+                                    }`}
+                                  />
+                                  <span className="text-xs font-medium text-[var(--kaxxa-ink)] truncate">
+                                    {sub.name}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenEditCategoryModal(sub)}
+                                    className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
+                                    title="Editar subcategoria"
+                                  >
+                                    <Pencil size={12} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteTarget({ type: 'CATEGORY', id: sub.id, name: sub.name })}
+                                    className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                                    title="Excluir subcategoria"
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                </div>
                               </div>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenEditCategoryModal(sub)}
-                                  className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
-                                  title="Editar subcategoria"
-                                >
-                                  <Pencil size={12} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setDeleteTarget({ type: 'CATEGORY', id: sub.id, name: sub.name })}
-                                  className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                                  title="Excluir subcategoria"
-                                >
-                                  <Trash2 size={12} />
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                            );
+                          })}
+                        </div>
+                      )
                     )}
                   </div>
                 );
@@ -1205,8 +1231,14 @@ function SettingsContent() {
       {/* ======================================================== */}
       {/* --- ABA TERCEIROS / PESSOAS --- */}
       {/* ======================================================== */}
-      {activeTab === 'TERCEIROS' && (
-        <section className="kaxxa-reveal">
+      {activeTab === 'TERCEIROS' && (() => {
+        const pq = personSearch.trim().toLowerCase();
+        const filteredPeople = thirdParties
+          .filter(tp => !pq || tp.name.toLowerCase().includes(pq) || (tp.phone || '').toLowerCase().includes(pq))
+          .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+
+        return (
+        <section className="space-y-4">
           {thirdParties.length === 0 ? (
             <div className="kaxxa-card p-10 text-center space-y-3">
               <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
@@ -1228,71 +1260,114 @@ function SettingsContent() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {thirdParties.map(tp => (
-                <div
-                  key={tp.id}
-                  className="kaxxa-card kaxxa-card-interactive p-5 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <label
-                      className="relative cursor-pointer group shrink-0"
-                      title="Clique para adicionar ou alterar foto"
-                    >
-                      {tp.avatar_url ? (
-                        <img
-                          src={tp.avatar_url}
-                          alt={tp.name}
-                          className="w-11 h-11 rounded-full object-cover border border-[var(--kaxxa-border)]"
-                        />
-                      ) : (
-                        <div className="w-11 h-11 rounded-full kaxxa-accent-bg-soft flex items-center justify-center font-semibold text-sm">
-                          {tp.name.charAt(0).toUpperCase()}
-                        </div>
-                      )}
-                      <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] flex items-center justify-center text-[var(--kaxxa-muted)] group-hover:text-[var(--kaxxa-accent)] group-hover:border-[var(--kaxxa-accent)] transition-colors shadow-xs">
-                        <Camera size={10} />
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={e => {
-                          const file = e.target.files?.[0];
-                          if (file) handleQuickPersonPhotoUpload(tp, file);
-                          e.target.value = '';
-                        }}
-                        className="hidden"
-                      />
-                    </label>
-                    <div className="min-w-0">
-                      <span className="text-sm font-semibold text-[var(--kaxxa-ink)] block truncate">{tp.name}</span>
-                      <p className="text-xs text-[var(--kaxxa-muted)] truncate">{tp.phone || 'Pessoa física'}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
+            <div className="kaxxa-card overflow-hidden">
+              {/* Barra superior minimalista com busca + contagem */}
+              <div className="px-4 py-3 border-b border-[var(--kaxxa-border)] flex flex-wrap items-center justify-between gap-3">
+                <div className="relative flex-1 min-w-[200px] max-w-sm">
+                  <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none" />
+                  <input
+                    type="text"
+                    value={personSearch}
+                    onChange={e => setPersonSearch(e.target.value)}
+                    placeholder="Buscar pessoa por nome ou telefone..."
+                    className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-8 pr-7 py-1.5 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#10B981]"
+                  />
+                  {personSearch && (
                     <button
                       type="button"
-                      onClick={() => handleOpenEditThirdPartyModal(tp)}
-                      className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
-                      title="Editar pessoa e foto"
+                      onClick={() => setPersonSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
                     >
-                      <Pencil size={13} />
+                      <X size={12} />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget({ type: 'THIRD_PARTY', id: tp.id, name: tp.name })}
-                      className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                      title="Excluir pessoa"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
+                  )}
                 </div>
-              ))}
+                <span className="text-[11px] font-medium text-[var(--kaxxa-muted)] tabular-nums">
+                  {filteredPeople.length} {filteredPeople.length === 1 ? 'pessoa' : 'pessoas'}
+                </span>
+              </div>
+
+              {/* Lista minimalista estilo Feesplit */}
+              {filteredPeople.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[var(--kaxxa-muted)]">
+                  Nenhuma pessoa encontrada para &ldquo;{personSearch}&rdquo;.
+                </div>
+              ) : (
+                <div className="divide-y divide-[var(--kaxxa-border)]">
+                  {filteredPeople.map(tp => (
+                    <div
+                      key={tp.id}
+                      className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--kaxxa-surface-muted)] transition-colors group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <label
+                          className="relative cursor-pointer shrink-0 group/avatar"
+                          title="Alterar foto"
+                        >
+                          {tp.avatar_url ? (
+                            <img
+                              src={tp.avatar_url}
+                              alt={tp.name}
+                              className="w-9 h-9 rounded-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-9 h-9 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] flex items-center justify-center font-semibold text-xs">
+                              {tp.name.slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
+                          <span className="absolute inset-0 rounded-full bg-black/45 text-white opacity-0 group-hover/avatar:opacity-100 flex items-center justify-center transition-opacity">
+                            <Camera size={12} />
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={e => {
+                              const file = e.target.files?.[0];
+                              if (file) handleQuickPersonPhotoUpload(tp, file);
+                              e.target.value = '';
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                        <div className="min-w-0">
+                          <span className="text-[13.5px] font-semibold text-[var(--kaxxa-ink)] block truncate">
+                            {tp.name}
+                          </span>
+                          <span className="text-[11px] text-[var(--kaxxa-muted)] block truncate">
+                            {tp.phone || 'Contato cadastrado'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditThirdPartyModal(tp)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
+                          title="Editar pessoa e foto"
+                        >
+                          <Pencil size={11.5} />
+                          <span className="hidden sm:inline">Editar</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget({ type: 'THIRD_PARTY', id: tp.id, name: tp.name })}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                          title="Excluir pessoa"
+                        >
+                          <Trash2 size={11.5} />
+                          <span className="hidden sm:inline">Excluir</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </section>
-      )}
+        );
+      })()}
 
       {/* ======================================================== */}
       {/* --- POPUPS / MODAIS NO PADRÃO KAXXA --- */}
@@ -1656,7 +1731,7 @@ function SettingsContent() {
       {deleteTarget && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => setDeleteTarget(null)}
           >
             <div
@@ -1729,7 +1804,7 @@ function KaxxaModal({
   return (
     <PortalModal>
       <div
-        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4 sm:p-6"
+        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6"
         onClick={onClose}
       >
         <div
