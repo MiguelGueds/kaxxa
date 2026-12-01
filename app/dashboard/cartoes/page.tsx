@@ -2429,7 +2429,7 @@ export default function MinhasFaturasPage() {
       {isLimitPopupOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4"
             onClick={() => setIsLimitPopupOpen(false)}
           >
             <div
@@ -2489,7 +2489,7 @@ export default function MinhasFaturasPage() {
       {isNewCardModalOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4"
             onClick={() => setIsNewCardModalOpen(false)}
           >
             <div
@@ -2617,7 +2617,7 @@ export default function MinhasFaturasPage() {
       {isNewExpenseModalOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4"
             onClick={() => {
               setIsNewExpenseModalOpen(false);
               setEditingExpense(null);
@@ -3060,7 +3060,7 @@ export default function MinhasFaturasPage() {
       {isPaymentModalOpen && paymentTargetCard && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4"
             onClick={() => {
               setIsPaymentModalOpen(false);
               setPaymentTargetCard(null);
@@ -3170,7 +3170,7 @@ export default function MinhasFaturasPage() {
       {isImportModalOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4"
             onClick={() => setIsImportModalOpen(false)}
           >
             <div
@@ -3428,7 +3428,7 @@ export default function MinhasFaturasPage() {
         return (
           <PortalModal>
             <div
-              className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+              className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4"
               onClick={() => setDeleteCandidate(null)}
             >
               <div

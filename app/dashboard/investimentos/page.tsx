@@ -3439,7 +3439,7 @@ export default function InvestimentosPage() {
       {deleteCandidate && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4"
             onClick={() => setDeleteCandidate(null)}
           >
             <div
@@ -3503,7 +3503,7 @@ function InvestModalShell({
   return (
     <PortalModal>
       <div
-        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
+        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4 sm:p-6"
         onClick={onClose}
       >
         <div

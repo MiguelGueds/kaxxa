@@ -715,7 +715,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="absolute inset-0 bg-black/45 backdrop-blur-xs"
+            className="absolute inset-0 bg-black/50"
             onClick={() => setMobileMenuOpen(false)}
           />
           <div className="absolute inset-y-0 right-0 max-w-[300px] w-full bg-[var(--kaxxa-surface)] border-l border-[var(--kaxxa-border)] shadow-2xl p-5 flex flex-col justify-between z-10 overflow-y-auto">

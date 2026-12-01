@@ -561,7 +561,7 @@ export default function DashboardPage() {
 
           {loading ? (
             <div className="my-2 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
-              <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)] animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)]" />
               <span>Carregando...</span>
             </div>
           ) : (
@@ -592,7 +592,7 @@ export default function DashboardPage() {
 
           {loading ? (
             <div className="my-2 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
-              <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)] animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)]" />
               <span>Carregando...</span>
             </div>
           ) : (
@@ -618,7 +618,7 @@ export default function DashboardPage() {
 
           {loading ? (
             <div className="my-2 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
-              <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)] animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)]" />
               <span>Carregando...</span>
             </div>
           ) : (
@@ -1013,7 +1013,7 @@ export default function DashboardPage() {
       {/* Modal de confirmação de exclusão de lançamento direto da Visão Geral */}
       {deleteTxTarget && (
         <div
-          className="fixed inset-0 z-[9999] bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-[9999] bg-[#09140F]/70 flex items-center justify-center p-4"
           onClick={() => !deletingTx && setDeleteTxTarget(null)}
         >
           <div

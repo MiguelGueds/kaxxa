@@ -664,52 +664,42 @@ html.dark .nav-pill-luxury-active {
   background: var(--kaxxa-surface-muted);
 }
 
-/* Open Editorial Canvas Surface — solto na página, sem caixas/cards pesados, guiado por linha sutil no topo */
+/* Crisp Static Architectural Surface (18px) — separação clara, zero sombra pesada, 120fps estático */
 .kaxxa-card {
-  background: transparent;
-  border: none;
-  border-top: 1px solid rgba(15, 23, 20, 0.09);
-  border-radius: 0;
+  background: var(--kaxxa-surface);
+  border: 1px solid var(--kaxxa-border);
+  border-radius: 18px;
   box-shadow: none;
-  transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
-              border-radius 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 140ms ease;
 }
 
 .kaxxa-card-interactive:hover {
-  background: rgba(15, 110, 74, 0.035);
-  border-top-color: rgba(15, 110, 74, 0.38);
-  border-radius: 16px;
+  border-color: rgba(15, 110, 74, 0.42);
 }
 
 html.dark .kaxxa-card {
-  background: transparent;
-  border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.085);
+  background: var(--kaxxa-surface);
+  border: 1px solid var(--kaxxa-border);
   box-shadow: none;
 }
 
 html.dark .kaxxa-card-interactive:hover {
-  background: rgba(52, 211, 153, 0.045);
-  border-top-color: rgba(52, 211, 153, 0.38);
-  border-radius: 16px;
+  border-color: rgba(52, 211, 153, 0.42);
 }
 
-/* Matte Obsidian / Deep Forest Accent Card */
+/* Matte Obsidian / Deep Forest Accent Card — estático e nítido */
 .kaxxa-hero-card,
 .kaxxa-dark-card {
   background: linear-gradient(145deg, #09140F 0%, #0E1F17 65%, #11291D 100%);
   color: #FFFFFF;
-  border: 1px solid rgba(52, 211, 153, 0.12);
-  border-radius: 20px;
-  box-shadow: 0 14px 34px -18px rgba(9, 20, 15, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid rgba(52, 211, 153, 0.14);
+  border-radius: 18px;
+  box-shadow: none;
+  transition: border-color 140ms ease;
 }
 
 .kaxxa-hero-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 20px 44px -18px rgba(13, 17, 14, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  border-color: rgba(52, 211, 153, 0.3);
 }
 
 .kaxxa-dark-inner {

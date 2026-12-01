@@ -871,7 +871,7 @@ function MinhaContaContent() {
       {isCancelModalOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4"
             onClick={() => setIsCancelModalOpen(false)}
           >
             <div
@@ -929,7 +929,7 @@ function MinhaContaContent() {
       {isRefundModalOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4"
             onClick={() => setIsRefundModalOpen(false)}
           >
             <div
@@ -1011,7 +1011,7 @@ function MinhaContaContent() {
       {isDeleteModalOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4"
             onClick={() => setIsDeleteModalOpen(false)}
           >
             <div
@@ -1096,7 +1096,7 @@ function MinhaContaContent() {
       {isCropModalOpen && cropImageSrc && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 flex items-center justify-center p-4"
             onClick={() => {
               setIsCropModalOpen(false);
               setCropImageSrc(null);

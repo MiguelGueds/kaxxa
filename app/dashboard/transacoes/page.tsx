@@ -1145,7 +1145,7 @@ export default function SaldoExtratoPage() {
       {isModalOpen && (
         <PortalModal>
           <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 transition-all duration-200"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/70 flex items-center justify-center p-3 sm:p-4 transition-all duration-200"
             onClick={() => { setIsModalOpen(false); setEditingTransaction(null); }}
           >
             <div 
@@ -1484,7 +1484,7 @@ export default function SaldoExtratoPage() {
       {isTransferModalOpen && (
         <PortalModal>
           <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
             onClick={() => setIsTransferModalOpen(false)}
           >
             <div 
@@ -1583,7 +1583,7 @@ export default function SaldoExtratoPage() {
       {isPayInvoiceModalOpen && (
         <PortalModal>
           <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
             onClick={() => setIsPayInvoiceModalOpen(false)}
           >
             <div 
@@ -1679,7 +1679,7 @@ export default function SaldoExtratoPage() {
       {isImportModalOpen && (
         <PortalModal>
           <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
             onClick={() => setIsImportModalOpen(false)}
           >
             <div 
@@ -1801,7 +1801,7 @@ export default function SaldoExtratoPage() {
       {accountToManage && (
         <PortalModal>
           <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
             onClick={() => setAccountToManage(null)}
           >
             <div 
@@ -1908,7 +1908,7 @@ export default function SaldoExtratoPage() {
       {deleteCandidate && (
         <PortalModal>
           <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0A0D14]/75 flex items-center justify-center p-3 sm:p-4 md:p-6 transition-all duration-300"
             onClick={() => setDeleteCandidate(null)}
           >
             <div 
