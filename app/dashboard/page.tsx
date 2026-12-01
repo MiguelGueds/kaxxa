@@ -459,20 +459,20 @@ export default function DashboardPage() {
       ========================================================================= */}
       <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between pt-2">
         <div>
-          <span className="block w-6 h-[2px] rounded-full bg-[#2DD4BF] mb-2.5" />
-          <h1 className="text-3xl sm:text-[36px] font-light tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
+          <span className="block w-6 h-[2px] rounded-full bg-[var(--kaxxa-accent)] mb-2.5" />
+          <h1 className="text-3xl sm:text-[34px] font-normal tracking-[-0.025em] text-[var(--kaxxa-ink)] leading-tight">
             Visão Geral
           </h1>
-          <p className="mt-1.5 text-xs sm:text-[13px] font-light text-[var(--kaxxa-muted)]">
+          <p className="mt-1.5 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
             {todayFormatted} · {accounts.length} {accounts.length === 1 ? 'conta ativa' : 'contas ativas'} ·{' '}
-            <span className="text-[var(--kaxxa-ink)]">
+            <span className="text-[var(--kaxxa-ink)] font-medium">
               {pendingTxCount} {pendingTxCount === 1 ? 'pendente' : 'pendentes'}
             </span>
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-4">
-          {/* Seletor de Período Minimalista (underline esmeralda, sem caixa) */}
+          {/* Seletor de Período Minimalista */}
           <div className="inline-flex items-center gap-4">
             {(
               [
@@ -487,8 +487,8 @@ export default function DashboardPage() {
                 onClick={() => setPeriod(key)}
                 className={`pb-1 text-xs transition-colors border-b-2 ${
                   period === key
-                    ? 'border-[#2DD4BF] text-[#2DD4BF] font-medium'
-                    : 'border-transparent text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-light'
+                    ? 'border-[var(--kaxxa-accent)] text-[var(--kaxxa-ink)] font-medium'
+                    : 'border-transparent text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                 }`}
               >
                 {label}
@@ -508,18 +508,18 @@ export default function DashboardPage() {
       </header>
 
       {/* =========================================================================
-          2. FAIXA MINIMALISTA DE 4 KPIs (SOLTO NO CANVAS COM LINHAS VERTICAIS FINAS)
+          2. FAIXA MINIMALISTA DE 4 KPIs (PRETO & BRANCO + VERDE COMPLEMENTO)
       ========================================================================= */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-y-5 lg:gap-y-0 lg:divide-x divide-[var(--kaxxa-border)] py-3 border-y border-[var(--kaxxa-border)]">
         {/* KPI 1 — PATRIMÔNIO LÍQUIDO */}
         <Link href="/dashboard/transacoes" className="lg:pr-6 flex items-start gap-3 group">
-          <Wallet size={18} strokeWidth={1.4} className="text-[#2DD4BF] mt-0.5 shrink-0" />
+          <Wallet size={17} strokeWidth={1.6} className="text-[var(--kaxxa-accent)] mt-0.5 shrink-0" />
           <div className="min-w-0">
-            <span className="text-[11.5px] font-light text-[var(--kaxxa-muted)] block">Patrimônio líquido</span>
-            <div className="mt-0.5 text-xl sm:text-[24px] font-light tracking-[-0.02em] text-[var(--kaxxa-ink)] group-hover:text-[#2DD4BF] transition-colors tabular-nums">
+            <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Patrimônio líquido</span>
+            <div className="mt-0.5 text-xl sm:text-[23px] font-normal tracking-[-0.02em] text-[var(--kaxxa-ink)] group-hover:text-[var(--kaxxa-accent)] transition-colors tabular-nums">
               {loading ? '...' : `R$ ${formatCurrency(netWorth, isConcealed)}`}
             </div>
-            <span className="text-[11px] font-light text-[#2DD4BF] block mt-0.5 tabular-nums">
+            <span className="text-[11px] kaxxa-accent-text block mt-0.5 tabular-nums">
               ↗ {investSharePct}% em investimentos
             </span>
           </div>
@@ -527,13 +527,13 @@ export default function DashboardPage() {
 
         {/* KPI 2 — SALDO EM CONTAS */}
         <Link href="/dashboard/transacoes" className="lg:px-6 flex items-start gap-3 group">
-          <Landmark size={18} strokeWidth={1.4} className="text-[#2DD4BF] mt-0.5 shrink-0" />
+          <Landmark size={17} strokeWidth={1.6} className="text-[var(--kaxxa-accent)] mt-0.5 shrink-0" />
           <div className="min-w-0">
-            <span className="text-[11.5px] font-light text-[var(--kaxxa-muted)] block">Saldo em contas</span>
-            <div className="mt-0.5 text-xl sm:text-[24px] font-light tracking-[-0.02em] text-[var(--kaxxa-ink)] group-hover:text-[#2DD4BF] transition-colors tabular-nums">
+            <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Saldo em contas</span>
+            <div className="mt-0.5 text-xl sm:text-[23px] font-normal tracking-[-0.02em] text-[var(--kaxxa-ink)] group-hover:text-[var(--kaxxa-accent)] transition-colors tabular-nums">
               {loading ? '...' : `R$ ${formatCurrency(reconciledAccountsTotal, isConcealed)}`}
             </div>
-            <span className="text-[11px] font-light text-[var(--kaxxa-muted)] block mt-0.5">
+            <span className="text-[11px] text-[var(--kaxxa-muted)] block mt-0.5">
               {accounts.length} {accounts.length === 1 ? 'conta' : 'contas'} · {pendingTxCount} pendentes
             </span>
           </div>
@@ -541,13 +541,13 @@ export default function DashboardPage() {
 
         {/* KPI 3 — INVESTIMENTOS */}
         <Link href="/dashboard/investimentos" className="lg:px-6 flex items-start gap-3 group">
-          <TrendingUp size={18} strokeWidth={1.4} className="text-[#2DD4BF] mt-0.5 shrink-0" />
+          <TrendingUp size={17} strokeWidth={1.6} className="text-[var(--kaxxa-accent)] mt-0.5 shrink-0" />
           <div className="min-w-0">
-            <span className="text-[11.5px] font-light text-[var(--kaxxa-muted)] block">Investimentos</span>
-            <div className="mt-0.5 text-xl sm:text-[24px] font-light tracking-[-0.02em] text-[var(--kaxxa-ink)] group-hover:text-[#2DD4BF] transition-colors tabular-nums">
+            <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Investimentos</span>
+            <div className="mt-0.5 text-xl sm:text-[23px] font-normal tracking-[-0.02em] text-[var(--kaxxa-ink)] group-hover:text-[var(--kaxxa-accent)] transition-colors tabular-nums">
               {loading ? '...' : `R$ ${formatCurrency(totalInvestments, isConcealed)}`}
             </div>
-            <span className="text-[11px] font-light text-[var(--kaxxa-muted)] block mt-0.5">
+            <span className="text-[11px] text-[var(--kaxxa-muted)] block mt-0.5">
               {investments.length} {investments.length === 1 ? 'ativo' : 'ativos'} na carteira
             </span>
           </div>
@@ -555,13 +555,13 @@ export default function DashboardPage() {
 
         {/* KPI 4 — FATURAS ABERTAS */}
         <Link href="/dashboard/cartoes" className="lg:pl-6 flex items-start gap-3 group">
-          <CreditCard size={18} strokeWidth={1.4} className="text-[#2DD4BF] mt-0.5 shrink-0" />
+          <CreditCard size={17} strokeWidth={1.6} className="text-[var(--kaxxa-accent)] mt-0.5 shrink-0" />
           <div className="min-w-0">
-            <span className="text-[11.5px] font-light text-[var(--kaxxa-muted)] block">Faturas abertas</span>
-            <div className="mt-0.5 text-xl sm:text-[24px] font-light tracking-[-0.02em] text-[var(--kaxxa-ink)] group-hover:text-[#2DD4BF] transition-colors tabular-nums">
+            <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Faturas abertas</span>
+            <div className="mt-0.5 text-xl sm:text-[23px] font-normal tracking-[-0.02em] text-[var(--kaxxa-ink)] group-hover:text-[var(--kaxxa-accent)] transition-colors tabular-nums">
               {loading ? '...' : `R$ ${formatCurrency(totalCardUsed, isConcealed)}`}
             </div>
-            <span className="text-[11px] font-light text-[var(--kaxxa-muted)] block mt-0.5 tabular-nums">
+            <span className="text-[11px] text-[var(--kaxxa-muted)] block mt-0.5 tabular-nums">
               R$ {formatCurrency(remainingCardLimit, isConcealed)} livre
             </span>
           </div>
@@ -574,14 +574,14 @@ export default function DashboardPage() {
       <section className="grid grid-cols-1 lg:grid-cols-[1.78fr_1fr] gap-5 items-stretch">
         {/* PAINEL ESQUERDO: FLUXO DE CAIXA + ÚLTIMAS MOVIMENTAÇÕES */}
         <div className="kaxxa-card p-5 flex flex-col justify-between gap-5">
-          {/* Topo com traço vertical esmeralda */}
+          {/* Topo com traço vertical verde */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-2.5">
-                <span className="w-[2px] h-4 rounded-full bg-[#2DD4BF] mt-1 shrink-0" />
+                <span className="w-[2px] h-4 rounded-full bg-[var(--kaxxa-accent)] mt-1 shrink-0" />
                 <div>
-                  <h2 className="text-[15px] font-normal text-[var(--kaxxa-ink)]">Fluxo de caixa</h2>
-                  <p className="text-[11.5px] font-light text-[var(--kaxxa-muted)] mt-0.5">
+                  <h2 className="text-[15px] font-medium text-[var(--kaxxa-ink)]">Fluxo de caixa</h2>
+                  <p className="text-[11.5px] text-[var(--kaxxa-muted)] mt-0.5">
                     Entradas, saídas e últimos lançamentos sincronizados
                   </p>
                 </div>

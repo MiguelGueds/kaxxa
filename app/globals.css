@@ -8,38 +8,38 @@
   color-scheme: light dark;
   supported-color-schemes: light dark;
   /* =========================================================================
-     PALETA OFICIAL KAXXA — MINIMALISMO ESMERALDA & OBSIDIAN
+     PALETA OFICIAL KAXXA — PRETO & BRANCO + VERDE ESMERALDA ORIGINAL
   ========================================================================= */
-  --kaxxa-canvas: #F6F8F7;
+  --kaxxa-canvas: #F5F6F7;
   --kaxxa-surface: #FFFFFF;
-  --kaxxa-surface-muted: #EEF2F0;
-  --kaxxa-ink: #0C1410;
-  --kaxxa-muted: #66756D;
-  --kaxxa-border: rgba(12, 20, 16, 0.08);
-  --kaxxa-dark: #0A110E;
-  --kaxxa-dark-elevated: #121D18;
+  --kaxxa-surface-muted: #EFEFF1;
+  --kaxxa-ink: #09090B;
+  --kaxxa-muted: #71717A;
+  --kaxxa-border: rgba(9, 9, 11, 0.08);
+  --kaxxa-dark: #09090B;
+  --kaxxa-dark-elevated: #18181B;
   --kaxxa-accent: #0F6E4A;
   --kaxxa-accent-hover: #0C5A3C;
-  --kaxxa-accent-bright: #2DD4BF;
+  --kaxxa-accent-bright: #22C55E;
   --kaxxa-accent-soft: #E5F6EE;
-  --luxury-ink: #0C1410;
-  --luxury-muted: #66756D;
-  --luxury-line: rgba(12, 20, 16, 0.08);
+  --luxury-ink: #09090B;
+  --luxury-muted: #71717A;
+  --luxury-line: rgba(9, 9, 11, 0.08);
   --luxury-accent: #0F6E4A;
 }
 
 html.dark {
-  --kaxxa-canvas: #060A08;
-  --kaxxa-surface: #0B110E;
-  --kaxxa-surface-muted: #111A16;
-  --kaxxa-ink: #F1F5F3;
-  --kaxxa-muted: #7F9188;
-  --kaxxa-border: rgba(52, 211, 153, 0.09);
-  --kaxxa-dark: #060A08;
-  --kaxxa-dark-elevated: #111A16;
-  --kaxxa-accent: #2DD4BF;
-  --kaxxa-accent-hover: #34D399;
-  --kaxxa-accent-bright: #34D399;
+  --kaxxa-canvas: #09090B;
+  --kaxxa-surface: #111113;
+  --kaxxa-surface-muted: #18181B;
+  --kaxxa-ink: #FAFAFA;
+  --kaxxa-muted: #A1A1AA;
+  --kaxxa-border: rgba(255, 255, 255, 0.08);
+  --kaxxa-dark: #09090B;
+  --kaxxa-dark-elevated: #18181B;
+  --kaxxa-accent: #10B981;
+  --kaxxa-accent-hover: #22C55E;
+  --kaxxa-accent-bright: #22C55E;
   --kaxxa-accent-soft: rgba(16, 185, 129, 0.14);
 }
 
@@ -79,13 +79,13 @@ body {
   animation: floatSaas 7s ease-in-out infinite;
 }
 
-/* Tipografia fina e sofisticada (estilo Kaxxa Minimal) */
+/* Tipografia equilibrada (nítida e limpa, nem pesada nem fina demais) */
 .font-semibold {
   font-weight: 500;
 }
 
 .font-bold {
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .font-extrabold,
@@ -94,15 +94,15 @@ body {
 }
 
 h1 {
-  font-weight: 300;
-  letter-spacing: -0.03em;
+  font-weight: 400;
+  letter-spacing: -0.025em;
 }
 
 h2,
 h3,
 h4 {
-  font-weight: 400;
-  letter-spacing: -0.02em;
+  font-weight: 500;
+  letter-spacing: -0.015em;
 }
 
 /* Proteção contra Modo Escuro Forçado (Samsung Internet, Xiaomi & Edge Mobile) */
@@ -673,20 +673,18 @@ html.dark .nav-pill-luxury-active {
   background: var(--kaxxa-surface-muted);
 }
 
-/* Aura esmeralda sutil e estática no canto superior direito (modo escuro — 0% custo GPU) */
+/* Aura verde esmeralda bem sutil no canto superior direito (modo escuro — 0% custo GPU) */
 html.dark .kaxxa-minimal-canvas {
   background-color: var(--kaxxa-canvas);
   background-image:
-    radial-gradient(620px 380px at 88% -4%, rgba(45, 212, 191, 0.12), transparent 72%),
-    radial-gradient(420px 340px at 0% 95%, rgba(16, 185, 129, 0.08), transparent 70%);
+    radial-gradient(560px 340px at 88% -4%, rgba(16, 185, 129, 0.09), transparent 72%);
 }
 
 html:not(.dark) .kaxxa-minimal-canvas {
   background-color: var(--kaxxa-canvas);
-  background-image: radial-gradient(620px 360px at 90% -6%, rgba(15, 110, 74, 0.05), transparent 70%);
 }
 
-/* Crisp Static Architectural Surface (16px) — linhas finas, minimalista e 120fps */
+/* Crisp Static Architectural Surface (16px) — preto/branco nítido, verde só como complemento */
 .kaxxa-card {
   background: var(--kaxxa-surface);
   border: 1px solid var(--kaxxa-border);
@@ -696,7 +694,7 @@ html:not(.dark) .kaxxa-minimal-canvas {
 }
 
 .kaxxa-card-interactive:hover {
-  border-color: rgba(45, 212, 191, 0.35);
+  border-color: rgba(16, 185, 129, 0.35);
 }
 
 html.dark .kaxxa-card {
@@ -706,22 +704,22 @@ html.dark .kaxxa-card {
 }
 
 html.dark .kaxxa-card-interactive:hover {
-  border-color: rgba(45, 212, 191, 0.32);
+  border-color: rgba(16, 185, 129, 0.35);
 }
 
-/* Matte Obsidian Accent Card — estático e minimalista */
+/* Matte Obsidian Accent Card — preto puro minimalista */
 .kaxxa-hero-card,
 .kaxxa-dark-card {
-  background: #0B120F;
-  color: #F1F5F3;
-  border: 1px solid rgba(45, 212, 191, 0.14);
+  background: #111113;
+  color: #FAFAFA;
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 16px;
   box-shadow: none;
   transition: border-color 140ms ease;
 }
 
 .kaxxa-hero-card:hover {
-  border-color: rgba(45, 212, 191, 0.35);
+  border-color: rgba(16, 185, 129, 0.35);
 }
 
 .kaxxa-dark-inner {

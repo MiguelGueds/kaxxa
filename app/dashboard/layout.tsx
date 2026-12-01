@@ -30,10 +30,11 @@ import {
   X,
   PanelLeftClose,
   PanelLeftOpen,
+  Target,
 } from 'lucide-react';
 
 import { useTheme } from '@/app/contexts/ThemeContext';
-import { KaxxaLogo } from '@/app/components/KaxxaLogo';
+import { KaxxaLogo, KaxxaKLogo } from '@/app/components/KaxxaLogo';
 import { subscriptionService, getTrialRemainingText } from '@/lib/services/subscription';
 import { userProfileService } from '@/lib/services/userProfile';
 import { syncCloudBidirectional, pullAllCloudDataToLocal } from '@/lib/services/cloudSync';
@@ -49,11 +50,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
+    if (typeof window === 'undefined') return true;
     try {
-      return localStorage.getItem('kaxxa_sidebar_collapsed') === '1';
+      const saved = localStorage.getItem('kaxxa_sidebar_collapsed');
+      return saved === null ? true : saved === '1';
     } catch {
-      return false;
+      return true;
     }
   });
   const toggleSidebar = () => {
@@ -315,6 +317,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     { href: '/dashboard/cartoes', icon: CreditCard, label: 'Faturas' },
     { href: '/dashboard/terceiros', icon: Users, label: 'Terceiros' },
     { href: '/dashboard/dividas', icon: Landmark, label: 'Dívidas' },
+    { href: '/dashboard/metas', icon: Target, label: 'Metas' },
   ];
 
   const settingsNavItems = [
@@ -367,95 +370,97 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative min-h-screen w-full kaxxa-minimal-canvas flex font-sans text-[var(--kaxxa-ink)] selection:bg-[var(--kaxxa-accent)] selection:text-white overflow-x-clip">
       {/* =========================================================================
-          0. SIDEBAR LATERAL EXECUTIVA RECOLHÍVEL (DESKTOP — ESTILO ORBIT / FEESPLIT)
+          0. BARRA LATERAL MINIMALISTA (IGUAL AO PRINT — RAIL DE ÍCONES EXPANSÍVEL)
       ========================================================================= */}
       <aside
         className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen bg-[var(--kaxxa-surface)] border-r border-[var(--kaxxa-border)] z-30 select-none transition-[width] duration-150 ${
-          sidebarCollapsed ? 'w-[68px]' : 'w-[236px]'
+          sidebarCollapsed ? 'w-[72px]' : 'w-[228px]'
         }`}
       >
-        {/* Topo: Logo + Botão Recolher + Busca (sem legenda K) */}
-        <div className="px-3 pt-4 pb-3 space-y-3">
-          <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between px-1'} gap-2`}>
-            {!sidebarCollapsed && (
-              <Link
-                href="/dashboard"
-                className="flex items-center transition-opacity hover:opacity-85 min-w-0"
-                title="kaxxa"
-              >
+        {/* Topo: Marca K + Recolher/Expandir */}
+        <div className="px-3 pt-4 pb-3 flex flex-col items-center gap-2.5">
+          <div className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between px-1'} gap-2`}>
+            <Link
+              href="/dashboard"
+              className="flex items-center justify-center transition-opacity hover:opacity-85 min-w-0"
+              title="Kaxxa"
+            >
+              {sidebarCollapsed ? (
+                <KaxxaKLogo size={26} />
+              ) : (
                 <KaxxaLogo size={21} accentPulse={false} />
-              </Link>
+              )}
+            </Link>
+            {!sidebarCollapsed && (
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors shrink-0"
+                title="Recolher menu"
+                aria-label="Recolher menu"
+              >
+                <PanelLeftClose size={14} />
+              </button>
             )}
+          </div>
+          {sidebarCollapsed && (
             <button
               type="button"
               onClick={toggleSidebar}
-              className="w-8 h-8 rounded-xl flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors shrink-0"
-              title={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
-              aria-label={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+              title="Expandir menu"
+              aria-label="Expandir menu"
             >
-              {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+              <PanelLeftOpen size={14} />
             </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsCommandPaletteOpen(true)}
-            title="Buscar"
-            className={`w-full flex items-center ${
-              sidebarCollapsed ? 'justify-center px-0 py-2' : 'gap-2 px-3 py-2'
-            } rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors`}
-          >
-            <Search size={13} className="shrink-0" />
-            {!sidebarCollapsed && <span>Buscar...</span>}
-          </button>
+          )}
         </div>
 
-        {/* Navegação agrupada */}
-        <div className="flex-1 overflow-y-auto px-2.5 py-1 space-y-4 custom-scrollbar">
-          <div>
-            {!sidebarCollapsed && (
-              <span className="px-2.5 pb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--kaxxa-muted)]">
-                Menu
-              </span>
-            )}
-            <nav className="space-y-0.5">
-              {primaryNavItems.map(item => {
-                const active = isItemActive(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    title={item.label}
-                    className={`relative flex items-center ${
-                      sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-2.5 py-2'
-                    } rounded-xl text-[13px] transition-colors ${
-                      active
-                        ? 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold'
-                        : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] font-medium'
-                    }`}
-                  >
-                    {active && (
-                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-r-full bg-[#10B981]" />
-                    )}
-                    <item.icon
-                      size={15}
-                      strokeWidth={active ? 2 : 1.7}
-                      className={active ? 'text-[#10B981] shrink-0' : 'shrink-0'}
-                    />
-                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
+        {/* Navegação principal + organização */}
+        <div className="flex-1 overflow-y-auto px-2.5 py-2 space-y-4 custom-scrollbar">
+          <nav className={`space-y-1 ${sidebarCollapsed ? 'flex flex-col items-center' : ''}`}>
+            {primaryNavItems.map(item => {
+              const active = isItemActive(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={item.label}
+                  className={
+                    sidebarCollapsed
+                      ? `w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+                          active
+                            ? 'bg-[#10B981]/15 text-[#10B981] ring-1 ring-[#10B981]/30'
+                            : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
+                        }`
+                      : `relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] transition-colors ${
+                          active
+                            ? 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-medium'
+                            : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
+                        }`
+                  }
+                >
+                  {!sidebarCollapsed && active && (
+                    <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2.5px] h-4 rounded-r-full bg-[var(--kaxxa-accent)]" />
+                  )}
+                  <item.icon
+                    size={16}
+                    strokeWidth={active ? 1.9 : 1.5}
+                    className={active ? 'text-[var(--kaxxa-accent)] shrink-0' : 'shrink-0'}
+                  />
+                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                </Link>
+              );
+            })}
+          </nav>
 
-          <div className={sidebarCollapsed ? 'pt-2 border-t border-[var(--kaxxa-border)]' : ''}>
+          <div className="pt-3 border-t border-[var(--kaxxa-border)]">
             {!sidebarCollapsed && (
-              <span className="px-2.5 pb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--kaxxa-muted)]">
-                Organização
+              <span className="px-2.5 pb-1.5 block text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--kaxxa-muted)]">
+                Ajustes
               </span>
             )}
-            <nav className="space-y-0.5">
+            <nav className={`space-y-1 ${sidebarCollapsed ? 'flex flex-col items-center' : ''}`}>
               {settingsNavItems.map(sub => {
                 const active = isItemActive(sub.href);
                 return (
@@ -463,113 +468,88 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     key={sub.href}
                     href={sub.href}
                     title={sub.label}
-                    className={`relative flex items-center ${
-                      sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-2.5 py-2'
-                    } rounded-xl text-[13px] transition-colors ${
-                      active
-                        ? 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold'
-                        : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] font-medium'
-                    }`}
+                    className={
+                      sidebarCollapsed
+                        ? `w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+                            active
+                              ? 'bg-[#10B981]/15 text-[#10B981] ring-1 ring-[#10B981]/30'
+                              : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
+                          }`
+                        : `relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] transition-colors ${
+                            active
+                              ? 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-medium'
+                              : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
+                          }`
+                    }
                   >
-                    {active && (
-                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-r-full bg-[#10B981]" />
-                    )}
-                    <sub.icon size={15} strokeWidth={active ? 2 : 1.7} className={active ? 'text-[#10B981] shrink-0' : 'shrink-0'} />
+                    <sub.icon size={15} strokeWidth={active ? 1.9 : 1.5} className={active ? 'text-[var(--kaxxa-accent)] shrink-0' : 'shrink-0'} />
                     {!sidebarCollapsed && <span className="truncate">{sub.label}</span>}
+                  </Link>
+                );
+              })}
+              {adminNavItems.map(adm => {
+                const active = isItemActive(adm.href);
+                return (
+                  <Link
+                    key={adm.href}
+                    href={adm.href}
+                    title={adm.label}
+                    className={
+                      sidebarCollapsed
+                        ? `w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+                            active
+                              ? 'bg-[#10B981]/15 text-[#10B981] ring-1 ring-[#10B981]/30'
+                              : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
+                          }`
+                        : `relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] transition-colors ${
+                            active
+                              ? 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-medium'
+                              : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
+                          }`
+                    }
+                  >
+                    <adm.icon size={15} strokeWidth={1.6} className="text-[var(--kaxxa-accent)] shrink-0" />
+                    {!sidebarCollapsed && <span className="truncate">{adm.label}</span>}
                   </Link>
                 );
               })}
             </nav>
           </div>
-
-          {adminNavItems.length > 0 && (
-            <div className={sidebarCollapsed ? 'pt-2 border-t border-[var(--kaxxa-border)]' : ''}>
-              {!sidebarCollapsed && (
-                <span className="px-2.5 pb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] kaxxa-accent-text">
-                  Administração
-                </span>
-              )}
-              <nav className="space-y-0.5">
-                {adminNavItems.map(adm => {
-                  const active = isItemActive(adm.href);
-                  return (
-                    <Link
-                      key={adm.href}
-                      href={adm.href}
-                      title={adm.label}
-                      className={`relative flex items-center ${
-                        sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'justify-between gap-2 px-2.5 py-2'
-                      } rounded-xl text-[13px] transition-colors ${
-                        active
-                          ? 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold'
-                          : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] font-medium'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <adm.icon size={15} className="text-[#10B981] shrink-0" />
-                        {!sidebarCollapsed && <span className="truncate">{adm.label}</span>}
-                      </span>
-                      {!sidebarCollapsed && adm.badge && (
-                        <span className="text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981]">
-                          {adm.badge}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </nav>
-            </div>
-          )}
         </div>
 
-        {/* Rodapé da Sidebar: Dark Mode Switch + Perfil */}
-        <div className="p-2.5 border-t border-[var(--kaxxa-border)] space-y-2">
+        {/* Rodapé: Avatar com pontinho verde + Tema */}
+        <div className={`p-3 border-t border-[var(--kaxxa-border)] flex ${sidebarCollapsed ? 'flex-col items-center gap-2.5' : 'items-center justify-between gap-2'}`}>
+          <Link
+            href="/dashboard/minha-conta"
+            title={userInfo.name}
+            className="flex items-center gap-2.5 min-w-0 group"
+          >
+            <div className="relative shrink-0">
+              {userInfo.avatar ? (
+                <img src={userInfo.avatar} alt={userInfo.name} className="w-8 h-8 rounded-full object-cover" />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-center text-[11px] font-medium text-[var(--kaxxa-ink)]">
+                  {userInfo.name.slice(0, 2).toUpperCase()}
+                </div>
+              )}
+              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#22C55E] ring-2 ring-[var(--kaxxa-surface)]" />
+            </div>
+            {!sidebarCollapsed && (
+              <div className="min-w-0">
+                <span className="text-xs font-medium text-[var(--kaxxa-ink)] block truncate">{userInfo.name}</span>
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)] block truncate">Minha conta</span>
+              </div>
+            )}
+          </Link>
+
           <button
             type="button"
             onClick={toggleTheme}
             title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
-            className={`w-full flex items-center ${
-              sidebarCollapsed ? 'justify-center px-0 py-2' : 'justify-between px-2.5 py-2'
-            } rounded-xl text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors`}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors shrink-0"
           >
-            <span className="flex items-center gap-2 font-medium">
-              {theme === 'dark' ? <Moon size={14} /> : <Sun size={14} />}
-              {!sidebarCollapsed && <span>Modo escuro</span>}
-            </span>
-            {!sidebarCollapsed && (
-              <span
-                className={`w-8 h-4.5 rounded-full p-0.5 flex items-center transition-colors ${
-                  theme === 'dark' ? 'bg-[#10B981] justify-end' : 'bg-[var(--kaxxa-border)] justify-start'
-                }`}
-              >
-                <span className="w-3.5 h-3.5 rounded-full bg-white block" />
-              </span>
-            )}
+            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
           </button>
-
-          <Link
-            href="/dashboard/minha-conta"
-            title={userInfo.name}
-            className={`flex items-center ${
-              sidebarCollapsed ? 'justify-center px-0 py-1.5' : 'gap-2.5 px-2 py-1.5'
-            } rounded-xl hover:bg-[var(--kaxxa-surface-muted)] transition-colors`}
-          >
-            {userInfo.avatar ? (
-              <img src={userInfo.avatar} alt={userInfo.name} className="w-7 h-7 rounded-full object-cover shrink-0" />
-            ) : (
-              <div className="w-7 h-7 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-center text-[11px] font-bold text-[var(--kaxxa-ink)] shrink-0">
-                {userInfo.name.slice(0, 2).toUpperCase()}
-              </div>
-            )}
-            {!sidebarCollapsed && (
-              <div className="min-w-0 flex-1">
-                <span className="text-xs font-semibold text-[var(--kaxxa-ink)] block truncate">{userInfo.name}</span>
-                <span className="text-[10.5px] text-[var(--kaxxa-muted)] block truncate">
-                  {userInfo.email || 'Minha conta'}
-                </span>
-              </div>
-            )}
-          </Link>
         </div>
       </aside>
 
