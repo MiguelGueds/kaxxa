@@ -365,7 +365,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="relative min-h-screen w-full bg-[var(--kaxxa-canvas)] flex font-sans text-[var(--kaxxa-ink)] selection:bg-[var(--kaxxa-accent)] selection:text-white overflow-x-clip">
+    <div className="relative min-h-screen w-full kaxxa-minimal-canvas flex font-sans text-[var(--kaxxa-ink)] selection:bg-[var(--kaxxa-accent)] selection:text-white overflow-x-clip">
       {/* =========================================================================
           0. SIDEBAR LATERAL EXECUTIVA RECOLHÍVEL (DESKTOP — ESTILO ORBIT / FEESPLIT)
       ========================================================================= */}
@@ -578,9 +578,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       {/* =========================================================================
           1. BARRA SUPERIOR COMPACTA
       ========================================================================= */}
-      <header className="sticky top-0 z-20 w-full px-4 sm:px-6 lg:px-8 h-14 border-b border-[var(--kaxxa-border)] bg-[var(--kaxxa-canvas)] flex items-center">
+      <header className="sticky top-0 z-20 w-full px-4 sm:px-6 lg:px-8 h-14 border-b border-[var(--kaxxa-border)] bg-[var(--kaxxa-canvas)]/90 flex items-center">
         <div className="w-full max-w-[1380px] mx-auto flex items-center justify-between gap-3">
-          {/* ESQUERDA: Logo no mobile, data executiva no desktop */}
+          {/* ESQUERDA: Logo no mobile, busca minimalista "Buscar no Kaxxa..." no desktop */}
           <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/dashboard"
@@ -589,9 +589,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             >
               <KaxxaLogo size={22} accentPulse={false} />
             </Link>
-            <span className="hidden lg:inline-block text-xs font-medium text-[var(--kaxxa-muted)] capitalize">
-              {new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}
-            </span>
+            <button
+              type="button"
+              onClick={() => setIsCommandPaletteOpen(true)}
+              className="hidden lg:flex items-center gap-2.5 w-64 px-3.5 py-1.5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:border-[#2DD4BF]/30 transition-colors"
+            >
+              <Search size={13} strokeWidth={1.6} />
+              <span className="font-light">Buscar no Kaxxa...</span>
+            </button>
           </div>
 
           {/* DIREITA: Busca mobile + Tema mobile + Privacidade + Avatar + Botão "+ Novo" */}

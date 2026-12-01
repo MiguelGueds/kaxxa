@@ -455,39 +455,40 @@ export default function DashboardPage() {
       )}
 
       {/* =========================================================================
-          1. CABEÇALHO EDITORIAL GRANDE (EXATAMENTE COMO NA REFERÊNCIA)
+          1. CABEÇALHO EDITORIAL MINIMALISTA (FONTES FINAS + TRAÇO ESMERALDA)
       ========================================================================= */}
-      <header className="kaxxa-reveal flex flex-col gap-3 md:flex-row md:items-end md:justify-between pt-0.5">
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between pt-2">
         <div>
-          <h1 className="text-2xl sm:text-[30px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
+          <span className="block w-6 h-[2px] rounded-full bg-[#2DD4BF] mb-2.5" />
+          <h1 className="text-3xl sm:text-[36px] font-light tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
             Visão Geral
           </h1>
-          <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
+          <p className="mt-1.5 text-xs sm:text-[13px] font-light text-[var(--kaxxa-muted)]">
             {todayFormatted} · {accounts.length} {accounts.length === 1 ? 'conta ativa' : 'contas ativas'} ·{' '}
-            <span className="font-medium text-[var(--kaxxa-ink)]">
-              {pendingTxCount} {pendingTxCount === 1 ? 'lançamento pendente' : 'lançamentos pendentes'}
+            <span className="text-[var(--kaxxa-ink)]">
+              {pendingTxCount} {pendingTxCount === 1 ? 'pendente' : 'pendentes'}
             </span>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Cápsula Branca de Período */}
-          <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5">
+        <div className="flex flex-wrap items-center gap-4">
+          {/* Seletor de Período Minimalista (underline esmeralda, sem caixa) */}
+          <div className="inline-flex items-center gap-4">
             {(
               [
                 ['month', 'Mês'],
-                ['6m', '6 meses'],
-                ['year', '12 meses'],
+                ['6m', '6m'],
+                ['year', '12m'],
               ] as [PeriodFilter, string][]
             ).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setPeriod(key)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-150 ${
+                className={`pb-1 text-xs transition-colors border-b-2 ${
                   period === key
-                    ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
-                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                    ? 'border-[#2DD4BF] text-[#2DD4BF] font-medium'
+                    : 'border-transparent text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-light'
                 }`}
               >
                 {label}
@@ -495,158 +496,95 @@ export default function DashboardPage() {
             ))}
           </div>
 
-          {/* CTA Pill Escuro */}
+          {/* CTA Discreto */}
           <Link
             href="/dashboard/transacoes"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium kaxxa-btn-primary"
           >
-            <Plus size={14} strokeWidth={2.2} />
+            <Plus size={13} strokeWidth={1.8} />
             <span>Novo lançamento</span>
           </Link>
         </div>
       </header>
 
       {/* =========================================================================
-          2. LINHA DE 4 KPI CARDS (1º CARD ESCURO COM SPARKLINE + 3 BRANCOS)
+          2. FAIXA MINIMALISTA DE 4 KPIs (SOLTO NO CANVAS COM LINHAS VERTICAIS FINAS)
       ========================================================================= */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* Card 1 — DARK OBSIDIAN HERO CARD COM SPARKLINE */}
-        <Link
-          href="/dashboard/transacoes"
-          className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-4 sm:p-5 flex flex-col justify-between min-h-[124px] group"
-        >
-          <div className="flex items-center gap-2 text-xs text-white/65 font-medium">
-            <Wallet size={14} className="text-[var(--kaxxa-accent-bright)]" />
-            <span>Patrimônio líquido</span>
-          </div>
-
-          {loading ? (
-            <div className="my-2 flex items-center gap-2 text-sm font-medium text-white/60">
-              <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
-              <span>Calculando...</span>
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-y-5 lg:gap-y-0 lg:divide-x divide-[var(--kaxxa-border)] py-3 border-y border-[var(--kaxxa-border)]">
+        {/* KPI 1 — PATRIMÔNIO LÍQUIDO */}
+        <Link href="/dashboard/transacoes" className="lg:pr-6 flex items-start gap-3 group">
+          <Wallet size={18} strokeWidth={1.4} className="text-[#2DD4BF] mt-0.5 shrink-0" />
+          <div className="min-w-0">
+            <span className="text-[11.5px] font-light text-[var(--kaxxa-muted)] block">Patrimônio líquido</span>
+            <div className="mt-0.5 text-xl sm:text-[24px] font-light tracking-[-0.02em] text-[var(--kaxxa-ink)] group-hover:text-[#2DD4BF] transition-colors tabular-nums">
+              {loading ? '...' : `R$ ${formatCurrency(netWorth, isConcealed)}`}
             </div>
-          ) : (
-            <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] text-white tabular-nums">
-              R$ {formatCurrency(netWorth, isConcealed)}
-            </div>
-          )}
-
-          <div className="flex items-end justify-between gap-3">
-            <span className="text-[11px] text-white/55">
-              {investSharePct}% alocado em investimentos
-            </span>
-            {/* Mini Sparkline minimalista (como no 1º card da referência) */}
-            <svg viewBox="0 0 64 22" className="w-14 h-5 shrink-0 overflow-visible">
-              <path
-                d="M2 18 L14 14 L24 16 L36 8 L46 11 L62 3"
-                fill="none"
-                stroke="var(--kaxxa-accent-bright)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-        </Link>
-
-        {/* Card 2 — SALDO EM CONTAS COM MICRO-PÍLULAS */}
-        <Link
-          href="/dashboard/transacoes"
-          className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-2 p-4 sm:p-5 flex flex-col justify-between min-h-[124px]"
-        >
-          <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-            <Landmark size={14} />
-            <span>Saldo em contas</span>
-          </div>
-
-          {loading ? (
-            <div className="my-2 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
-              <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)]" />
-              <span>Carregando...</span>
-            </div>
-          ) : (
-            <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
-              R$ {formatCurrency(reconciledAccountsTotal, isConcealed)}
-            </div>
-          )}
-
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)]">
-              {accounts.length} {accounts.length === 1 ? 'conta' : 'contas'}
-            </span>
-            <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium kaxxa-accent-bg-soft">
-              {pendingTxCount} pendentes
+            <span className="text-[11px] font-light text-[#2DD4BF] block mt-0.5 tabular-nums">
+              ↗ {investSharePct}% em investimentos
             </span>
           </div>
         </Link>
 
-        {/* Card 3 — INVESTIMENTOS */}
-        <Link
-          href="/dashboard/investimentos"
-          className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-3 p-4 sm:p-5 flex flex-col justify-between min-h-[124px]"
-        >
-          <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-            <TrendingUp size={14} />
-            <span>Investimentos</span>
+        {/* KPI 2 — SALDO EM CONTAS */}
+        <Link href="/dashboard/transacoes" className="lg:px-6 flex items-start gap-3 group">
+          <Landmark size={18} strokeWidth={1.4} className="text-[#2DD4BF] mt-0.5 shrink-0" />
+          <div className="min-w-0">
+            <span className="text-[11.5px] font-light text-[var(--kaxxa-muted)] block">Saldo em contas</span>
+            <div className="mt-0.5 text-xl sm:text-[24px] font-light tracking-[-0.02em] text-[var(--kaxxa-ink)] group-hover:text-[#2DD4BF] transition-colors tabular-nums">
+              {loading ? '...' : `R$ ${formatCurrency(reconciledAccountsTotal, isConcealed)}`}
+            </div>
+            <span className="text-[11px] font-light text-[var(--kaxxa-muted)] block mt-0.5">
+              {accounts.length} {accounts.length === 1 ? 'conta' : 'contas'} · {pendingTxCount} pendentes
+            </span>
           </div>
-
-          {loading ? (
-            <div className="my-2 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
-              <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)]" />
-              <span>Carregando...</span>
-            </div>
-          ) : (
-            <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
-              R$ {formatCurrency(totalInvestments, isConcealed)}
-            </div>
-          )}
-
-          <p className="text-[11px] text-[var(--kaxxa-muted)]">
-            {investments.length} {investments.length === 1 ? 'ativo na carteira' : 'ativos na carteira'}
-          </p>
         </Link>
 
-        {/* Card 4 — FATURAS DE CARTÃO */}
-        <Link
-          href="/dashboard/cartoes"
-          className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-4 p-4 sm:p-5 flex flex-col justify-between min-h-[124px]"
-        >
-          <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-            <CreditCard size={14} />
-            <span>Faturas atuais</span>
+        {/* KPI 3 — INVESTIMENTOS */}
+        <Link href="/dashboard/investimentos" className="lg:px-6 flex items-start gap-3 group">
+          <TrendingUp size={18} strokeWidth={1.4} className="text-[#2DD4BF] mt-0.5 shrink-0" />
+          <div className="min-w-0">
+            <span className="text-[11.5px] font-light text-[var(--kaxxa-muted)] block">Investimentos</span>
+            <div className="mt-0.5 text-xl sm:text-[24px] font-light tracking-[-0.02em] text-[var(--kaxxa-ink)] group-hover:text-[#2DD4BF] transition-colors tabular-nums">
+              {loading ? '...' : `R$ ${formatCurrency(totalInvestments, isConcealed)}`}
+            </div>
+            <span className="text-[11px] font-light text-[var(--kaxxa-muted)] block mt-0.5">
+              {investments.length} {investments.length === 1 ? 'ativo' : 'ativos'} na carteira
+            </span>
           </div>
+        </Link>
 
-          {loading ? (
-            <div className="my-2 flex items-center gap-2 text-xs font-medium text-[var(--kaxxa-muted)]">
-              <span className="w-2 h-2 rounded-full bg-[var(--kaxxa-accent)]" />
-              <span>Carregando...</span>
+        {/* KPI 4 — FATURAS ABERTAS */}
+        <Link href="/dashboard/cartoes" className="lg:pl-6 flex items-start gap-3 group">
+          <CreditCard size={18} strokeWidth={1.4} className="text-[#2DD4BF] mt-0.5 shrink-0" />
+          <div className="min-w-0">
+            <span className="text-[11.5px] font-light text-[var(--kaxxa-muted)] block">Faturas abertas</span>
+            <div className="mt-0.5 text-xl sm:text-[24px] font-light tracking-[-0.02em] text-[var(--kaxxa-ink)] group-hover:text-[#2DD4BF] transition-colors tabular-nums">
+              {loading ? '...' : `R$ ${formatCurrency(totalCardUsed, isConcealed)}`}
             </div>
-          ) : (
-            <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
-              R$ {formatCurrency(totalCardUsed, isConcealed)}
-            </div>
-          )}
-
-          <p className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-            R$ {formatCurrency(remainingCardLimit, isConcealed)} disponível de limite
-          </p>
+            <span className="text-[11px] font-light text-[var(--kaxxa-muted)] block mt-0.5 tabular-nums">
+              R$ {formatCurrency(remainingCardLimit, isConcealed)} livre
+            </span>
+          </div>
         </Link>
       </section>
 
       {/* =========================================================================
-          3. GRID ASSIMÉTRICO PRINCIPAL (GRANDE CARD BRANCO + PAINEL ESCURO À DIREITA)
+          3. GRID ASSIMÉTRICO PRINCIPAL (FLUXO + RESUMO DO MÊS)
       ========================================================================= */}
-      <section className="grid grid-cols-1 lg:grid-cols-[1.78fr_1fr] gap-4 items-stretch">
-        {/* PAINEL ESQUERDO BRANCO: FLUXO DE CAIXA + ÚLTIMAS MOVIMENTAÇÕES */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-5 flex flex-col justify-between gap-5">
-          {/* Topo do Card Branco */}
+      <section className="grid grid-cols-1 lg:grid-cols-[1.78fr_1fr] gap-5 items-stretch">
+        {/* PAINEL ESQUERDO: FLUXO DE CAIXA + ÚLTIMAS MOVIMENTAÇÕES */}
+        <div className="kaxxa-card p-5 flex flex-col justify-between gap-5">
+          {/* Topo com traço vertical esmeralda */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-semibold text-[var(--kaxxa-ink)]">Fluxo & Movimentações</h2>
-                <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
-                  Entradas, saídas e últimos lançamentos sincronizados
-                </p>
+              <div className="flex items-start gap-2.5">
+                <span className="w-[2px] h-4 rounded-full bg-[#2DD4BF] mt-1 shrink-0" />
+                <div>
+                  <h2 className="text-[15px] font-normal text-[var(--kaxxa-ink)]">Fluxo de caixa</h2>
+                  <p className="text-[11.5px] font-light text-[var(--kaxxa-muted)] mt-0.5">
+                    Entradas, saídas e últimos lançamentos sincronizados
+                  </p>
+                </div>
               </div>
 
               <div className="flex items-center gap-2">
