@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect, useRef, ReactNode } from 'react';
 import { PortalModal } from '@/app/components/PortalModal';
 import { investmentsService } from '@/lib/services/investments';
+import { packNotesWithMeta, unpackNotesWithMeta } from '@/lib/services/dbSyncHelper';
 import { transactionsService } from '@/lib/services/transactions';
 import { generateUuid } from '@/lib/utils/uuid';
 import { parseB3PortfolioFile, B3ImportCandidate } from '@/lib/utils/b3Importer';
@@ -122,6 +123,7 @@ export interface InvestmentItem {
   monthlyEstimatedYield?: number;
   totalDividendsReceived?: number;
   isFgcProtected?: boolean;
+  goalAmount?: number;
   createdAt?: string;
 }
 
@@ -313,6 +315,8 @@ function mapDbToItem(i: any): InvestmentItem {
   const qty = Number(i.quantity || 0);
   const invested = Number(i.invested_amount || 0);
   const current = Number(i.current_value || invested || 0);
+  const { meta } = unpackNotesWithMeta(i.notes);
+  const goalAmount = Number(meta?.goal_amount || 0);
   return {
     id: i.id,
     macroType: resolved.macroType,
@@ -330,6 +334,7 @@ function mapDbToItem(i: any): InvestmentItem {
     currentBalance: current,
     totalDividendsReceived: Number(i.total_dividends_received || 0),
     isFgcProtected: resolved.category === 'CDB_LCI_LCA' || resolved.category === 'CAIXINHA_PORQUINHO',
+    goalAmount: goalAmount > 0 ? goalAmount : undefined,
     createdAt: i.created_at,
   };
 }
@@ -415,6 +420,7 @@ export default function InvestimentosPage() {
   const [rfLiquidity, setRfLiquidity] = useState<'DIARIA' | 'D+1' | 'VENCIMENTO'>('DIARIA');
   const [rfDueDate, setRfDueDate] = useState('');
   const [rfAmount, setRfAmount] = useState('');
+  const [rfGoalAmount, setRfGoalAmount] = useState('');
 
   // Form Renda Variável
   const [rvCategory, setRvCategory] = useState<'Ações' | 'FIIs' | 'ETFs' | 'BDRs' | 'Stocks' | 'Criptomoedas'>('Ações');
@@ -836,6 +842,7 @@ export default function InvestimentosPage() {
         totalDividends: number;
         latestPrice: number;
         monthlyEst: number;
+        goalAmount: number;
         items: InvestmentItem[];
       }
     >();
@@ -861,6 +868,7 @@ export default function InvestimentosPage() {
           totalDividends: item.totalDividendsReceived || 0,
           latestPrice: item.currentPrice || item.averagePrice || 0,
           monthlyEst: item.monthlyEst,
+          goalAmount: Number(item.goalAmount || 0),
           items: [item],
         });
       } else {
@@ -873,6 +881,7 @@ export default function InvestimentosPage() {
         ref.estimatedTax += item.estimatedTax;
         ref.totalDividends += item.totalDividendsReceived || 0;
         ref.monthlyEst += item.monthlyEst;
+        if (item.goalAmount && item.goalAmount > ref.goalAmount) ref.goalAmount = item.goalAmount;
         if (item.currentPrice) ref.latestPrice = item.currentPrice;
         ref.items.push(item);
       }
@@ -1076,6 +1085,7 @@ export default function InvestimentosPage() {
       setRfLiquidity(item.liquidity || 'DIARIA');
       setRfDueDate(item.dueDate || '');
       setRfAmount(String(item.totalInvested));
+      setRfGoalAmount(item.goalAmount ? String(item.goalAmount) : '');
     } else {
       setModalTab('VARIAVEL');
       let cat: typeof rvCategory = 'Ações';
@@ -1197,6 +1207,10 @@ export default function InvestimentosPage() {
           ? `${rfRate.trim()} (Isento IR)`
           : rfRate.trim() || '100% do CDI';
       const dueStr = rfLiquidity === 'DIARIA' ? 'Liquidez diária (D+0)' : rfDueDate.trim() || 'No vencimento';
+      const goalVal = Math.max(0, parseFloat(rfGoalAmount.replace(',', '.')) || 0);
+      const packedNotes = packNotesWithMeta('', {
+        goal_amount: goalVal > 0 ? goalVal : undefined,
+      });
 
       if (editingInvestment) {
         await investmentsService.updateInvestment(editingInvestment.id, {
@@ -1208,6 +1222,7 @@ export default function InvestimentosPage() {
           due_date: dueStr,
           invested_amount: amt,
           current_value: amt,
+          notes: packedNotes || '',
           created_at: selectedIsoDate,
         });
         setInvestments(prev =>
@@ -1224,6 +1239,7 @@ export default function InvestimentosPage() {
                   dueDate: dueStr,
                   totalInvested: amt,
                   currentBalance: amt,
+                  goalAmount: goalVal > 0 ? goalVal : undefined,
                   createdAt: selectedIsoDate,
                 }
               : inv
@@ -1243,6 +1259,7 @@ export default function InvestimentosPage() {
           invested_amount: amt,
           current_value: amt,
           profitability_pct: 0,
+          notes: packedNotes || '',
           created_at: selectedIsoDate,
         });
 
@@ -1262,6 +1279,7 @@ export default function InvestimentosPage() {
           currentBalance: amt,
           totalDividendsReceived: 0,
           isFgcProtected: rfSubtype !== 'CRI_CRA',
+          goalAmount: goalVal > 0 ? goalVal : undefined,
           createdAt: created?.created_at || selectedIsoDate,
         };
         setInvestments(prev => [newItem, ...prev]);
@@ -2326,6 +2344,28 @@ export default function InvestimentosPage() {
                                   {asset.institutionsList[0] || 'Carteira'}
                                   {asset.dueDate ? ` · Venc. ${asset.dueDate}` : ''}
                                 </p>
+                                {asset.goalAmount > 0 && (() => {
+                                  const goalPct = Math.min(100, (asset.currentBalance / asset.goalAmount) * 100);
+                                  const remaining = Math.max(0, asset.goalAmount - asset.currentBalance);
+                                  return (
+                                    <div className="mt-1.5 space-y-1 max-w-[230px]">
+                                      <div className="flex items-center justify-between gap-2 text-[10px] tabular-nums">
+                                        <span className="font-semibold kaxxa-accent-text">
+                                          Meta R$ {formatCurrency(asset.goalAmount)} · {goalPct.toFixed(0)}%
+                                        </span>
+                                        <span className="text-[var(--kaxxa-muted)]">
+                                          {remaining <= 0 ? 'Atingida!' : `Falta R$ ${formatCurrency(remaining)}`}
+                                        </span>
+                                      </div>
+                                      <div className="w-full h-1 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
+                                        <div
+                                          className="h-full rounded-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E]"
+                                          style={{ width: `${goalPct}%` }}
+                                        />
+                                      </div>
+                                    </div>
+                                  );
+                                })()}
                               </div>
                             </div>
                           </td>
@@ -2944,6 +2984,21 @@ export default function InvestimentosPage() {
                       className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
                     />
                   </div>
+                </div>
+
+                {/* Meta opcional (ideal para Caixinhas / Porquinho do Inter: Reserva, Viagem...) */}
+                <div>
+                  <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                    Meta de objetivo (R$ · opcional)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={rfGoalAmount}
+                    onChange={e => setRfGoalAmount(e.target.value)}
+                    placeholder="Ex: 10000 para Reserva de Emergência ou Viagem"
+                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] tabular-nums"
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">

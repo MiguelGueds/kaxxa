@@ -664,35 +664,35 @@ html.dark .nav-pill-luxury-active {
   background: var(--kaxxa-surface-muted);
 }
 
-/* Minimalist Low-Contrast Floating Surface (24px) — leve, solto e sem caixas pesadas */
+/* Open Editorial Canvas Surface — solto na página, sem caixas/cards pesados, guiado por linha sutil no topo */
 .kaxxa-card {
-  background: rgba(255, 255, 255, 0.56);
-  border: 1px solid rgba(15, 23, 20, 0.045);
-  border-radius: 24px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid rgba(15, 23, 20, 0.09);
+  border-radius: 0;
   box-shadow: none;
-  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-radius 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .kaxxa-card-interactive:hover {
-  transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.88);
-  border-color: rgba(15, 110, 74, 0.16);
-  box-shadow: 0 14px 34px -20px rgba(15, 34, 24, 0.12);
+  background: rgba(15, 110, 74, 0.035);
+  border-top-color: rgba(15, 110, 74, 0.38);
+  border-radius: 16px;
 }
 
 html.dark .kaxxa-card {
-  background: rgba(255, 255, 255, 0.026);
-  border: 1px solid rgba(255, 255, 255, 0.055);
+  background: transparent;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.085);
   box-shadow: none;
 }
 
 html.dark .kaxxa-card-interactive:hover {
-  background: rgba(255, 255, 255, 0.048);
-  border-color: rgba(52, 211, 153, 0.22);
-  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.72);
+  background: rgba(52, 211, 153, 0.045);
+  border-top-color: rgba(52, 211, 153, 0.38);
+  border-radius: 16px;
 }
 
 /* Matte Obsidian / Deep Forest Accent Card */

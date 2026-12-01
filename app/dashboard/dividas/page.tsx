@@ -322,8 +322,12 @@ export default function DividasPage() {
   const [amortizeDate, setAmortizeDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [amortizeNotes, setAmortizeNotes] = useState('');
   const [historyModalTab, setHistoryModalTab] = useState<'HISTORY' | 'MAP' | 'EXTRAS'>('MAP');
+  const [extrasSubTab, setExtrasSubTab] = useState<'BALLOONS' | 'OBRA'>('BALLOONS');
   const [installmentFilter, setInstallmentFilter] = useState<'ALL' | 'OPEN' | 'PAID' | 'ANTICIPATED'>('ALL');
   const [mapPageStart, setMapPageStart] = useState(1);
+  const [quickBalloonLabel, setQuickBalloonLabel] = useState('');
+  const [quickBalloonDate, setQuickBalloonDate] = useState('');
+  const [quickBalloonAmount, setQuickBalloonAmount] = useState('');
   const [newFeeMonth, setNewFeeMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [newFeeAmount, setNewFeeAmount] = useState('');
   const [newFeeNotes, setNewFeeNotes] = useState('');
@@ -2506,168 +2510,267 @@ export default function DividasPage() {
             </div>
 
             {effectiveTab === 'EXTRAS' ? (
-              <div className="space-y-4">
-                {/* Bloco 1: Intercaladas / Balões */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-semibold text-[var(--kaxxa-ink)]">
-                      Parcelas Intercaladas / Balões / Chaves
-                    </h4>
-                    <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-                      Total: R${' '}
-                      {formatCurrency(
-                        (activeHistoryDebt.balloons || []).reduce((s, b) => s + Number(b.amount || 0), 0)
-                      )}
-                    </span>
-                  </div>
-
-                  {(activeHistoryDebt.balloons || []).length === 0 ? (
-                    <p className="text-xs text-[var(--kaxxa-muted)] py-2">
-                      Nenhuma intercalada cadastrada. Adicione em <strong>Editar contrato</strong> (ex.: intercalada de R$ 7.000).
-                    </p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {(activeHistoryDebt.balloons || []).map(b => (
-                        <div
-                          key={b.id}
-                          className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]"
-                        >
-                          <div className="min-w-0">
-                            <p className={`text-xs font-semibold ${b.paid ? 'line-through text-[var(--kaxxa-muted)]' : 'text-[var(--kaxxa-ink)]'}`}>
-                              {b.label} {b.dueDate ? `· ${b.dueDate}` : ''}
-                            </p>
-                            <p className="text-[11px] kaxxa-accent-text font-semibold tabular-nums">
-                              R$ {formatCurrency(b.amount)}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const nextPaidState = !b.paid;
-                              const nextBalloons = (activeHistoryDebt.balloons || []).map(item =>
-                                item.id === b.id
-                                  ? { ...item, paid: nextPaidState, paidDate: nextPaidState ? new Date().toISOString().split('T')[0] : undefined }
-                                  : item
-                              );
-                              saveContractExtras(activeHistoryDebt, {
-                                balloons: nextBalloons,
-                                balanceDelta: nextPaidState ? -b.amount : b.amount,
-                                paidDelta: nextPaidState ? b.amount : -b.amount,
-                              });
-                            }}
-                            className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors ${
-                              b.paid
-                                ? 'bg-[#0F6E4A]/15 text-[#0F6E4A] dark:text-[#34D399]'
-                                : 'kaxxa-btn-primary'
-                            }`}
-                          >
-                            {b.paid ? '✓ Paga (desfazer)' : 'Marcar paga'}
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+              <div className="space-y-3">
+                {/* Sub-seletor claro: Intercaladas vs Evolução de Obra */}
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setExtrasSubTab('BALLOONS')}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                      extrasSubTab === 'BALLOONS'
+                        ? 'bg-[#0F6E4A] text-white'
+                        : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                    }`}
+                  >
+                    Intercaladas / Balões ({(activeHistoryDebt.balloons || []).length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExtrasSubTab('OBRA')}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                      extrasSubTab === 'OBRA'
+                        ? 'bg-[#0F6E4A] text-white'
+                        : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                    }`}
+                  >
+                    Evolução de Obra ({(activeHistoryDebt.constructionFees || []).length})
+                  </button>
                 </div>
 
-                {/* Bloco 2: Fase de Obra / Evolução de Obra (Caixa) */}
-                <div className="pt-3 border-t border-[var(--kaxxa-border)] space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="text-xs font-semibold text-[var(--kaxxa-ink)]">
-                        Fase de Obra / Evolução de Obra (Caixa)
-                      </h4>
-                      <p className="text-[10.5px] text-[var(--kaxxa-muted)]">
-                        Juros mensais pagos durante a obra (controlados à parte, sem distorcer o saldo das parcelas)
-                      </p>
-                    </div>
-                    <span className="text-xs font-semibold kaxxa-accent-text tabular-nums shrink-0">
-                      Total: R${' '}
-                      {formatCurrency(
-                        (activeHistoryDebt.constructionFees || []).reduce((s, f) => s + Number(f.amount || 0), 0)
-                      )}
-                    </span>
-                  </div>
+                {extrasSubTab === 'BALLOONS' ? (
+                  <div className="space-y-3">
+                    {/* Resumo rápido de Intercaladas */}
+                    {(() => {
+                      const list = activeHistoryDebt.balloons || [];
+                      const paidSum = list.filter(b => b.paid).reduce((s, b) => s + Number(b.amount || 0), 0);
+                      const openSum = list.filter(b => !b.paid).reduce((s, b) => s + Number(b.amount || 0), 0);
+                      return (
+                        <div className="flex items-center justify-between text-xs px-1 tabular-nums">
+                          <span className="text-[var(--kaxxa-muted)]">
+                            Pagas: <strong className="kaxxa-accent-text">R$ {formatCurrency(paidSum)}</strong>
+                          </span>
+                          <span className="text-[var(--kaxxa-muted)]">
+                            Pendentes: <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(openSum)}</strong>
+                          </span>
+                        </div>
+                      );
+                    })()}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input
-                      type="month"
-                      value={newFeeMonth}
-                      onChange={e => setNewFeeMonth(e.target.value)}
-                      className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)]"
-                    />
-                    <input
-                      type="number"
-                      step="0.01"
-                      placeholder="Valor da obra (R$)"
-                      value={newFeeAmount}
-                      onChange={e => setNewFeeAmount(e.target.value)}
-                      className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] tabular-nums"
-                    />
-                    <div className="flex gap-1.5">
+                    {/* Adicionar intercalada direto aqui */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                       <input
                         type="text"
-                        placeholder="Obs (ex: 65% obra)"
-                        value={newFeeNotes}
-                        onChange={e => setNewFeeNotes(e.target.value)}
-                        className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)]"
+                        placeholder="Ex: Intercalada #1 ou Chaves"
+                        value={quickBalloonLabel}
+                        onChange={e => setQuickBalloonLabel(e.target.value)}
+                        className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
                       />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const amt = parseFloat(newFeeAmount.replace(',', '.')) || 0;
-                          if (amt <= 0) return;
-                          const nextFees: ConstructionFee[] = [
-                            {
-                              id: 'fee-' + Date.now(),
-                              month: newFeeMonth || new Date().toISOString().slice(0, 7),
-                              amount: amt,
-                              notes: newFeeNotes.trim() || undefined,
-                            },
-                            ...(activeHistoryDebt.constructionFees || []),
-                          ];
-                          saveContractExtras(activeHistoryDebt, { constructionFees: nextFees });
-                          setNewFeeAmount('');
-                          setNewFeeNotes('');
-                        }}
-                        className="px-3 py-2 rounded-xl bg-[#0F6E4A] text-white text-xs font-semibold shrink-0 hover:bg-[#0B563A]"
-                      >
-                        Lançar
-                      </button>
-                    </div>
-                  </div>
-
-                  {(activeHistoryDebt.constructionFees || []).length > 0 && (
-                    <div className="space-y-1.5 max-h-44 overflow-y-auto custom-scrollbar">
-                      {(activeHistoryDebt.constructionFees || []).map(fee => (
-                        <div
-                          key={fee.id}
-                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--kaxxa-surface-muted)] text-xs"
+                      <input
+                        type="month"
+                        value={quickBalloonDate}
+                        onChange={e => setQuickBalloonDate(e.target.value)}
+                        className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
+                      />
+                      <div className="flex gap-1.5">
+                        <input
+                          type="number"
+                          step="0.01"
+                          placeholder="Valor (R$)"
+                          value={quickBalloonAmount}
+                          onChange={e => setQuickBalloonAmount(e.target.value)}
+                          className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] tabular-nums"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const amt = parseFloat(quickBalloonAmount.replace(',', '.')) || 0;
+                            if (amt <= 0) return;
+                            const nextBalloons: DebtBalloon[] = [
+                              ...(activeHistoryDebt.balloons || []),
+                              {
+                                id: 'bal-' + Date.now(),
+                                label: quickBalloonLabel.trim() || `Intercalada #${(activeHistoryDebt.balloons || []).length + 1}`,
+                                dueDate: quickBalloonDate || '',
+                                amount: amt,
+                                paid: false,
+                              },
+                            ];
+                            saveContractExtras(activeHistoryDebt, {
+                              balloons: nextBalloons,
+                              balanceDelta: amt,
+                            });
+                            setQuickBalloonLabel('');
+                            setQuickBalloonDate('');
+                            setQuickBalloonAmount('');
+                          }}
+                          className="px-3 py-2 rounded-xl bg-[#0F6E4A] text-white text-xs font-semibold shrink-0 hover:bg-[#0B563A]"
                         >
-                          <div className="min-w-0 truncate">
-                            <span className="font-semibold text-[var(--kaxxa-ink)]">{fee.month}</span>
-                            {fee.notes && <span className="text-[var(--kaxxa-muted)]"> · {fee.notes}</span>}
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="font-semibold text-[var(--kaxxa-ink)] tabular-nums">
-                              R$ {formatCurrency(fee.amount)}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const nextFees = (activeHistoryDebt.constructionFees || []).filter(f => f.id !== fee.id);
-                                saveContractExtras(activeHistoryDebt, { constructionFees: nextFees });
-                              }}
-                              className="text-[var(--kaxxa-muted)] hover:text-rose-500"
-                              title="Remover registro"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                          Adicionar
+                        </button>
+                      </div>
                     </div>
-                  )}
-                </div>
+
+                    {/* Lista limpa de intercaladas */}
+                    {(activeHistoryDebt.balloons || []).length === 0 ? (
+                      <p className="text-xs text-[var(--kaxxa-muted)] py-4 text-center">
+                        Nenhuma intercalada cadastrada ainda (ex.: R$ 7.000 em Dez/2026).
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-[var(--kaxxa-border)] border-t border-[var(--kaxxa-border)] max-h-52 overflow-y-auto custom-scrollbar">
+                        {(activeHistoryDebt.balloons || []).map(b => (
+                          <div key={b.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
+                            <div className="min-w-0">
+                              <span className={`font-semibold ${b.paid ? 'line-through text-[var(--kaxxa-muted)]' : 'text-[var(--kaxxa-ink)]'}`}>
+                                {b.label}
+                              </span>
+                              {b.dueDate && (
+                                <span className="text-[11px] text-[var(--kaxxa-muted)] ml-1.5">· {b.dueDate}</span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                              <span className="font-semibold text-[var(--kaxxa-ink)]">R$ {formatCurrency(b.amount)}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextPaidState = !b.paid;
+                                  const nextBalloons = (activeHistoryDebt.balloons || []).map(item =>
+                                    item.id === b.id
+                                      ? { ...item, paid: nextPaidState, paidDate: nextPaidState ? new Date().toISOString().split('T')[0] : undefined }
+                                      : item
+                                  );
+                                  saveContractExtras(activeHistoryDebt, {
+                                    balloons: nextBalloons,
+                                    balanceDelta: nextPaidState ? -b.amount : b.amount,
+                                    paidDelta: nextPaidState ? b.amount : -b.amount,
+                                  });
+                                }}
+                                className={`px-2.5 py-1 rounded-full text-[10.5px] font-semibold transition-colors ${
+                                  b.paid
+                                    ? 'bg-[#0F6E4A]/15 text-[#0F6E4A] dark:text-[#34D399]'
+                                    : 'kaxxa-btn-primary'
+                                }`}
+                              >
+                                {b.paid ? '✓ Paga' : 'Pagar'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextBalloons = (activeHistoryDebt.balloons || []).filter(item => item.id !== b.id);
+                                  saveContractExtras(activeHistoryDebt, {
+                                    balloons: nextBalloons,
+                                    balanceDelta: b.paid ? 0 : -b.amount,
+                                  });
+                                }}
+                                className="text-[var(--kaxxa-muted)] hover:text-rose-500 p-1"
+                                title="Remover intercalada"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {/* Resumo rápido de Evolução de Obra */}
+                    <div className="flex items-center justify-between text-xs px-1 tabular-nums">
+                      <span className="text-[var(--kaxxa-muted)]">
+                        Juros mensais pagos durante a obra (não altera saldo das parcelas)
+                      </span>
+                      <span className="font-semibold kaxxa-accent-text shrink-0 ml-2">
+                        Total: R${' '}
+                        {formatCurrency(
+                          (activeHistoryDebt.constructionFees || []).reduce((s, f) => s + Number(f.amount || 0), 0)
+                        )}
+                      </span>
+                    </div>
+
+                    {/* Lançar evolução de obra */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                      <input
+                        type="month"
+                        value={newFeeMonth}
+                        onChange={e => setNewFeeMonth(e.target.value)}
+                        className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)]"
+                      />
+                      <input
+                        type="number"
+                        step="0.01"
+                        placeholder="Valor do mês (R$)"
+                        value={newFeeAmount}
+                        onChange={e => setNewFeeAmount(e.target.value)}
+                        className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] tabular-nums"
+                      />
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          placeholder="Obs (ex: 65% obra)"
+                          value={newFeeNotes}
+                          onChange={e => setNewFeeNotes(e.target.value)}
+                          className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const amt = parseFloat(newFeeAmount.replace(',', '.')) || 0;
+                            if (amt <= 0) return;
+                            const nextFees: ConstructionFee[] = [
+                              {
+                                id: 'fee-' + Date.now(),
+                                month: newFeeMonth || new Date().toISOString().slice(0, 7),
+                                amount: amt,
+                                notes: newFeeNotes.trim() || undefined,
+                              },
+                              ...(activeHistoryDebt.constructionFees || []),
+                            ];
+                            saveContractExtras(activeHistoryDebt, { constructionFees: nextFees });
+                            setNewFeeAmount('');
+                            setNewFeeNotes('');
+                          }}
+                          className="px-3 py-2 rounded-xl bg-[#0F6E4A] text-white text-xs font-semibold shrink-0 hover:bg-[#0B563A]"
+                        >
+                          Lançar
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Lista compacta de Evolução de Obra */}
+                    {(activeHistoryDebt.constructionFees || []).length === 0 ? (
+                      <p className="text-xs text-[var(--kaxxa-muted)] py-4 text-center">
+                        Nenhum pagamento de evolução de obra lançado ainda.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-[var(--kaxxa-border)] border-t border-[var(--kaxxa-border)] max-h-52 overflow-y-auto custom-scrollbar">
+                        {(activeHistoryDebt.constructionFees || []).map(fee => (
+                          <div key={fee.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
+                            <div className="min-w-0 truncate">
+                              <span className="font-semibold text-[var(--kaxxa-ink)]">{fee.month}</span>
+                              {fee.notes && <span className="text-[var(--kaxxa-muted)]"> · {fee.notes}</span>}
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                              <span className="font-semibold text-[var(--kaxxa-ink)]">
+                                R$ {formatCurrency(fee.amount)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextFees = (activeHistoryDebt.constructionFees || []).filter(f => f.id !== fee.id);
+                                  saveContractExtras(activeHistoryDebt, { constructionFees: nextFees });
+                                }}
+                                className="text-[var(--kaxxa-muted)] hover:text-rose-500 p-1"
+                                title="Remover"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             ) : effectiveTab === 'MAP' ? (
               <div className="space-y-2.5">
@@ -2841,84 +2944,73 @@ export default function DividasPage() {
                 </p>
               </div>
             ) : (
-              <div className="rounded-2xl border border-[var(--kaxxa-border)] overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="bg-[var(--kaxxa-surface-muted)] border-b border-[var(--kaxxa-border)] text-[11px] font-semibold text-[var(--kaxxa-muted)]">
-                        <th className="py-2.5 px-3.5">Parcela / Data</th>
-                        <th className="py-2.5 px-3.5">Tipo</th>
-                        <th className="py-2.5 px-3.5 text-right">Valor pago</th>
-                        <th className="py-2.5 px-3.5 text-right">Desconto</th>
-                        <th className="py-2.5 px-3.5">Anotação</th>
-                        <th className="py-2.5 px-3 text-right">Ações</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[var(--kaxxa-border)]">
-                      {activeHistoryDebt.amortizations.map((am, index) => {
-                        const baseVal = am.amountPaid + am.discountOrSavedInterest;
-                        const pctDisc = baseVal > 0 && am.discountOrSavedInterest > 0 ? Math.round((am.discountOrSavedInterest / baseVal) * 100) : 0;
-                        return (
-                        <tr key={am.id} className="hover:bg-[var(--kaxxa-surface-muted)] transition-colors">
-                          <td className="py-2.5 px-3.5 text-[var(--kaxxa-ink)] font-medium whitespace-nowrap tabular-nums">
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-[var(--kaxxa-surface-muted)] text-[10px] font-bold text-[var(--kaxxa-ink)] mr-1.5">
-                              {am.installmentNumber ? `#${am.installmentNumber}` : `#${index + 1}`}
-                            </span>
-                            {am.date}
-                          </td>
-                          <td className="py-2.5 px-3.5 whitespace-nowrap">
-                            <span
-                              className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full ${
-                                am.type === 'EXTRAORDINARY'
-                                  ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                                  : 'kaxxa-accent-bg-soft'
-                              }`}
-                            >
-                              {am.type === 'EXTRAORDINARY' ? 'Antecipada' : 'Parcela'}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3.5 text-right font-semibold text-[var(--kaxxa-ink)] whitespace-nowrap tabular-nums">
+              /* Histórico compacto em extrato vertical (zero scroll horizontal) */
+              <div className="divide-y divide-[var(--kaxxa-border)] border-t border-[var(--kaxxa-border)] max-h-[300px] overflow-y-auto custom-scrollbar">
+                {activeHistoryDebt.amortizations.map((am, index) => {
+                  const baseVal = am.amountPaid + am.discountOrSavedInterest;
+                  const pctDisc =
+                    baseVal > 0 && am.discountOrSavedInterest > 0
+                      ? Math.round((am.discountOrSavedInterest / baseVal) * 100)
+                      : 0;
+                  return (
+                    <div
+                      key={am.id}
+                      className="py-2.5 flex items-center justify-between gap-3 hover:bg-[var(--kaxxa-surface-muted)] px-2 rounded-xl transition-colors"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[11px] font-bold text-[var(--kaxxa-ink)] tabular-nums">
+                            {am.installmentNumber ? `#${am.installmentNumber}` : `#${index + 1}`}
+                          </span>
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                              am.type === 'EXTRAORDINARY'
+                                ? 'bg-amber-500/12 text-amber-600 dark:text-amber-400'
+                                : 'kaxxa-accent-bg-soft'
+                            }`}
+                          >
+                            {am.type === 'EXTRAORDINARY' ? 'Antecipada' : 'Parcela'}
+                          </span>
+                          <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">{am.date}</span>
+                        </div>
+                        {am.notes && (
+                          <p className="text-[11px] text-[var(--kaxxa-muted)] truncate mt-0.5">{am.notes}</p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
+                        <div className="text-right">
+                          <span className="text-xs font-semibold text-[var(--kaxxa-ink)] block">
                             R$ {formatCurrency(am.amountPaid)}
-                          </td>
-                          <td className="py-2.5 px-3.5 text-right whitespace-nowrap tabular-nums">
-                            {am.discountOrSavedInterest > 0 ? (
-                              <span className="kaxxa-accent-text font-semibold">
-                                -R$ {formatCurrency(am.discountOrSavedInterest)}
-                                {pctDisc > 0 && <span className="ml-1 text-[10px] opacity-80">({pctDisc}%)</span>}
-                              </span>
-                            ) : (
-                              <span className="text-[var(--kaxxa-muted)]">—</span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3.5 text-[var(--kaxxa-muted)] truncate max-w-[150px]">
-                            {am.notes || '—'}
-                          </td>
-                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditAmortization(activeHistoryDebt, am)}
-                                title="Editar pagamento"
-                                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
-                              >
-                                <Pencil size={12.5} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteAmortization(activeHistoryDebt, am)}
-                                title="Excluir pagamento e estornar saldo"
-                                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                              >
-                                <Trash2 size={12.5} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                          </span>
+                          {am.discountOrSavedInterest > 0 && (
+                            <span className="text-[10.5px] font-semibold kaxxa-accent-text block">
+                              -R$ {formatCurrency(am.discountOrSavedInterest)} ({pctDisc}%)
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditAmortization(activeHistoryDebt, am)}
+                            title="Editar pagamento"
+                            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                          >
+                            <Pencil size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAmortization(activeHistoryDebt, am)}
+                            title="Excluir pagamento e estornar saldo"
+                            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
