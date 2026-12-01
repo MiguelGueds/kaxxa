@@ -31,6 +31,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Target,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 import { useTheme } from '@/app/contexts/ThemeContext';
@@ -331,6 +332,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     ? [
         { href: '/dashboard/admin', icon: ShieldCheck, label: 'Gestão de Usuários', badge: 'Admin' },
         { href: '/dashboard/admin/cupons', icon: Ticket, label: 'Cupons de Desconto' },
+        { href: '/dashboard/admin/logos', icon: ImageIcon, label: 'Logos de Bancos' },
       ]
     : [];
 

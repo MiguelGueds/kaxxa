@@ -2,6 +2,13 @@
 
 import React, { useEffect, useState } from 'react';
 import { PixIcon } from './PixLogo';
+import {
+  CustomBankLogo,
+  fetchCustomBankLogos,
+  findMatchingCustomLogo,
+  getCachedCustomBankLogos,
+  subscribeCustomBankLogos,
+} from '@/lib/services/bankLogos';
 
 interface BankLogoProps {
   name: string;
@@ -95,13 +102,37 @@ function getBankBadgeConfig(rawName: string): { label: string; bg: string; text:
 
 export function BankLogo({ name, size = 'md', className = '' }: BankLogoProps) {
   const [imgError, setImgError] = useState(false);
+  const [customImgError, setCustomImgError] = useState(false);
+  const [customLogos, setCustomLogos] = useState<CustomBankLogo[]>(() => getCachedCustomBankLogos());
+
   useEffect(() => {
     setImgError(false);
+    setCustomImgError(false);
   }, [name]);
+
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = subscribeCustomBankLogos(logos => {
+      if (active) {
+        setCustomLogos(logos);
+        setCustomImgError(false);
+      }
+    });
+    fetchCustomBankLogos().then(logos => {
+      if (active && logos.length > 0) {
+        setCustomLogos(logos);
+      }
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
   const lower = (name || '').toLowerCase().trim();
   const slug = getBankSlug(name);
   const badgeConfig = getBankBadgeConfig(name);
+  const matchedCustomLogo = findMatchingCustomLogo(name, customLogos);
 
   // Dimensões arredondadas (rounded-full) com proporção 1:1 e padding interno de encaixe perfeito
   const sizeConfig = {
@@ -111,6 +142,23 @@ export function BankLogo({ name, size = 'md', className = '' }: BankLogoProps) {
     lg: { wrapper: 'w-12 h-12 min-w-[48px] min-h-[48px] p-2', text: 'text-sm' },
     xl: { wrapper: 'w-16 h-16 min-w-[64px] min-h-[64px] p-2.5', text: 'text-base' },
   }[size];
+
+  // 0. Prioridade máxima: logo global enviado pela conta administradora (puxa automático para todos os usuários)
+  if (matchedCustomLogo && !customImgError) {
+    return (
+      <div
+        className={`rounded-full aspect-square shrink-0 flex items-center justify-center overflow-hidden ${sizeConfig.wrapper} ${className}`}
+        title={name}
+      >
+        <img
+          src={matchedCustomLogo.imageUrl}
+          alt={name}
+          className="w-full h-full object-cover rounded-full select-none pointer-events-none"
+          onError={() => setCustomImgError(true)}
+        />
+      </div>
+    );
+  }
 
   // Logos vetoriais dedicados para bandeiras e cartões sem PNG local (ex: Magalu, Mastercard, Visa, Elo)
   if (lower.includes('magalu') || lower.includes('luiza')) {
