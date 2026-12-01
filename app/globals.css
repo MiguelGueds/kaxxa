@@ -147,13 +147,13 @@ html.dark body {
 
 html.dark .bg-\[\#F5F6F9\],
 html.dark .bg-canvas {
-  background-color: #0B0E14 !important;
+  background-color: #080A09 !important;
 }
 
 html.dark .bg-\[\#FFFFFF\],
-html.dark .bg-white,
+html.dark .bg-white:not(.kaxxa-dock-active),
 html.dark .bg-surface {
-  background-color: #121620 !important;
+  background-color: rgba(17, 22, 19, 0.68) !important;
 }
 
 html.dark .bg-\[\#F8FAFC\],
@@ -161,7 +161,7 @@ html.dark .bg-\[\#F1F3F7\],
 html.dark .bg-slate-50,
 html.dark .bg-gray-50,
 html.dark .bg-gray-100 {
-  background-color: #181E2C !important;
+  background-color: rgba(255, 255, 255, 0.04) !important;
 }
 
 html.dark .border-\[\#E5E7EB\],
@@ -170,12 +170,12 @@ html.dark .border-\[\#F1F3F7\],
 html.dark .border-slate-100,
 html.dark .border-slate-200,
 html.dark .border-gray-200 {
-  border-color: #1E293B !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
 }
 
 html.dark .divide-\[\#F1F5F9\] > :not([hidden]) ~ :not([hidden]),
 html.dark .divide-\[\#F1F3F7\] > :not([hidden]) ~ :not([hidden]) {
-  border-color: #1E293B !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 html.dark .text-\[\#181B22\],
@@ -682,65 +682,123 @@ html.dark .nav-pill-luxury-active {
   background: var(--kaxxa-surface-muted);
 }
 
-/* Atmosfera arquitetônica sutil (grade de pontos + aura esmeralda leve — 0% custo GPU) */
+/* Atmosfera arquitetônica Liquid Glass (luz radial suave + grade sutil para transparência dos cards) */
 html.dark .kaxxa-minimal-canvas {
-  background-color: var(--kaxxa-canvas);
+  background-color: #070908;
   background-image:
-    radial-gradient(680px 420px at 92% -6%, rgba(16, 185, 129, 0.15), transparent 68%),
-    radial-gradient(520px 360px at 6% 96%, rgba(15, 110, 74, 0.08), transparent 70%),
-    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: auto, auto, 26px 26px;
+    radial-gradient(760px 480px at 88% -4%, rgba(16, 185, 129, 0.22), transparent 66%),
+    radial-gradient(620px 420px at 8% 36%, rgba(16, 185, 129, 0.08), transparent 68%),
+    radial-gradient(560px 380px at 78% 96%, rgba(255, 255, 255, 0.05), transparent 70%),
+    radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: auto, auto, auto, 26px 26px;
 }
 
 html:not(.dark) .kaxxa-minimal-canvas {
-  background-color: var(--kaxxa-canvas);
+  background-color: #EFF2F0;
   background-image:
-    radial-gradient(720px 420px at 92% -6%, rgba(15, 110, 74, 0.075), transparent 68%),
-    radial-gradient(540px 380px at 4% 96%, rgba(16, 185, 129, 0.05), transparent 70%),
-    radial-gradient(rgba(17, 19, 18, 0.045) 1px, transparent 1px);
-  background-size: auto, auto, 26px 26px;
+    radial-gradient(820px 480px at 90% -6%, rgba(15, 110, 74, 0.13), transparent 66%),
+    radial-gradient(640px 420px at 6% 42%, rgba(16, 185, 129, 0.08), transparent 68%),
+    radial-gradient(560px 380px at 80% 96%, rgba(17, 19, 18, 0.04), transparent 70%),
+    radial-gradient(rgba(17, 19, 18, 0.055) 1px, transparent 1px);
+  background-size: auto, auto, auto, 26px 26px;
 }
 
-/* Elevated Architectural Surface (20px) — contraste nítido entre fundo e cards */
+/* Liquid Glass Cards (vazado, translúcido com brilho especular nas bordas) */
 .kaxxa-card {
-  background: var(--kaxxa-surface);
-  border: 1px solid var(--kaxxa-border);
-  border-radius: 20px;
-  box-shadow: 0 1px 2px rgba(17, 19, 18, 0.03), 0 12px 30px -20px rgba(17, 19, 18, 0.1);
-  transition: border-color 160ms ease, box-shadow 180ms ease;
+  background: rgba(255, 255, 255, 0.68);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 1px 2px rgba(17, 19, 18, 0.04),
+    0 14px 34px -20px rgba(17, 19, 18, 0.14);
+  transition: border-color 160ms ease, box-shadow 180ms ease, background-color 160ms ease;
 }
 
 .kaxxa-card-interactive:hover {
-  border-color: rgba(16, 185, 129, 0.35);
-  box-shadow: 0 2px 6px rgba(17, 19, 18, 0.04), 0 16px 34px -18px rgba(15, 110, 74, 0.14);
+  border-color: rgba(16, 185, 129, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 18px 38px -18px rgba(15, 110, 74, 0.18);
 }
 
 html.dark .kaxxa-card {
-  background: var(--kaxxa-surface);
-  border: 1px solid var(--kaxxa-border);
-  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  background: rgba(17, 22, 19, 0.58);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 14px 36px -18px rgba(0, 0, 0, 0.75);
 }
 
 html.dark .kaxxa-card-interactive:hover {
-  border-color: rgba(16, 185, 129, 0.38);
+  border-color: rgba(16, 185, 129, 0.42);
 }
 
-/* Matte Obsidian Hero Card — profundidade executiva com brilho esmeralda sutil */
+/* Obsidian Liquid Glass Hero Card */
 .kaxxa-hero-card,
 .kaxxa-dark-card {
-  background-color: #0F1311;
+  background-color: rgba(13, 18, 15, 0.84);
   background-image:
-    radial-gradient(460px 260px at 96% 0%, rgba(16, 185, 129, 0.2), transparent 68%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 45%);
+    radial-gradient(480px 260px at 96% 0%, rgba(16, 185, 129, 0.24), transparent 66%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, transparent 42%);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  backdrop-filter: blur(14px) saturate(170%);
   color: #FAFAFA;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 20px;
-  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 20px 44px -22px rgba(0, 0, 0, 0.65);
   transition: border-color 160ms ease;
 }
 
 .kaxxa-hero-card:hover {
-  border-color: rgba(16, 185, 129, 0.38);
+  border-color: rgba(16, 185, 129, 0.42);
+}
+
+/* Liquid Glass Floating Topbar & Left Navigation Dock */
+.kaxxa-liquid-topbar {
+  background: rgba(255, 255, 255, 0.64);
+  -webkit-backdrop-filter: blur(16px) saturate(175%);
+  backdrop-filter: blur(16px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 10px 28px -16px rgba(17, 19, 18, 0.16);
+}
+
+html.dark .kaxxa-liquid-topbar {
+  background: rgba(15, 19, 17, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 14px 34px -16px rgba(0, 0, 0, 0.72);
+}
+
+.kaxxa-liquid-dock {
+  background: rgba(17, 20, 18, 0.78);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  backdrop-filter: blur(18px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 20px 42px -14px rgba(0, 0, 0, 0.58);
+}
+
+html.dark .kaxxa-liquid-dock {
+  background: rgba(18, 24, 21, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Item selecionado no Dock — SEMPRE branco puro nítido (imune a override de modo escuro) */
+.kaxxa-dock-active {
+  background: #FFFFFF !important;
+  color: #111312 !important;
+  box-shadow: 0 4px 14px -2px rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.5);
 }
 
 .kaxxa-dark-inner {

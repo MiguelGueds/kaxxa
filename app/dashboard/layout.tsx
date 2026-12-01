@@ -32,8 +32,6 @@ import {
   PanelLeftOpen,
   Target,
   Image as ImageIcon,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 
 import { useTheme } from '@/app/contexts/ThemeContext';
@@ -43,13 +41,7 @@ import { userProfileService } from '@/lib/services/userProfile';
 import { syncCloudBidirectional, pullAllCloudDataToLocal } from '@/lib/services/cloudSync';
 import { isAdminEmail } from '@/lib/admin';
 import { CommandPalette } from '@/app/components/CommandPalette';
-import {
-  isSoundEnabled,
-  setSoundEnabled,
-  playClickSound,
-  playPopSound,
-  playSuccessSound,
-} from '@/lib/utils/sound';
+import { playClickSound, playPopSound } from '@/lib/utils/sound';
 
 function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -80,12 +72,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isQuickCreateOpen, setIsQuickCreateOpen] = useState(false);
-  const [soundOn, setSoundOn] = useState<boolean>(true);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
-
-  useEffect(() => {
-    setSoundOn(isSoundEnabled());
-  }, []);
 
   // Som tátil + ondulação esmeralda suave em cada clique de botão/link do sistema
   useEffect(() => {
@@ -111,13 +98,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     document.addEventListener('pointerdown', handlePointerDown, { passive: true });
     return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, []);
-
-  const handleToggleSound = () => {
-    const next = !soundOn;
-    setSoundOn(next);
-    setSoundEnabled(next);
-    if (next) playSuccessSound();
-  };
   const [userInfo, setUserInfo] = useState<{ name: string; email: string; avatar: string | null }>({
     name: 'Minha Conta',
     email: '',
@@ -418,27 +398,39 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="relative min-h-screen w-full bg-[var(--kaxxa-canvas)] flex flex-col font-sans text-[var(--kaxxa-ink)] selection:bg-[var(--kaxxa-accent)] selection:text-white overflow-x-clip">
+    <div className="kaxxa-minimal-canvas relative min-h-screen w-full flex flex-col font-sans text-[var(--kaxxa-ink)] selection:bg-[var(--kaxxa-accent)] selection:text-white overflow-x-clip">
       {/* =========================================================================
-          1. TOPBAR MINIMALISTA (NAV D — MARCA À ESQUERDA + BUSCA & AJUSTES À DIREITA)
+          1. TOPBAR FLUTUANTE LIQUID GLASS (LOGO + BUSCA + CONTROLES + PERFIL)
       ========================================================================= */}
-      <header className="sticky top-0 z-30 w-full px-4 sm:px-6 lg:px-8 h-14 border-b border-[var(--kaxxa-border)] bg-[var(--kaxxa-canvas)] flex items-center">
-        <div className="w-full max-w-[1380px] mx-auto flex items-center justify-between gap-3">
-          {/* ESQUERDA: Logo Kaxxa */}
-          <Link
-            href="/dashboard"
-            className="flex items-center shrink-0 transition-opacity hover:opacity-85"
-            title="kaxxa"
-          >
-            <KaxxaLogo size={22} accentPulse={false} />
-          </Link>
+      <header className="sticky top-0 z-30 w-full px-3 sm:px-6 lg:px-8 pt-3 pb-1">
+        <div className="kaxxa-liquid-topbar w-full max-w-[1380px] mx-auto rounded-full px-3.5 sm:px-5 h-14 flex items-center justify-between gap-3">
+          {/* ESQUERDA: Logo Kaxxa + Indicador discreto de página ativa */}
+          <div className="flex items-center gap-3 min-w-0">
+            <Link
+              href="/dashboard"
+              className="flex items-center shrink-0 transition-opacity hover:opacity-85"
+              title="kaxxa"
+            >
+              <KaxxaLogo size={22} accentPulse={false} />
+            </Link>
+            <span className="hidden md:inline-block w-px h-4 bg-[var(--kaxxa-border)]" />
+            <span className="hidden md:inline-flex items-center gap-1.5 text-xs text-[var(--kaxxa-muted)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
+              <span>
+                {primaryNavItems.find(i => isItemActive(i.href))?.label ||
+                  settingsNavItems.find(i => isItemActive(i.href))?.label ||
+                  adminNavItems.find(i => isItemActive(i.href))?.label ||
+                  'Kaxxa'}
+              </span>
+            </span>
+          </div>
 
-          {/* DIREITA: Busca + Ajustes Dropdown + Tema + Privacidade + Avatar */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* DIREITA: Busca + Ajustes Dropdown + Tema + Privacidade + Perfil */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setIsCommandPaletteOpen(true)}
-              className="hidden sm:flex items-center gap-2 w-52 lg:w-64 px-3.5 py-1.5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+              className="hidden sm:flex items-center gap-2 w-48 lg:w-64 px-3.5 py-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
               title="Buscar no Kaxxa"
             >
               <Search size={13} strokeWidth={1.6} />
@@ -448,7 +440,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setIsCommandPaletteOpen(true)}
-              className="sm:hidden w-9 h-9 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] flex items-center justify-center text-[var(--kaxxa-ink)]"
+              className="sm:hidden w-9 h-9 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-center text-[var(--kaxxa-ink)]"
               title="Pesquisar"
             >
               <Search size={15} />
@@ -520,26 +512,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {/* Botão Som Circular */}
-            <button
-              type="button"
-              onClick={handleToggleSound}
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-95 ${
-                soundOn
-                  ? 'kaxxa-pill-bar text-[var(--kaxxa-ink)] hover:scale-105'
-                  : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
-              }`}
-              title={soundOn ? 'Desativar sons de clique' : 'Ativar sons de clique'}
-              aria-label={soundOn ? 'Desativar sons' : 'Ativar sons'}
-            >
-              {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
-            </button>
-
             {/* Botão Tema Circular */}
             <button
               type="button"
               onClick={toggleTheme}
-              className="kaxxa-pill-bar w-9 h-9 rounded-full flex items-center justify-center text-[var(--kaxxa-ink)] hover:scale-105 transition-transform active:scale-95"
+              className="w-9 h-9 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-center text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-all active:scale-95"
               title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
               aria-label={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
             >
@@ -554,10 +531,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={togglePrivacy}
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-95 ${
+              className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all active:scale-95 ${
                 isConcealed
-                  ? 'bg-[var(--kaxxa-dark)] text-white shadow-sm'
-                  : 'kaxxa-pill-bar text-[var(--kaxxa-ink)] hover:scale-105'
+                  ? 'bg-[#10B981] text-white border-transparent shadow-sm'
+                  : 'bg-[var(--kaxxa-surface-muted)] border-[var(--kaxxa-border)] text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)]'
               }`}
               title={isConcealed ? 'Mostrar valores' : 'Ocultar valores'}
               aria-label={isConcealed ? 'Mostrar valores' : 'Ocultar valores'}
@@ -565,7 +542,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               {isConcealed ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
 
-            {/* Avatar Circular com Dropdown da Conta */}
+            {/* Pílula de Perfil Moderna com Foto + Nome */}
             <div className="relative">
               <button
                 type="button"
@@ -573,14 +550,20 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   setIsUserMenuOpen(prev => !prev);
                   setIsMoreMenuOpen(false);
                 }}
-                className="w-9 h-9 rounded-full overflow-hidden bg-[var(--kaxxa-dark)] text-white flex items-center justify-center text-xs font-semibold shadow-sm hover:ring-2 hover:ring-[var(--kaxxa-accent)]/35 transition-all active:scale-95"
+                className="flex items-center gap-2 pl-1 pr-1 sm:pr-3 py-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] hover:border-[var(--kaxxa-accent)] transition-all active:scale-95"
                 title={userInfo.name}
               >
-                {userInfo.avatar ? (
-                  <img src={userInfo.avatar} alt="Avatar" className="w-full h-full object-cover" />
-                ) : (
-                  <span>{userInfo.name.slice(0, 2).toUpperCase()}</span>
-                )}
+                <span className="w-7 h-7 rounded-full overflow-hidden bg-[#111312] text-white flex items-center justify-center text-[11px] font-medium ring-2 ring-[#10B981]/35 shrink-0">
+                  {userInfo.avatar ? (
+                    <img src={userInfo.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                  ) : (
+                    <span>{userInfo.name.slice(0, 2).toUpperCase()}</span>
+                  )}
+                </span>
+                <span className="hidden md:inline text-xs font-medium text-[var(--kaxxa-ink)] max-w-[110px] truncate">
+                  {userInfo.name.split(' ')[0]}
+                </span>
+                <ChevronDown size={12} className="hidden md:inline text-[var(--kaxxa-muted)]" />
               </button>
 
               {isUserMenuOpen && (
@@ -687,7 +670,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         aria-label="Navegação principal"
         className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] lg:bottom-auto lg:left-4 lg:top-1/2 lg:-translate-y-1/2 lg:translate-x-0 lg:max-w-none"
       >
-        <div className="bg-[#111312] border border-white/10 shadow-[0_18px_38px_-12px_rgba(0,0,0,0.55)] rounded-full px-2 py-1.5 lg:px-1.5 lg:py-2 flex lg:flex-col items-center gap-1 lg:gap-1.5 overflow-x-auto lg:overflow-visible no-scrollbar">
+        <div className="kaxxa-liquid-dock rounded-full px-2 py-1.5 lg:px-1.5 lg:py-2 flex lg:flex-col items-center gap-1 lg:gap-1.5 overflow-x-auto lg:overflow-visible no-scrollbar">
           {primaryNavItems.map(item => {
             const active = isItemActive(item.href);
             return (
@@ -697,22 +680,22 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 aria-label={item.label}
                 className={`group relative flex items-center justify-center gap-1.5 rounded-full text-xs whitespace-nowrap transition-all shrink-0 ${
                   active
-                    ? 'bg-white text-[#111312] font-semibold px-3.5 py-2 lg:w-10 lg:h-10 lg:p-0 shadow-sm'
-                    : 'text-zinc-400 hover:text-white hover:bg-white/10 p-2 sm:px-2.5 sm:py-2 lg:w-10 lg:h-10 lg:p-0'
+                    ? 'kaxxa-dock-active font-semibold px-3.5 py-2 lg:w-10 lg:h-10 lg:p-0'
+                    : 'text-zinc-300 hover:text-white hover:bg-white/12 p-2 sm:px-2.5 sm:py-2 lg:w-10 lg:h-10 lg:p-0'
                 }`}
               >
                 <item.icon size={16} strokeWidth={active ? 2 : 1.65} className="shrink-0" />
                 {active && <span className="lg:hidden">{item.label}</span>}
 
-                {/* Tooltip flutuante com nome completo da página no hover (Desktop) */}
-                <span className="hidden lg:flex items-center pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-full bg-[#111312] text-white text-xs font-medium border border-white/12 shadow-xl whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50">
+                {/* Tooltip flutuante Liquid Glass com nome completo da página no hover (Desktop) */}
+                <span className="hidden lg:flex items-center pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-full kaxxa-liquid-dock text-white text-xs font-medium whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50">
                   {item.label}
                 </span>
               </Link>
             );
           })}
 
-          <div className="hidden lg:block w-5 h-px bg-white/10 my-0.5" />
+          <div className="hidden lg:block w-5 h-px bg-white/15 my-0.5" />
 
           <div className="relative ml-1 lg:ml-0 shrink-0">
             <button
@@ -722,15 +705,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 setIsQuickCreateOpen(prev => !prev);
               }}
               aria-label="Novo lançamento"
-              className={`group relative w-8 h-8 lg:w-10 lg:h-10 rounded-full text-white flex items-center justify-center transition-all duration-200 ${
+              className={`group relative w-8 h-8 lg:w-10 lg:h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
                 isQuickCreateOpen
-                  ? 'bg-white text-[#111312] rotate-45 shadow-md'
-                  : 'bg-[#10B981] hover:bg-[#0F6E4A] hover:scale-105 active:scale-95'
+                  ? 'kaxxa-dock-active rotate-45'
+                  : 'bg-[#10B981] hover:bg-[#0F6E4A] text-white hover:scale-105 active:scale-95'
               }`}
             >
-              <Plus size={16} strokeWidth={2.3} className={isQuickCreateOpen ? 'text-[#111312]' : 'text-white'} />
+              <Plus size={16} strokeWidth={2.3} />
               {!isQuickCreateOpen && (
-                <span className="hidden lg:flex items-center pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-full bg-[#111312] text-emerald-300 text-xs font-medium border border-emerald-500/25 shadow-xl whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50">
+                <span className="hidden lg:flex items-center pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-full kaxxa-liquid-dock text-emerald-300 text-xs font-medium whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50">
                   Novo lançamento
                 </span>
               )}
@@ -738,14 +721,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* MENU RÁPIDO "+ NOVO" FLUTUANTE (ESCOLHER FATURA, GASTO, DÍVIDA, INVESTIMENTO OU META) */}
+        {/* MENU RÁPIDO "+ NOVO" LIQUID GLASS FLUTUANTE */}
         {isQuickCreateOpen && (
           <>
             <div
               className="fixed inset-0 z-30"
               onClick={() => setIsQuickCreateOpen(false)}
             />
-            <div className="kaxxa-pop-in fixed bottom-20 left-1/2 -translate-x-1/2 lg:translate-x-0 lg:bottom-auto lg:left-[74px] lg:top-1/2 lg:-translate-y-1/2 z-50 w-64 rounded-2xl bg-[#111312] border border-white/12 shadow-[0_24px_54px_-14px_rgba(0,0,0,0.7)] p-2 text-white">
+            <div className="kaxxa-pop-in kaxxa-liquid-dock fixed bottom-20 left-1/2 -translate-x-1/2 lg:translate-x-0 lg:bottom-auto lg:left-[74px] lg:top-1/2 lg:-translate-y-1/2 z-50 w-64 rounded-2xl p-2 text-white">
               <div className="px-3 py-1.5 flex items-center justify-between border-b border-white/10 mb-1">
                 <span className="text-[10.5px] uppercase tracking-[0.12em] text-emerald-400 font-medium">
                   Criar novo
