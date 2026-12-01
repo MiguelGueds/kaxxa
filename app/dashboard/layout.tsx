@@ -681,21 +681,21 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 className={`group relative flex items-center justify-center gap-1.5 rounded-full text-xs whitespace-nowrap transition-all shrink-0 ${
                   active
                     ? 'kaxxa-dock-active font-semibold px-3.5 py-2 lg:w-10 lg:h-10 lg:p-0'
-                    : 'text-zinc-300 hover:text-white hover:bg-white/12 p-2 sm:px-2.5 sm:py-2 lg:w-10 lg:h-10 lg:p-0'
+                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-black/5 dark:hover:bg-white/12 p-2 sm:px-2.5 sm:py-2 lg:w-10 lg:h-10 lg:p-0'
                 }`}
               >
                 <item.icon size={16} strokeWidth={active ? 2 : 1.65} className="shrink-0" />
                 {active && <span className="lg:hidden">{item.label}</span>}
 
                 {/* Tooltip flutuante Liquid Glass com nome completo da página no hover (Desktop) */}
-                <span className="hidden lg:flex items-center pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-full kaxxa-liquid-dock text-white text-xs font-medium whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50">
+                <span className="hidden lg:flex items-center pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-full kaxxa-liquid-dock text-[var(--kaxxa-ink)] text-xs font-medium whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50">
                   {item.label}
                 </span>
               </Link>
             );
           })}
 
-          <div className="hidden lg:block w-5 h-px bg-white/15 my-0.5" />
+          <div className="hidden lg:block w-5 h-px bg-[var(--kaxxa-border)] my-0.5" />
 
           <div className="relative ml-1 lg:ml-0 shrink-0">
             <button
@@ -713,7 +713,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             >
               <Plus size={16} strokeWidth={2.3} />
               {!isQuickCreateOpen && (
-                <span className="hidden lg:flex items-center pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-full kaxxa-liquid-dock text-emerald-300 text-xs font-medium whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50">
+                <span className="hidden lg:flex items-center pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-full kaxxa-liquid-dock kaxxa-accent-text text-xs font-medium whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50">
                   Novo lançamento
                 </span>
               )}
@@ -728,15 +728,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               className="fixed inset-0 z-30"
               onClick={() => setIsQuickCreateOpen(false)}
             />
-            <div className="kaxxa-pop-in kaxxa-liquid-dock fixed bottom-20 left-1/2 -translate-x-1/2 lg:translate-x-0 lg:bottom-auto lg:left-[74px] lg:top-1/2 lg:-translate-y-1/2 z-50 w-64 rounded-2xl p-2 text-white">
-              <div className="px-3 py-1.5 flex items-center justify-between border-b border-white/10 mb-1">
-                <span className="text-[10.5px] uppercase tracking-[0.12em] text-emerald-400 font-medium">
+            <div className="kaxxa-pop-in kaxxa-liquid-dock fixed bottom-20 left-1/2 -translate-x-1/2 lg:translate-x-0 lg:bottom-auto lg:left-[74px] lg:top-1/2 lg:-translate-y-1/2 z-50 w-64 rounded-2xl p-2 text-[var(--kaxxa-ink)]">
+              <div className="px-3 py-1.5 flex items-center justify-between border-b border-[var(--kaxxa-border)] mb-1">
+                <span className="text-[10.5px] uppercase tracking-[0.12em] kaxxa-accent-text font-medium">
                   Criar novo
                 </span>
                 <button
                   type="button"
                   onClick={() => setIsQuickCreateOpen(false)}
-                  className="text-zinc-400 hover:text-white p-0.5 rounded-full"
+                  className="text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] p-0.5 rounded-full"
                   aria-label="Fechar menu"
                 >
                   <X size={13} />
@@ -788,16 +788,16 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                         router.push(opt.href);
                       }
                     }}
-                    className="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-left hover:bg-white/10 active:scale-[0.98] transition-all group"
+                    className="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-left hover:bg-black/5 dark:hover:bg-white/10 active:scale-[0.98] transition-all group"
                   >
-                    <span className="w-8 h-8 rounded-full bg-white/[0.06] group-hover:bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 transition-colors">
+                    <span className="w-8 h-8 rounded-full bg-emerald-500/12 group-hover:bg-emerald-500/20 kaxxa-accent-text flex items-center justify-center shrink-0 transition-colors">
                       <opt.icon size={15} strokeWidth={1.8} />
                     </span>
                     <div className="min-w-0">
-                      <span className="text-xs font-medium text-white block leading-tight">
+                      <span className="text-xs font-medium text-[var(--kaxxa-ink)] block leading-tight">
                         {opt.title}
                       </span>
-                      <span className="text-[10.5px] text-zinc-400 block truncate">
+                      <span className="text-[10.5px] text-[var(--kaxxa-muted)] block truncate">
                         {opt.sub}
                       </span>
                     </div>
