@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { cardsService } from '@/lib/services/cards';
 import { categoriesService } from '@/lib/services/categories';
@@ -1476,6 +1477,58 @@ export default function MinhasFaturasPage() {
     [cards, selectedCardFilter]
   );
 
+  // Consolidado completo de todos os cartões no mês (estilo planilha: Titular vs Terceiros, Pago vs Falta)
+  const consolidatedCardsReport = useMemo(() => {
+    const rawMonthItems = allExpensesWithProjections.filter(e => e.month === selectedMonth);
+    const rows = cards.map(card => {
+      const items = rawMonthItems.filter(e => e.cardId === card.id);
+      const titularAmount = items
+        .filter(e => !e.isThirdParty)
+        .reduce((s, e) => s + e.amount, 0);
+      const thirdPartyAmount = items
+        .filter(e => e.isThirdParty)
+        .reduce((s, e) => s + e.amount, 0);
+      const totalDue = titularAmount + thirdPartyAmount;
+      const payment = payments.find(p => p.cardId === card.id && p.month === selectedMonth);
+      const paidAmount = payment ? Math.min(payment.amountPaid, totalDue > 0 ? payment.amountPaid : payment.amountPaid) : 0;
+      const remaining = Math.max(0, totalDue - paidAmount);
+      const status: 'PAGA' | 'PARCIAL' | 'ABERTA' | 'ZERADA' =
+        totalDue <= 0
+          ? 'ZERADA'
+          : remaining <= 0
+            ? 'PAGA'
+            : paidAmount > 0
+              ? 'PARCIAL'
+              : 'ABERTA';
+
+      return {
+        card,
+        titularAmount,
+        thirdPartyAmount,
+        totalDue,
+        paidAmount,
+        remaining,
+        status,
+      };
+    });
+
+    const totals = rows.reduce(
+      (acc, r) => ({
+        titular: acc.titular + r.titularAmount,
+        thirdParty: acc.thirdParty + r.thirdPartyAmount,
+        totalDue: acc.totalDue + r.totalDue,
+        paid: acc.paid + r.paidAmount,
+        remaining: acc.remaining + r.remaining,
+      }),
+      { titular: 0, thirdParty: 0, totalDue: 0, paid: 0, remaining: 0 }
+    );
+
+    const paidPct = totals.totalDue > 0 ? Math.min(100, Math.round((totals.paid / totals.totalDue) * 100)) : 100;
+    const titularPct = totals.totalDue > 0 ? Math.round((totals.titular / totals.totalDue) * 100) : 0;
+
+    return { rows, totals, paidPct, titularPct };
+  }, [cards, allExpensesWithProjections, selectedMonth, payments]);
+
   const currentMonthLabel = MONTH_NAMES.find(m => m.value === selectedMonthNum)?.label || selectedMonthNum;
 
   return (
@@ -1751,6 +1804,210 @@ export default function MinhasFaturasPage() {
             </div>
           </div>
         </section>
+
+        {/* =========================================================================
+            2.2 CONSOLIDADO GERAL DOS CARTÕES (ESTILO PLANILHA: TITULAR vs TERCEIROS · PAGO vs FALTA)
+        ========================================================================= */}
+        {cards.length > 0 && (
+          <section className="kaxxa-card p-5 sm:p-6 space-y-5 kaxxa-reveal">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <span className="w-[2px] h-5 rounded-full bg-[var(--kaxxa-accent)] mt-0.5 shrink-0" />
+                <div>
+                  <h2 className="text-[15px] font-medium text-[var(--kaxxa-ink)]">
+                    Consolidado de Cartões · {currentMonthLabel} {selectedYear}
+                  </h2>
+                  <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
+                    Visão completa de todos os cartões: sua parte como titular, terceiros, quanto já foi pago e o que falta quitar
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                href="/dashboard/terceiros"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-[var(--kaxxa-surface-muted)] hover:bg-[var(--kaxxa-dark)] hover:text-white text-[var(--kaxxa-ink)] transition-colors self-start sm:self-auto"
+              >
+                <span>Detalhar terceiros</span>
+                <ArrowUpRight size={13} />
+              </Link>
+            </div>
+
+            {/* 4 Mini-KPIs do Consolidado */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3">
+                <span className="text-[10.5px] uppercase tracking-[0.08em] text-[var(--kaxxa-muted)] block">
+                  Sua parte (Titular)
+                </span>
+                <div className="mt-1 text-lg font-normal text-[var(--kaxxa-ink)] tabular-nums">
+                  R$ {formatCurrency(consolidatedCardsReport.totals.titular)}
+                </div>
+                <span className="text-[10.5px] kaxxa-accent-text tabular-nums">
+                  {consolidatedCardsReport.titularPct}% do total do mês
+                </span>
+              </div>
+
+              <div className="rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3">
+                <span className="text-[10.5px] uppercase tracking-[0.08em] text-[var(--kaxxa-muted)] block">
+                  Parte de Terceiros
+                </span>
+                <div className="mt-1 text-lg font-normal text-[var(--kaxxa-ink)] tabular-nums">
+                  R$ {formatCurrency(consolidatedCardsReport.totals.thirdParty)}
+                </div>
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)] tabular-nums">
+                  {consolidatedCardsReport.totals.totalDue > 0
+                    ? `${100 - consolidatedCardsReport.titularPct}% repassado`
+                    : 'Sem repasses'}
+                </span>
+              </div>
+
+              <div className="rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3">
+                <span className="text-[10.5px] uppercase tracking-[0.08em] text-[var(--kaxxa-muted)] block">
+                  Já pago
+                </span>
+                <div className="mt-1 text-lg font-normal kaxxa-accent-text tabular-nums">
+                  R$ {formatCurrency(consolidatedCardsReport.totals.paid)}
+                </div>
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)] tabular-nums">
+                  {consolidatedCardsReport.paidPct}% quitado
+                </span>
+              </div>
+
+              <div className="rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-3">
+                <span className="text-[10.5px] uppercase tracking-[0.08em] text-[var(--kaxxa-muted)] block">
+                  Falta pagar
+                </span>
+                <div
+                  className={`mt-1 text-lg font-normal tabular-nums ${
+                    consolidatedCardsReport.totals.remaining > 0
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'kaxxa-accent-text'
+                  }`}
+                >
+                  R$ {formatCurrency(consolidatedCardsReport.totals.remaining)}
+                </div>
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)]">
+                  {consolidatedCardsReport.totals.remaining > 0 ? 'Saldo em aberto' : 'Tudo quitado'}
+                </span>
+              </div>
+            </div>
+
+            {/* Tabela Consolidada Estilo Planilha */}
+            <div className="overflow-x-auto -mx-2 px-2">
+              <table className="w-full text-left border-collapse min-w-[680px]">
+                <thead>
+                  <tr className="border-b border-[var(--kaxxa-border)] text-[10.5px] uppercase tracking-[0.08em] text-[var(--kaxxa-muted)]">
+                    <th className="py-2.5 pr-3 font-medium">Cartão</th>
+                    <th className="py-2.5 px-3 font-medium text-right">Sua parte</th>
+                    <th className="py-2.5 px-3 font-medium text-right">Terceiros</th>
+                    <th className="py-2.5 px-3 font-medium text-right">Total fatura</th>
+                    <th className="py-2.5 px-3 font-medium text-right">Já pago</th>
+                    <th className="py-2.5 px-3 font-medium text-right">Falta pagar</th>
+                    <th className="py-2.5 pl-3 font-medium text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--kaxxa-border)] text-xs tabular-nums">
+                  {consolidatedCardsReport.rows.map(row => {
+                    const isSelected = selectedCardFilter === row.card.id;
+                    return (
+                      <tr
+                        key={row.card.id}
+                        onClick={() =>
+                          setSelectedCardFilter(prev => (prev === row.card.id ? 'ALL' : row.card.id))
+                        }
+                        className={`cursor-pointer transition-colors ${
+                          isSelected
+                            ? 'bg-[var(--kaxxa-accent-soft)]'
+                            : 'hover:bg-[var(--kaxxa-surface-muted)]'
+                        }`}
+                      >
+                        <td className="py-3 pr-3">
+                          <div className="flex items-center gap-2.5">
+                            <BankLogo name={row.card.bank || row.card.name} size="xs" />
+                            <div className="min-w-0">
+                              <span className="font-medium text-[var(--kaxxa-ink)] block truncate">
+                                {row.card.name}
+                              </span>
+                              <span className="text-[10.5px] text-[var(--kaxxa-muted)]">
+                                Venc. dia {String(row.card.dueDay).padStart(2, '0')} · •••• {row.card.lastDigits}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-right text-[var(--kaxxa-ink)]">
+                          R$ {formatCurrency(row.titularAmount)}
+                        </td>
+                        <td className="py-3 px-3 text-right text-[var(--kaxxa-muted)]">
+                          R$ {formatCurrency(row.thirdPartyAmount)}
+                        </td>
+                        <td className="py-3 px-3 text-right font-medium text-[var(--kaxxa-ink)]">
+                          R$ {formatCurrency(row.totalDue)}
+                        </td>
+                        <td className="py-3 px-3 text-right kaxxa-accent-text">
+                          R$ {formatCurrency(row.paidAmount)}
+                        </td>
+                        <td
+                          className={`py-3 px-3 text-right font-medium ${
+                            row.remaining > 0
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-[var(--kaxxa-muted)]'
+                          }`}
+                        >
+                          R$ {formatCurrency(row.remaining)}
+                        </td>
+                        <td className="py-3 pl-3 text-right">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-medium ${
+                              row.status === 'PAGA'
+                                ? 'kaxxa-accent-bg-soft'
+                                : row.status === 'PARCIAL'
+                                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                  : row.status === 'ABERTA'
+                                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                    : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
+                            }`}
+                          >
+                            {row.status === 'PAGA'
+                              ? 'Quitada'
+                              : row.status === 'PARCIAL'
+                                ? 'Parcial'
+                                : row.status === 'ABERTA'
+                                  ? 'Em aberto'
+                                  : 'Zerada'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-[var(--kaxxa-border)] text-xs font-medium tabular-nums bg-[var(--kaxxa-surface-muted)]">
+                    <td className="py-3 pr-3 pl-2 text-[var(--kaxxa-ink)] rounded-l-xl">
+                      Total Geral ({consolidatedCardsReport.rows.length} cartões)
+                    </td>
+                    <td className="py-3 px-3 text-right text-[var(--kaxxa-ink)]">
+                      R$ {formatCurrency(consolidatedCardsReport.totals.titular)}
+                    </td>
+                    <td className="py-3 px-3 text-right text-[var(--kaxxa-muted)]">
+                      R$ {formatCurrency(consolidatedCardsReport.totals.thirdParty)}
+                    </td>
+                    <td className="py-3 px-3 text-right text-[var(--kaxxa-ink)]">
+                      R$ {formatCurrency(consolidatedCardsReport.totals.totalDue)}
+                    </td>
+                    <td className="py-3 px-3 text-right kaxxa-accent-text">
+                      R$ {formatCurrency(consolidatedCardsReport.totals.paid)}
+                    </td>
+                    <td className="py-3 px-3 text-right text-amber-600 dark:text-amber-400">
+                      R$ {formatCurrency(consolidatedCardsReport.totals.remaining)}
+                    </td>
+                    <td className="py-3 pl-3 pr-2 text-right text-[var(--kaxxa-muted)] rounded-r-xl">
+                      {consolidatedCardsReport.paidPct}% pago
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
+        )}
 
         {/* =========================================================================
             2.5 LINHA DO TEMPO: FATURAS PASSADAS, ATUAL E PROJEÇÕES FUTURAS

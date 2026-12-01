@@ -606,9 +606,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* =========================================================================
-          2. CONTEÚDO PRINCIPAL (FULL-WIDTH SWISS 02)
+          2. CONTEÚDO PRINCIPAL (ESPAÇAMENTO LATERAL PARA DOCK ESQUERDO NO DESKTOP)
       ========================================================================= */}
-      <main className="relative z-10 flex-1 w-full pb-28">
+      <main className="relative z-10 flex-1 w-full pb-24 lg:pb-12 lg:pl-[76px]">
         <div
           key={pathname}
           className="dashboard-content w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5"
@@ -618,38 +618,48 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* =========================================================================
-          3. DOCK SUSPENSO INFERIOR (NAV D — DESKTOP & MOBILE)
+          3. DOCK SUSPENSO OBSIDIAN (LATERAL ESQUERDA NO DESKTOP COM TOOLTIP HOVER / BASE NO MOBILE)
       ========================================================================= */}
       <nav
         aria-label="Navegação principal"
-        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)]"
+        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] lg:bottom-auto lg:left-4 lg:top-1/2 lg:-translate-y-1/2 lg:translate-x-0 lg:max-w-none"
       >
-        <div className="bg-[#111312] border border-white/10 shadow-[0_18px_38px_-12px_rgba(0,0,0,0.55)] rounded-full px-2 py-1.5 flex items-center gap-1 overflow-x-auto">
+        <div className="bg-[#111312] border border-white/10 shadow-[0_18px_38px_-12px_rgba(0,0,0,0.55)] rounded-full px-2 py-1.5 lg:px-1.5 lg:py-2 flex lg:flex-col items-center gap-1 lg:gap-1.5 overflow-x-auto lg:overflow-visible no-scrollbar">
           {primaryNavItems.map(item => {
             const active = isItemActive(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                title={item.label}
-                className={`flex items-center gap-1.5 rounded-full text-xs whitespace-nowrap transition-colors shrink-0 ${
+                aria-label={item.label}
+                className={`group relative flex items-center justify-center gap-1.5 rounded-full text-xs whitespace-nowrap transition-all shrink-0 ${
                   active
-                    ? 'bg-white text-[#111312] font-semibold px-3.5 py-2'
-                    : 'text-zinc-400 hover:text-white hover:bg-white/10 p-2 sm:px-2.5 sm:py-2'
+                    ? 'bg-white text-[#111312] font-semibold px-3.5 py-2 lg:w-10 lg:h-10 lg:p-0 shadow-sm'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/10 p-2 sm:px-2.5 sm:py-2 lg:w-10 lg:h-10 lg:p-0'
                 }`}
               >
-                <item.icon size={15} strokeWidth={active ? 2 : 1.65} className="shrink-0" />
-                {active && <span>{item.label}</span>}
+                <item.icon size={16} strokeWidth={active ? 2 : 1.65} className="shrink-0" />
+                {active && <span className="lg:hidden">{item.label}</span>}
+
+                {/* Tooltip flutuante com nome completo da página no hover (Desktop) */}
+                <span className="hidden lg:flex items-center pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-full bg-[#111312] text-white text-xs font-medium border border-white/12 shadow-xl whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50">
+                  {item.label}
+                </span>
               </Link>
             );
           })}
 
+          <div className="hidden lg:block w-5 h-px bg-white/10 my-0.5" />
+
           <Link
             href="/dashboard/transacoes"
-            title="Novo lançamento"
-            className="w-8 h-8 rounded-full bg-[#10B981] hover:bg-[#0F6E4A] text-white flex items-center justify-center shrink-0 ml-1 transition-colors"
+            aria-label="Novo lançamento"
+            className="group relative w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-[#10B981] hover:bg-[#0F6E4A] text-white flex items-center justify-center shrink-0 ml-1 lg:ml-0 transition-colors"
           >
             <Plus size={16} strokeWidth={2.3} />
+            <span className="hidden lg:flex items-center pointer-events-none absolute left-full ml-3 px-3 py-1.5 rounded-full bg-[#111312] text-emerald-300 text-xs font-medium border border-emerald-500/25 shadow-xl whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 z-50">
+              Novo lançamento
+            </span>
           </Link>
         </div>
       </nav>
