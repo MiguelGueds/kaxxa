@@ -8,35 +8,37 @@
   color-scheme: light dark;
   supported-color-schemes: light dark;
   /* =========================================================================
-     PALETA OFICIAL KAXXA — SWISS 02 (PRETO & BRANCO + VERDE ESMERALDA)
+     PALETA OFICIAL KAXXA — SWISS EDITORIAL (PRETO & BRANCO + VERDE ESMERALDA)
   ========================================================================= */
-  --kaxxa-canvas: #FFFFFF;
-  --kaxxa-surface: #FAFBF9;
-  --kaxxa-surface-muted: #F0F2F0;
+  --kaxxa-canvas: #F3F5F4;
+  --kaxxa-surface: #FFFFFF;
+  --kaxxa-surface-muted: #F4F6F5;
   --kaxxa-ink: #111312;
-  --kaxxa-muted: #69726D;
-  --kaxxa-border: rgba(17, 19, 18, 0.085);
+  --kaxxa-muted: #66706A;
+  --kaxxa-border: rgba(17, 19, 18, 0.08);
+  --kaxxa-border-strong: rgba(17, 19, 18, 0.16);
   --kaxxa-dark: #111312;
-  --kaxxa-dark-elevated: #1A1E1C;
+  --kaxxa-dark-elevated: #1A1F1D;
   --kaxxa-accent: #0F6E4A;
   --kaxxa-accent-hover: #0C5A3C;
   --kaxxa-accent-bright: #10B981;
   --kaxxa-accent-soft: #E5F6EE;
   --luxury-ink: #111312;
-  --luxury-muted: #69726D;
-  --luxury-line: rgba(17, 19, 18, 0.085);
+  --luxury-muted: #66706A;
+  --luxury-line: rgba(17, 19, 18, 0.08);
   --luxury-accent: #0F6E4A;
 }
 
 html.dark {
-  --kaxxa-canvas: #0B0D0C;
-  --kaxxa-surface: #111413;
-  --kaxxa-surface-muted: #191E1C;
+  --kaxxa-canvas: #080A09;
+  --kaxxa-surface: #111513;
+  --kaxxa-surface-muted: #181E1B;
   --kaxxa-ink: #F4F6F5;
   --kaxxa-muted: #86918B;
   --kaxxa-border: rgba(255, 255, 255, 0.08);
-  --kaxxa-dark: #0B0D0C;
-  --kaxxa-dark-elevated: #191E1C;
+  --kaxxa-border-strong: rgba(255, 255, 255, 0.16);
+  --kaxxa-dark: #0D110F;
+  --kaxxa-dark-elevated: #171D1A;
   --kaxxa-accent: #10B981;
   --kaxxa-accent-hover: #22C55E;
   --kaxxa-accent-bright: #22C55E;
@@ -680,53 +682,65 @@ html.dark .nav-pill-luxury-active {
   background: var(--kaxxa-surface-muted);
 }
 
-/* Aura verde esmeralda bem sutil no canto superior direito (modo escuro — 0% custo GPU) */
+/* Atmosfera arquitetônica sutil (grade de pontos + aura esmeralda leve — 0% custo GPU) */
 html.dark .kaxxa-minimal-canvas {
   background-color: var(--kaxxa-canvas);
   background-image:
-    radial-gradient(560px 340px at 88% -4%, rgba(16, 185, 129, 0.09), transparent 72%);
+    radial-gradient(680px 420px at 92% -6%, rgba(16, 185, 129, 0.15), transparent 68%),
+    radial-gradient(520px 360px at 6% 96%, rgba(15, 110, 74, 0.08), transparent 70%),
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: auto, auto, 26px 26px;
 }
 
 html:not(.dark) .kaxxa-minimal-canvas {
   background-color: var(--kaxxa-canvas);
+  background-image:
+    radial-gradient(720px 420px at 92% -6%, rgba(15, 110, 74, 0.075), transparent 68%),
+    radial-gradient(540px 380px at 4% 96%, rgba(16, 185, 129, 0.05), transparent 70%),
+    radial-gradient(rgba(17, 19, 18, 0.045) 1px, transparent 1px);
+  background-size: auto, auto, 26px 26px;
 }
 
-/* Crisp Static Architectural Surface (16px) — preto/branco nítido, verde só como complemento */
+/* Elevated Architectural Surface (20px) — contraste nítido entre fundo e cards */
 .kaxxa-card {
   background: var(--kaxxa-surface);
   border: 1px solid var(--kaxxa-border);
-  border-radius: 16px;
-  box-shadow: none;
-  transition: border-color 140ms ease;
+  border-radius: 20px;
+  box-shadow: 0 1px 2px rgba(17, 19, 18, 0.03), 0 12px 30px -20px rgba(17, 19, 18, 0.1);
+  transition: border-color 160ms ease, box-shadow 180ms ease;
 }
 
 .kaxxa-card-interactive:hover {
   border-color: rgba(16, 185, 129, 0.35);
+  box-shadow: 0 2px 6px rgba(17, 19, 18, 0.04), 0 16px 34px -18px rgba(15, 110, 74, 0.14);
 }
 
 html.dark .kaxxa-card {
   background: var(--kaxxa-surface);
   border: 1px solid var(--kaxxa-border);
-  box-shadow: none;
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 html.dark .kaxxa-card-interactive:hover {
-  border-color: rgba(16, 185, 129, 0.35);
+  border-color: rgba(16, 185, 129, 0.38);
 }
 
-/* Matte Obsidian Accent Card — preto puro minimalista */
+/* Matte Obsidian Hero Card — profundidade executiva com brilho esmeralda sutil */
 .kaxxa-hero-card,
 .kaxxa-dark-card {
-  background: #111113;
+  background-color: #0F1311;
+  background-image:
+    radial-gradient(460px 260px at 96% 0%, rgba(16, 185, 129, 0.2), transparent 68%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 45%);
   color: #FAFAFA;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 16px;
-  box-shadow: none;
-  transition: border-color 140ms ease;
+  border-radius: 20px;
+  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.55);
+  transition: border-color 160ms ease;
 }
 
 .kaxxa-hero-card:hover {
-  border-color: rgba(16, 185, 129, 0.35);
+  border-color: rgba(16, 185, 129, 0.38);
 }
 
 .kaxxa-dark-inner {
