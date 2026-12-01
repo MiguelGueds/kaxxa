@@ -57,8 +57,11 @@ export const couponService = {
           .order('created_at', { ascending: false });
 
         if (!error && Array.isArray(data)) {
-          saveLocalCoupons(data as Coupon[]);
-          return data as Coupon[];
+          const visibleCoupons = (data as Coupon[]).filter(
+            c => c.code !== '__KAXXA_BANK_LOGOS__' && c.id !== 'kaxxa_bank_logos_v1'
+          );
+          saveLocalCoupons(visibleCoupons);
+          return visibleCoupons;
         }
       } catch (e) {
         console.warn('Erro ao listar cupons do Supabase, usando fallback local:', e);

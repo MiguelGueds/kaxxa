@@ -7,9 +7,11 @@ export const dynamic = 'force-dynamic';
 
 const BUCKET_NAME = 'bank-logos';
 const MANIFEST_PATH = '_manifest.json';
+const SENTINEL_ID = 'kaxxa_bank_logos_v1';
+const SENTINEL_CODE = '__KAXXA_BANK_LOGOS__';
 
 let serverCache: { logos: CustomBankLogo[]; fetchedAt: number } | null = null;
-const CACHE_TTL_MS = 30_000;
+const CACHE_TTL_MS = 20_000;
 
 function toSlug(raw: string): string {
   return (raw || '')
@@ -44,8 +46,71 @@ async function resolveAdminEmail(req: Request): Promise<string | null> {
   return userEmail;
 }
 
-async function ensureBucketExists() {
-  if (!supabaseAdmin) return false;
+async function readLogosFromDb(): Promise<CustomBankLogo[]> {
+  if (!isSupabaseConfigured()) return serverCache?.logos || [];
+  const client = supabaseAdmin || supabase;
+  try {
+    const { data, error } = await client
+      .from('coupons')
+      .select('used_by')
+      .eq('code', SENTINEL_CODE)
+      .maybeSingle();
+
+    if (!error && data && Array.isArray(data.used_by)) {
+      return data.used_by as CustomBankLogo[];
+    }
+  } catch (err) {
+    console.warn('[bank-logos] Fallback DB read warning:', err);
+  }
+  return [];
+}
+
+async function writeLogosToDb(logos: CustomBankLogo[]): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+  const client = supabaseAdmin || supabase;
+  try {
+    const { data: existing } = await client
+      .from('coupons')
+      .select('id')
+      .eq('code', SENTINEL_CODE)
+      .maybeSingle();
+
+    if (existing?.id) {
+      const { error } = await client
+        .from('coupons')
+        .update({ used_by: logos, active: false })
+        .eq('id', existing.id);
+      if (!error) return true;
+      console.error('[bank-logos] DB update error:', error);
+      return false;
+    }
+
+    const { error } = await client.from('coupons').insert({
+      id: SENTINEL_ID,
+      code: SENTINEL_CODE,
+      type: 'FIXED',
+      value: 0,
+      max_uses: 0,
+      used_count: 0,
+      used_by: logos,
+      active: false,
+      created_at: new Date().toISOString(),
+    });
+    if (!error) return true;
+    console.error('[bank-logos] DB insert error:', error);
+    return false;
+  } catch (err) {
+    console.error('[bank-logos] DB write exception:', err);
+    return false;
+  }
+}
+
+async function tryUploadToStorage(
+  slug: string,
+  mimeType: string,
+  buffer: Buffer
+): Promise<string | null> {
+  if (!supabaseAdmin) return null;
   try {
     const { data: buckets } = await supabaseAdmin.storage.listBuckets();
     const exists = Array.isArray(buckets) && buckets.some(b => b.name === BUCKET_NAME);
@@ -56,54 +121,64 @@ async function ensureBucketExists() {
         allowedMimeTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'application/json'],
       });
     }
-    return true;
-  } catch (err) {
-    console.error('[bank-logos] Erro ao verificar/criar bucket:', err);
-    return false;
-  }
-}
 
-async function readManifest(): Promise<CustomBankLogo[]> {
-  if (!isSupabaseConfigured()) {
-    return serverCache?.logos || [];
-  }
-  const client = supabaseAdmin || supabase;
-  try {
-    const { data, error } = await client.storage.from(BUCKET_NAME).download(MANIFEST_PATH);
-    if (error || !data) {
-      return serverCache?.logos || [];
-    }
-    const text = await data.text();
-    const parsed = JSON.parse(text);
-    const logos = Array.isArray(parsed) ? (parsed as CustomBankLogo[]) : [];
-    serverCache = { logos, fetchedAt: Date.now() };
-    return logos;
+    const extMap: Record<string, string> = {
+      'image/png': 'png',
+      'image/jpeg': 'jpg',
+      'image/webp': 'webp',
+      'image/svg+xml': 'svg',
+    };
+    const ext = extMap[mimeType] || 'png';
+    const filePath = `${slug}.${ext}`;
+
+    const { error: uploadError } = await supabaseAdmin.storage
+      .from(BUCKET_NAME)
+      .upload(filePath, buffer, {
+        contentType: mimeType,
+        upsert: true,
+        cacheControl: '3600',
+      });
+
+    if (uploadError) return null;
+
+    const { data: pubData } = supabaseAdmin.storage.from(BUCKET_NAME).getPublicUrl(filePath);
+    return `${pubData.publicUrl}?v=${Date.now()}`;
   } catch {
-    return serverCache?.logos || [];
+    return null;
   }
 }
 
-async function writeManifest(logos: CustomBankLogo[]): Promise<boolean> {
-  serverCache = { logos, fetchedAt: Date.now() };
-  if (!supabaseAdmin) return false;
-  const jsonBuffer = Buffer.from(JSON.stringify(logos, null, 2), 'utf-8');
-  const { error } = await supabaseAdmin.storage.from(BUCKET_NAME).upload(MANIFEST_PATH, jsonBuffer, {
-    contentType: 'application/json',
-    upsert: true,
-    cacheControl: '0',
-  });
-  if (error) {
-    console.error('[bank-logos] Erro ao salvar manifest:', error);
-    return false;
+async function readAllLogos(): Promise<CustomBankLogo[]> {
+  const dbLogos = await readLogosFromDb();
+  if (dbLogos.length > 0) {
+    serverCache = { logos: dbLogos, fetchedAt: Date.now() };
+    return dbLogos;
   }
-  return true;
+
+  // Fallback para manifest antigo no Storage, se existir
+  if (supabaseAdmin) {
+    try {
+      const { data, error } = await supabaseAdmin.storage
+        .from(BUCKET_NAME)
+        .download(MANIFEST_PATH);
+      if (!error && data) {
+        const parsed = JSON.parse(await data.text());
+        if (Array.isArray(parsed)) {
+          serverCache = { logos: parsed as CustomBankLogo[], fetchedAt: Date.now() };
+          return parsed as CustomBankLogo[];
+        }
+      }
+    } catch {}
+  }
+
+  return serverCache?.logos || [];
 }
 
 export async function GET() {
   if (serverCache && Date.now() - serverCache.fetchedAt < CACHE_TTL_MS) {
     return NextResponse.json({ logos: serverCache.logos });
   }
-  const logos = await readManifest();
+  const logos = await readAllLogos();
   return NextResponse.json({ logos });
 }
 
@@ -114,13 +189,6 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: 'Apenas contas administradoras podem enviar logos de bancos e cartões.' },
         { status: 403 }
-      );
-    }
-
-    if (!isSupabaseConfigured() || !supabaseAdmin) {
-      return NextResponse.json(
-        { error: 'Supabase Admin não configurado no servidor.' },
-        { status: 500 }
       );
     }
 
@@ -144,63 +212,40 @@ export async function POST(req: Request) {
     }
 
     const mimeType = match[1];
-    const base64Data = match[2];
-    const buffer = Buffer.from(base64Data, 'base64');
-
+    const buffer = Buffer.from(match[2], 'base64');
     if (buffer.length > 1_500_000) {
       return NextResponse.json({ error: 'A imagem deve ter no máximo 1,5 MB.' }, { status: 400 });
     }
 
-    const extMap: Record<string, string> = {
-      'image/png': 'png',
-      'image/jpeg': 'jpg',
-      'image/webp': 'webp',
-      'image/svg+xml': 'svg',
-    };
-    const ext = extMap[mimeType] || 'png';
     const slug = toSlug(name);
     if (!slug) {
       return NextResponse.json({ error: 'Nome inválido para gerar identificador.' }, { status: 400 });
     }
 
-    const bucketReady = await ensureBucketExists();
-    if (!bucketReady) {
-      return NextResponse.json(
-        { error: 'Não foi possível preparar o bucket de logos no Supabase Storage.' },
-        { status: 500 }
-      );
-    }
-
-    const filePath = `${slug}.${ext}`;
-    const { error: uploadError } = await supabaseAdmin.storage
-      .from(BUCKET_NAME)
-      .upload(filePath, buffer, {
-        contentType: mimeType,
-        upsert: true,
-        cacheControl: '3600',
-      });
-
-    if (uploadError) {
-      console.error('[bank-logos] Erro no upload:', uploadError);
-      return NextResponse.json({ error: 'Falha ao salvar a imagem no storage.' }, { status: 500 });
-    }
-
-    const { data: pubData } = supabaseAdmin.storage.from(BUCKET_NAME).getPublicUrl(filePath);
-    const nowTs = Date.now();
-    const imageUrl = `${pubData.publicUrl}?v=${nowTs}`;
+    // 1. Se Supabase Admin Storage estiver disponível, sobe lá; senão usa a imagem otimizada em DataURL
+    const storageUrl = await tryUploadToStorage(slug, mimeType, buffer);
+    const finalImageUrl = storageUrl || imageDataUrl;
 
     const keywordsSet = new Set<string>([name.toLowerCase(), slug, ...rawKeywords]);
-    const currentLogos = await readManifest();
+    const currentLogos = await readAllLogos();
     const nextItem: CustomBankLogo = {
       slug,
       name,
       keywords: Array.from(keywordsSet),
-      imageUrl,
+      imageUrl: finalImageUrl,
       updatedAt: new Date().toISOString(),
     };
 
     const nextLogos = [nextItem, ...currentLogos.filter(l => l.slug !== slug)];
-    await writeManifest(nextLogos);
+    serverCache = { logos: nextLogos, fetchedAt: Date.now() };
+
+    const savedToDb = await writeLogosToDb(nextLogos);
+    if (!savedToDb && isSupabaseConfigured()) {
+      return NextResponse.json(
+        { error: 'Não foi possível salvar no banco de dados. Tente novamente.' },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json({ logos: nextLogos, logo: nextItem });
   } catch (err) {
@@ -225,8 +270,9 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: 'Identificador inválido.' }, { status: 400 });
     }
 
-    const currentLogos = await readManifest();
+    const currentLogos = await readAllLogos();
     const nextLogos = currentLogos.filter(l => l.slug !== slug);
+    serverCache = { logos: nextLogos, fetchedAt: Date.now() };
 
     if (supabaseAdmin) {
       await supabaseAdmin.storage
@@ -235,7 +281,7 @@ export async function DELETE(req: Request) {
         .catch(() => {});
     }
 
-    await writeManifest(nextLogos);
+    await writeLogosToDb(nextLogos);
     return NextResponse.json({ logos: nextLogos });
   } catch (err) {
     console.error('[bank-logos] Erro DELETE:', err);

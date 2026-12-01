@@ -48,7 +48,8 @@ function resizeImageToPngDataUrl(file: File, maxSize = 180): Promise<string> {
         const x = (maxSize - w) / 2;
         const y = (maxSize - h) / 2;
         ctx.drawImage(img, x, y, w, h);
-        resolve(canvas.toDataURL('image/png', 0.92));
+        const webp = canvas.toDataURL('image/webp', 0.85);
+        resolve(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/png', 0.88));
       };
       img.onerror = () => reject(new Error('Imagem inválida'));
       img.src = String(reader.result || '');
