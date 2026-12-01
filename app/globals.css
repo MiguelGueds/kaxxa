@@ -8,37 +8,37 @@
   color-scheme: light dark;
   supported-color-schemes: light dark;
   /* =========================================================================
-     PALETA OFICIAL KAXXA — ESMERALDA EXECUTIVA
+     PALETA OFICIAL KAXXA — OBSIDIAN & MINT EMERALD (FEESPLIT / ORBIT)
   ========================================================================= */
-  --kaxxa-canvas: #EFF1EE;
+  --kaxxa-canvas: #F4F5F7;
   --kaxxa-surface: #FFFFFF;
-  --kaxxa-surface-muted: #F4F6F3;
-  --kaxxa-ink: #0D1410;
-  --kaxxa-muted: #647169;
-  --kaxxa-border: rgba(9, 20, 15, 0.08);
-  --kaxxa-dark: #09140F;
-  --kaxxa-dark-elevated: #112119;
+  --kaxxa-surface-muted: #ECEEF2;
+  --kaxxa-ink: #111317;
+  --kaxxa-muted: #68707C;
+  --kaxxa-border: rgba(17, 19, 23, 0.08);
+  --kaxxa-dark: #111317;
+  --kaxxa-dark-elevated: #1A1D24;
   --kaxxa-accent: #0F6E4A;
   --kaxxa-accent-hover: #0C5A3C;
-  --kaxxa-accent-bright: #22C55E;
-  --kaxxa-accent-soft: #E3F5EC;
-  --luxury-ink: #0D1410;
-  --luxury-muted: #647169;
-  --luxury-line: rgba(9, 20, 15, 0.08);
+  --kaxxa-accent-bright: #10B981;
+  --kaxxa-accent-soft: #E5F6EE;
+  --luxury-ink: #111317;
+  --luxury-muted: #68707C;
+  --luxury-line: rgba(17, 19, 23, 0.08);
   --luxury-accent: #0F6E4A;
 }
 
 html.dark {
-  --kaxxa-canvas: #080D0A;
-  --kaxxa-surface: #101914;
-  --kaxxa-surface-muted: #16231C;
-  --kaxxa-ink: #F3F5F3;
-  --kaxxa-muted: #92A399;
-  --kaxxa-border: rgba(255, 255, 255, 0.08);
-  --kaxxa-dark: #060B08;
-  --kaxxa-dark-elevated: #122018;
+  --kaxxa-canvas: #0B0C0E;
+  --kaxxa-surface: #121316;
+  --kaxxa-surface-muted: #191B20;
+  --kaxxa-ink: #F4F5F7;
+  --kaxxa-muted: #8B909A;
+  --kaxxa-border: rgba(255, 255, 255, 0.075);
+  --kaxxa-dark: #0B0C0E;
+  --kaxxa-dark-elevated: #191B20;
   --kaxxa-accent: #10B981;
-  --kaxxa-accent-hover: #22C55E;
+  --kaxxa-accent-hover: #34D399;
   --kaxxa-accent-bright: #34D399;
   --kaxxa-accent-soft: rgba(16, 185, 129, 0.14);
 }
@@ -687,19 +687,19 @@ html.dark .kaxxa-card-interactive:hover {
   border-color: rgba(52, 211, 153, 0.42);
 }
 
-/* Matte Obsidian / Deep Forest Accent Card — estático e nítido */
+/* Matte Obsidian Accent Card — estático, inspirado em Feesplit / Orbit */
 .kaxxa-hero-card,
 .kaxxa-dark-card {
-  background: linear-gradient(145deg, #09140F 0%, #0E1F17 65%, #11291D 100%);
-  color: #FFFFFF;
-  border: 1px solid rgba(52, 211, 153, 0.14);
+  background: #121316;
+  color: #F4F5F7;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 18px;
   box-shadow: none;
   transition: border-color 140ms ease;
 }
 
 .kaxxa-hero-card:hover {
-  border-color: rgba(52, 211, 153, 0.3);
+  border-color: rgba(16, 185, 129, 0.35);
 }
 
 .kaxxa-dark-inner {

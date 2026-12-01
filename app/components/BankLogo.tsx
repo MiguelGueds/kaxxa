@@ -210,27 +210,27 @@ export function BankLogo({ name, size = 'md', className = '' }: BankLogoProps) {
     );
   }
 
-  // 1. Se existir imagem PNG na pasta /logos/bancos/, renderiza em container 100% arredondado com encaixe total (object-contain)
+  // 1. Se existir imagem PNG na pasta /logos/bancos/, renderiza limpo sem bordas externas
   if (!imgError && slug) {
     return (
       <div 
-        className={`rounded-full aspect-square shrink-0 flex items-center justify-center bg-white border border-[#E5E7EB] shadow-xs overflow-hidden ${sizeConfig.wrapper} ${className}`}
+        className={`rounded-full aspect-square shrink-0 flex items-center justify-center overflow-hidden ${sizeConfig.wrapper} ${className}`}
         title={name}
       >
         <img
           src={`/logos/bancos/${slug}.png`}
           alt={name}
-          className="w-full h-full object-contain rounded-full select-none pointer-events-none"
+          className="w-full h-full object-cover rounded-full select-none pointer-events-none"
           onError={() => setImgError(true)}
         />
       </div>
     );
   }
 
-  // 2. Fallback: Badge 100% arredondado com as cores e inicial característica do banco
+  // 2. Fallback: Badge limpo sem borda externa
   return (
     <div 
-      className={`rounded-full aspect-square shrink-0 flex items-center justify-center font-black shadow-xs select-none tracking-tight border border-[#E5E7EB] ${sizeConfig.wrapper} ${sizeConfig.text} ${badgeConfig.bg} ${badgeConfig.text} ${className}`} 
+      className={`rounded-full aspect-square shrink-0 flex items-center justify-center font-bold select-none tracking-tight ${sizeConfig.wrapper} ${sizeConfig.text} ${badgeConfig.bg} ${badgeConfig.text} ${className}`} 
       title={name}
     >
       {badgeConfig.label}

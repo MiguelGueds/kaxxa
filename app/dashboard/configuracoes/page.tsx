@@ -789,9 +789,7 @@ function SettingsContent() {
                   className="px-5 py-4 flex items-center justify-between gap-4 hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-center shrink-0">
-                      <BankLogo name={acc.name} size="sm" />
-                    </div>
+                    <BankLogo name={acc.name} size="md" />
                     <div className="min-w-0">
                       <span className="text-sm font-semibold text-[var(--kaxxa-ink)] block truncate">{acc.name}</span>
                       <span className="inline-flex items-center mt-0.5 text-[11px] text-[var(--kaxxa-muted)]">
@@ -862,9 +860,7 @@ function SettingsContent() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
-                        <CreditCard size={18} />
-                      </div>
+                      <BankLogo name={card.name} size="md" />
                       <div className="min-w-0">
                         <span className="text-sm font-semibold text-[var(--kaxxa-ink)] block truncate">
                           {card.name}

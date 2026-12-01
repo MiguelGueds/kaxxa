@@ -2097,15 +2097,7 @@ export default function MinhasFaturasPage() {
                     {/* Topo do Cartão */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 ${
-                            isSelected
-                              ? 'bg-white/10'
-                              : 'bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]'
-                          }`}
-                        >
-                          <BankLogo name={card.bank || card.name} size="xs" />
-                        </div>
+                        <BankLogo name={card.name || card.bank} size="sm" />
                         <div className="min-w-0">
                           <h3
                             className={`text-sm font-semibold truncate ${

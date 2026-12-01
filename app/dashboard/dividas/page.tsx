@@ -1362,146 +1362,114 @@ export default function DividasPage() {
                 <div
                   key={debt.id}
                   onClick={() => setViewingHistoryDebt(debt)}
-                  className={`kaxxa-card kaxxa-card-interactive p-5 sm:p-6 flex flex-col justify-between gap-4 cursor-pointer min-w-0 group transition-all ${
+                  className={`kaxxa-card kaxxa-card-interactive p-4 flex flex-col justify-between gap-2.5 cursor-pointer min-w-0 group ${
                     isPaidOff ? 'opacity-55 hover:opacity-100 saturate-50 hover:saturate-100' : ''
                   }`}
                 >
-                  <div className="space-y-4 min-w-0">
-                    {/* Topo minimalista */}
-                    <div className="flex items-start justify-between gap-2.5">
-                      <div className="flex items-center gap-3 min-w-0">
+                  <div className="space-y-2.5 min-w-0">
+                    {/* Linha 1: Logo + Nome + Status */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         {isPerson ? (
-                          <div className="w-9 h-9 rounded-full kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
-                            <User size={16} />
+                          <div className="w-8 h-8 rounded-full kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
+                            <User size={14} />
                           </div>
                         ) : (
-                          <div className="w-9 h-9 rounded-full bg-[var(--kaxxa-surface-muted)] flex items-center justify-center shrink-0">
-                            <BankLogo name={debt.bank} size="sm" />
-                          </div>
+                          <BankLogo name={debt.bank} size="sm" />
                         )}
                         <div className="min-w-0">
-                          <h3 className="text-[15px] font-semibold text-[var(--kaxxa-ink)] group-hover:text-[var(--kaxxa-accent)] transition-colors truncate">
+                          <h3 className="text-[13.5px] font-semibold text-[var(--kaxxa-ink)] group-hover:text-[var(--kaxxa-accent)] transition-colors truncate leading-tight">
                             {debt.name}
                           </h3>
-                          <p className="text-[11.5px] text-[var(--kaxxa-muted)] truncate">
-                            {debt.bank} · {CATEGORY_MAP[debt.category]?.label || debt.category}
+                          <p className="text-[11px] text-[var(--kaxxa-muted)] truncate">
+                            {debt.bank} · {isFlexible ? 'Livre' : `${debt.paidInstallments}/${debt.totalInstallments}x`}
+                            {!isFlexible && ` · R$ ${formatCurrency(debt.monthlyPayment)}`}
                           </p>
                         </div>
                       </div>
 
                       <span
-                        className={`inline-flex items-center gap-1 text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${
+                        className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
                           isPaidOff
                             ? 'kaxxa-accent-bg-soft'
-                            : 'text-[var(--kaxxa-muted)]'
+                            : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
                         }`}
                       >
-                        {isPaidOff && <CheckCheck size={11} />}
+                        {isPaidOff && <CheckCheck size={10} />}
                         <span>{isPaidOff ? 'Quitada' : `${progress.toFixed(0)}%`}</span>
                       </span>
                     </div>
 
-                    {/* Badges discretos (Início futuro, Terceiro, INCC, Intercaladas, Fase de Obra) */}
+                    {/* Badges compactos (somente se existirem) */}
                     {(isFutureStartDate(debt.startDate) || debt.isThirdPartyResponsibility || (debt.monthlyAdjustmentRate || 0) > 0 || balloonsCount > 0 || constructionFeesTotal > 0) && (
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-1">
                         {isFutureStartDate(debt.startDate) && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0F6E4A]/12 text-[#0F6E4A] dark:text-[#34D399] text-[10.5px] font-semibold">
-                            <Clock size={10} />
-                            Inicia em {formatStartMonthLabel(debt.startDate)}
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#10B981]/12 text-[#10B981] text-[10px] font-semibold">
+                            <Clock size={9} />
+                            Inicia {formatStartMonthLabel(debt.startDate)}
                           </span>
                         )}
                         {debt.isThirdPartyResponsibility && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10.5px] font-medium">
-                            <Users size={11} />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 text-[10px] font-medium">
                             {debt.thirdPartyDebtorName || 'Terceiro'}
                           </span>
                         )}
                         {(debt.monthlyAdjustmentRate || 0) > 0 && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] text-[10.5px] font-medium tabular-nums">
-                            Reajuste ~{debt.monthlyAdjustmentRate}%/mês
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] text-[10px] tabular-nums">
+                            ~{debt.monthlyAdjustmentRate}%/mês
                           </span>
                         )}
                         {balloonsCount > 0 && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] text-[10.5px] font-medium">
-                            +{balloonsCount} {balloonsCount === 1 ? 'intercalada' : 'intercaladas'}
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] text-[10px]">
+                            +{balloonsCount} interc.
                           </span>
                         )}
                         {constructionFeesTotal > 0 && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] text-[10.5px] font-medium tabular-nums">
-                            Obra: R$ {formatCurrency(constructionFeesTotal)}
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] text-[10px] tabular-nums">
+                            Obra R$ {formatCurrency(constructionFeesTotal)}
                           </span>
                         )}
                       </div>
                     )}
 
-                    {/* Saldo Devedor + Barra fina minimalista */}
-                    <div className="space-y-2.5">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <div>
-                          <span className="text-[11px] text-[var(--kaxxa-muted)] block">
-                            {isPaidOff ? 'Saldo quitado' : 'Saldo restante'}
-                          </span>
-                          <span
-                            className={`text-2xl font-semibold tracking-[-0.025em] tabular-nums ${
-                              isPaidOff ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-ink)]'
-                            }`}
-                          >
-                            R$ {formatCurrency(debt.currentBalance)}
-                          </span>
-                        </div>
-                        <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
+                    {/* Linha 2: Saldo + Barra fina */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                        <span
+                          className={`text-lg font-semibold tracking-[-0.02em] ${
+                            isPaidOff ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-ink)]'
+                          }`}
+                        >
+                          R$ {formatCurrency(debt.currentBalance)}
+                        </span>
+                        <span className="text-[10.5px] text-[var(--kaxxa-muted)]">
                           de R$ {formatCurrency(debt.originalAmount)}
                         </span>
                       </div>
-
-                      <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
+                      <div className="w-full h-1 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] transition-all duration-500"
+                          className="h-full rounded-full bg-[#10B981]"
                           style={{ width: `${progress}%` }}
                         />
                       </div>
                     </div>
 
-                    {/* Métricas abertas e limpas (sem caixas internas) */}
-                    <div className="grid grid-cols-3 gap-2 pt-1 tabular-nums">
-                      <div className="min-w-0">
-                        <span className="text-[10.5px] text-[var(--kaxxa-muted)] block">Já pago</span>
-                        <span className="text-xs font-semibold text-[var(--kaxxa-ink)] truncate block">
-                          R$ {formatCurrency(debt.totalPaid)}
-                        </span>
-                      </div>
-                      <div className="min-w-0">
-                        <span className="text-[10.5px] text-[var(--kaxxa-muted)] block">Descontos</span>
-                        <span
-                          className={`text-xs font-semibold truncate block ${
-                            debt.totalDiscounts > 0 ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-muted)]'
-                          }`}
-                        >
-                          {debt.totalDiscounts > 0 ? `R$ ${formatCurrency(debt.totalDiscounts)}` : 'R$ 0,00'}
-                        </span>
-                      </div>
-                      <div className="min-w-0 text-right">
-                        <span className="text-[10.5px] text-[var(--kaxxa-muted)] block">
-                          {isFlexible ? 'Modalidade' : 'Parcelas'}
-                        </span>
-                        <span className="text-xs font-semibold text-[var(--kaxxa-ink)] truncate block">
-                          {isFlexible ? 'Livre' : `${debt.paidInstallments}/${debt.totalInstallments}`}
-                        </span>
-                      </div>
+                    {/* Linha 3: Pago e Descontos inline */}
+                    <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums text-[var(--kaxxa-muted)]">
+                      <span>
+                        Pago: <strong className="text-[var(--kaxxa-ink)] font-semibold">R$ {formatCurrency(debt.totalPaid)}</strong>
+                      </span>
+                      <span>
+                        Desc.:{' '}
+                        <strong className={debt.totalDiscounts > 0 ? 'kaxxa-accent-text font-semibold' : 'font-medium'}>
+                          R$ {formatCurrency(debt.totalDiscounts)}
+                        </strong>
+                      </span>
                     </div>
-
-                    {!isFlexible && (
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-                        <span>
-                          Base: <strong className="text-[var(--kaxxa-ink)] font-medium">R$ {formatCurrency(debt.monthlyPayment)}</strong>/mês · Dia {debt.dueDay}
-                        </span>
-                        <span>{debt.interestRate}</span>
-                      </div>
-                    )}
                   </div>
 
-                  {/* Rodapé de Ações — Pagar, Editar e Excluir sempre visíveis */}
-                  <div className="pt-3 border-t border-[var(--kaxxa-border)] flex items-center justify-between gap-2">
+                  {/* Rodapé ultra-compacto */}
+                  <div className="pt-2 border-t border-[var(--kaxxa-border)] flex items-center justify-between gap-2">
                     {!isPaidOff ? (
                       <button
                         type="button"
@@ -1509,29 +1477,29 @@ export default function DividasPage() {
                           e.stopPropagation();
                           openPayModalForDebt(debt);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full kaxxa-btn-primary text-[11.5px] font-semibold"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full kaxxa-btn-primary text-[11px] font-semibold"
                       >
-                        <Zap size={12} />
+                        <Zap size={11} />
                         <span>Pagar</span>
                       </button>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold kaxxa-accent-text">
-                        <CheckCheck size={13} />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold kaxxa-accent-text">
+                        <CheckCheck size={12} />
                         <span>Quitado</span>
                       </span>
                     )}
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-0.5">
                       <button
                         type="button"
                         onClick={e => {
                           e.stopPropagation();
                           handleOpenEditDebt(debt);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]"
                         title="Editar dívida"
                       >
-                        <Pencil size={12} />
+                        <Pencil size={11} />
                         <span>Editar</span>
                       </button>
                       <button
@@ -1540,10 +1508,10 @@ export default function DividasPage() {
                           e.stopPropagation();
                           setDeleteCandidate(debt);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10"
                         title="Excluir dívida"
                       >
-                        <Trash2 size={12} />
+                        <Trash2 size={11} />
                         <span>Excluir</span>
                       </button>
                     </div>
