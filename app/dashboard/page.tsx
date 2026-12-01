@@ -20,6 +20,7 @@ import { debtsService, DbDebt } from '@/lib/services/debts';
 import { investmentsService, DbInvestment } from '@/lib/services/investments';
 import { transactionsService, DbTransaction } from '@/lib/services/transactions';
 import { cardsService, DbCard } from '@/lib/services/cards';
+import { fixedCostsService, FixedCostItem } from '@/lib/services/fixedCosts';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
 import { KaxxaKLogo } from '@/app/components/KaxxaLogo';
@@ -97,6 +98,9 @@ export default function DashboardPage() {
   const [investments, setInvestments] = useState<DbInvestment[]>(() => memoryDashboardSnapshot?.investments || []);
   const [transactions, setTransactions] = useState<DbTransaction[]>(() => memoryDashboardSnapshot?.transactions || []);
   const [cards, setCards] = useState<DbCard[]>(() => memoryDashboardSnapshot?.cards || []);
+  const [fixedCosts, setFixedCosts] = useState<FixedCostItem[]>(() =>
+    typeof window !== 'undefined' ? fixedCostsService.getCachedFixedCosts() : []
+  );
   const [loading, setLoading] = useState(() => memoryDashboardSnapshot === null);
 
   const [period, setPeriod] = useState<PeriodFilter>('6m');
@@ -159,12 +163,13 @@ export default function DashboardPage() {
     // 2. Revalidação silenciosa com o Supabase em segundo plano (sem bloqueio de 20s e sem banner "Atualizando...")
     const load = async () => {
       try {
-        const [nextAccounts, nextDebts, nextInvestments, nextTransactions, nextCards] = await Promise.all([
+        const [nextAccounts, nextDebts, nextInvestments, nextTransactions, nextCards, nextFixedCosts] = await Promise.all([
           accountsService.fetchAccounts(),
           debtsService.fetchDebts(),
           investmentsService.fetchInvestments(),
           transactionsService.fetchTransactions(250),
           cardsService.fetchCards(),
+          fixedCostsService.getFixedCosts(),
         ]);
         if (!active) return;
         const safeAccounts = nextAccounts || [];
@@ -179,6 +184,7 @@ export default function DashboardPage() {
         setInvestments(safeInvestments);
         setTransactions(safeTransactions);
         setCards(safeCards);
+        setFixedCosts(nextFixedCosts || []);
 
         const freshUserId = getCurrentCachedUserId();
         if (freshUserId) {
@@ -567,6 +573,75 @@ export default function DashboardPage() {
           </div>
         </Link>
       </section>
+
+      {/* =========================================================================
+          2B. CONSOLIDADO MENSAL DE GASTOS (CUSTOS FIXOS + FATURAS + DÍVIDAS)
+      ========================================================================= */}
+      {(() => {
+        const nowObj = new Date();
+        const currentMonthKey = `${nowObj.getFullYear()}-${String(nowObj.getMonth() + 1).padStart(2, '0')}`;
+        const fixedCostsMonthly = fixedCosts.reduce((sum, item) => {
+          const paidEntry = item.paidMonths?.[currentMonthKey];
+          return sum + Number(paidEntry ? paidEntry.amount : item.estimatedAmount || 0);
+        }, 0);
+        const fixedCostsPaidCount = fixedCosts.filter(item => Boolean(item.paidMonths?.[currentMonthKey])).length;
+
+        const activeDebtsMonthly = debts
+          .filter(d => {
+            if (d.status !== 'ACTIVE') return false;
+            if (d.start_date && /^\d{4}-\d{2}/.test(d.start_date)) {
+              const [y, m] = d.start_date.split('-').map(Number);
+              if (y > nowObj.getFullYear() || (y === nowObj.getFullYear() && m > nowObj.getMonth() + 1)) return false;
+            }
+            return Number(d.monthly_payment || 0) > 0;
+          })
+          .reduce((sum, d) => sum + Number(d.monthly_payment || 0), 0);
+
+        const consolidatedMonthTotal = fixedCostsMonthly + totalCardUsed + activeDebtsMonthly;
+
+        return (
+          <section className="kaxxa-card px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <span className="w-[2px] h-8 rounded-full bg-[var(--kaxxa-accent)] mt-0.5 shrink-0" />
+              <div>
+                <span className="text-[11px] uppercase tracking-[0.08em] text-[var(--kaxxa-muted)] block">
+                  Consolidado previsto do mês
+                </span>
+                <span className="text-xl font-normal text-[var(--kaxxa-ink)] tabular-nums">
+                  R$ {formatCurrency(consolidatedMonthTotal, isConcealed)}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-4 sm:gap-6 text-xs tabular-nums">
+              <Link href="/dashboard/transacoes" className="group">
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)] block group-hover:text-[var(--kaxxa-accent)]">
+                  Custos fixos ({fixedCostsPaidCount}/{fixedCosts.length})
+                </span>
+                <span className="text-sm font-medium text-[var(--kaxxa-ink)]">
+                  R$ {formatCurrency(fixedCostsMonthly, isConcealed)}
+                </span>
+              </Link>
+              <Link href="/dashboard/cartoes" className="group">
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)] block group-hover:text-[var(--kaxxa-accent)]">
+                  Faturas cartão
+                </span>
+                <span className="text-sm font-medium text-[var(--kaxxa-ink)]">
+                  R$ {formatCurrency(totalCardUsed, isConcealed)}
+                </span>
+              </Link>
+              <Link href="/dashboard/dividas" className="group">
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)] block group-hover:text-[var(--kaxxa-accent)]">
+                  Dívidas / Financ.
+                </span>
+                <span className="text-sm font-medium text-[var(--kaxxa-ink)]">
+                  R$ {formatCurrency(activeDebtsMonthly, isConcealed)}
+                </span>
+              </Link>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* =========================================================================
           3. GRID ASSIMÉTRICO PRINCIPAL (FLUXO + RESUMO DO MÊS)

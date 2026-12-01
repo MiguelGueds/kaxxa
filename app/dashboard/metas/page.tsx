@@ -5,37 +5,22 @@ import {
   Target,
   Plus,
   Check,
+  X,
   ChevronLeft,
   ChevronRight,
   MessageSquare,
   Pencil,
   Trash2,
-  X,
-  Dumbbell,
-  HeartPulse,
-  Wallet,
-  BookOpen,
-  Sparkles,
-  CheckCheck,
   Calendar,
 } from 'lucide-react';
 import { PortalModal } from '@/app/components/PortalModal';
-import { habitsService, HabitGoal, HabitCategory } from '@/lib/services/habits';
+import { habitsService, HabitGoal, HabitCheckStatus } from '@/lib/services/habits';
 import { generateUuid } from '@/lib/utils/uuid';
 
 const MONTH_NAMES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
-
-const CATEGORY_META: Record<HabitCategory, { label: string; icon: any }> = {
-  TREINO: { label: 'Treino / Esporte', icon: Dumbbell },
-  SAUDE: { label: 'Saúde / Bem-estar', icon: HeartPulse },
-  FINANCAS: { label: 'Finanças', icon: Wallet },
-  ESTUDOS: { label: 'Estudos / Leitura', icon: BookOpen },
-  ROTINA: { label: 'Rotina diária', icon: Sparkles },
-  OUTRO: { label: 'Pessoal', icon: Target },
-};
 
 function getTodayIso(): string {
   const now = new Date();
@@ -53,19 +38,19 @@ export default function MetasPage() {
 
   const now = new Date();
   const [selectedYear, setSelectedYear] = useState(now.getFullYear());
-  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1); // 1..12
+  const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
 
-  // Modal Criar / Editar Meta
+  // Modal Criar / Editar Meta (apenas Título + Descrição)
   const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<HabitGoal | null>(null);
   const [goalName, setGoalName] = useState('');
-  const [goalCategory, setGoalCategory] = useState<HabitCategory>('TREINO');
-  const [goalTarget, setGoalTarget] = useState('20');
+  const [goalDescription, setGoalDescription] = useState('');
 
-  // Modal Check-in com Comentário
+  // Modal Check-in (Venci / Perdi + Comentário)
   const [checkModalTarget, setCheckModalTarget] = useState<{ habit: HabitGoal; dateIso: string } | null>(null);
+  const [checkStatus, setCheckStatus] = useState<HabitCheckStatus>('WON');
   const [checkComment, setCheckComment] = useState('');
-  const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
+  const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let active = true;
@@ -102,28 +87,25 @@ export default function MetasPage() {
   const openNewGoal = () => {
     setEditingGoal(null);
     setGoalName('');
-    setGoalCategory('TREINO');
-    setGoalTarget('20');
+    setGoalDescription('');
     setIsGoalModalOpen(true);
   };
 
   const openEditGoal = (h: HabitGoal) => {
     setEditingGoal(h);
     setGoalName(h.name);
-    setGoalCategory(h.category);
-    setGoalTarget(String(h.monthlyTarget));
+    setGoalDescription(h.description || '');
     setIsGoalModalOpen(true);
   };
 
   const handleSaveGoal = async () => {
     const cleanName = goalName.trim();
-    const target = Math.max(1, Math.min(31, parseInt(goalTarget, 10) || 1));
     if (!cleanName) return;
 
     if (editingGoal) {
       const next = habits.map(h =>
         h.id === editingGoal.id
-          ? { ...h, name: cleanName, category: goalCategory, monthlyTarget: target }
+          ? { ...h, name: cleanName, description: goalDescription.trim() || undefined }
           : h
       );
       await persist(next);
@@ -131,8 +113,7 @@ export default function MetasPage() {
       const newHabit: HabitGoal = {
         id: generateUuid(),
         name: cleanName,
-        category: goalCategory,
-        monthlyTarget: target,
+        description: goalDescription.trim() || undefined,
         checkIns: [],
         createdAt: new Date().toISOString(),
       };
@@ -149,7 +130,30 @@ export default function MetasPage() {
   const openCheckInModal = (habit: HabitGoal, dateIso: string) => {
     const existing = habit.checkIns.find(c => c.date === dateIso);
     setCheckModalTarget({ habit, dateIso });
+    setCheckStatus(existing?.status === 'LOST' ? 'LOST' : 'WON');
     setCheckComment(existing?.comment || '');
+  };
+
+  const handleQuickMarkToday = async (habit: HabitGoal, status: HabitCheckStatus) => {
+    const existing = habit.checkIns.find(c => c.date === todayIso);
+    if (existing && (existing.status || 'WON') === status) {
+      // Clicar novamente no mesmo status desmarca o dia
+      await persist(
+        habits.map(h => (h.id === habit.id ? { ...h, checkIns: h.checkIns.filter(c => c.date !== todayIso) } : h))
+      );
+      return;
+    }
+    const next = habits.map(h => {
+      if (h.id !== habit.id) return h;
+      const others = h.checkIns.filter(c => c.date !== todayIso);
+      return {
+        ...h,
+        checkIns: [{ date: todayIso, status, comment: existing?.comment, createdAt: Date.now() }, ...others].sort(
+          (a, b) => b.date.localeCompare(a.date)
+        ),
+      };
+    });
+    await persist(next);
   };
 
   const handleConfirmCheckIn = async () => {
@@ -161,8 +165,8 @@ export default function MetasPage() {
       const others = h.checkIns.filter(c => c.date !== dateIso);
       return {
         ...h,
-        checkIns: [{ date: dateIso, comment: cleanComment, createdAt: Date.now() }, ...others].sort((a, b) =>
-          b.date.localeCompare(a.date)
+        checkIns: [{ date: dateIso, status: checkStatus, comment: cleanComment, createdAt: Date.now() }, ...others].sort(
+          (a, b) => b.date.localeCompare(a.date)
         ),
       };
     });
@@ -172,58 +176,31 @@ export default function MetasPage() {
   };
 
   const handleRemoveCheckIn = async (habitId: string, dateIso: string) => {
-    const next = habits.map(h =>
-      h.id === habitId ? { ...h, checkIns: h.checkIns.filter(c => c.date !== dateIso) } : h
+    await persist(
+      habits.map(h => (h.id === habitId ? { ...h, checkIns: h.checkIns.filter(c => c.date !== dateIso) } : h))
     );
-    await persist(next);
     setCheckModalTarget(null);
   };
 
-  const handleQuickToggleToday = async (habit: HabitGoal) => {
-    const hasToday = habit.checkIns.some(c => c.date === todayIso);
-    if (hasToday) {
-      await handleRemoveCheckIn(habit.id, todayIso);
-    } else {
-      const next = habits.map(h =>
-        h.id === habit.id
-          ? {
-              ...h,
-              checkIns: [{ date: todayIso, createdAt: Date.now() }, ...h.checkIns].sort((a, b) =>
-                b.date.localeCompare(a.date)
-              ),
-            }
-          : h
-      );
-      await persist(next);
-    }
-  };
-
-  // KPIs do mês selecionado
+  // Estatísticas globais do mês
   const stats = useMemo(() => {
-    if (habits.length === 0) {
-      return { avgPct: 0, completedCount: 0, totalChecks: 0, doneToday: 0 };
-    }
-    let pctSum = 0;
-    let completedCount = 0;
-    let totalChecks = 0;
-    let doneToday = 0;
+    let won = 0;
+    let lost = 0;
+    let wonToday = 0;
 
     for (const h of habits) {
       const monthChecks = h.checkIns.filter(c => c.date.startsWith(monthKey));
-      const count = monthChecks.length;
-      const pct = Math.min(100, (count / Math.max(1, h.monthlyTarget)) * 100);
-      pctSum += pct;
-      if (count >= h.monthlyTarget) completedCount++;
-      totalChecks += count;
-      if (h.checkIns.some(c => c.date === todayIso)) doneToday++;
+      for (const c of monthChecks) {
+        if ((c.status || 'WON') === 'LOST') lost++;
+        else won++;
+      }
+      const todayCheck = h.checkIns.find(c => c.date === todayIso);
+      if (todayCheck && (todayCheck.status || 'WON') === 'WON') wonToday++;
     }
 
-    return {
-      avgPct: Math.round(pctSum / habits.length),
-      completedCount,
-      totalChecks,
-      doneToday,
-    };
+    const total = won + lost;
+    const winRate = total > 0 ? Math.round((won / total) * 100) : 0;
+    return { won, lost, total, winRate, wonToday };
   }, [habits, monthKey, todayIso]);
 
   return (
@@ -236,12 +213,11 @@ export default function MetasPage() {
             Metas &amp; Hábitos
           </h1>
           <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
-            Controle mensal de disciplina com check-ins diários e comentários
+            Marque suas vitórias e deslizes do mês com anotações diárias
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Seletor de Mês */}
           <div className="inline-flex items-center gap-1 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-2 py-1">
             <button
               type="button"
@@ -273,38 +249,38 @@ export default function MetasPage() {
         </div>
       </header>
 
-      {/* Faixa minimalista de 4 KPIs (Preto & Branco + Verde complemento) */}
+      {/* Faixa minimalista de 4 KPIs */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-y-4 lg:gap-y-0 lg:divide-x divide-[var(--kaxxa-border)] py-3 border-y border-[var(--kaxxa-border)]">
         <div className="lg:pr-6">
-          <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Meta mensal atingida</span>
+          <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Aproveitamento</span>
           <span className="mt-0.5 text-2xl font-normal text-[var(--kaxxa-ink)] tabular-nums block">
-            {stats.avgPct}%
+            {stats.winRate}%
           </span>
-          <span className="text-[11px] kaxxa-accent-text block mt-0.5">Média das suas metas</span>
+          <span className="text-[11px] kaxxa-accent-text block mt-0.5">Taxa de vitórias no mês</span>
         </div>
 
         <div className="lg:px-6">
-          <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Metas batidas</span>
-          <span className="mt-0.5 text-2xl font-normal text-[var(--kaxxa-ink)] tabular-nums block">
-            {stats.completedCount}/{habits.length}
+          <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Venci</span>
+          <span className="mt-0.5 text-2xl font-normal kaxxa-accent-text tabular-nums block">
+            {stats.won}
           </span>
-          <span className="text-[11px] text-[var(--kaxxa-muted)] block mt-0.5">100% cumpridas no mês</span>
+          <span className="text-[11px] text-[var(--kaxxa-muted)] block mt-0.5">Dias cumpridos</span>
         </div>
 
         <div className="lg:px-6">
-          <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Check-ins no mês</span>
-          <span className="mt-0.5 text-2xl font-normal text-[var(--kaxxa-ink)] tabular-nums block">
-            {stats.totalChecks}
+          <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Perdi</span>
+          <span className="mt-0.5 text-2xl font-normal text-rose-500 tabular-nums block">
+            {stats.lost}
           </span>
-          <span className="text-[11px] text-[var(--kaxxa-muted)] block mt-0.5">Registros em {MONTH_NAMES[selectedMonth - 1]}</span>
+          <span className="text-[11px] text-[var(--kaxxa-muted)] block mt-0.5">Dias perdidos</span>
         </div>
 
         <div className="lg:pl-6">
-          <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Concluídas hoje</span>
+          <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Hoje</span>
           <span className="mt-0.5 text-2xl font-normal text-[var(--kaxxa-ink)] tabular-nums block">
-            {stats.doneToday}/{habits.length}
+            {stats.wonToday}/{habits.length}
           </span>
-          <span className="text-[11px] text-[var(--kaxxa-muted)] block mt-0.5">Progresso do dia</span>
+          <span className="text-[11px] text-[var(--kaxxa-muted)] block mt-0.5">Vitórias de hoje</span>
         </div>
       </section>
 
@@ -312,12 +288,12 @@ export default function MetasPage() {
       {habits.length === 0 ? (
         <div className="kaxxa-card p-10 text-center space-y-3">
           <div className="w-11 h-11 rounded-2xl bg-[var(--kaxxa-surface-muted)] flex items-center justify-center mx-auto text-[var(--kaxxa-accent)]">
-            <Target size={20} />
+            <Target size={20} strokeWidth={1.6} />
           </div>
           <div>
-            <h3 className="text-sm font-medium text-[var(--kaxxa-ink)]">Nenhuma meta cadastrada ainda</h3>
+            <h3 className="text-sm font-medium text-[var(--kaxxa-ink)]">Nenhuma meta cadastrada</h3>
             <p className="text-xs text-[var(--kaxxa-muted)] mt-1 max-w-sm mx-auto">
-              Crie metas como Academia (20x/mês), Caminhada (15x/mês) ou Leitura e marque seus check-ins diários com comentários.
+              Crie seus hábitos (ex.: Academia, Caminhada, Sem açúcar) e marque cada dia como <strong>Venci</strong> ou <strong>Perdi</strong> com comentários.
             </p>
           </div>
           <button
@@ -334,48 +310,57 @@ export default function MetasPage() {
           {habits.map(habit => {
             const monthChecks = habit.checkIns.filter(c => c.date.startsWith(monthKey));
             const checkMap = new Map(monthChecks.map(c => [c.date, c]));
-            const count = monthChecks.length;
-            const pct = Math.min(100, Math.round((count / Math.max(1, habit.monthlyTarget)) * 100));
-            const isGoalMet = count >= habit.monthlyTarget;
-            const doneToday = habit.checkIns.some(c => c.date === todayIso);
-            const commentsCount = monthChecks.filter(c => c.comment).length;
-            const CatIcon = CATEGORY_META[habit.category]?.icon || Target;
-            const showComments = Boolean(expandedComments[habit.id]);
+            const wonCount = monthChecks.filter(c => (c.status || 'WON') === 'WON').length;
+            const lostCount = monthChecks.filter(c => c.status === 'LOST').length;
+            const markedCount = wonCount + lostCount;
+            const winPct = markedCount > 0 ? Math.round((wonCount / markedCount) * 100) : 0;
+            const lostPct = markedCount > 0 ? 100 - winPct : 0;
+            const todayCheck = habit.checkIns.find(c => c.date === todayIso);
+            const todayStatus = todayCheck ? todayCheck.status || 'WON' : null;
+            const notesCount = monthChecks.filter(c => c.comment).length;
+            const showNotes = Boolean(expandedNotes[habit.id]);
 
             return (
               <div key={habit.id} className="kaxxa-card p-5 space-y-4">
-                {/* Topo da Meta */}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-[var(--kaxxa-surface-muted)] flex items-center justify-center text-[var(--kaxxa-accent)] shrink-0">
-                      <CatIcon size={16} strokeWidth={1.7} />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-medium text-[var(--kaxxa-ink)] truncate">{habit.name}</h3>
-                      <span className="text-[11px] text-[var(--kaxxa-muted)] block">
-                        {CATEGORY_META[habit.category]?.label} · Meta: {habit.monthlyTarget}x/mês
-                      </span>
-                    </div>
+                {/* Topo: Título + Descrição + Botões Venci / Perdi Hoje */}
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[15px] font-medium text-[var(--kaxxa-ink)] truncate">{habit.name}</h3>
+                    {habit.description && (
+                      <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5 line-clamp-2">{habit.description}</p>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
-                      onClick={() => handleQuickToggleToday(habit)}
-                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-medium transition-colors ${
-                        doneToday
+                      onClick={() => handleQuickMarkToday(habit, 'WON')}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
+                        todayStatus === 'WON'
                           ? 'bg-[#0F6E4A] dark:bg-[#10B981] text-white'
-                          : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-accent-soft)] hover:text-[var(--kaxxa-accent)]'
+                          : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] hover:text-[#10B981]'
                       }`}
                     >
-                      <Check size={12} />
-                      <span>{doneToday ? 'Feito hoje' : 'Marcar hoje'}</span>
+                      <Check size={11} />
+                      <span>Venci</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickMarkToday(habit, 'LOST')}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
+                        todayStatus === 'LOST'
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-rose-500'
+                      }`}
+                    >
+                      <X size={11} />
+                      <span>Perdi</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => openEditGoal(habit)}
                       className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]"
-                      title="Editar meta"
+                      title="Editar"
                     >
                       <Pencil size={12} />
                     </button>
@@ -383,46 +368,55 @@ export default function MetasPage() {
                       type="button"
                       onClick={() => handleDeleteGoal(habit.id)}
                       className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10"
-                      title="Excluir meta"
+                      title="Excluir"
                     >
                       <Trash2 size={12} />
                     </button>
                   </div>
                 </div>
 
-                {/* Progresso */}
+                {/* Barra dupla: Verde (Venci) vs Vermelho (Perdi) */}
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs tabular-nums">
-                    <span className="text-[var(--kaxxa-muted)]">
-                      <strong className="text-[var(--kaxxa-ink)] font-medium">{count}</strong> de {habit.monthlyTarget} no mês
-                    </span>
-                    <span className={`font-medium ${isGoalMet ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-ink)]'}`}>
-                      {isGoalMet ? '✓ Meta batida · 100%' : `${pct}%`}
+                  <div className="flex items-center justify-between text-[11.5px] tabular-nums">
+                    <div className="flex items-center gap-3">
+                      <span className="kaxxa-accent-text font-medium">{wonCount} venci</span>
+                      <span className="text-rose-500 font-medium">{lostCount} perdi</span>
+                    </div>
+                    <span className="font-medium text-[var(--kaxxa-ink)]">
+                      {markedCount > 0 ? `${winPct}% aproveitamento` : 'Sem registros no mês'}
                     </span>
                   </div>
-                  <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#0F6E4A] dark:bg-[#10B981] transition-all duration-300"
-                      style={{ width: `${pct}%` }}
-                    />
+                  <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden flex">
+                    {wonCount > 0 && (
+                      <div
+                        className="h-full bg-[#0F6E4A] dark:bg-[#10B981] transition-all duration-300"
+                        style={{ width: `${winPct}%` }}
+                      />
+                    )}
+                    {lostCount > 0 && (
+                      <div
+                        className="h-full bg-rose-500 transition-all duration-300"
+                        style={{ width: `${lostPct}%` }}
+                      />
+                    )}
                   </div>
                 </div>
 
-                {/* Grade compacta de dias do mês (clique em qualquer dia para marcar / comentar) */}
+                {/* Grade mensal de dias (Verde = Venci, Vermelho = Perdi, Clique = Editar/Comentar) */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-[10.5px] text-[var(--kaxxa-muted)] flex items-center gap-1">
                       <Calendar size={10.5} />
-                      Clique em um dia para marcar ou comentar
+                      Clique no dia para marcar Venci / Perdi ou comentar
                     </span>
-                    {commentsCount > 0 && (
+                    {notesCount > 0 && (
                       <button
                         type="button"
-                        onClick={() => setExpandedComments(prev => ({ ...prev, [habit.id]: !prev[habit.id] }))}
+                        onClick={() => setExpandedNotes(prev => ({ ...prev, [habit.id]: !prev[habit.id] }))}
                         className="text-[10.5px] font-medium kaxxa-accent-text hover:underline inline-flex items-center gap-1"
                       >
                         <MessageSquare size={10.5} />
-                        {showComments ? 'Ocultar notas' : `${commentsCount} ${commentsCount === 1 ? 'nota' : 'notas'}`}
+                        {showNotes ? 'Ocultar notas' : `${notesCount} ${notesCount === 1 ? 'nota' : 'notas'}`}
                       </button>
                     )}
                   </div>
@@ -432,6 +426,7 @@ export default function MetasPage() {
                       const day = idx + 1;
                       const dateIso = `${monthKey}-${String(day).padStart(2, '0')}`;
                       const check = checkMap.get(dateIso);
+                      const status = check ? check.status || 'WON' : null;
                       const isToday = dateIso === todayIso;
 
                       return (
@@ -440,16 +435,20 @@ export default function MetasPage() {
                           type="button"
                           onClick={() => openCheckInModal(habit, dateIso)}
                           title={
-                            check
-                              ? `${day}/${selectedMonth}: Feito${check.comment ? ` — ${check.comment}` : ''}`
-                              : `Marcar dia ${day}/${selectedMonth}`
+                            status === 'WON'
+                              ? `${day}/${selectedMonth}: Venci${check?.comment ? ` — ${check.comment}` : ''}`
+                              : status === 'LOST'
+                                ? `${day}/${selectedMonth}: Perdi${check?.comment ? ` — ${check.comment}` : ''}`
+                                : `Marcar dia ${day}/${selectedMonth}`
                           }
                           className={`relative h-7 rounded-lg text-[10.5px] font-medium tabular-nums flex items-center justify-center transition-colors ${
-                            check
+                            status === 'WON'
                               ? 'bg-[#0F6E4A] dark:bg-[#10B981] text-white'
-                              : isToday
-                                ? 'bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-ink)] text-[var(--kaxxa-ink)]'
-                                : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                              : status === 'LOST'
+                                ? 'bg-rose-600 text-white'
+                                : isToday
+                                  ? 'bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-ink)] text-[var(--kaxxa-ink)]'
+                                  : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                           }`}
                         >
                           {day}
@@ -462,8 +461,8 @@ export default function MetasPage() {
                   </div>
                 </div>
 
-                {/* Notas / Comentários do mês */}
-                {showComments && commentsCount > 0 && (
+                {/* Comentários / Notas do mês */}
+                {showNotes && notesCount > 0 && (
                   <div className="pt-2.5 border-t border-[var(--kaxxa-border)] space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar">
                     {monthChecks
                       .filter(c => c.comment)
@@ -473,9 +472,16 @@ export default function MetasPage() {
                           onClick={() => openCheckInModal(habit, c.date)}
                           className="flex items-start justify-between gap-2 text-xs py-1 px-2 rounded-lg hover:bg-[var(--kaxxa-surface-muted)] cursor-pointer"
                         >
-                          <span className="text-[var(--kaxxa-muted)] tabular-nums shrink-0">
-                            {c.date.split('-').reverse().slice(0, 2).join('/')}
-                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                c.status === 'LOST' ? 'bg-rose-500' : 'bg-[#10B981]'
+                              }`}
+                            />
+                            <span className="text-[var(--kaxxa-muted)] tabular-nums">
+                              {c.date.split('-').reverse().slice(0, 2).join('/')}
+                            </span>
+                          </div>
                           <span className="text-[var(--kaxxa-ink)] flex-1">{c.comment}</span>
                         </div>
                       ))}
@@ -487,7 +493,7 @@ export default function MetasPage() {
         </div>
       )}
 
-      {/* MODAL 1: CRIAR / EDITAR META */}
+      {/* MODAL 1: CRIAR / EDITAR META (APENAS TÍTULO E DESCRIÇÃO) */}
       {isGoalModalOpen && (
         <PortalModal>
           <div
@@ -500,7 +506,7 @@ export default function MetasPage() {
             >
               <div className="px-5 py-3.5 border-b border-[var(--kaxxa-border)] flex items-center justify-between">
                 <h2 className="text-sm font-medium text-[var(--kaxxa-ink)]">
-                  {editingGoal ? 'Editar meta' : 'Nova meta mensal'}
+                  {editingGoal ? 'Editar meta' : 'Nova meta de hábito'}
                 </h2>
                 <button
                   type="button"
@@ -514,46 +520,28 @@ export default function MetasPage() {
               <div className="p-5 space-y-3.5">
                 <div>
                   <label className="block text-[11px] font-medium text-[var(--kaxxa-muted)] mb-1">
-                    Nome da meta / hábito
+                    Título da meta
                   </label>
                   <input
                     type="text"
                     value={goalName}
                     onChange={e => setGoalName(e.target.value)}
-                    placeholder="Ex: Academia, Caminhada 5km, Leitura..."
+                    placeholder="Ex: Academia, Caminhada, Ler 20 páginas..."
                     className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-medium text-[var(--kaxxa-muted)] mb-1">Categoria</label>
-                    <select
-                      value={goalCategory}
-                      onChange={e => setGoalCategory(e.target.value as HabitCategory)}
-                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                    >
-                      {(Object.keys(CATEGORY_META) as HabitCategory[]).map(k => (
-                        <option key={k} value={k}>
-                          {CATEGORY_META[k].label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-medium text-[var(--kaxxa-muted)] mb-1">
-                      Meta no mês (dias/vezes)
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={31}
-                      value={goalTarget}
-                      onChange={e => setGoalTarget(e.target.value)}
-                      placeholder="20"
-                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs font-medium text-[var(--kaxxa-ink)] tabular-nums focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-[var(--kaxxa-muted)] mb-1">
+                    Descrição (opcional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={goalDescription}
+                    onChange={e => setGoalDescription(e.target.value)}
+                    placeholder="Ex: Treinar pelo menos 45 minutos ou caminhar 5km..."
+                    className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] resize-none"
+                  />
                 </div>
               </div>
 
@@ -578,7 +566,7 @@ export default function MetasPage() {
         </PortalModal>
       )}
 
-      {/* MODAL 2: CHECK-IN COM COMENTÁRIO */}
+      {/* MODAL 2: MARCAR VENCI / PERDI + COMENTÁRIO */}
       {checkModalTarget && (() => {
         const { habit, dateIso } = checkModalTarget;
         const alreadyChecked = habit.checkIns.some(c => c.date === dateIso);
@@ -607,7 +595,34 @@ export default function MetasPage() {
                   </button>
                 </div>
 
-                <div className="p-5 space-y-3">
+                <div className="p-5 space-y-3.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCheckStatus('WON')}
+                      className={`py-2.5 px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors ${
+                        checkStatus === 'WON'
+                          ? 'bg-[#0F6E4A] dark:bg-[#10B981] border-transparent text-white'
+                          : 'bg-[var(--kaxxa-surface-muted)] border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                      }`}
+                    >
+                      <Check size={14} />
+                      <span>Venci</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCheckStatus('LOST')}
+                      className={`py-2.5 px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors ${
+                        checkStatus === 'LOST'
+                          ? 'bg-rose-600 border-transparent text-white'
+                          : 'bg-[var(--kaxxa-surface-muted)] border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)] hover:text-rose-500'
+                      }`}
+                    >
+                      <X size={14} />
+                      <span>Perdi</span>
+                    </button>
+                  </div>
+
                   <div>
                     <label className="block text-[11px] font-medium text-[var(--kaxxa-muted)] mb-1">
                       Comentário (opcional)
@@ -616,7 +631,7 @@ export default function MetasPage() {
                       rows={3}
                       value={checkComment}
                       onChange={e => setCheckComment(e.target.value)}
-                      placeholder="Ex: Treino de perna 50min, caminhei 5km..."
+                      placeholder="Ex: Treino de perna 50min, ou motivo de ter perdido..."
                       className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] resize-none"
                     />
                   </div>
@@ -627,9 +642,9 @@ export default function MetasPage() {
                     <button
                       type="button"
                       onClick={() => handleRemoveCheckIn(habit.id, dateIso)}
-                      className="px-3 py-1.5 rounded-full text-xs text-rose-500 hover:bg-rose-500/10 font-medium"
+                      className="px-3 py-1.5 rounded-full text-xs text-[var(--kaxxa-muted)] hover:text-rose-500 font-medium"
                     >
-                      Desmarcar dia
+                      Limpar dia
                     </button>
                   ) : (
                     <span />
@@ -645,10 +660,11 @@ export default function MetasPage() {
                     <button
                       type="button"
                       onClick={handleConfirmCheckIn}
-                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium kaxxa-btn-primary"
+                      className={`px-4 py-1.5 rounded-full text-xs font-medium text-white ${
+                        checkStatus === 'LOST' ? 'bg-rose-600 hover:bg-rose-700' : 'kaxxa-btn-primary'
+                      }`}
                     >
-                      <CheckCheck size={13} />
-                      <span>{alreadyChecked ? 'Salvar nota' : 'Marcar feito'}</span>
+                      Salvar
                     </button>
                   </div>
                 </div>

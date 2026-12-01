@@ -7,10 +7,11 @@ const STORAGE_KEY_PREFIX = 'kaxxa_habits_backup_';
 const UNIFIED_USER_IDS = ['b0a91108-2b2f-4e43-86a8-260969705b7f', 'b141c1ba-97c9-4b20-a662-aedeb4b38acd'];
 const CANONICAL_UNIFIED_ID = 'b0a91108-2b2f-4e43-86a8-260969705b7f';
 
-export type HabitCategory = 'TREINO' | 'SAUDE' | 'FINANCAS' | 'ESTUDOS' | 'ROTINA' | 'OUTRO';
+export type HabitCheckStatus = 'WON' | 'LOST';
 
 export interface HabitCheckIn {
   date: string; // YYYY-MM-DD
+  status?: HabitCheckStatus; // default 'WON' para retrocompatibilidade
   comment?: string;
   createdAt?: number;
 }
@@ -18,8 +19,7 @@ export interface HabitCheckIn {
 export interface HabitGoal {
   id: string;
   name: string;
-  category: HabitCategory;
-  monthlyTarget: number; // ex: 20 vezes por mês
+  description?: string;
   checkIns: HabitCheckIn[];
   createdAt: string;
 }

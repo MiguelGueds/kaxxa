@@ -109,17 +109,27 @@ export const cardsService = {
         if (cardId) {
           filtered = filtered.filter(t => t.credit_card_id === cardId);
         }
-        return filtered.map(e => ({
-          id: e.id,
-          credit_card_id: e.credit_card_id!,
-          description: e.description,
-          amount: Number(e.amount || 0),
-          date: e.date,
-          category_name: e.category_name,
-          installments: e.installments || 1,
-          current_installment: e.current_installment || 1,
-          third_party_name: e.third_party_name,
-        }));
+        return filtered.map(e => {
+          const unpacked = unpackNotesWithMeta((e as any).notes);
+          const invMonth =
+            typeof (e as any).invoice_month === 'string' && /^\d{4}-\d{2}$/.test((e as any).invoice_month)
+              ? (e as any).invoice_month
+              : typeof unpacked.meta?.invoice_month === 'string' && /^\d{4}-\d{2}$/.test(unpacked.meta.invoice_month)
+                ? unpacked.meta.invoice_month
+                : undefined;
+          return {
+            id: e.id,
+            credit_card_id: e.credit_card_id!,
+            description: e.description,
+            amount: Number(e.amount || 0),
+            date: e.date,
+            invoice_month: invMonth,
+            category_name: e.category_name,
+            installments: e.installments || 1,
+            current_installment: e.current_installment || 1,
+            third_party_name: e.third_party_name,
+          };
+        });
       }
     } catch {
       return [];

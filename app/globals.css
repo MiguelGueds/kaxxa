@@ -79,30 +79,37 @@ body {
   animation: floatSaas 7s ease-in-out infinite;
 }
 
-/* Tipografia equilibrada (nítida e limpa, nem pesada nem fina demais) */
+/* Tipografia unificada em todas as telas — minimalista, limpa e sofisticada */
 .font-semibold {
   font-weight: 500;
 }
 
 .font-bold {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .font-extrabold,
 .font-black {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 h1 {
-  font-weight: 400;
+  font-weight: 400 !important;
   letter-spacing: -0.025em;
 }
 
 h2,
 h3,
 h4 {
-  font-weight: 500;
+  font-weight: 500 !important;
   letter-spacing: -0.015em;
+}
+
+/* Valores numéricos grandes com leveza uniforme em todas as páginas */
+.tabular-nums.text-2xl,
+.tabular-nums.text-3xl,
+.tabular-nums.text-xl {
+  font-weight: 400 !important;
 }
 
 /* Proteção contra Modo Escuro Forçado (Samsung Internet, Xiaomi & Edge Mobile) */

@@ -29,6 +29,8 @@ import { transactionsService } from '@/lib/services/transactions';
 import { accountsService } from '@/lib/services/accounts';
 import { categoriesService } from '@/lib/services/categories';
 import { thirdPartiesService } from '@/lib/services/thirdParties';
+import { fixedCostsService, FixedCostItem } from '@/lib/services/fixedCosts';
+import { generateUuid } from '@/lib/utils/uuid';
 
 type CategoryOption = {
   id: string;
@@ -122,6 +124,27 @@ export default function SaldoExtratoPage() {
   const [activeTab, setActiveTab] = useState<'ALL' | 'INCOME' | 'EXPENSE' | 'THIRD_PARTY' | 'TRANSFERS'>('ALL');
   const [selectedBankFilter, setSelectedBankFilter] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Custos Fixos Provisionados (ex: Energia R$ 80, Aluguel, Internet...)
+  const [fixedCosts, setFixedCosts] = useState<FixedCostItem[]>(() =>
+    typeof window !== 'undefined' ? fixedCostsService.getCachedFixedCosts() : []
+  );
+  const [showAddFixedCost, setShowAddFixedCost] = useState(false);
+  const [newFixedName, setNewFixedName] = useState('');
+  const [newFixedAmount, setNewFixedAmount] = useState('');
+  const [newFixedDueDay, setNewFixedDueDay] = useState('10');
+  const [confirmingFixedId, setConfirmingFixedId] = useState<string | null>(null);
+  const [confirmFixedActualAmount, setConfirmFixedActualAmount] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fixedCostsService.getFixedCosts().then(list => {
+      if (active) setFixedCosts(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Form Novo Lançamento
   const [transactionType, setTransactionType] = useState<'EXPENSE' | 'INCOME'>('EXPENSE');
@@ -976,6 +999,238 @@ export default function SaldoExtratoPage() {
             )}
           </div>
         </div>
+
+        {/* =========================================================================
+            1B. CUSTOS FIXOS PROVISIONADOS DO MÊS (ENERGIA, ALUGUEL, INTERNET...)
+        ========================================================================= */}
+        {(() => {
+          const nowObj = new Date();
+          const currentMonthKey = `${nowObj.getFullYear()}-${String(nowObj.getMonth() + 1).padStart(2, '0')}`;
+          const totalProvisioned = fixedCosts.reduce((sum, item) => {
+            const paid = item.paidMonths?.[currentMonthKey];
+            return sum + Number(paid ? paid.amount : item.estimatedAmount || 0);
+          }, 0);
+          const paidCount = fixedCosts.filter(item => Boolean(item.paidMonths?.[currentMonthKey])).length;
+
+          const handleAddFixed = async () => {
+            const amt = parseFloat(newFixedAmount.replace(',', '.')) || 0;
+            const due = Math.min(31, Math.max(1, parseInt(newFixedDueDay, 10) || 10));
+            if (!newFixedName.trim() || amt <= 0) return;
+            const next: FixedCostItem[] = [
+              ...fixedCosts,
+              {
+                id: generateUuid(),
+                name: newFixedName.trim(),
+                estimatedAmount: amt,
+                dueDay: due,
+                category: 'Moradia',
+                paidMonths: {},
+              },
+            ];
+            setFixedCosts(next);
+            setNewFixedName('');
+            setNewFixedAmount('');
+            setShowAddFixedCost(false);
+            await fixedCostsService.saveFixedCosts(next);
+            window.dispatchEvent(new Event('kaxxa_refresh_data'));
+          };
+
+          const handleLaunchFixedToStatement = async (item: FixedCostItem) => {
+            const actualAmt = parseFloat(confirmFixedActualAmount.replace(',', '.')) || item.estimatedAmount;
+            if (actualAmt <= 0) return;
+            const targetBank = banks[0];
+            const todayIso = new Date().toISOString().split('T')[0];
+
+            if (targetBank) {
+              const saved = await transactionsService.createTransaction({
+                description: item.name,
+                amount: actualAmt,
+                date: todayIso,
+                type: 'EXPENSE',
+                account_id: targetBank.id,
+                category_name: item.category || expenseCategories[0]?.name || 'Moradia',
+                is_paid: true,
+              });
+              if (saved) {
+                setTransactions(prev => [
+                  {
+                    id: saved.id,
+                    name: item.name,
+                    date: 'Hoje',
+                    rawDate: todayIso,
+                    amount: -actualAmt,
+                    bank: targetBank.name,
+                    category: item.category || 'Moradia',
+                    type: 'EXPENSE',
+                  },
+                  ...prev,
+                ]);
+                setBanks(prev =>
+                  prev.map(b => (b.id === targetBank.id ? { ...b, balance: b.balance - actualAmt } : b))
+                );
+              }
+            }
+
+            const next = fixedCosts.map(fc =>
+              fc.id === item.id
+                ? {
+                    ...fc,
+                    paidMonths: {
+                      ...(fc.paidMonths || {}),
+                      [currentMonthKey]: { amount: actualAmt, paidAt: todayIso },
+                    },
+                  }
+                : fc
+            );
+            setFixedCosts(next);
+            setConfirmingFixedId(null);
+            setConfirmFixedActualAmount('');
+            await fixedCostsService.saveFixedCosts(next);
+            window.dispatchEvent(new Event('kaxxa_refresh_data'));
+          };
+
+          const handleDeleteFixed = async (id: string) => {
+            const next = fixedCosts.filter(fc => fc.id !== id);
+            setFixedCosts(next);
+            await fixedCostsService.saveFixedCosts(next);
+            window.dispatchEvent(new Event('kaxxa_refresh_data'));
+          };
+
+          return (
+            <section className="kaxxa-card p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-start gap-2.5">
+                  <span className="w-[2px] h-4 rounded-full bg-[var(--kaxxa-accent)] mt-1 shrink-0" />
+                  <div>
+                    <h3 className="text-sm font-medium text-[var(--kaxxa-ink)]">
+                      Custos fixos provisionados
+                    </h3>
+                    <p className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
+                      Previsto no mês: <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(totalProvisioned)}</strong> · {paidCount}/{fixedCosts.length} lançados
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddFixedCost(v => !v)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] hover:text-[var(--kaxxa-accent)] text-[11px] font-medium transition-colors"
+                >
+                  <Plus size={12} />
+                  <span>{showAddFixedCost ? 'Fechar' : 'Provisionar custo'}</span>
+                </button>
+              </div>
+
+              {showAddFixedCost && (
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={newFixedName}
+                    onChange={e => setNewFixedName(e.target.value)}
+                    placeholder="Ex: Energia, Aluguel, Internet..."
+                    className="sm:col-span-2 rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                  />
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={newFixedAmount}
+                    onChange={e => setNewFixedAmount(e.target.value)}
+                    placeholder="Previsto (R$ 80)"
+                    className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] tabular-nums focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                  />
+                  <div className="flex gap-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={31}
+                      value={newFixedDueDay}
+                      onChange={e => setNewFixedDueDay(e.target.value)}
+                      placeholder="Dia"
+                      className="w-16 rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-2.5 py-2 text-xs text-[var(--kaxxa-ink)] tabular-nums focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddFixed}
+                      className="flex-1 rounded-xl kaxxa-btn-primary px-3 py-2 text-xs font-medium"
+                    >
+                      Salvar
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {fixedCosts.length > 0 && (
+                <div className="divide-y divide-[var(--kaxxa-border)] border-t border-[var(--kaxxa-border)]">
+                  {fixedCosts.map(item => {
+                    const paidInfo = item.paidMonths?.[currentMonthKey];
+                    const isConfirming = confirmingFixedId === item.id;
+
+                    return (
+                      <div key={item.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0">
+                          <span className="font-medium text-[var(--kaxxa-ink)]">{item.name}</span>
+                          <span className="text-[11px] text-[var(--kaxxa-muted)] ml-2 tabular-nums">
+                            Dia {item.dueDay} · Previsto R$ {formatCurrency(item.estimatedAmount)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                          {paidInfo ? (
+                            <span className="px-2.5 py-1 rounded-full text-[10.5px] font-medium kaxxa-accent-bg-soft">
+                              ✓ Pago · R$ {formatCurrency(paidInfo.amount)}
+                            </span>
+                          ) : isConfirming ? (
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                step="0.01"
+                                value={confirmFixedActualAmount}
+                                onChange={e => setConfirmFixedActualAmount(e.target.value)}
+                                className="w-24 rounded-lg bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-2 py-1 text-xs text-[var(--kaxxa-ink)]"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleLaunchFixedToStatement(item)}
+                                className="px-2.5 py-1 rounded-full text-[11px] font-medium kaxxa-btn-primary"
+                              >
+                                Lançar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmingFixedId(null)}
+                                className="text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
+                              >
+                                <X size={12} />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmingFixedId(item.id);
+                                setConfirmFixedActualAmount(item.estimatedAmount.toFixed(2));
+                              }}
+                              className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] hover:text-[var(--kaxxa-accent)] transition-colors"
+                            >
+                              Efetivar no extrato
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteFixed(item.id)}
+                            className="text-[var(--kaxxa-muted)] hover:text-rose-500 p-1"
+                            title="Remover provisão"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
         {/* =========================================================================
             2. EXTRATO DE ENTRADAS & SAÍDAS (ALTO CONTRASTE CLARO + ESCURO)
