@@ -368,228 +368,107 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="relative min-h-screen w-full kaxxa-minimal-canvas flex font-sans text-[var(--kaxxa-ink)] selection:bg-[var(--kaxxa-accent)] selection:text-white overflow-x-clip">
+    <div className="relative min-h-screen w-full bg-[var(--kaxxa-canvas)] flex flex-col font-sans text-[var(--kaxxa-ink)] selection:bg-[var(--kaxxa-accent)] selection:text-white overflow-x-clip">
       {/* =========================================================================
-          0. BARRA LATERAL MINIMALISTA (IGUAL AO PRINT — RAIL DE ÍCONES EXPANSÍVEL)
+          1. TOPBAR MINIMALISTA (NAV D — MARCA À ESQUERDA + BUSCA & AJUSTES À DIREITA)
       ========================================================================= */}
-      <aside
-        className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen bg-[var(--kaxxa-surface)] border-r border-[var(--kaxxa-border)] z-30 select-none transition-[width] duration-150 ${
-          sidebarCollapsed ? 'w-[72px]' : 'w-[228px]'
-        }`}
-      >
-        {/* Topo: Marca K + Recolher/Expandir */}
-        <div className="px-3 pt-4 pb-3 flex flex-col items-center gap-2.5">
-          <div className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between px-1'} gap-2`}>
-            <Link
-              href="/dashboard"
-              className="flex items-center justify-center transition-opacity hover:opacity-85 min-w-0"
-              title="Kaxxa"
-            >
-              {sidebarCollapsed ? (
-                <KaxxaKLogo size={26} />
-              ) : (
-                <KaxxaLogo size={21} accentPulse={false} />
-              )}
-            </Link>
-            {!sidebarCollapsed && (
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors shrink-0"
-                title="Recolher menu"
-                aria-label="Recolher menu"
-              >
-                <PanelLeftClose size={14} />
-              </button>
-            )}
-          </div>
-          {sidebarCollapsed && (
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
-              title="Expandir menu"
-              aria-label="Expandir menu"
-            >
-              <PanelLeftOpen size={14} />
-            </button>
-          )}
-        </div>
-
-        {/* Navegação principal + organização */}
-        <div className="flex-1 overflow-y-auto px-2.5 py-2 space-y-4 custom-scrollbar">
-          <nav className={`space-y-1 ${sidebarCollapsed ? 'flex flex-col items-center' : ''}`}>
-            {primaryNavItems.map(item => {
-              const active = isItemActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  title={item.label}
-                  className={
-                    sidebarCollapsed
-                      ? `w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
-                          active
-                            ? 'bg-[#10B981]/15 text-[#10B981] ring-1 ring-[#10B981]/30'
-                            : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
-                        }`
-                      : `relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] transition-colors ${
-                          active
-                            ? 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-medium'
-                            : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
-                        }`
-                  }
-                >
-                  {!sidebarCollapsed && active && (
-                    <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[2.5px] h-4 rounded-r-full bg-[var(--kaxxa-accent)]" />
-                  )}
-                  <item.icon
-                    size={16}
-                    strokeWidth={active ? 1.9 : 1.5}
-                    className={active ? 'text-[var(--kaxxa-accent)] shrink-0' : 'shrink-0'}
-                  />
-                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="pt-3 border-t border-[var(--kaxxa-border)]">
-            {!sidebarCollapsed && (
-              <span className="px-2.5 pb-1.5 block text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--kaxxa-muted)]">
-                Ajustes
-              </span>
-            )}
-            <nav className={`space-y-1 ${sidebarCollapsed ? 'flex flex-col items-center' : ''}`}>
-              {settingsNavItems.map(sub => {
-                const active = isItemActive(sub.href);
-                return (
-                  <Link
-                    key={sub.href}
-                    href={sub.href}
-                    title={sub.label}
-                    className={
-                      sidebarCollapsed
-                        ? `w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
-                            active
-                              ? 'bg-[#10B981]/15 text-[#10B981] ring-1 ring-[#10B981]/30'
-                              : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
-                          }`
-                        : `relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] transition-colors ${
-                            active
-                              ? 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-medium'
-                              : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
-                          }`
-                    }
-                  >
-                    <sub.icon size={15} strokeWidth={active ? 1.9 : 1.5} className={active ? 'text-[var(--kaxxa-accent)] shrink-0' : 'shrink-0'} />
-                    {!sidebarCollapsed && <span className="truncate">{sub.label}</span>}
-                  </Link>
-                );
-              })}
-              {adminNavItems.map(adm => {
-                const active = isItemActive(adm.href);
-                return (
-                  <Link
-                    key={adm.href}
-                    href={adm.href}
-                    title={adm.label}
-                    className={
-                      sidebarCollapsed
-                        ? `w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
-                            active
-                              ? 'bg-[#10B981]/15 text-[#10B981] ring-1 ring-[#10B981]/30'
-                              : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
-                          }`
-                        : `relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] transition-colors ${
-                            active
-                              ? 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-medium'
-                              : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
-                          }`
-                    }
-                  >
-                    <adm.icon size={15} strokeWidth={1.6} className="text-[var(--kaxxa-accent)] shrink-0" />
-                    {!sidebarCollapsed && <span className="truncate">{adm.label}</span>}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-        </div>
-
-        {/* Rodapé: Avatar com pontinho verde + Tema */}
-        <div className={`p-3 border-t border-[var(--kaxxa-border)] flex ${sidebarCollapsed ? 'flex-col items-center gap-2.5' : 'items-center justify-between gap-2'}`}>
+      <header className="sticky top-0 z-30 w-full px-4 sm:px-6 lg:px-8 h-14 border-b border-[var(--kaxxa-border)] bg-[var(--kaxxa-canvas)] flex items-center">
+        <div className="w-full max-w-[1380px] mx-auto flex items-center justify-between gap-3">
+          {/* ESQUERDA: Logo Kaxxa */}
           <Link
-            href="/dashboard/minha-conta"
-            title={userInfo.name}
-            className="flex items-center gap-2.5 min-w-0 group"
+            href="/dashboard"
+            className="flex items-center shrink-0 transition-opacity hover:opacity-85"
+            title="kaxxa"
           >
-            <div className="relative shrink-0">
-              {userInfo.avatar ? (
-                <img src={userInfo.avatar} alt={userInfo.name} className="w-8 h-8 rounded-full object-cover" />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-center text-[11px] font-medium text-[var(--kaxxa-ink)]">
-                  {userInfo.name.slice(0, 2).toUpperCase()}
-                </div>
-              )}
-              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#22C55E] ring-2 ring-[var(--kaxxa-surface)]" />
-            </div>
-            {!sidebarCollapsed && (
-              <div className="min-w-0">
-                <span className="text-xs font-medium text-[var(--kaxxa-ink)] block truncate">{userInfo.name}</span>
-                <span className="text-[10.5px] text-[var(--kaxxa-muted)] block truncate">Minha conta</span>
-              </div>
-            )}
+            <KaxxaLogo size={22} accentPulse={false} />
           </Link>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors shrink-0"
-          >
-            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-          </button>
-        </div>
-      </aside>
-
-      {/* COLUNA PRINCIPAL (TOPBAR LIMPA + CONTEÚDO) */}
-      <div className="flex-1 flex flex-col min-w-0">
-      {/* =========================================================================
-          1. BARRA SUPERIOR COMPACTA
-      ========================================================================= */}
-      <header className="sticky top-0 z-20 w-full px-4 sm:px-6 lg:px-8 h-14 border-b border-[var(--kaxxa-border)] bg-[var(--kaxxa-canvas)]/90 flex items-center">
-        <div className="w-full max-w-[1380px] mx-auto flex items-center justify-between gap-3">
-          {/* ESQUERDA: Logo no mobile, busca minimalista "Buscar no Kaxxa..." no desktop */}
-          <div className="flex items-center gap-3 min-w-0">
-            <Link
-              href="/dashboard"
-              className="lg:hidden flex items-center shrink-0"
-              title="kaxxa"
-            >
-              <KaxxaLogo size={22} accentPulse={false} />
-            </Link>
-            <button
-              type="button"
-              onClick={() => setIsCommandPaletteOpen(true)}
-              className="hidden lg:flex items-center gap-2.5 w-64 px-3.5 py-1.5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:border-[#2DD4BF]/30 transition-colors"
-            >
-              <Search size={13} strokeWidth={1.6} />
-              <span className="font-light">Buscar no Kaxxa...</span>
-            </button>
-          </div>
-
-          {/* DIREITA: Busca mobile + Tema mobile + Privacidade + Avatar + Botão "+ Novo" */}
+          {/* DIREITA: Busca + Ajustes Dropdown + Tema + Privacidade + Avatar */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setIsCommandPaletteOpen(true)}
-              className="lg:hidden kaxxa-pill-bar w-9 h-9 rounded-full flex items-center justify-center text-[var(--kaxxa-ink)]"
+              className="hidden sm:flex items-center gap-2 w-52 lg:w-64 px-3.5 py-1.5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+              title="Buscar no Kaxxa"
+            >
+              <Search size={13} strokeWidth={1.6} />
+              <span>Buscar no Kaxxa...</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsCommandPaletteOpen(true)}
+              className="sm:hidden w-9 h-9 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] flex items-center justify-center text-[var(--kaxxa-ink)]"
               title="Pesquisar"
-              aria-label="Pesquisar"
             >
               <Search size={15} />
             </button>
+
+            {/* Dropdown Ajustes / Organização */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMoreMenuOpen(prev => !prev);
+                  setIsUserMenuOpen(false);
+                }}
+                className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors ${
+                  isSettingsOrAdminActive
+                    ? 'bg-[var(--kaxxa-dark)] text-white border-transparent'
+                    : 'bg-[var(--kaxxa-surface)] border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                }`}
+                title="Ajustes e Organização"
+              >
+                <Settings size={15} strokeWidth={1.7} />
+              </button>
+
+              {isMoreMenuOpen && (
+                <div
+                  className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-xl p-1.5 z-50"
+                  onMouseLeave={() => setIsMoreMenuOpen(false)}
+                >
+                  <span className="px-2.5 py-1 block text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--kaxxa-muted)]">
+                    Organização
+                  </span>
+                  {settingsNavItems.map(sub => {
+                    const active = isItemActive(sub.href);
+                    return (
+                      <Link
+                        key={sub.href}
+                        href={sub.href}
+                        onClick={() => setIsMoreMenuOpen(false)}
+                        className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs transition-colors ${
+                          active
+                            ? 'kaxxa-accent-bg-soft font-medium'
+                            : 'text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
+                        }`}
+                      >
+                        <sub.icon size={14} className={active ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-muted)]'} />
+                        <span>{sub.label}</span>
+                      </Link>
+                    );
+                  })}
+                  {adminNavItems.length > 0 && (
+                    <div className="mt-1 pt-1 border-t border-[var(--kaxxa-border)]">
+                      <span className="px-2.5 py-1 block text-[10px] font-medium uppercase tracking-[0.12em] kaxxa-accent-text">
+                        Administração
+                      </span>
+                      {adminNavItems.map(adm => (
+                        <Link
+                          key={adm.href}
+                          href={adm.href}
+                          onClick={() => setIsMoreMenuOpen(false)}
+                          className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]"
+                        >
+                          <adm.icon size={14} className="kaxxa-accent-text" />
+                          <span>{adm.label}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* Botão Tema Circular */}
             <button
@@ -711,15 +590,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {/* Botão Principal Pill "+ Novo" */}
-            <Link
-              href="/dashboard/transacoes"
-              className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
-            >
-              <Plus size={14} strokeWidth={2.3} />
-              <span>Novo</span>
-            </Link>
-
             {/* Menu Hambúrguer Mobile */}
             <button
               type="button"
@@ -734,9 +604,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* =========================================================================
-          2. CONTEÚDO PRINCIPAL (FULL-WIDTH EDITORIAL COM TRANSIÇÃO DE ROTA)
+          2. CONTEÚDO PRINCIPAL (FULL-WIDTH SWISS 02)
       ========================================================================= */}
-      <main className="relative z-10 flex-1 w-full pb-24 lg:pb-10">
+      <main className="relative z-10 flex-1 w-full pb-28">
         <div
           key={pathname}
           className="dashboard-content w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5"
@@ -744,38 +614,42 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </main>
-      </div>
 
       {/* =========================================================================
-          3. DOCK FLUTUANTE MOBILE EM CÁPSULA
+          3. DOCK SUSPENSO INFERIOR (NAV D — DESKTOP & MOBILE)
       ========================================================================= */}
-      <nav className="lg:hidden fixed bottom-3 inset-x-3 z-40 h-14 rounded-full kaxxa-pill-bar flex items-center justify-around px-2">
-        {primaryNavItems.slice(0, 4).map(item => {
-          const active = isItemActive(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex items-center gap-1.5 py-2 px-3 rounded-full text-[11px] transition-all ${
-                active
-                  ? 'nav-pill-luxury-active font-semibold'
-                  : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
-              }`}
-            >
-              <item.icon size={16} strokeWidth={active ? 2.1 : 1.75} />
-              {active && <span>{item.label.split(' ')[0]}</span>}
-            </Link>
-          );
-        })}
+      <nav
+        aria-label="Navegação principal"
+        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)]"
+      >
+        <div className="bg-[#111312] border border-white/10 shadow-[0_18px_38px_-12px_rgba(0,0,0,0.55)] rounded-full px-2 py-1.5 flex items-center gap-1 overflow-x-auto">
+          {primaryNavItems.map(item => {
+            const active = isItemActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                title={item.label}
+                className={`flex items-center gap-1.5 rounded-full text-xs whitespace-nowrap transition-colors shrink-0 ${
+                  active
+                    ? 'bg-white text-[#111312] font-semibold px-3.5 py-2'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/10 p-2 sm:px-2.5 sm:py-2'
+                }`}
+              >
+                <item.icon size={15} strokeWidth={active ? 2 : 1.65} className="shrink-0" />
+                {active && <span>{item.label}</span>}
+              </Link>
+            );
+          })}
 
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(true)}
-          className="flex items-center justify-center p-2.5 rounded-full text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
-          aria-label="Mais opções"
-        >
-          <Menu size={17} />
-        </button>
+          <Link
+            href="/dashboard/transacoes"
+            title="Novo lançamento"
+            className="w-8 h-8 rounded-full bg-[#10B981] hover:bg-[#0F6E4A] text-white flex items-center justify-center shrink-0 ml-1 transition-colors"
+          >
+            <Plus size={16} strokeWidth={2.3} />
+          </Link>
+        </div>
       </nav>
 
       {/* =========================================================================

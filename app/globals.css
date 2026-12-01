@@ -8,35 +8,35 @@
   color-scheme: light dark;
   supported-color-schemes: light dark;
   /* =========================================================================
-     PALETA OFICIAL KAXXA — PRETO & BRANCO + VERDE ESMERALDA ORIGINAL
+     PALETA OFICIAL KAXXA — SWISS 02 (PRETO & BRANCO + VERDE ESMERALDA)
   ========================================================================= */
-  --kaxxa-canvas: #F5F6F7;
-  --kaxxa-surface: #FFFFFF;
-  --kaxxa-surface-muted: #EFEFF1;
-  --kaxxa-ink: #09090B;
-  --kaxxa-muted: #71717A;
-  --kaxxa-border: rgba(9, 9, 11, 0.08);
-  --kaxxa-dark: #09090B;
-  --kaxxa-dark-elevated: #18181B;
+  --kaxxa-canvas: #FFFFFF;
+  --kaxxa-surface: #FAFBF9;
+  --kaxxa-surface-muted: #F0F2F0;
+  --kaxxa-ink: #111312;
+  --kaxxa-muted: #69726D;
+  --kaxxa-border: rgba(17, 19, 18, 0.085);
+  --kaxxa-dark: #111312;
+  --kaxxa-dark-elevated: #1A1E1C;
   --kaxxa-accent: #0F6E4A;
   --kaxxa-accent-hover: #0C5A3C;
-  --kaxxa-accent-bright: #22C55E;
+  --kaxxa-accent-bright: #10B981;
   --kaxxa-accent-soft: #E5F6EE;
-  --luxury-ink: #09090B;
-  --luxury-muted: #71717A;
-  --luxury-line: rgba(9, 9, 11, 0.08);
+  --luxury-ink: #111312;
+  --luxury-muted: #69726D;
+  --luxury-line: rgba(17, 19, 18, 0.085);
   --luxury-accent: #0F6E4A;
 }
 
 html.dark {
-  --kaxxa-canvas: #09090B;
-  --kaxxa-surface: #111113;
-  --kaxxa-surface-muted: #18181B;
-  --kaxxa-ink: #FAFAFA;
-  --kaxxa-muted: #A1A1AA;
+  --kaxxa-canvas: #0B0D0C;
+  --kaxxa-surface: #111413;
+  --kaxxa-surface-muted: #191E1C;
+  --kaxxa-ink: #F4F6F5;
+  --kaxxa-muted: #86918B;
   --kaxxa-border: rgba(255, 255, 255, 0.08);
-  --kaxxa-dark: #09090B;
-  --kaxxa-dark-elevated: #18181B;
+  --kaxxa-dark: #0B0D0C;
+  --kaxxa-dark-elevated: #191E1C;
   --kaxxa-accent: #10B981;
   --kaxxa-accent-hover: #22C55E;
   --kaxxa-accent-bright: #22C55E;
