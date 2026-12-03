@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@200;300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@300;400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -8,41 +8,41 @@
   color-scheme: light dark;
   supported-color-schemes: light dark;
   /* =========================================================================
-     PALETA OFICIAL KAXXA — SWISS EDITORIAL (PRETO & BRANCO + VERDE ESMERALDA)
+     IDENTIDADE OFICIAL KAXXA — BASE 01 v3 (SPATIAL ESSENCIAL & ORGANIZADO)
   ========================================================================= */
-  --kaxxa-canvas: #F3F5F4;
+  --kaxxa-canvas: #FFFFFF;
   --kaxxa-surface: #FFFFFF;
-  --kaxxa-surface-muted: #F4F6F5;
-  --kaxxa-ink: #111312;
-  --kaxxa-muted: #66706A;
-  --kaxxa-border: rgba(17, 19, 18, 0.08);
-  --kaxxa-border-strong: rgba(17, 19, 18, 0.16);
-  --kaxxa-dark: #111312;
-  --kaxxa-dark-elevated: #1A1F1D;
+  --kaxxa-surface-muted: #F8FAF9;
+  --kaxxa-ink: #0B0D0C;
+  --kaxxa-muted: #7E8581;
+  --kaxxa-border: rgba(11, 13, 12, 0.075);
+  --kaxxa-border-strong: rgba(11, 13, 12, 0.12);
+  --kaxxa-dark: #0B0D0C;
+  --kaxxa-dark-elevated: #141816;
   --kaxxa-accent: #0F6E4A;
   --kaxxa-accent-hover: #0C5A3C;
   --kaxxa-accent-bright: #10B981;
-  --kaxxa-accent-soft: #E5F6EE;
-  --luxury-ink: #111312;
-  --luxury-muted: #66706A;
-  --luxury-line: rgba(17, 19, 18, 0.08);
+  --kaxxa-accent-soft: rgba(16, 185, 129, 0.10);
+  --luxury-ink: #0B0D0C;
+  --luxury-muted: #7E8581;
+  --luxury-line: rgba(11, 13, 12, 0.075);
   --luxury-accent: #0F6E4A;
 }
 
 html.dark {
-  --kaxxa-canvas: #080A09;
-  --kaxxa-surface: #111513;
-  --kaxxa-surface-muted: #181E1B;
-  --kaxxa-ink: #F4F6F5;
-  --kaxxa-muted: #86918B;
-  --kaxxa-border: rgba(255, 255, 255, 0.08);
-  --kaxxa-border-strong: rgba(255, 255, 255, 0.16);
-  --kaxxa-dark: #0D110F;
-  --kaxxa-dark-elevated: #171D1A;
+  --kaxxa-canvas: #060707;
+  --kaxxa-surface: #0E1110;
+  --kaxxa-surface-muted: #121614;
+  --kaxxa-ink: #F3F5F4;
+  --kaxxa-muted: #7D8480;
+  --kaxxa-border: rgba(255, 255, 255, 0.07);
+  --kaxxa-border-strong: rgba(255, 255, 255, 0.11);
+  --kaxxa-dark: #0B0D0C;
+  --kaxxa-dark-elevated: #141917;
   --kaxxa-accent: #10B981;
   --kaxxa-accent-hover: #22C55E;
-  --kaxxa-accent-bright: #22C55E;
-  --kaxxa-accent-soft: rgba(16, 185, 129, 0.14);
+  --kaxxa-accent-bright: #34D399;
+  --kaxxa-accent-soft: rgba(16, 185, 129, 0.13);
 }
 
 html {
@@ -53,8 +53,8 @@ html {
 body {
   background-color: var(--kaxxa-canvas);
   color: var(--kaxxa-ink);
-  font-family: 'Manrope', sans-serif;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  font-family: 'Inter Tight', 'Manrope', system-ui, sans-serif;
+  font-feature-settings: "tnum" 1, "ss01" 1;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -683,186 +683,169 @@ html.dark .nav-pill-luxury-active {
 }
 
 /* =========================================================================
-   ATMOSFERA ARQUITETÔNICA WWDC25 LIQUID GLASS
-   Grade geométrica limpa (96px) + luz direcional para o vidro refratar de verdade
+   SUPERFÍCIES E ATMOSFERA BASE 01 v3 (BRANCO PURO NÍTIDO & OBSIDIAN LIMPO)
 ========================================================================= */
 html:not(.dark) .kaxxa-minimal-canvas {
-  background-color: #F4F6F5;
-  background-image:
-    linear-gradient(to right, rgba(17, 19, 18, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(17, 19, 18, 0.055) 1px, transparent 1px),
-    radial-gradient(900px 520px at 14% 0%, rgba(255, 255, 255, 0.95), transparent 62%),
-    radial-gradient(760px 460px at 88% 8%, rgba(16, 185, 129, 0.14), transparent 64%),
-    linear-gradient(135deg, #FFFFFF 0%, #EEF1F0 58%, #E1E6E4 100%);
-  background-size: 96px 96px, 96px 96px, auto, auto, auto;
-  background-attachment: fixed;
+  background-color: #FFFFFF;
+  background-image: radial-gradient(720px 380px at 85% -8%, rgba(16, 185, 129, 0.07), transparent 65%);
 }
 
 html.dark .kaxxa-minimal-canvas {
-  background-color: #070A09;
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.065) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.065) 1px, transparent 1px),
-    radial-gradient(820px 480px at 86% 2%, rgba(16, 185, 129, 0.26), transparent 62%),
-    radial-gradient(640px 420px at 12% 32%, rgba(255, 255, 255, 0.09), transparent 64%),
-    radial-gradient(600px 400px at 72% 94%, rgba(15, 110, 74, 0.2), transparent 66%),
-    linear-gradient(135deg, #0A0E0C 0%, #070908 55%, #0D1411 100%);
-  background-size: 96px 96px, 96px 96px, auto, auto, auto, auto;
-  background-attachment: fixed;
+  background-color: #060707;
+  background-image: radial-gradient(720px 380px at 85% -8%, rgba(16, 185, 129, 0.085), transparent 65%);
 }
 
-/* =========================================================================
-   CARDS LIQUID GLASS (VIDRO ÓPTICO CRISTALINO COM BORDAS ESPECULARES)
-========================================================================= */
+/* Cards Base 01 v3 — 18px, borda fina 1px e sombra limpa sem cinza embaçado */
 .kaxxa-card {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(255, 255, 255, 0.34) 55%,
-    rgba(255, 255, 255, 0.56) 100%
-  );
-  -webkit-backdrop-filter: blur(10px) saturate(165%) brightness(1.04);
-  backdrop-filter: blur(10px) saturate(165%) brightness(1.04);
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  border-radius: 24px;
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
-    inset 0 -1.5px 2px rgba(17, 24, 20, 0.07),
-    inset 1px 0 1px rgba(255, 255, 255, 0.65),
-    0 14px 34px -14px rgba(17, 24, 20, 0.14),
-    0 2px 6px -1px rgba(17, 24, 20, 0.05);
-  transition: border-color 180ms ease, box-shadow 200ms ease, transform 180ms ease;
+  background: var(--kaxxa-surface);
+  border: 1px solid var(--kaxxa-border);
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(11, 13, 12, 0.035), 0 10px 26px -14px rgba(11, 13, 12, 0.08);
+  transition: border-color 180ms ease, box-shadow 200ms ease, transform 200ms ease;
 }
 
 .kaxxa-card-interactive:hover {
-  border-color: rgba(16, 185, 129, 0.55);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 1),
-    inset 0 -1.5px 2px rgba(16, 185, 129, 0.12),
-    0 18px 38px -14px rgba(15, 110, 74, 0.2);
+  transform: translateY(-2px);
+  border-color: var(--kaxxa-border-strong);
+  box-shadow: 0 2px 5px rgba(11, 13, 12, 0.045), 0 18px 34px -14px rgba(11, 13, 12, 0.13);
 }
 
 html.dark .kaxxa-card {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.12) 0%,
-    rgba(255, 255, 255, 0.035) 55%,
-    rgba(16, 185, 129, 0.065) 100%
-  );
-  -webkit-backdrop-filter: blur(12px) saturate(175%) brightness(1.06);
-  backdrop-filter: blur(12px) saturate(175%) brightness(1.06);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.28),
-    inset 0 -1.5px 2px rgba(0, 0, 0, 0.45),
-    inset 1px 0 1px rgba(255, 255, 255, 0.12),
-    0 18px 42px -14px rgba(0, 0, 0, 0.78);
+  background: var(--kaxxa-surface);
+  border: 1px solid var(--kaxxa-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 14px 32px -16px rgba(0, 0, 0, 0.72);
 }
 
 html.dark .kaxxa-card-interactive:hover {
-  border-color: rgba(16, 185, 129, 0.52);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
-    inset 0 -1.5px 2px rgba(16, 185, 129, 0.18),
-    0 20px 44px -14px rgba(0, 0, 0, 0.85);
+  transform: translateY(-2px);
+  border-color: var(--kaxxa-border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 22px 42px -16px rgba(0, 0, 0, 0.85);
 }
 
-/* Obsidian Liquid Glass Hero Card (vidro fumê espelhado com refração esmeralda) */
+/* Hero / Dark Card */
 .kaxxa-hero-card,
 .kaxxa-dark-card {
-  background-color: rgba(12, 16, 14, 0.78);
-  background-image:
-    radial-gradient(500px 280px at 96% 0%, rgba(16, 185, 129, 0.3), transparent 64%),
-    linear-gradient(145deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 48%, rgba(16, 185, 129, 0.08) 100%);
-  -webkit-backdrop-filter: blur(14px) saturate(180%);
-  backdrop-filter: blur(14px) saturate(180%);
-  color: #FAFAFA;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 24px;
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.32),
-    inset 0 -1.5px 2px rgba(0, 0, 0, 0.5),
-    0 22px 46px -16px rgba(0, 0, 0, 0.55);
-  transition: border-color 180ms ease;
-}
-
-.kaxxa-hero-card:hover {
-  border-color: rgba(16, 185, 129, 0.55);
+  background-color: #0B0E0D;
+  background-image: radial-gradient(460px 240px at 96% 0%, rgba(16, 185, 129, 0.16), transparent 65%);
+  color: #F3F5F4;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 38px -18px rgba(0, 0, 0, 0.55);
 }
 
 /* =========================================================================
-   TOPBAR & DOCK ESQUERDO EM LIQUID GLASS CRISTALINO (CLARO E ESCURO)
+   DOCK FLUTUANTE ESQUERDO BASE 01 v3 (52px)
 ========================================================================= */
-.kaxxa-liquid-topbar {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.76) 0%,
-    rgba(255, 255, 255, 0.42) 100%
-  );
-  -webkit-backdrop-filter: blur(14px) saturate(175%) brightness(1.05);
-  backdrop-filter: blur(14px) saturate(175%) brightness(1.05);
-  border: 1px solid rgba(255, 255, 255, 0.94);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 1),
-    inset 0 -1px 1.5px rgba(17, 24, 20, 0.08),
-    0 12px 30px -12px rgba(17, 24, 20, 0.14);
-}
-
-html.dark .kaxxa-liquid-topbar {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.13) 0%,
-    rgba(255, 255, 255, 0.04) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.3),
-    inset 0 -1px 2px rgba(0, 0, 0, 0.5),
-    0 16px 36px -14px rgba(0, 0, 0, 0.78);
-}
-
+.kaxxa-v3-dock,
 .kaxxa-liquid-dock {
-  background: linear-gradient(
-    160deg,
-    rgba(255, 255, 255, 0.74) 0%,
-    rgba(255, 255, 255, 0.36) 55%,
-    rgba(255, 255, 255, 0.58) 100%
-  );
-  -webkit-backdrop-filter: blur(14px) saturate(180%) brightness(1.06);
-  backdrop-filter: blur(14px) saturate(180%) brightness(1.06);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow:
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 1),
-    inset 0 -1.5px 2px rgba(17, 24, 20, 0.1),
-    0 18px 40px -12px rgba(17, 24, 20, 0.2),
-    0 2px 8px -2px rgba(17, 24, 20, 0.08);
+  background: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(11, 13, 12, 0.085);
+  box-shadow: 0 20px 42px -16px rgba(0, 0, 0, 0.16);
 }
 
+html.dark .kaxxa-v3-dock,
 html.dark .kaxxa-liquid-dock {
-  background: linear-gradient(
-    160deg,
-    rgba(255, 255, 255, 0.15) 0%,
-    rgba(255, 255, 255, 0.045) 55%,
-    rgba(16, 185, 129, 0.09) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow:
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.34),
-    inset 0 -1.5px 2px rgba(0, 0, 0, 0.55),
-    0 22px 46px -12px rgba(0, 0, 0, 0.82);
+  background: rgba(15, 19, 17, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 22px 46px -14px rgba(0, 0, 0, 0.78);
 }
 
-/* Item selecionado no Dock — contraste nítido no claro e no escuro (imune a override) */
+/* Botão ativo no Dock v3: superfície elevada + traço vertical esmeralda à esquerda */
 .kaxxa-dock-active {
-  background: #111312 !important;
-  color: #FFFFFF !important;
-  box-shadow: 0 6px 16px -4px rgba(17, 19, 18, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background: var(--kaxxa-surface) !important;
+  color: var(--kaxxa-ink) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--kaxxa-border-strong);
 }
 
 html.dark .kaxxa-dock-active {
-  background: #FFFFFF !important;
-  color: #111312 !important;
-  box-shadow: 0 6px 18px -4px rgba(255, 255, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  background: #171C1A !important;
+  color: #F3F5F4 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+/* =========================================================================
+   CARTEIRA SPATIAL 3D (BASE 01 v3 — TITÂNIO, ESMERALDA E CERÂMICA)
+========================================================================= */
+.kaxxa-3d-stage {
+  perspective: 1200px;
+  perspective-origin: 50% 36%;
+}
+
+.kaxxa-3d-stack {
+  transform-style: preserve-3d;
+  transform: rotateX(calc(14deg + var(--tx, 0deg))) rotateY(calc(-13deg + var(--ty, 0deg))) rotateZ(2deg);
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.kaxxa-3d-card {
+  position: absolute;
+  width: 232px;
+  height: 144px;
+  left: -116px;
+  top: -72px;
+  border-radius: 13px;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.2, 0.85, 0.2, 1), filter 0.4s ease;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 20px 34px -16px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  user-select: none;
+}
+
+.kaxxa-3d-card[data-pos="0"] {
+  transform: translate3d(0, 0, 0);
+  z-index: 3;
+}
+.kaxxa-3d-card[data-pos="1"] {
+  transform: translate3d(18px, -24px, -50px);
+  filter: brightness(0.9);
+  z-index: 2;
+}
+.kaxxa-3d-card[data-pos="2"] {
+  transform: translate3d(36px, -48px, -100px);
+  filter: brightness(0.8);
+  z-index: 1;
+}
+
+.kaxxa-3d-stage:hover .kaxxa-3d-card[data-pos="0"] {
+  transform: translate3d(-26px, 14px, 20px) rotateZ(-3deg);
+}
+.kaxxa-3d-stage:hover .kaxxa-3d-card[data-pos="1"] {
+  transform: translate3d(26px, -32px, -20px) rotateZ(2.5deg);
+  filter: brightness(0.97);
+}
+.kaxxa-3d-stage:hover .kaxxa-3d-card[data-pos="2"] {
+  transform: translate3d(76px, -78px, -60px) rotateZ(7deg);
+  filter: brightness(0.94);
+}
+
+.kaxxa-card-titanium {
+  color: #E9ECEA;
+  background: radial-gradient(120% 140% at 0% 0%, #3A3D3C 0%, #181A19 45%, #0B0C0C 100%);
+}
+.kaxxa-card-emerald {
+  color: #E8FFF4;
+  background: radial-gradient(120% 120% at 100% 0%, #1FBF86 0%, #0F6E4A 42%, #052A1C 100%);
+}
+.kaxxa-card-ceramic {
+  color: #121413;
+  background: radial-gradient(90% 120% at 20% 0%, #FFFFFF 0%, #ECEEE9 100%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), 0 18px 30px -16px rgba(0, 0, 0, 0.32);
+}
+
+.kaxxa-card-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.2) calc(var(--mx, 40%) - 8%),
+    transparent calc(var(--mx, 40%) + 16%)
+  );
+  mix-blend-mode: screen;
 }
 
 .kaxxa-dark-inner {

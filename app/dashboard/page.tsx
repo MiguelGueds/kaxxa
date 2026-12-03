@@ -1,37 +1,39 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowDownLeft,
-  ArrowRight,
   ArrowUpRight,
-  ChevronRight,
   CreditCard,
-  Landmark,
   Plus,
   Search,
   Trash2,
-  TrendingUp,
-  Wallet,
 } from 'lucide-react';
 import { accountsService, DbAccount } from '@/lib/services/accounts';
 import { debtsService, DbDebt } from '@/lib/services/debts';
 import { investmentsService, DbInvestment } from '@/lib/services/investments';
 import { transactionsService, DbTransaction } from '@/lib/services/transactions';
-import { cardsService, DbCard } from '@/lib/services/cards';
+import { cardsService, DbCard, DbCardExpense } from '@/lib/services/cards';
 import { fixedCostsService, FixedCostItem } from '@/lib/services/fixedCosts';
+import { habitsService, HabitCheckStatus, HabitGoal } from '@/lib/services/habits';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
-import { BankLogo } from '@/app/components/BankLogo';
 import { KaxxaKLogo } from '@/app/components/KaxxaLogo';
 
 type PeriodFilter = 'month' | '6m' | 'year';
-type TxTypeFilter = 'ALL' | 'INCOME' | 'EXPENSE';
 
 const formatCurrency = (value: number, concealed: boolean) =>
   concealed
     ? '•••••'
     : value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const formatCompactK = (value: number, concealed: boolean) => {
+  if (concealed) return '••••';
+  if (Math.abs(value) >= 1000) {
+    return `${(value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}k`;
+  }
+  return value.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+};
 
 const MONTH_LABELS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
@@ -42,10 +44,10 @@ type DashboardSnapshot = {
   investments: DbInvestment[];
   transactions: DbTransaction[];
   cards: DbCard[];
+  cardExpenses: DbCardExpense[];
   updatedAt: number;
 };
 
-// Cache em memória da sessão atual para troca de abas instantânea (0ms, sem piscar "Atualizando...")
 let memoryDashboardSnapshot: DashboardSnapshot | null = null;
 
 function getCurrentCachedUserId(): string | null {
@@ -84,12 +86,38 @@ function readLiveServiceSnapshot(userId: string): DashboardSnapshot | null {
       investments: investmentsService.getCachedInvestments() || [],
       transactions: transactionsService.getCachedTransactions() || [],
       cards: cardsService.getCachedCards() || [],
+      cardExpenses: cardsService.getCachedCardExpenses() || [],
       updatedAt: Date.now(),
     };
   } catch {
     return null;
   }
 }
+
+function buildSmoothSvgPath(pts: [number, number][]): string {
+  if (pts.length === 0) return '';
+  if (pts.length === 1) return `M${pts[0][0]},${pts[0][1]}`;
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] || p2;
+    const t = 0.18;
+    const cp1x = p1[0] + (p2[0] - p0[0]) * t;
+    const cp1y = p1[1] + (p2[1] - p0[1]) * t;
+    const cp2x = p2[0] - (p3[0] - p1[0]) * t;
+    const cp2y = p2[1] - (p3[1] - p1[1]) * t;
+    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
+const CARD_MATERIALS = [
+  { cls: 'kaxxa-card-titanium', dot: '#1A1C1B' },
+  { cls: 'kaxxa-card-emerald', dot: '#0F6E4A' },
+  { cls: 'kaxxa-card-ceramic', dot: '#DCDFD9' },
+];
 
 export default function DashboardPage() {
   const { isConcealed } = usePrivacy();
@@ -98,32 +126,40 @@ export default function DashboardPage() {
   const [investments, setInvestments] = useState<DbInvestment[]>(() => memoryDashboardSnapshot?.investments || []);
   const [transactions, setTransactions] = useState<DbTransaction[]>(() => memoryDashboardSnapshot?.transactions || []);
   const [cards, setCards] = useState<DbCard[]>(() => memoryDashboardSnapshot?.cards || []);
+  const [cardExpenses, setCardExpenses] = useState<DbCardExpense[]>(
+    () => memoryDashboardSnapshot?.cardExpenses || []
+  );
   const [fixedCosts, setFixedCosts] = useState<FixedCostItem[]>(() =>
     typeof window !== 'undefined' ? fixedCostsService.getCachedFixedCosts() : []
+  );
+  const [habits, setHabits] = useState<HabitGoal[]>(() =>
+    typeof window !== 'undefined' ? habitsService.getCachedHabits() : []
   );
   const [loading, setLoading] = useState(() => memoryDashboardSnapshot === null);
 
   const [period, setPeriod] = useState<PeriodFilter>('6m');
-  const [txFilter, setTxFilter] = useState<TxTypeFilter>('ALL');
-  const [chartMode, setChartMode] = useState<'area' | 'bars'>('area');
   const [query, setQuery] = useState('');
-  const [hoveredBucketKey, setHoveredBucketKey] = useState<string | null>(null);
-  const [activeDonutKey, setActiveDonutKey] = useState<string | null>(null);
+  const [hoveredBucketIdx, setHoveredBucketIdx] = useState<number | null>(null);
+  const [hoveredCatIdx, setHoveredCatIdx] = useState<number | null>(null);
+
+  // Carteira Spatial 3D
+  const [cardOrder, setCardOrder] = useState<number[]>([0, 1, 2]);
+  const [allCardsMode, setAllCardsMode] = useState(false);
+  const stackRef = useRef<HTMLDivElement>(null);
+
+  // Modal exclusão
   const [deleteTxTarget, setDeleteTxTarget] = useState<DbTransaction | null>(null);
   const [deletingTx, setDeletingTx] = useState(false);
 
   useEffect(() => {
     let active = true;
-
     const currentUserId = getCurrentCachedUserId();
     const cacheKey = currentUserId ? `kaxxa_dash_snap_${currentUserId}` : null;
 
-    // Se trocou de usuário, descarta o snapshot em memória do usuário anterior
     if (memoryDashboardSnapshot && currentUserId && memoryDashboardSnapshot.userId !== currentUserId) {
       memoryDashboardSnapshot = null;
     }
 
-    // 1. Hidratação INSTANTÂNEA (0ms) direto dos caches vivos dos serviços (reflete na hora novos investimentos, contas, cartões, dívidas e lançamentos)
     if (currentUserId) {
       const liveLocal = readLiveServiceSnapshot(currentUserId);
       if (liveLocal) {
@@ -133,6 +169,7 @@ export default function DashboardPage() {
         setInvestments(liveLocal.investments);
         setTransactions(liveLocal.transactions);
         setCards(liveLocal.cards);
+        setCardExpenses(liveLocal.cardExpenses);
         setLoading(false);
       } else if (!memoryDashboardSnapshot && cacheKey) {
         try {
@@ -147,6 +184,7 @@ export default function DashboardPage() {
                 investments: snap.investments || [],
                 transactions: snap.transactions || [],
                 cards: snap.cards || [],
+                cardExpenses: snap.cardExpenses || [],
                 updatedAt: typeof snap.updatedAt === 'number' ? snap.updatedAt : 0,
               };
               memoryDashboardSnapshot = hydrated;
@@ -155,6 +193,7 @@ export default function DashboardPage() {
               setInvestments(hydrated.investments);
               setTransactions(hydrated.transactions);
               setCards(hydrated.cards);
+              setCardExpenses(hydrated.cardExpenses);
               setLoading(false);
             }
           }
@@ -162,31 +201,44 @@ export default function DashboardPage() {
       }
     }
 
-    // 2. Revalidação silenciosa com o Supabase em segundo plano (sem bloqueio de 20s e sem banner "Atualizando...")
     const load = async () => {
       try {
-        const [nextAccounts, nextDebts, nextInvestments, nextTransactions, nextCards, nextFixedCosts] = await Promise.all([
+        const [
+          nextAccounts,
+          nextDebts,
+          nextInvestments,
+          nextTransactions,
+          nextCards,
+          nextCardExpenses,
+          nextFixedCosts,
+          nextHabits,
+        ] = await Promise.all([
           accountsService.fetchAccounts(),
           debtsService.fetchDebts(),
           investmentsService.fetchInvestments(),
           transactionsService.fetchTransactions(250),
           cardsService.fetchCards(),
+          cardsService.fetchCardExpenses(),
           fixedCostsService.getFixedCosts(),
+          habitsService.getHabits(),
         ]);
         if (!active) return;
+
         const safeAccounts = nextAccounts || [];
         const safeDebts = nextDebts || [];
         const safeInvestments = nextInvestments || [];
         const safeTransactions = nextTransactions || [];
         const safeCards = nextCards || [];
-        const now = Date.now();
+        const safeCardExpenses = nextCardExpenses || [];
 
         setAccounts(safeAccounts);
         setDebts(safeDebts);
         setInvestments(safeInvestments);
         setTransactions(safeTransactions);
         setCards(safeCards);
+        setCardExpenses(safeCardExpenses);
         setFixedCosts(nextFixedCosts || []);
+        setHabits(nextHabits || []);
 
         const freshUserId = getCurrentCachedUserId();
         if (freshUserId) {
@@ -197,7 +249,8 @@ export default function DashboardPage() {
             investments: safeInvestments,
             transactions: safeTransactions,
             cards: safeCards,
-            updatedAt: now,
+            cardExpenses: safeCardExpenses,
+            updatedAt: Date.now(),
           };
           memoryDashboardSnapshot = nextSnap;
           try {
@@ -206,14 +259,13 @@ export default function DashboardPage() {
               JSON.stringify({
                 ...nextSnap,
                 transactions: safeTransactions.slice(0, 120),
+                cardExpenses: safeCardExpenses.slice(0, 120),
               })
             );
           } catch {}
         }
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     };
 
@@ -230,10 +282,12 @@ export default function DashboardPage() {
           setInvestments(live.investments);
           setTransactions(live.transactions);
           setCards(live.cards);
+          setCardExpenses(live.cardExpenses);
         }
       }
       load();
     };
+
     window.addEventListener('kaxxa_refresh_data', handleSilentRefresh);
     return () => {
       active = false;
@@ -241,24 +295,19 @@ export default function DashboardPage() {
     };
   }, []);
 
-  const todayFormatted = useMemo(() => {
-    const raw = new Date().toLocaleDateString('pt-BR', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-    });
-    return raw.charAt(0).toUpperCase() + raw.slice(1);
-  }, []);
+  // Sincroniza índices da pilha 3D com a quantidade real de cartões (máx 3 visíveis na pilha)
+  useEffect(() => {
+    const visibleCount = Math.min(cards.length, 3);
+    setCardOrder(Array.from({ length: visibleCount }, (_, i) => i));
+  }, [cards.length]);
 
   const accountBalance = (account: DbAccount) => {
     const storedBalance = Number(account.balance ?? 0);
     if (storedBalance !== 0) return storedBalance;
-
     const initialBalance = Number(account.initial_balance ?? 0);
     const linkedMovement = transactions
       .filter(tx => tx.account_id === account.id && tx.is_paid !== false)
       .reduce((sum, tx) => sum + (tx.type === 'INCOME' ? 1 : -1) * Math.abs(Number(tx.amount || 0)), 0);
-
     return initialBalance + linkedMovement;
   };
 
@@ -277,81 +326,74 @@ export default function DashboardPage() {
     [debts]
   );
 
+  const nowObj = useMemo(() => new Date(), []);
+  const currentMonthKey = `${nowObj.getFullYear()}-${String(nowObj.getMonth() + 1).padStart(2, '0')}`;
+  const todayIso = `${currentMonthKey}-${String(nowObj.getDate()).padStart(2, '0')}`;
+
+  // Faturas por cartão no mês atual (com divisão Titular vs Terceiros)
+  const cardsWithMonthlySplit = useMemo(() => {
+    return cards.map((card, idx) => {
+      const monthItems = cardExpenses.filter(e => {
+        if (e.credit_card_id !== card.id) return false;
+        const m = e.invoice_month || (e.date ? e.date.slice(0, 7) : '');
+        return m === currentMonthKey;
+      });
+
+      const hasMonthItems = monthItems.length > 0;
+      const titular = hasMonthItems
+        ? monthItems.filter(e => !e.third_party_name).reduce((s, e) => s + Math.abs(Number(e.amount || 0)), 0)
+        : Number(card.limit_used || 0);
+      const terceiros = hasMonthItems
+        ? monthItems.filter(e => Boolean(e.third_party_name)).reduce((s, e) => s + Math.abs(Number(e.amount || 0)), 0)
+        : 0;
+      const total = titular + terceiros;
+      const mat = CARD_MATERIALS[idx % CARD_MATERIALS.length];
+
+      return {
+        card,
+        titular,
+        terceiros,
+        total,
+        mat,
+      };
+    });
+  }, [cards, cardExpenses, currentMonthKey]);
+
+  const totalCardUsed = useMemo(() => {
+    const fromSplit = cardsWithMonthlySplit.reduce((s, c) => s + c.total, 0);
+    if (fromSplit > 0) return fromSplit;
+    return cards.reduce((s, c) => s + Number(c.limit_used || 0), 0);
+  }, [cardsWithMonthlySplit, cards]);
+
+  const totalCardTitular = useMemo(
+    () => cardsWithMonthlySplit.reduce((s, c) => s + c.titular, 0),
+    [cardsWithMonthlySplit]
+  );
+  const totalCardTerceiros = useMemo(
+    () => cardsWithMonthlySplit.reduce((s, c) => s + c.terceiros, 0),
+    [cardsWithMonthlySplit]
+  );
   const totalCardLimit = useMemo(
     () => cards.reduce((sum, card) => sum + Number(card.credit_limit || 0), 0),
     [cards]
   );
-
-  const totalCardUsed = useMemo(
-    () => cards.reduce((sum, card) => sum + Number(card.limit_used || 0), 0),
-    [cards]
-  );
-
   const remainingCardLimit = Math.max(totalCardLimit - totalCardUsed, 0);
-  const pendingTxCount = useMemo(() => transactions.filter(tx => tx.is_paid === false).length, [transactions]);
+
   const netWorth = reconciledAccountsTotal + totalInvestments - totalDebts;
   const totalAssets = Math.max(reconciledAccountsTotal + totalInvestments, 0);
   const investSharePct = totalAssets > 0 ? Math.round((totalInvestments / totalAssets) * 100) : 0;
 
-  const portfolioSlices = useMemo(() => {
-    let rf = 0;
-    let rv = 0;
-    let td = 0;
-    for (const inv of investments) {
-      const val = Math.max(Number(inv.current_value || inv.invested_amount || 0), 0);
-      if (val <= 0) continue;
-      const catLower = `${inv.category || ''} ${inv.name || ''}`.toLowerCase();
-      if (inv.macro_type === 'VARIAVEL') {
-        rv += val;
-      } else if (catLower.includes('tesouro')) {
-        td += val;
-      } else {
-        rf += val;
-      }
-    }
-    const cash = Math.max(reconciledAccountsTotal, 0);
-    const total = rf + rv + td + cash;
-    const raw = [
-      { key: 'RF', label: 'Renda Fixa', value: rf, color: '#10B981' },
-      { key: 'RV', label: 'Ações & FIIs', value: rv, color: 'var(--kaxxa-ink)' },
-      { key: 'TD', label: 'Tesouro Direto', value: td, color: '#71717A' },
-      { key: 'CASH', label: 'Saldo em Contas', value: cash, color: '#A1A1AA' },
-    ];
-    return raw.map(item => ({
-      ...item,
-      pct: total > 0 ? Math.round((item.value / total) * 100) : 0,
-      exactPct: total > 0 ? (item.value / total) * 100 : 0,
-    }));
-  }, [investments, reconciledAccountsTotal]);
+  // Partes inteira e centavos do Patrimônio Líquido (estilo Base 01 v3)
+  const netWorthFormattedParts = useMemo(() => {
+    if (isConcealed) return { sign: '', intPart: '•••••', centsPart: '' };
+    const sign = netWorth < 0 ? '−' : '';
+    const [intPart, centsPart] = Math.abs(netWorth)
+      .toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      .split(',');
+    return { sign, intPart, centsPart: `,${centsPart}` };
+  }, [netWorth, isConcealed]);
 
-  const topExpenseCategories = useMemo(() => {
-    const now = new Date();
-    const curMonth = now.getMonth();
-    const curYear = now.getFullYear();
-    const map = new Map<string, number>();
-
-    for (const tx of transactions) {
-      if (tx.type !== 'EXPENSE') continue;
-      const d = new Date(`${tx.date}T12:00:00`);
-      if (d.getFullYear() !== curYear || d.getMonth() !== curMonth) continue;
-      const cat = (tx.category_name || 'Outros').trim() || 'Outros';
-      map.set(cat, (map.get(cat) || 0) + Math.abs(Number(tx.amount || 0)));
-    }
-
-    const total = Array.from(map.values()).reduce((s, v) => s + v, 0);
-    return {
-      total,
-      items: Array.from(map.entries())
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 4)
-        .map(([label, amount]) => ({
-          label,
-          amount,
-          pct: total > 0 ? Math.round((amount / total) * 100) : 0,
-        })),
-    };
-  }, [transactions]);
-
+  // Fluxo de caixa por período
   const flowData = useMemo(() => {
     const now = new Date();
     const buckets: { key: string; label: string; income: number; expense: number; isCurrent: boolean }[] = [];
@@ -425,18 +467,86 @@ export default function DashboardPage() {
     return { income, expense, net: income - expense };
   }, [flowData]);
 
-  const maxBarValue = useMemo(() => Math.max(...flowData.flatMap(b => [b.income, b.expense]), 1), [flowData]);
+  // Gastos por Categoria do mês atual (Donut v3)
+  const categoryBreakdown = useMemo(() => {
+    const now = new Date();
+    const curMonth = now.getMonth();
+    const curYear = now.getFullYear();
+    const map = new Map<string, number>();
+
+    for (const tx of transactions) {
+      if (tx.type !== 'EXPENSE') continue;
+      const d = new Date(`${tx.date}T12:00:00`);
+      if (d.getFullYear() !== curYear || d.getMonth() !== curMonth) continue;
+      const cat = (tx.category_name || 'Outros').trim() || 'Outros';
+      map.set(cat, (map.get(cat) || 0) + Math.abs(Number(tx.amount || 0)));
+    }
+
+    const sorted = Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
+    const total = sorted.reduce((s, [, v]) => s + v, 0);
+    const top3 = sorted.slice(0, 3);
+    const restSum = sorted.slice(3).reduce((s, [, v]) => s + v, 0);
+    const finalEntries = restSum > 0 ? [...top3, ['Outros', restSum] as [string, number]] : top3;
+
+    const palette = ['#0F6E4A', '#10B981', 'var(--kaxxa-ink)', '#A1A8A4'];
+    return {
+      total,
+      slices: finalEntries.map(([label, amount], idx) => ({
+        label,
+        amount,
+        pct: total > 0 ? amount / total : 0,
+        pctRound: total > 0 ? Math.round((amount / total) * 100) : 0,
+        color: palette[idx % palette.length],
+      })),
+    };
+  }, [transactions]);
+
+  // Consolidado do Mês (Custos fixos + Faturas + Dívidas)
+  const consolidatedData = useMemo(() => {
+    const fixedTotal = fixedCosts.reduce((sum, item) => {
+      const paidEntry = item.paidMonths?.[currentMonthKey];
+      return sum + Number(paidEntry ? paidEntry.amount : item.estimatedAmount || 0);
+    }, 0);
+    const fixedPaid = fixedCosts.reduce((sum, item) => {
+      const paidEntry = item.paidMonths?.[currentMonthKey];
+      return sum + Number(paidEntry ? paidEntry.amount : 0);
+    }, 0);
+
+    const activeDebtsMonthly = debts
+      .filter(d => {
+        if (d.status !== 'ACTIVE') return false;
+        if (d.start_date && /^\d{4}-\d{2}/.test(d.start_date)) {
+          const [y, m] = d.start_date.split('-').map(Number);
+          if (y > nowObj.getFullYear() || (y === nowObj.getFullYear() && m > nowObj.getMonth() + 1)) return false;
+        }
+        return Number(d.monthly_payment || 0) > 0;
+      })
+      .reduce((sum, d) => sum + Number(d.monthly_payment || 0), 0);
+
+    const total = fixedTotal + totalCardUsed + activeDebtsMonthly;
+    const paidApprox = fixedPaid;
+    const remaining = Math.max(0, total - paidApprox);
+    const paidPct = total > 0 ? Math.min(100, Math.round((paidApprox / total) * 100)) : 100;
+
+    return {
+      fixedTotal,
+      cardsTotal: totalCardUsed,
+      debtsTotal: activeDebtsMonthly,
+      total,
+      remaining,
+      paidPct,
+    };
+  }, [fixedCosts, currentMonthKey, debts, nowObj, totalCardUsed]);
 
   const visibleTransactions = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return transactions
       .filter(tx => {
-        if (txFilter !== 'ALL' && tx.type !== txFilter) return false;
         if (normalized && !tx.description.toLowerCase().includes(normalized)) return false;
         return true;
       })
-      .slice(0, normalized ? 20 : 6);
-  }, [transactions, query, txFilter]);
+      .slice(0, normalized ? 12 : 4);
+  }, [transactions, query]);
 
   const relatedDeleteTransactions = useMemo(() => {
     if (!deleteTxTarget) return [];
@@ -462,30 +572,7 @@ export default function DashboardPage() {
       await Promise.all(idsToDelete.map(id => transactionsService.deleteTransaction(id)));
 
       const idSet = new Set(idsToDelete);
-      setTransactions(prev => {
-        const nextTxs = prev.filter(t => !idSet.has(t.id));
-        const currentUserId = getCurrentCachedUserId();
-        if (memoryDashboardSnapshot) {
-          memoryDashboardSnapshot = {
-            ...memoryDashboardSnapshot,
-            transactions: nextTxs,
-            updatedAt: Date.now(),
-          };
-        }
-        if (currentUserId && memoryDashboardSnapshot) {
-          try {
-            localStorage.setItem(
-              `kaxxa_dash_snap_${currentUserId}`,
-              JSON.stringify({
-                ...memoryDashboardSnapshot,
-                transactions: nextTxs.slice(0, 120),
-              })
-            );
-          } catch {}
-        }
-        return nextTxs;
-      });
-
+      setTransactions(prev => prev.filter(t => !idSet.has(t.id)));
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('kaxxa_refresh_data'));
       }
@@ -497,1136 +584,1000 @@ export default function DashboardPage() {
     }
   };
 
+  // Marca Venci / Perdi de hoje direto na Visão Geral
+  const handleToggleTodayHabit = async (habitId: string, status: HabitCheckStatus) => {
+    const nextHabits = habits.map(h => {
+      if (h.id !== habitId) return h;
+      const existing = h.checkIns.find(c => c.date === todayIso);
+      const currentStatus: HabitCheckStatus | null = existing ? existing.status || 'WON' : null;
+      const nextCheckIns = h.checkIns.filter(c => c.date !== todayIso);
+      if (currentStatus !== status) {
+        nextCheckIns.push({ date: todayIso, status, createdAt: Date.now() });
+      }
+      return { ...h, checkIns: nextCheckIns };
+    });
+    setHabits(nextHabits);
+    await habitsService.saveHabits(nextHabits);
+  };
+
+  // Tilt 3D da pilha de cartões
+  const handleStageMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = stackRef.current;
+    if (!el) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    el.style.setProperty('--ty', `${(x * 8).toFixed(1)}deg`);
+    el.style.setProperty('--tx', `${(-y * 6).toFixed(1)}deg`);
+    el.style.setProperty('--mx', `${(30 + x * 80).toFixed(0)}%`);
+  };
+
+  const handleStageMouseLeave = () => {
+    const el = stackRef.current;
+    if (!el) return;
+    el.style.setProperty('--ty', '0deg');
+    el.style.setProperty('--tx', '0deg');
+  };
+
+  const stackCards = cardsWithMonthlySplit.slice(0, 3);
+  const selectedCardData =
+    stackCards[cardOrder[0]] || cardsWithMonthlySplit[0] || null;
+
   return (
-    <div className="space-y-4 pb-8">
-      {/* Indicador refinado de carregamento Kaxxa (exibido apenas na 1ª carga sem cache) */}
+    <div className="space-y-3.5 pb-6">
+      {/* Indicador leve de carregamento na 1ª visita */}
       {loading && (
-        <div className="kaxxa-reveal flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-xs">
+        <div className="flex items-center justify-between gap-3 px-4 py-2 rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-xl bg-[#09140F] flex items-center justify-center shrink-0">
-              <KaxxaKLogo size={16} fgColor="#F3F5F3" accentColor="#22C55E" animated />
+            <div className="w-6 h-6 rounded-lg bg-[#09140F] flex items-center justify-center shrink-0">
+              <KaxxaKLogo size={14} fgColor="#F3F5F3" accentColor="#22C55E" animated />
             </div>
-            <div>
-              <p className="text-xs font-semibold text-[var(--kaxxa-ink)] leading-none">
-                Carregando seu painel financeiro...
-              </p>
-              <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5">
-                Consolidando contas, cartões e investimentos
-              </p>
-            </div>
-          </div>
-          <div className="w-24 sm:w-32 h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden shrink-0">
-            <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-[#0F6E4A] via-[#10B981] to-[#34D399] kaxxa-shimmer-x" />
+            <span className="text-xs text-[var(--kaxxa-muted)]">Sincronizando seus dados…</span>
           </div>
         </div>
       )}
 
       {/* =========================================================================
-          1. CABEÇALHO EDITORIAL SWISS 02
+          FAIXA 1 — HERO EM 2 BLOCOS (PATRIMÔNIO COM 4 SALDOS + CARTEIRA SPATIAL 3D)
       ========================================================================= */}
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pt-1">
-        <div>
-          <span className="block w-6 h-[2px] rounded-full bg-[var(--kaxxa-accent)] mb-2" />
-          <h1 className="text-2xl sm:text-[30px] font-normal tracking-[-0.025em] text-[var(--kaxxa-ink)] leading-tight">
-            Visão Geral
-          </h1>
-          <p className="mt-1 text-xs text-[var(--kaxxa-muted)]">
-            {todayFormatted} · {accounts.length} {accounts.length === 1 ? 'conta ativa' : 'contas ativas'} ·{' '}
-            <span className="text-[var(--kaxxa-ink)] font-medium">
-              {pendingTxCount} {pendingTxCount === 1 ? 'pendente' : 'pendentes'}
-            </span>
-          </p>
-        </div>
-
-        {/* Seletor de Período Minimalista */}
-        <div className="inline-flex items-center gap-4">
-          {(
-            [
-              ['month', 'Mês'],
-              ['6m', '6m'],
-              ['year', '12m'],
-            ] as [PeriodFilter, string][]
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setPeriod(key)}
-              className={`pb-1 text-xs transition-colors border-b-2 ${
-                period === key
-                  ? 'border-[var(--kaxxa-accent)] text-[var(--kaxxa-ink)] font-medium'
-                  : 'border-transparent text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </header>
-
-      {/* =========================================================================
-          2. HERO BENTO EXECUTIVO (PATRIMÔNIO OBSIDIAN + DONUT INTERATIVO)
-      ========================================================================= */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* ESQUERDA (7 COLUNAS): CARD HERO OBSIDIAN COM SPARKLINE DE EVOLUÇÃO */}
-        <div className="lg:col-span-7 kaxxa-hero-card p-6 sm:p-7 flex flex-col justify-between gap-6 relative overflow-hidden">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2.5">
-                <span className="text-[11px] uppercase tracking-[0.14em] text-white/55">
-                  Patrimônio líquido
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-emerald-500/15 text-emerald-300 tabular-nums">
-                  ↗ {investSharePct}% investido
+      <section className="grid grid-cols-1 xl:grid-cols-[1fr_1.15fr] gap-3.5 items-stretch">
+        {/* BLOCO ESQUERDO: PATRIMÔNIO LÍQUIDO + 4 SALDOS INTEGRADOS NA RÉGUA */}
+        <div className="kaxxa-card p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)]">
+                <span>Patrimônio líquido</span>
+                <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium kaxxa-accent-bg-soft tabular-nums">
+                  {investSharePct}% investido
                 </span>
               </div>
-              <div className="mt-2 text-3xl sm:text-[42px] font-normal tracking-[-0.03em] text-white leading-none tabular-nums">
-                {loading ? '...' : `R$ ${formatCurrency(netWorth, isConcealed)}`}
+
+              {/* Seletor de Período v3 */}
+              <div className="inline-flex p-0.5 rounded-[9px] bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)]">
+                {(
+                  [
+                    ['month', 'Mês'],
+                    ['6m', '6M'],
+                    ['year', '12M'],
+                  ] as [PeriodFilter, string][]
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setPeriod(key)}
+                    className={`px-2.5 py-1 text-[11px] rounded-[7px] font-medium transition-all ${
+                      period === key
+                        ? 'bg-[var(--kaxxa-surface)] text-[var(--kaxxa-ink)] shadow-2xs'
+                        : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
-              <p className="mt-2 text-xs text-white/50 tabular-nums">
-                Saldo líquido no período:{' '}
-                <span className={periodTotals.net >= 0 ? 'text-emerald-300 font-medium' : 'text-rose-300 font-medium'}>
-                  {periodTotals.net >= 0 ? '+' : '−'} R$ {formatCurrency(Math.abs(periodTotals.net), isConcealed)}
-                </span>
-              </p>
             </div>
 
-            {/* Mini gráfico SVG de tendência do fluxo (sparkline esmeralda) */}
-            {(() => {
-              const pts = flowData.length >= 2 ? flowData : [
-                { key: 'a', label: '', income: 0, expense: 0, isCurrent: false },
-                { key: 'b', label: '', income: 0, expense: 0, isCurrent: true },
-              ];
-              const values = pts.map(b => Math.max(b.income - b.expense, 0));
-              const maxV = Math.max(...values, 1);
-              const w = 168;
-              const h = 54;
-              const pad = 6;
-              const coords = values.map((v, i) => ({
-                x: pad + (i / Math.max(values.length - 1, 1)) * (w - pad * 2),
-                y: h - pad - (v / maxV) * (h - pad * 2),
-              }));
-              const lineD = coords
-                .map((p, i) => {
-                  if (i === 0) return `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
-                  const prev = coords[i - 1];
-                  const cx = ((prev.x + p.x) / 2).toFixed(1);
-                  return `C ${cx} ${prev.y.toFixed(1)}, ${cx} ${p.y.toFixed(1)}, ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
-                })
-                .join(' ');
-              const areaD = `${lineD} L ${coords[coords.length - 1].x.toFixed(1)} ${h} L ${coords[0].x.toFixed(1)} ${h} Z`;
-              const last = coords[coords.length - 1];
-
-              return (
-                <div className="shrink-0 hidden sm:flex flex-col items-end">
-                  <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="overflow-visible">
-                    <defs>
-                      <linearGradient id="heroSparkFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#10B981" stopOpacity="0.32" />
-                        <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    <path d={areaD} fill="url(#heroSparkFill)" />
-                    <path d={lineD} fill="none" stroke="#10B981" strokeWidth="2" strokeLinecap="round" />
-                    <circle cx={last.x} cy={last.y} r="3.5" fill="#22C55E" />
-                    <circle cx={last.x} cy={last.y} r="7" fill="#22C55E" fillOpacity="0.22" />
-                  </svg>
-                  <span className="text-[10px] text-white/40 mt-1">
-                    Tendência · {period === 'month' ? 'mês atual' : period === '6m' ? 'últimos 6 meses' : '12 meses'}
+            <div className="mt-2 flex items-end justify-between gap-4">
+              <div>
+                <div className="text-[36px] sm:text-[42px] font-light tracking-[-0.045em] leading-none text-[var(--kaxxa-ink)] tabular-nums">
+                  {netWorthFormattedParts.sign}
+                  <span className="text-[0.46em] text-[var(--kaxxa-muted)] mr-1.5 align-[0.65em] font-normal">
+                    R$
+                  </span>
+                  <span>{loading ? '...' : netWorthFormattedParts.intPart}</span>
+                  <span className="text-[0.46em] text-[var(--kaxxa-muted)] align-[0.65em] font-normal">
+                    {loading ? '' : netWorthFormattedParts.centsPart}
                   </span>
                 </div>
-              );
-            })()}
+                <p className="mt-2 text-xs text-[var(--kaxxa-muted)] tabular-nums">
+                  Resultado no período:{' '}
+                  <strong
+                    className={
+                      periodTotals.net >= 0
+                        ? 'kaxxa-accent-text font-medium'
+                        : 'text-rose-500 font-medium'
+                    }
+                  >
+                    {periodTotals.net >= 0 ? '+' : '−'} R${' '}
+                    {formatCurrency(Math.abs(periodTotals.net), isConcealed)}
+                  </strong>
+                </p>
+              </div>
+
+              {/* Sparkline suave lateral */}
+              {(() => {
+                const vals =
+                  flowData.length >= 2
+                    ? flowData.map(b => b.income - b.expense)
+                    : [0, 1];
+                const w = 136;
+                const h = 44;
+                const pad = 4;
+                const min = Math.min(...vals);
+                const max = Math.max(...vals);
+                const span = Math.max(max - min, 1);
+                const pts: [number, number][] = vals.map((v, i) => [
+                  (i / Math.max(vals.length - 1, 1)) * w,
+                  pad + (1 - (v - min) / span) * (h - pad * 2),
+                ]);
+                const path = buildSmoothSvgPath(pts);
+                const last = pts[pts.length - 1];
+
+                return (
+                  <div
+                    className={`hidden sm:block w-[136px] h-[44px] shrink-0 ${
+                      isConcealed ? 'blur-xs opacity-50' : ''
+                    }`}
+                  >
+                    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-full overflow-visible">
+                      <defs>
+                        <linearGradient id="v3Spark" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#10B981" stopOpacity="0.22" />
+                          <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <path d={`${path} L${w},${h} L0,${h}Z`} fill="url(#v3Spark)" />
+                      <path
+                        d={path}
+                        fill="none"
+                        stroke="#10B981"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                      />
+                      <circle cx={last[0]} cy={last[1]} r="3" fill="#10B981" />
+                    </svg>
+                  </div>
+                );
+              })()}
+            </div>
           </div>
 
-          {/* Faixa inferior de 4 KPIs dentro do Hero */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-white/10">
+          {/* Régua única com os 4 saldos principais (sem cards duplicados!) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
             <Link
               href="/dashboard/transacoes"
-              className="group rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.06] px-3.5 py-2.5 transition-colors min-w-0"
+              className="bg-[var(--kaxxa-surface-muted)] hover:bg-[var(--kaxxa-surface)] px-3 py-2.5 flex flex-col gap-0.5 transition-colors min-w-0"
             >
-              <span className="text-[10.5px] text-white/55 flex items-center gap-1.5">
-                <Landmark size={12} strokeWidth={1.7} className="text-emerald-400 shrink-0" />
-                Saldo contas
-              </span>
-              <div className="mt-1 text-sm sm:text-[15px] font-normal text-white group-hover:text-emerald-300 transition-colors tabular-nums truncate">
-                {loading ? '...' : `R$ ${formatCurrency(reconciledAccountsTotal, isConcealed)}`}
-              </div>
+              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Em contas</span>
+              <strong className="text-sm font-medium tracking-[-0.02em] text-[var(--kaxxa-ink)] tabular-nums truncate">
+                R$ {formatCurrency(reconciledAccountsTotal, isConcealed)}
+              </strong>
             </Link>
 
             <Link
               href="/dashboard/investimentos"
-              className="group rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.06] px-3.5 py-2.5 transition-colors min-w-0"
+              className="bg-[var(--kaxxa-surface-muted)] hover:bg-[var(--kaxxa-surface)] px-3 py-2.5 flex flex-col gap-0.5 transition-colors min-w-0"
             >
-              <span className="text-[10.5px] text-white/55 flex items-center gap-1.5">
-                <TrendingUp size={12} strokeWidth={1.7} className="text-emerald-400 shrink-0" />
-                Investimentos
-              </span>
-              <div className="mt-1 text-sm sm:text-[15px] font-normal text-white group-hover:text-emerald-300 transition-colors tabular-nums truncate">
-                {loading ? '...' : `R$ ${formatCurrency(totalInvestments, isConcealed)}`}
-              </div>
+              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Investido</span>
+              <strong className="text-sm font-medium tracking-[-0.02em] text-[#10B981] tabular-nums truncate">
+                R$ {formatCurrency(totalInvestments, isConcealed)}
+              </strong>
             </Link>
 
             <Link
               href="/dashboard/cartoes"
-              className="group rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.06] px-3.5 py-2.5 transition-colors min-w-0"
+              className="bg-[var(--kaxxa-surface-muted)] hover:bg-[var(--kaxxa-surface)] px-3 py-2.5 flex flex-col gap-0.5 transition-colors min-w-0"
             >
-              <span className="text-[10.5px] text-white/55 flex items-center gap-1.5">
-                <CreditCard size={12} strokeWidth={1.7} className="text-emerald-400 shrink-0" />
-                Faturas abertas
-              </span>
-              <div className="mt-1 text-sm sm:text-[15px] font-normal text-white group-hover:text-emerald-300 transition-colors tabular-nums truncate">
-                {loading ? '...' : `R$ ${formatCurrency(totalCardUsed, isConcealed)}`}
-              </div>
+              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Faturas</span>
+              <strong className="text-sm font-medium tracking-[-0.02em] text-[var(--kaxxa-ink)] tabular-nums truncate">
+                R$ {formatCurrency(totalCardUsed, isConcealed)}
+              </strong>
             </Link>
 
             <Link
               href="/dashboard/dividas"
-              className="group rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.06] px-3.5 py-2.5 transition-colors min-w-0"
+              className="bg-[var(--kaxxa-surface-muted)] hover:bg-[var(--kaxxa-surface)] px-3 py-2.5 flex flex-col gap-0.5 transition-colors min-w-0"
             >
-              <span className="text-[10.5px] text-white/55 flex items-center gap-1.5">
-                <Wallet size={12} strokeWidth={1.7} className="text-white/50 shrink-0" />
-                Dívidas totais
-              </span>
-              <div className="mt-1 text-sm sm:text-[15px] font-normal text-white group-hover:text-emerald-300 transition-colors tabular-nums truncate">
-                {loading ? '...' : `R$ ${formatCurrency(totalDebts, isConcealed)}`}
-              </div>
+              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Dívidas</span>
+              <strong className="text-sm font-medium tracking-[-0.02em] text-[var(--kaxxa-ink)] tabular-nums truncate">
+                R$ {formatCurrency(totalDebts, isConcealed)}
+              </strong>
             </Link>
           </div>
         </div>
 
-        {/* DIREITA (5 COLUNAS): CARD ELEVADO DE ALOCAÇÃO DE ATIVOS (DONUT INTERATIVO) */}
-        <div className="lg:col-span-5 kaxxa-card p-6 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <span className="text-[11px] uppercase tracking-[0.12em] text-[var(--kaxxa-muted)] block">
-                Alocação de ativos
-              </span>
-              <span className="text-xs text-[var(--kaxxa-ink)] font-medium tabular-nums">
-                Total bruto: R$ {formatCurrency(totalAssets, isConcealed)}
-              </span>
+        {/* BLOCO DIREITO: CARTEIRA SPATIAL 3D + INSPETOR LIMPO */}
+        <div className="kaxxa-card overflow-hidden grid grid-cols-1 sm:grid-cols-[1fr_224px] min-h-[248px]">
+          {cards.length === 0 ? (
+            <div className="sm:col-span-2 p-6 flex flex-col items-center justify-center text-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-[var(--kaxxa-surface-muted)] flex items-center justify-center text-[var(--kaxxa-muted)]">
+                <CreditCard size={18} />
+              </div>
+              <div>
+                <p className="text-xs font-medium text-[var(--kaxxa-ink)]">Nenhum cartão cadastrado</p>
+                <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5">
+                  Cadastre seus cartões para visualizar a pilha 3D e faturas aqui.
+                </p>
+              </div>
+              <Link
+                href="/dashboard/configuracoes?tab=cartoes"
+                className="px-3.5 py-1.5 rounded-[9px] bg-[var(--kaxxa-ink)] text-[var(--kaxxa-canvas)] text-xs font-medium"
+              >
+                + Cadastrar cartão
+              </Link>
             </div>
-            <Link
-              href="/dashboard/investimentos"
-              className="text-[11px] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-accent)] transition-colors inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--kaxxa-surface-muted)]"
-            >
-              <span>Carteira</span>
-              <ChevronRight size={12} />
-            </Link>
-          </div>
+          ) : (
+            <>
+              {/* Palco 3D dos Cartões */}
+              <div className="flex flex-col justify-between p-3.5 pb-3">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-[var(--kaxxa-ink)]">Meus cartões</span>
+                  <span className="text-[11.5px] text-[var(--kaxxa-muted)] tabular-nums">
+                    Livre:{' '}
+                    <strong className="font-medium text-[var(--kaxxa-ink)]">
+                      R$ {formatCurrency(remainingCardLimit, isConcealed)}
+                    </strong>
+                  </span>
+                </div>
 
-          {(() => {
-            const radius = 52;
-            const circumference = 2 * Math.PI * radius;
-            const nonZero = portfolioSlices.filter(s => s.value > 0);
-            const defaultSlice =
-              nonZero.reduce((best, cur) => (cur.value > best.value ? cur : best), nonZero[0]) ||
-              portfolioSlices[0];
-            const focused =
-              portfolioSlices.find(s => s.key === activeDonutKey) || defaultSlice;
-
-            let cumulativePct = 0;
-
-            return (
-              <div className="flex flex-col sm:flex-row items-center gap-5">
-                {/* SVG Donut */}
-                <div className="relative w-[136px] h-[136px] shrink-0">
-                  <svg viewBox="0 0 136 136" className="w-full h-full -rotate-90">
-                    <circle
-                      cx="68"
-                      cy="68"
-                      r={radius}
-                      fill="none"
-                      stroke="var(--kaxxa-border)"
-                      strokeWidth="13"
-                    />
-                    {nonZero.map(slice => {
-                      const dash = (slice.exactPct / 100) * circumference;
-                      const offset = -(cumulativePct / 100) * circumference;
-                      cumulativePct += slice.exactPct;
-                      const isFocused = focused?.key === slice.key;
+                <div
+                  className="kaxxa-3d-stage relative flex-1 min-h-[176px]"
+                  onMouseMove={handleStageMouseMove}
+                  onMouseLeave={handleStageMouseLeave}
+                >
+                  <div className="pointer-events-none absolute left-1/2 top-[82%] w-60 h-8 -ml-30 rounded-full bg-black/15 dark:bg-black/60 blur-xs" />
+                  <div ref={stackRef} className="kaxxa-3d-stack absolute left-1/2 top-[58%] w-0 h-0">
+                    {stackCards.map((item, idx) => {
+                      const pos = cardOrder.indexOf(idx);
+                      const safePos = pos >= 0 ? pos : idx;
                       return (
-                        <circle
-                          key={slice.key}
-                          cx="68"
-                          cy="68"
-                          r={radius}
-                          fill="none"
-                          stroke={slice.color}
-                          strokeWidth={isFocused ? 15 : 12}
-                          strokeDasharray={`${Math.max(dash - 1.5, 0)} ${circumference}`}
-                          strokeDashoffset={offset}
-                          className="transition-all duration-200 cursor-pointer"
-                          opacity={activeDonutKey && !isFocused ? 0.35 : 1}
-                          onMouseEnter={() => setActiveDonutKey(slice.key)}
-                          onMouseLeave={() => setActiveDonutKey(null)}
-                        />
+                        <div
+                          key={item.card.id}
+                          data-pos={safePos}
+                          onClick={() => {
+                            setAllCardsMode(false);
+                            setCardOrder([idx, ...cardOrder.filter(x => x !== idx)]);
+                          }}
+                          className={`kaxxa-3d-card ${item.mat.cls}`}
+                        >
+                          <div className="absolute inset-0 p-3.5 flex flex-col justify-between">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-xs font-medium tracking-[-0.01em] truncate">
+                                  {item.card.name}
+                                </div>
+                                <div className="text-[8.5px] tracking-[0.14em] uppercase opacity-60 mt-0.5 font-mono">
+                                  •••• {item.card.last_digits || '0000'}
+                                </div>
+                              </div>
+                              <svg className="w-7 h-5 shrink-0" viewBox="0 0 42 32">
+                                <rect
+                                  x="0.5"
+                                  y="0.5"
+                                  width="41"
+                                  height="31"
+                                  rx="6"
+                                  fill="#D8C694"
+                                  stroke="rgba(0,0,0,0.2)"
+                                />
+                              </svg>
+                            </div>
+
+                            <div className="flex items-end justify-between gap-2">
+                              <div className="font-mono text-[11px] tracking-[0.06em] opacity-90 tabular-nums">
+                                R$ {formatCurrency(item.total, isConcealed)}
+                              </div>
+                              <div className="flex">
+                                <span className="w-[18px] h-[18px] rounded-full border border-current opacity-75" />
+                                <span className="w-[18px] h-[18px] rounded-full border border-current opacity-45 bg-current -ml-[7px]" />
+                              </div>
+                            </div>
+                          </div>
+                          <div className="kaxxa-card-sheen" />
+                        </div>
                       );
                     })}
-                  </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
-                    <span className="text-xl font-medium text-[var(--kaxxa-ink)] leading-none tabular-nums">
-                      {totalAssets > 0 ? `${focused?.pct ?? 0}%` : '0%'}
-                    </span>
-                    <span className="text-[10px] text-[var(--kaxxa-muted)] mt-1 truncate max-w-[90px]">
-                      {focused?.label || 'Sem ativos'}
-                    </span>
                   </div>
                 </div>
 
-                {/* Legenda interativa com mini barra */}
-                <div className="flex-1 w-full space-y-2">
-                  {portfolioSlices.map(slice => {
-                    const isFocused = focused?.key === slice.key;
+                {/* Abas inferiores dos cartões + Todos */}
+                <div className="flex flex-wrap items-center justify-center gap-1">
+                  {stackCards.map((item, idx) => {
+                    const isSelected = !allCardsMode && cardOrder[0] === idx;
                     return (
                       <button
-                        key={slice.key}
+                        key={item.card.id}
                         type="button"
-                        onMouseEnter={() => setActiveDonutKey(slice.key)}
-                        onMouseLeave={() => setActiveDonutKey(null)}
-                        className={`w-full px-2.5 py-1.5 rounded-xl text-left transition-colors ${
-                          isFocused ? 'bg-[var(--kaxxa-surface-muted)]' : 'hover:bg-[var(--kaxxa-surface-muted)]'
+                        onClick={() => {
+                          setAllCardsMode(false);
+                          setCardOrder([idx, ...cardOrder.filter(x => x !== idx)]);
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-[8px] text-[11px] border transition-all ${
+                          isSelected
+                            ? 'bg-[var(--kaxxa-surface)] text-[var(--kaxxa-ink)] border-[var(--kaxxa-border-strong)] font-medium'
+                            : 'border-transparent text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: slice.color }}
-                            />
-                            <span className="text-xs text-[var(--kaxxa-ink)] truncate">
-                              {slice.label}
-                            </span>
-                          </span>
-                          <span className="text-xs text-[var(--kaxxa-muted)] tabular-nums shrink-0">
-                            <strong className="font-medium text-[var(--kaxxa-ink)]">
-                              R$ {formatCurrency(slice.value, isConcealed)}
-                            </strong>{' '}
-                            <span className="text-[10.5px]">({slice.pct}%)</span>
-                          </span>
-                        </div>
-                        <div className="mt-1 h-1 w-full rounded-full bg-[var(--kaxxa-border)] overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-300"
-                            style={{ width: `${slice.pct}%`, backgroundColor: slice.color }}
-                          />
-                        </div>
+                        <span
+                          className="w-3 h-2 rounded-[2.5px] shrink-0 border border-black/10"
+                          style={{ background: item.mat.dot }}
+                        />
+                        <span className="max-w-[74px] truncate">{item.card.name}</span>
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    onClick={() => setAllCardsMode(true)}
+                    className={`px-2 py-1 rounded-[8px] text-[11px] border transition-all ${
+                      allCardsMode
+                        ? 'bg-[var(--kaxxa-surface)] text-[var(--kaxxa-ink)] border-[var(--kaxxa-border-strong)] font-medium'
+                        : 'border-transparent text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                    }`}
+                  >
+                    Todos ({cards.length})
+                  </button>
                 </div>
+              </div>
+
+              {/* Detalhe limpo do cartão selecionado (ou Todos) */}
+              <aside className="border-t sm:border-t-0 sm:border-l border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] p-4 flex flex-col justify-between gap-3">
+                {allCardsMode || !selectedCardData ? (
+                  <>
+                    <div>
+                      <div className="text-xs font-medium text-[var(--kaxxa-ink)]">Todos os cartões</div>
+                      <div className="text-[10.5px] text-[var(--kaxxa-muted)] mt-0.5">
+                        Consolidado de {cards.length} {cards.length === 1 ? 'cartão' : 'cartões'}
+                      </div>
+                      <div className="mt-2 text-[22px] font-light tracking-[-0.035em] text-[var(--kaxxa-ink)] tabular-nums">
+                        R$ {formatCurrency(totalCardUsed, isConcealed)}
+                      </div>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-[var(--kaxxa-border)] space-y-1.5 text-[11.5px] tabular-nums">
+                      <div className="flex justify-between text-[var(--kaxxa-muted)]">
+                        <span>Sua parte</span>
+                        <strong className="font-medium text-[var(--kaxxa-ink)]">
+                          R$ {formatCurrency(totalCardTitular, isConcealed)}
+                        </strong>
+                      </div>
+                      <div className="flex justify-between text-[var(--kaxxa-muted)]">
+                        <span>Terceiros</span>
+                        <strong className="font-medium text-[var(--kaxxa-ink)]">
+                          {totalCardTerceiros > 0
+                            ? `R$ ${formatCurrency(totalCardTerceiros, isConcealed)}`
+                            : '—'}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <Link
+                      href="/dashboard/cartoes"
+                      className="w-full h-[30px] rounded-[9px] bg-[var(--kaxxa-ink)] text-[var(--kaxxa-canvas)] text-[11.5px] font-medium flex items-center justify-center hover:opacity-90 transition-opacity"
+                    >
+                      Ver consolidado
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <div className="flex items-start justify-between gap-1.5">
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-[var(--kaxxa-ink)] truncate">
+                            {selectedCardData.card.name}
+                          </div>
+                          <div className="text-[10.5px] text-[var(--kaxxa-muted)] mt-0.5">
+                            Vence dia {String(selectedCardData.card.due_day || 10).padStart(2, '0')}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/12 text-amber-600 dark:text-amber-400 shrink-0">
+                          Dia {String(selectedCardData.card.due_day || 10).padStart(2, '0')}
+                        </span>
+                      </div>
+                      <div className="mt-2 text-[22px] font-light tracking-[-0.035em] text-[var(--kaxxa-ink)] tabular-nums">
+                        R$ {formatCurrency(selectedCardData.total, isConcealed)}
+                      </div>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-[var(--kaxxa-border)] space-y-1.5 text-[11.5px] tabular-nums">
+                      <div className="flex justify-between text-[var(--kaxxa-muted)]">
+                        <span>Sua parte</span>
+                        <strong className="font-medium text-[var(--kaxxa-ink)]">
+                          R$ {formatCurrency(selectedCardData.titular, isConcealed)}
+                        </strong>
+                      </div>
+                      <div className="flex justify-between text-[var(--kaxxa-muted)]">
+                        <span>Terceiros</span>
+                        <strong className="font-medium text-[var(--kaxxa-ink)]">
+                          {selectedCardData.terceiros > 0
+                            ? `R$ ${formatCurrency(selectedCardData.terceiros, isConcealed)}`
+                            : '—'}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <Link
+                      href="/dashboard/cartoes"
+                      className="w-full h-[30px] rounded-[9px] bg-[var(--kaxxa-ink)] text-[var(--kaxxa-canvas)] text-[11.5px] font-medium flex items-center justify-center hover:opacity-90 transition-opacity"
+                    >
+                      Ver fatura
+                    </Link>
+                  </>
+                )}
+              </aside>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* =========================================================================
+          FAIXA 2 — 3 CARDS ORGANIZADOS (FLUXO DE CAIXA + GASTOS POR CATEGORIA + CONSOLIDADO)
+      ========================================================================= */}
+      <section className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr_1fr] gap-3.5 items-stretch">
+        {/* 1. FLUXO DE CAIXA */}
+        <div className="kaxxa-card kaxxa-card-interactive p-4 sm:px-[18px] flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-medium text-[var(--kaxxa-ink)]">Fluxo de caixa</span>
+            <div className="flex items-center gap-3 text-[11.5px] tabular-nums">
+              <span className="inline-flex items-center gap-1.5 text-[var(--kaxxa-muted)]">
+                <span className="w-[7px] h-[7px] rounded-full bg-[#10B981]" />
+                <strong className="font-medium text-[var(--kaxxa-ink)]">
+                  +R$ {formatCompactK(periodTotals.income, isConcealed)}
+                </strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[var(--kaxxa-muted)]">
+                <span className="w-[7px] h-[7px] rounded-full bg-[var(--kaxxa-ink)]" />
+                <strong className="font-medium text-[var(--kaxxa-ink)]">
+                  −R$ {formatCompactK(periodTotals.expense, isConcealed)}
+                </strong>
+              </span>
+            </div>
+          </div>
+
+          {(() => {
+            const pts =
+              flowData.length >= 2
+                ? flowData
+                : [
+                    { key: 'a', label: '', income: 0, expense: 0, isCurrent: false },
+                    { key: 'b', label: '', income: 0, expense: 0, isCurrent: true },
+                  ];
+            const W = 460;
+            const H = 146;
+            const L = 8;
+            const R = 8;
+            const T = 10;
+            const B = 22;
+            const maxVal = Math.max(...pts.flatMap(b => [b.income, b.expense]), 1);
+            const X = (i: number) => L + (i * (W - L - R)) / Math.max(pts.length - 1, 1);
+            const Y = (v: number) => T + (1 - v / maxVal) * (H - T - B);
+
+            const pi: [number, number][] = pts.map((b, i) => [X(i), Y(b.income)]);
+            const po: [number, number][] = pts.map((b, i) => [X(i), Y(b.expense)]);
+            const incPath = buildSmoothSvgPath(pi);
+            const expPath = buildSmoothSvgPath(po);
+            const activeBucket = hoveredBucketIdx !== null ? pts[hoveredBucketIdx] : null;
+
+            return (
+              <div className="relative" onMouseLeave={() => setHoveredBucketIdx(null)}>
+                {activeBucket && hoveredBucketIdx !== null && (
+                  <div className="absolute -top-1 right-1 z-10 px-2.5 py-1 rounded-[9px] bg-[var(--kaxxa-ink)] text-[var(--kaxxa-canvas)] text-[11px] tabular-nums pointer-events-none shadow-md">
+                    <strong>{activeBucket.label}</strong> · +R${' '}
+                    {formatCurrency(activeBucket.income, isConcealed)} / −R${' '}
+                    {formatCurrency(activeBucket.expense, isConcealed)}
+                  </div>
+                )}
+
+                <svg
+                  viewBox={`0 0 ${W} ${H}`}
+                  preserveAspectRatio="none"
+                  className={`w-full h-[146px] overflow-visible ${
+                    isConcealed ? 'blur-xs opacity-55' : ''
+                  }`}
+                >
+                  <defs>
+                    <linearGradient id="v3FlowInc" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#10B981" stopOpacity="0.24" />
+                      <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+
+                  {[0.33, 0.66, 1].map(step => {
+                    const y = T + (1 - step) * (H - T - B);
+                    return (
+                      <line
+                        key={step}
+                        x1={L}
+                        x2={W - R}
+                        y1={y}
+                        y2={y}
+                        stroke="var(--kaxxa-border)"
+                        strokeDasharray="2 4"
+                      />
+                    );
+                  })}
+
+                  <path
+                    d={`${incPath} L${X(pts.length - 1)},${Y(0)} L${X(0)},${Y(0)}Z`}
+                    fill="url(#v3FlowInc)"
+                  />
+                  <path
+                    d={expPath}
+                    fill="none"
+                    stroke="var(--kaxxa-ink)"
+                    strokeOpacity="0.42"
+                    strokeWidth="1.5"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <path
+                    d={incPath}
+                    fill="none"
+                    stroke="#10B981"
+                    strokeWidth="2"
+                    vectorEffect="non-scaling-stroke"
+                  />
+
+                  {hoveredBucketIdx !== null && (
+                    <>
+                      <line
+                        x1={X(hoveredBucketIdx)}
+                        x2={X(hoveredBucketIdx)}
+                        y1={T}
+                        y2={H - B}
+                        stroke="var(--kaxxa-ink)"
+                        strokeOpacity="0.22"
+                        strokeDasharray="3 3"
+                      />
+                      <circle
+                        cx={pi[hoveredBucketIdx][0]}
+                        cy={pi[hoveredBucketIdx][1]}
+                        r="4"
+                        fill="var(--kaxxa-surface)"
+                        stroke="#10B981"
+                        strokeWidth="2"
+                      />
+                    </>
+                  )}
+
+                  {pts.map((b, i) => {
+                    const slotW = (W - L - R) / Math.max(pts.length, 1);
+                    return (
+                      <g key={b.key}>
+                        <text
+                          x={X(i)}
+                          y={H - 4}
+                          textAnchor="middle"
+                          fontSize="10"
+                          fill="var(--kaxxa-muted)"
+                        >
+                          {b.label}
+                        </text>
+                        <rect
+                          x={Math.max(0, X(i) - slotW / 2)}
+                          y={0}
+                          width={slotW}
+                          height={H}
+                          fill="transparent"
+                          className="cursor-pointer"
+                          onMouseEnter={() => setHoveredBucketIdx(i)}
+                        />
+                      </g>
+                    );
+                  })}
+                </svg>
               </div>
             );
           })()}
         </div>
+
+        {/* 2. GASTOS POR CATEGORIA (DONUT LIMPO) */}
+        <div className="kaxxa-card kaxxa-card-interactive p-4 sm:px-[18px] flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-medium text-[var(--kaxxa-ink)]">Gastos por categoria</span>
+            <span className="px-2 py-0.5 rounded-full border border-[var(--kaxxa-border-strong)] text-[10.5px] text-[var(--kaxxa-muted)] tabular-nums">
+              R$ {formatCurrency(categoryBreakdown.total, isConcealed)}
+            </span>
+          </div>
+
+          {categoryBreakdown.slices.length === 0 ? (
+            <div className="py-8 text-center text-xs text-[var(--kaxxa-muted)]">
+              Sem despesas registradas neste mês.
+            </div>
+          ) : (
+            (() => {
+              const S = 112;
+              const sw = 12;
+              const R = (S - sw) / 2 - 3;
+              const C = 2 * Math.PI * R;
+              const gap = 2.5;
+              let acc = 0;
+              const focused =
+                hoveredCatIdx !== null ? categoryBreakdown.slices[hoveredCatIdx] : null;
+
+              return (
+                <div
+                  className="flex items-center gap-3.5"
+                  onMouseLeave={() => setHoveredCatIdx(null)}
+                >
+                  <div className="relative w-[112px] h-[112px] shrink-0">
+                    <svg viewBox={`0 0 ${S} ${S}`} className="w-full h-full -rotate-90">
+                      <circle
+                        cx={S / 2}
+                        cy={S / 2}
+                        r={R}
+                        fill="none"
+                        stroke="var(--kaxxa-border)"
+                        strokeWidth={sw}
+                      />
+                      {categoryBreakdown.slices.map((s, idx) => {
+                        const len = Math.max(0, s.pct * C - gap);
+                        const offset = -acc * C;
+                        acc += s.pct;
+                        return (
+                          <circle
+                            key={s.label}
+                            cx={S / 2}
+                            cy={S / 2}
+                            r={R}
+                            fill="none"
+                            stroke={s.color}
+                            strokeWidth={sw}
+                            strokeDasharray={`${len} ${C - len}`}
+                            strokeDashoffset={offset}
+                            opacity={hoveredCatIdx === null || hoveredCatIdx === idx ? 1 : 0.3}
+                            className="transition-opacity duration-150 cursor-pointer"
+                            onMouseEnter={() => setHoveredCatIdx(idx)}
+                          />
+                        );
+                      })}
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
+                      <span className="text-[9.5px] text-[var(--kaxxa-muted)] truncate max-w-[76px]">
+                        {focused ? focused.label : 'Este mês'}
+                      </span>
+                      <strong className="text-[13.5px] font-medium text-[var(--kaxxa-ink)] tabular-nums mt-0.5">
+                        {focused
+                          ? isConcealed
+                            ? '••••'
+                            : `R$ ${Math.round(focused.amount).toLocaleString('pt-BR')}`
+                          : '100%'}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 min-w-0 space-y-1">
+                    {categoryBreakdown.slices.map((s, idx) => (
+                      <div
+                        key={s.label}
+                        onMouseEnter={() => setHoveredCatIdx(idx)}
+                        className={`grid grid-cols-[7px_1fr_auto] items-center gap-2 text-[11.5px] px-1.5 py-1 rounded-[7px] cursor-pointer transition-colors ${
+                          hoveredCatIdx === idx ? 'bg-[var(--kaxxa-border)]' : ''
+                        }`}
+                      >
+                        <span
+                          className="w-[7px] h-[7px] rounded-[2px]"
+                          style={{ background: s.color }}
+                        />
+                        <span className="text-[var(--kaxxa-ink)] truncate">{s.label}</span>
+                        <strong className="font-medium text-[var(--kaxxa-ink)] tabular-nums">
+                          {s.pctRound}%
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()
+          )}
+        </div>
+
+        {/* 3. CONSOLIDADO DO MÊS */}
+        <div className="kaxxa-card kaxxa-card-interactive p-4 sm:px-[18px] flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-medium text-[var(--kaxxa-ink)]">Consolidado do mês</span>
+            <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium kaxxa-accent-bg-soft tabular-nums">
+              {consolidatedData.paidPct}% pago
+            </span>
+          </div>
+
+          <div className="flex items-baseline justify-between gap-2">
+            <div className="text-[26px] font-light tracking-[-0.035em] text-[var(--kaxxa-ink)] tabular-nums">
+              R$ {formatCurrency(consolidatedData.total, isConcealed)}
+            </div>
+            {consolidatedData.remaining > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-amber-500/12 text-amber-600 dark:text-amber-400 tabular-nums">
+                Falta R$ {formatCompactK(consolidatedData.remaining, isConcealed)}
+              </span>
+            )}
+          </div>
+
+          <div className="flex h-2 gap-[2.5px] rounded-full overflow-hidden bg-[var(--kaxxa-surface-muted)]">
+            {consolidatedData.fixedTotal > 0 && (
+              <span
+                className="h-full rounded-[3px] bg-[var(--kaxxa-ink)]"
+                style={{ flex: consolidatedData.fixedTotal }}
+              />
+            )}
+            {consolidatedData.cardsTotal > 0 && (
+              <span
+                className="h-full rounded-[3px] bg-[#10B981]"
+                style={{ flex: consolidatedData.cardsTotal }}
+              />
+            )}
+            {consolidatedData.debtsTotal > 0 && (
+              <span
+                className="h-full rounded-[3px] bg-[#A1A8A4]"
+                style={{ flex: consolidatedData.debtsTotal }}
+              />
+            )}
+          </div>
+
+          <div className="space-y-1.5 text-[11.5px] tabular-nums">
+            <Link
+              href="/dashboard/transacoes"
+              className="flex items-center justify-between pt-1.5 border-t border-[var(--kaxxa-border)] hover:text-[var(--kaxxa-accent)] transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5 text-[var(--kaxxa-muted)]">
+                <span className="w-1.5 h-1.5 rounded-[2px] bg-[var(--kaxxa-ink)]" />
+                Custos fixos
+              </span>
+              <strong className="font-medium text-[var(--kaxxa-ink)]">
+                R$ {formatCurrency(consolidatedData.fixedTotal, isConcealed)}
+              </strong>
+            </Link>
+
+            <Link
+              href="/dashboard/cartoes"
+              className="flex items-center justify-between pt-1.5 border-t border-[var(--kaxxa-border)] hover:text-[var(--kaxxa-accent)] transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5 text-[var(--kaxxa-muted)]">
+                <span className="w-1.5 h-1.5 rounded-[2px] bg-[#10B981]" />
+                Faturas (titular + terc.)
+              </span>
+              <strong className="font-medium text-[var(--kaxxa-ink)]">
+                R$ {formatCurrency(consolidatedData.cardsTotal, isConcealed)}
+              </strong>
+            </Link>
+
+            <Link
+              href="/dashboard/dividas"
+              className="flex items-center justify-between pt-1.5 border-t border-[var(--kaxxa-border)] hover:text-[var(--kaxxa-accent)] transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5 text-[var(--kaxxa-muted)]">
+                <span className="w-1.5 h-1.5 rounded-[2px] bg-[#A1A8A4]" />
+                Parcelas de dívidas
+              </span>
+              <strong className="font-medium text-[var(--kaxxa-ink)]">
+                R$ {formatCurrency(consolidatedData.debtsTotal, isConcealed)}
+              </strong>
+            </Link>
+          </div>
+        </div>
       </section>
 
       {/* =========================================================================
-          2B. LINHA BENTO DE 3 CARDS (CONSOLIDADO + GASTOS POR CATEGORIA + CARTÕES)
+          FAIXA 3 — RODAPÉ ORGANIZADO EM 2 COLUNAS (MOVIMENTAÇÕES + METAS DO MÊS)
       ========================================================================= */}
-      {(() => {
-        const nowObj = new Date();
-        const currentMonthKey = `${nowObj.getFullYear()}-${String(nowObj.getMonth() + 1).padStart(2, '0')}`;
-        const fixedCostsMonthly = fixedCosts.reduce((sum, item) => {
-          const paidEntry = item.paidMonths?.[currentMonthKey];
-          return sum + Number(paidEntry ? paidEntry.amount : item.estimatedAmount || 0);
-        }, 0);
-        const fixedCostsPaidCount = fixedCosts.filter(item => Boolean(item.paidMonths?.[currentMonthKey])).length;
-
-        const activeDebtsList = debts.filter(d => {
-          if (d.status !== 'ACTIVE') return false;
-          if (d.start_date && /^\d{4}-\d{2}/.test(d.start_date)) {
-            const [y, m] = d.start_date.split('-').map(Number);
-            if (y > nowObj.getFullYear() || (y === nowObj.getFullYear() && m > nowObj.getMonth() + 1)) return false;
-          }
-          return true;
-        });
-
-        const activeDebtsMonthly = activeDebtsList.reduce(
-          (sum, d) => sum + Math.max(Number(d.monthly_payment || 0), 0),
-          0
-        );
-
-        const consolidatedMonthTotal = fixedCostsMonthly + totalCardUsed + activeDebtsMonthly;
-        const pctFixed = consolidatedMonthTotal > 0 ? (fixedCostsMonthly / consolidatedMonthTotal) * 100 : 0;
-        const pctCards = consolidatedMonthTotal > 0 ? (totalCardUsed / consolidatedMonthTotal) * 100 : 0;
-        const pctDebts = consolidatedMonthTotal > 0 ? (activeDebtsMonthly / consolidatedMonthTotal) * 100 : 0;
-        const cardUsagePct = totalCardLimit > 0 ? Math.min(Math.round((totalCardUsed / totalCardLimit) * 100), 100) : 0;
-
-        return (
-          <section className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
-            {/* CARD 1: CONSOLIDADO PREVISTO DO MÊS */}
-            <div className="kaxxa-card p-5 flex flex-col justify-between gap-4">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] uppercase tracking-[0.12em] text-[var(--kaxxa-muted)]">
-                    Consolidado do mês
-                  </span>
-                  <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]">
-                    Previsto
-                  </span>
-                </div>
-                <div className="mt-1.5 text-2xl font-normal text-[var(--kaxxa-ink)] tabular-nums">
-                  R$ {formatCurrency(consolidatedMonthTotal, isConcealed)}
-                </div>
-
-                {/* Barra segmentada 3 partes */}
-                <div className="mt-3.5 h-2 w-full rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden flex gap-[2px]">
-                  {pctFixed > 0 && (
-                    <div className="h-full bg-[#10B981] rounded-l-full" style={{ width: `${pctFixed}%` }} />
-                  )}
-                  {pctCards > 0 && (
-                    <div className="h-full bg-[var(--kaxxa-ink)]" style={{ width: `${pctCards}%` }} />
-                  )}
-                  {pctDebts > 0 && (
-                    <div className="h-full bg-zinc-400 rounded-r-full" style={{ width: `${pctDebts}%` }} />
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
-                <Link
-                  href="/dashboard/transacoes"
-                  className="group rounded-xl bg-[var(--kaxxa-surface-muted)] p-2.5 hover:ring-1 hover:ring-[var(--kaxxa-accent)] transition-all"
-                >
-                  <span className="text-[10px] text-[var(--kaxxa-muted)] flex items-center gap-1 group-hover:text-[var(--kaxxa-accent)]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                    Fixos ({fixedCostsPaidCount}/{fixedCosts.length})
-                  </span>
-                  <span className="text-xs font-medium text-[var(--kaxxa-ink)] block mt-0.5 truncate">
-                    R$ {formatCurrency(fixedCostsMonthly, isConcealed)}
-                  </span>
-                </Link>
-                <Link
-                  href="/dashboard/cartoes"
-                  className="group rounded-xl bg-[var(--kaxxa-surface-muted)] p-2.5 hover:ring-1 hover:ring-[var(--kaxxa-accent)] transition-all"
-                >
-                  <span className="text-[10px] text-[var(--kaxxa-muted)] flex items-center gap-1 group-hover:text-[var(--kaxxa-accent)]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--kaxxa-ink)]" />
-                    Faturas
-                  </span>
-                  <span className="text-xs font-medium text-[var(--kaxxa-ink)] block mt-0.5 truncate">
-                    R$ {formatCurrency(totalCardUsed, isConcealed)}
-                  </span>
-                </Link>
-                <Link
-                  href="/dashboard/dividas"
-                  className="group rounded-xl bg-[var(--kaxxa-surface-muted)] p-2.5 hover:ring-1 hover:ring-[var(--kaxxa-accent)] transition-all"
-                >
-                  <span className="text-[10px] text-[var(--kaxxa-muted)] flex items-center gap-1 group-hover:text-[var(--kaxxa-accent)]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
-                    Dívidas
-                  </span>
-                  <span className="text-xs font-medium text-[var(--kaxxa-ink)] block mt-0.5 truncate">
-                    R$ {formatCurrency(activeDebtsMonthly, isConcealed)}
-                  </span>
-                </Link>
-              </div>
-            </div>
-
-            {/* CARD 2: RAIO-X DE GASTOS POR CATEGORIA (MÊS ATUAL) */}
-            <div className="kaxxa-card p-5 flex flex-col justify-between gap-4">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <span className="text-[11px] uppercase tracking-[0.12em] text-[var(--kaxxa-muted)] block">
-                    Gastos por categoria
-                  </span>
-                  <span className="text-xs text-[var(--kaxxa-ink)] font-medium tabular-nums">
-                    R$ {formatCurrency(topExpenseCategories.total, isConcealed)} neste mês
-                  </span>
-                </div>
-                <Link
-                  href="/dashboard/transacoes"
-                  className="text-[11px] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-accent)] inline-flex items-center gap-0.5"
-                >
-                  <span>Extrato</span>
-                  <ChevronRight size={12} />
-                </Link>
-              </div>
-
-              {topExpenseCategories.items.length === 0 ? (
-                <div className="py-5 text-center text-xs text-[var(--kaxxa-muted)] rounded-xl bg-[var(--kaxxa-surface-muted)]">
-                  Sem despesas registradas neste mês.
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {topExpenseCategories.items.map((cat, idx) => (
-                    <div key={cat.label} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs gap-2">
-                        <span className="text-[var(--kaxxa-ink)] truncate">{cat.label}</span>
-                        <span className="text-[var(--kaxxa-muted)] tabular-nums shrink-0">
-                          <strong className="font-medium text-[var(--kaxxa-ink)]">
-                            R$ {formatCurrency(cat.amount, isConcealed)}
-                          </strong>{' '}
-                          <span className="text-[10.5px]">({cat.pct}%)</span>
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-300"
-                          style={{
-                            width: `${Math.max(cat.pct, 4)}%`,
-                            backgroundColor:
-                              idx === 0
-                                ? '#10B981'
-                                : idx === 1
-                                ? 'var(--kaxxa-ink)'
-                                : idx === 2
-                                ? '#71717A'
-                                : '#A1A1AA',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* CARD 3: CARTÕES & PARCELAS ATIVAS */}
-            <div className="kaxxa-card p-5 flex flex-col justify-between gap-4">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] uppercase tracking-[0.12em] text-[var(--kaxxa-muted)]">
-                    Cartões & Parcelas
-                  </span>
-                  <Link
-                    href="/dashboard/cartoes"
-                    className="text-[11px] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-accent)] inline-flex items-center gap-0.5"
-                  >
-                    <span>{cards.length} {cards.length === 1 ? 'cartão' : 'cartões'}</span>
-                    <ChevronRight size={12} />
-                  </Link>
-                </div>
-                <div className="mt-1.5 text-2xl font-normal text-[var(--kaxxa-ink)] tabular-nums">
-                  R$ {formatCurrency(remainingCardLimit, isConcealed)}
-                  <span className="text-xs text-[var(--kaxxa-muted)] font-normal ml-1.5">limite livre</span>
-                </div>
-
-                <div className="mt-2.5">
-                  <div className="flex items-center justify-between text-[10.5px] text-[var(--kaxxa-muted)] mb-1 tabular-nums">
-                    <span>Usado: R$ {formatCurrency(totalCardUsed, isConcealed)}</span>
-                    <span>{cardUsagePct}%</span>
-                  </div>
-                  <div className="h-1.5 w-full rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[var(--kaxxa-accent)] transition-all"
-                      style={{ width: `${cardUsagePct}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-[var(--kaxxa-border)] space-y-1.5">
-                <div className="flex items-center justify-between text-[10.5px] uppercase tracking-[0.08em] text-[var(--kaxxa-muted)]">
-                  <span>Parcelas ativas</span>
-                  <Link href="/dashboard/dividas" className="hover:text-[var(--kaxxa-accent)]">
-                    Ver todas
-                  </Link>
-                </div>
-                {activeDebtsList.slice(0, 2).map(d => (
-                  <Link
-                    key={d.id}
-                    href="/dashboard/dividas"
-                    className="flex items-center justify-between text-xs hover:text-[var(--kaxxa-accent)] transition-colors"
-                  >
-                    <span className="text-[var(--kaxxa-muted)] truncate pr-2">{d.name}</span>
-                    <span className="font-medium text-[var(--kaxxa-ink)] tabular-nums shrink-0">
-                      R$ {formatCurrency(Number(d.monthly_payment || 0), isConcealed)}/mês
-                    </span>
-                  </Link>
-                ))}
-                {activeDebtsList.length === 0 && (
-                  <span className="text-xs text-[var(--kaxxa-muted)]">
-                    Nenhuma parcela ativa neste mês.
-                  </span>
-                )}
-              </div>
-            </div>
-          </section>
-        );
-      })()}
-
-      {/* =========================================================================
-          3. GRID ASSIMÉTRICO PRINCIPAL (FLUXO + RESUMO DO MÊS)
-      ========================================================================= */}
-      <section className="grid grid-cols-1 lg:grid-cols-[1.78fr_1fr] gap-5 items-stretch">
-        {/* PAINEL ESQUERDO: FLUXO DE CAIXA + ÚLTIMAS MOVIMENTAÇÕES */}
-        <div className="kaxxa-card p-5 flex flex-col justify-between gap-5">
-          {/* Topo com traço vertical verde */}
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <span className="w-[2px] h-4 rounded-full bg-[var(--kaxxa-accent)] mt-1 shrink-0" />
-                <div>
-                  <h2 className="text-[15px] font-medium text-[var(--kaxxa-ink)]">Fluxo de caixa</h2>
-                  <p className="text-[11.5px] text-[var(--kaxxa-muted)] mt-0.5">
-                    Entradas, saídas e últimos lançamentos sincronizados
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {/* Pílula Segmentada (como "Everyone | Mine" na referência) */}
-                <div className="inline-flex items-center p-1 rounded-full bg-[var(--kaxxa-surface-muted)] text-xs">
-                  {(
-                    [
-                      ['ALL', 'Todas'],
-                      ['INCOME', 'Entradas'],
-                      ['EXPENSE', 'Saídas'],
-                    ] as [TxTypeFilter, string][]
-                  ).map(([type, label]) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => setTxFilter(type)}
-                      className={`px-3 py-1 rounded-full font-medium transition-all ${
-                        txFilter === type
-                          ? 'bg-[var(--kaxxa-surface)] text-[var(--kaxxa-ink)] shadow-xs font-semibold'
-                          : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                <Link
-                  href="/dashboard/transacoes"
-                  className="w-8 h-8 rounded-full bg-[var(--kaxxa-surface-muted)] hover:bg-[var(--kaxxa-dark)] hover:text-white text-[var(--kaxxa-ink)] flex items-center justify-center transition-colors"
-                  title="Ver extrato completo"
-                >
-                  <ArrowRight size={14} />
-                </Link>
-              </div>
-            </div>
-
-            {/* Gráfico Interativo de Fluxo de Caixa (Curva de Área Suave ou Barras) */}
-            <div className="mt-5 rounded-[20px] bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] p-4 sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-4 text-xs">
-                <div className="flex flex-wrap items-center gap-4">
-                  <span className="inline-flex items-center gap-1.5 text-[var(--kaxxa-muted)]">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />
-                    Entradas:{' '}
-                    <strong className="text-[var(--kaxxa-ink)] tabular-nums">
-                      R$ {formatCurrency(periodTotals.income, isConcealed)}
-                    </strong>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-[var(--kaxxa-muted)]">
-                    <span className="w-2.5 h-2.5 rounded-full bg-zinc-400" />
-                    Saídas:{' '}
-                    <strong className="text-[var(--kaxxa-ink)] tabular-nums">
-                      R$ {formatCurrency(periodTotals.expense, isConcealed)}
-                    </strong>
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <span className="text-[11px] font-medium kaxxa-accent-text tabular-nums">
-                    Saldo: {periodTotals.net >= 0 ? '+' : '−'} R$ {formatCurrency(Math.abs(periodTotals.net), isConcealed)}
-                  </span>
-                  <div className="inline-flex items-center p-0.5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] text-[10.5px]">
-                    <button
-                      type="button"
-                      onClick={() => setChartMode('area')}
-                      className={`px-2.5 py-0.5 rounded-full transition-colors ${
-                        chartMode === 'area'
-                          ? 'bg-[var(--kaxxa-dark)] text-white font-medium'
-                          : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
-                      }`}
-                    >
-                      Curva
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setChartMode('bars')}
-                      className={`px-2.5 py-0.5 rounded-full transition-colors ${
-                        chartMode === 'bars'
-                          ? 'bg-[var(--kaxxa-dark)] text-white font-medium'
-                          : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
-                      }`}
-                    >
-                      Barras
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {chartMode === 'area' ? (
-                (() => {
-                  const pts = flowData.length >= 2 ? flowData : [
-                    { key: 's1', label: '', income: 0, expense: 0, isCurrent: false },
-                    { key: 's2', label: '', income: 0, expense: 0, isCurrent: true },
-                  ];
-                  const W = 600;
-                  const H = 160;
-                  const padX = 18;
-                  const padTop = 16;
-                  const padBottom = 10;
-                  const usableH = H - padTop - padBottom;
-                  const ceiling = Math.max(maxBarValue, 1);
-
-                  const toCoords = (vals: number[]) =>
-                    vals.map((v, i) => ({
-                      x: padX + (i / Math.max(vals.length - 1, 1)) * (W - padX * 2),
-                      y: padTop + usableH - (v / ceiling) * usableH,
-                    }));
-
-                  const buildCurve = (coords: { x: number; y: number }[]) =>
-                    coords
-                      .map((p, i) => {
-                        if (i === 0) return `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
-                        const prev = coords[i - 1];
-                        const cx = ((prev.x + p.x) / 2).toFixed(1);
-                        return `C ${cx} ${prev.y.toFixed(1)}, ${cx} ${p.y.toFixed(1)}, ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
-                      })
-                      .join(' ');
-
-                  const incCoords = toCoords(pts.map(b => b.income));
-                  const expCoords = toCoords(pts.map(b => b.expense));
-                  const incPath = buildCurve(incCoords);
-                  const expPath = buildCurve(expCoords);
-                  const incArea = `${incPath} L ${incCoords[incCoords.length - 1].x.toFixed(1)} ${H} L ${incCoords[0].x.toFixed(1)} ${H} Z`;
-                  const expArea = `${expPath} L ${expCoords[expCoords.length - 1].x.toFixed(1)} ${H} L ${expCoords[0].x.toFixed(1)} ${H} Z`;
-
-                  const activeIdx = hoveredBucketKey
-                    ? pts.findIndex(b => b.key === hoveredBucketKey)
-                    : -1;
-                  const activeBucket = activeIdx >= 0 ? pts[activeIdx] : null;
-
-                  return (
-                    <div className="relative">
-                      {activeBucket && activeIdx >= 0 && (
-                        <div className="absolute -top-2 right-2 z-20 rounded-xl bg-[var(--kaxxa-dark)] text-white px-3 py-1.5 text-[10.5px] shadow-lg pointer-events-none flex items-center gap-3">
-                          <span className="font-medium text-white/80">{activeBucket.label}</span>
-                          <span className="tabular-nums text-emerald-300">
-                            + R$ {formatCurrency(activeBucket.income, isConcealed)}
-                          </span>
-                          <span className="tabular-nums text-white/70">
-                            − R$ {formatCurrency(activeBucket.expense, isConcealed)}
-                          </span>
-                        </div>
-                      )}
-
-                      <svg
-                        viewBox={`0 0 ${W} ${H}`}
-                        className="w-full h-40 overflow-visible"
-                        preserveAspectRatio="none"
-                      >
-                        <defs>
-                          <linearGradient id="kaxxaIncArea" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#10B981" stopOpacity="0.28" />
-                            <stop offset="100%" stopColor="#10B981" stopOpacity="0.01" />
-                          </linearGradient>
-                          <linearGradient id="kaxxaExpArea" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#71717A" stopOpacity="0.16" />
-                            <stop offset="100%" stopColor="#71717A" stopOpacity="0" />
-                          </linearGradient>
-                        </defs>
-
-                        {/* Linhas de grade horizontais sutis */}
-                        {[0.25, 0.5, 0.75, 1].map(step => {
-                          const y = padTop + usableH * (1 - step);
-                          return (
-                            <line
-                              key={step}
-                              x1={padX}
-                              x2={W - padX}
-                              y1={y}
-                              y2={y}
-                              stroke="var(--kaxxa-border)"
-                              strokeDasharray="3 4"
-                            />
-                          );
-                        })}
-
-                        <path d={expArea} fill="url(#kaxxaExpArea)" />
-                        <path d={incArea} fill="url(#kaxxaIncArea)" />
-                        <path d={expPath} fill="none" stroke="#86918B" strokeWidth="1.75" strokeLinecap="round" />
-                        <path d={incPath} fill="none" stroke="#10B981" strokeWidth="2.25" strokeLinecap="round" />
-
-                        {/* Crosshair e pontos no hover */}
-                        {activeIdx >= 0 && (
-                          <>
-                            <line
-                              x1={incCoords[activeIdx].x}
-                              x2={incCoords[activeIdx].x}
-                              y1={padTop}
-                              y2={H}
-                              stroke="var(--kaxxa-accent)"
-                              strokeOpacity="0.35"
-                              strokeDasharray="3 3"
-                            />
-                            <circle cx={expCoords[activeIdx].x} cy={expCoords[activeIdx].y} r="3.5" fill="#86918B" />
-                            <circle cx={incCoords[activeIdx].x} cy={incCoords[activeIdx].y} r="4.5" fill="#10B981" />
-                          </>
-                        )}
-
-                        {/* Zonas interativas invisíveis para hover suave */}
-                        {pts.map((b, i) => {
-                          const slotW = (W - padX * 2) / Math.max(pts.length, 1);
-                          const rx = Math.max(incCoords[i].x - slotW / 2, 0);
-                          return (
-                            <rect
-                              key={b.key}
-                              x={rx}
-                              y={0}
-                              width={slotW}
-                              height={H}
-                              fill="transparent"
-                              className="cursor-pointer"
-                              onMouseEnter={() => setHoveredBucketKey(b.key)}
-                              onMouseLeave={() => setHoveredBucketKey(null)}
-                            />
-                          );
-                        })}
-                      </svg>
-
-                      <div className="flex items-center justify-between px-2 pt-2">
-                        {pts.map(bucket => (
-                          <span
-                            key={bucket.key}
-                            className={`text-[11px] ${
-                              bucket.isCurrent || hoveredBucketKey === bucket.key
-                                ? 'font-medium text-[var(--kaxxa-ink)]'
-                                : 'text-[var(--kaxxa-muted)]'
-                            }`}
-                          >
-                            {bucket.label}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })()
-              ) : (
-                <div className="flex h-40 items-end gap-2 sm:gap-3 pt-2">
-                  {flowData.map(bucket => {
-                    const incomeHeight =
-                      bucket.income > 0 ? Math.max(10, Math.round((bucket.income / maxBarValue) * 116)) : 5;
-                    const expenseHeight =
-                      bucket.expense > 0 ? Math.max(10, Math.round((bucket.expense / maxBarValue) * 116)) : 5;
-                    const isHovered = hoveredBucketKey === bucket.key;
-
-                    return (
-                      <div
-                        key={bucket.key}
-                        onMouseEnter={() => setHoveredBucketKey(bucket.key)}
-                        onMouseLeave={() => setHoveredBucketKey(null)}
-                        className="relative flex-1 flex flex-col items-center gap-2 group cursor-default"
-                      >
-                        {isHovered && (
-                          <div className="absolute -top-12 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap rounded-2xl bg-[var(--kaxxa-dark)] text-white px-3 py-1.5 text-[10.5px] shadow-xl pointer-events-none">
-                            <div className="font-semibold">{bucket.label}</div>
-                            <div className="tabular-nums text-emerald-300">
-                              + R$ {formatCurrency(bucket.income, isConcealed)}
-                            </div>
-                            <div className="tabular-nums text-white/70">
-                              − R$ {formatCurrency(bucket.expense, isConcealed)}
-                            </div>
-                          </div>
-                        )}
-
-                        <div className="flex items-end justify-center gap-1 h-[120px] w-full">
-                          <div
-                            className={`w-2.5 sm:w-3.5 rounded-full transition-all duration-300 ${
-                              bucket.isCurrent || isHovered
-                                ? 'bg-[var(--kaxxa-accent)]'
-                                : 'bg-[var(--kaxxa-accent)]/35 group-hover:bg-[var(--kaxxa-accent)]/75'
-                            }`}
-                            style={{ height: `${incomeHeight}px` }}
-                          />
-                          <div
-                            className={`w-2.5 sm:w-3.5 rounded-full transition-all duration-300 ${
-                              isHovered
-                                ? 'bg-[var(--kaxxa-dark)]/70 dark:bg-white/55'
-                                : 'bg-[var(--kaxxa-ink)]/15 group-hover:bg-[var(--kaxxa-ink)]/35'
-                            }`}
-                            style={{ height: `${expenseHeight}px` }}
-                          />
-                        </div>
-
-                        <span
-                          className={`text-[11px] ${
-                            bucket.isCurrent
-                              ? 'font-semibold text-[var(--kaxxa-ink)]'
-                              : 'text-[var(--kaxxa-muted)]'
-                          }`}
-                        >
-                          {bucket.label}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Lista Limpa de Últimas Movimentações */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[var(--kaxxa-ink)]">Lançamentos recentes</span>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-xs">
-                <Search size={12.5} className="text-[var(--kaxxa-muted)] shrink-0" />
+      <section className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-3.5 items-stretch">
+        {/* ESQUERDA: ÚLTIMAS MOVIMENTAÇÕES */}
+        <div className="kaxxa-card p-4 sm:px-[18px] flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--kaxxa-ink)]">Últimas movimentações</span>
+            <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-xs">
+                <Search size={11.5} className="text-[var(--kaxxa-muted)] shrink-0" />
                 <input
                   value={query}
                   onChange={e => setQuery(e.target.value)}
-                  placeholder="Filtrar extrato..."
-                  className="w-28 sm:w-36 bg-transparent outline-none text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)]"
+                  placeholder="Filtrar…"
+                  className="w-24 sm:w-28 bg-transparent outline-none text-[11.5px] text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)]"
                 />
               </div>
+              <Link
+                href="/dashboard/transacoes"
+                className="text-[11.5px] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors whitespace-nowrap"
+              >
+                Ver extrato →
+              </Link>
             </div>
+          </div>
 
-            <div className="divide-y divide-[var(--kaxxa-border)]">
-              {loading ? (
-                <div className="py-10 flex flex-col items-center justify-center gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-[#09140F] flex items-center justify-center">
-                    <KaxxaKLogo size={18} fgColor="#F3F5F3" accentColor="#22C55E" animated />
-                  </div>
-                  <div className="w-32 h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
-                    <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-[#0F6E4A] via-[#10B981] to-[#34D399] kaxxa-shimmer-x" />
-                  </div>
-                  <span className="text-xs text-[var(--kaxxa-muted)]">Buscando movimentações...</span>
-                </div>
-              ) : visibleTransactions.length === 0 ? (
-                <div className="py-8 text-center text-xs text-[var(--kaxxa-muted)]">
-                  Nenhuma movimentação encontrada para este filtro.
-                </div>
-              ) : (
-                visibleTransactions.map(tx => {
-                  const isIncome = tx.type === 'INCOME';
-                  const isCardTx = Boolean(tx.credit_card_id);
-                  const linkedCard = isCardTx ? cards.find(c => c.id === tx.credit_card_id) : null;
-                  const sourceLabel = isCardTx
-                    ? `Cartão · ${linkedCard?.name || 'Cartão removido'}`
-                    : accounts.find(a => a.id === tx.account_id)?.name || 'Conta';
-                  const installmentLabel =
-                    (tx.installments || 1) > 1
-                      ? ` · ${tx.current_installment || 1}/${tx.installments}`
-                      : '';
+          <div className="divide-y divide-[var(--kaxxa-border)]">
+            {visibleTransactions.length === 0 ? (
+              <div className="py-6 text-center text-xs text-[var(--kaxxa-muted)]">
+                Nenhuma movimentação encontrada.
+              </div>
+            ) : (
+              visibleTransactions.map(tx => {
+                const isIncome = tx.type === 'INCOME';
+                const isCardTx = Boolean(tx.credit_card_id);
+                const linkedCard = isCardTx ? cards.find(c => c.id === tx.credit_card_id) : null;
+                const sourceLabel = isCardTx
+                  ? linkedCard?.name || 'Cartão'
+                  : accounts.find(a => a.id === tx.account_id)?.name || 'Conta';
 
-                  return (
-                    <div
-                      key={tx.id}
-                      className="py-3 flex items-center justify-between gap-3 group hover:px-2 -mx-2 px-2 rounded-2xl hover:bg-[var(--kaxxa-surface-muted)] transition-all"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                            isIncome
-                              ? 'kaxxa-accent-bg-soft'
-                              : isCardTx
-                              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                              : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)]'
-                          }`}
-                        >
-                          {isIncome ? (
-                            <ArrowDownLeft size={14} />
-                          ) : isCardTx ? (
-                            <CreditCard size={14} />
-                          ) : (
-                            <ArrowUpRight size={14} />
-                          )}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-[var(--kaxxa-ink)] truncate">{tx.description}</p>
-                          <p className="text-[11px] text-[var(--kaxxa-muted)] truncate">
-                            {sourceLabel} · {new Date(`${tx.date}T12:00:00`).toLocaleDateString('pt-BR')}
-                            {installmentLabel}
-                          </p>
+                return (
+                  <div
+                    key={tx.id}
+                    className="py-2 flex items-center justify-between gap-3 group text-xs"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0 ${
+                          isIncome
+                            ? 'kaxxa-accent-bg-soft'
+                            : 'bg-[var(--kaxxa-border)] text-[var(--kaxxa-ink)]'
+                        }`}
+                      >
+                        {isIncome ? (
+                          <ArrowDownLeft size={13.5} />
+                        ) : isCardTx ? (
+                          <CreditCard size={13.5} />
+                        ) : (
+                          <ArrowUpRight size={13.5} />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="font-medium text-[var(--kaxxa-ink)] truncate">
+                          {tx.description}
+                        </div>
+                        <div className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">
+                          {new Date(`${tx.date}T12:00:00`).toLocaleDateString('pt-BR')} · {sourceLabel}
                         </div>
                       </div>
-
-                      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-                        <span
-                          className={`hidden sm:inline-flex px-2.5 py-0.5 rounded-full text-[10.5px] font-medium ${
-                            tx.is_paid === false
-                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                              : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
-                          }`}
-                        >
-                          {tx.is_paid === false ? 'Pendente' : 'Pago'}
-                        </span>
-                        <span
-                          className={`text-xs font-semibold tabular-nums ${
-                            isIncome ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-ink)]'
-                          }`}
-                        >
-                          {isIncome ? '+' : '−'} R$ {formatCurrency(Math.abs(Number(tx.amount || 0)), isConcealed)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTxTarget(tx)}
-                          title="Excluir lançamento"
-                          aria-label={`Excluir ${tx.description}`}
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] opacity-75 sm:opacity-40 sm:group-hover:opacity-100 hover:text-rose-500 hover:bg-rose-500/10 transition-all"
-                        >
-                          <Trash2 size={13.5} />
-                        </button>
-                      </div>
                     </div>
-                  );
-                })
-              )}
-            </div>
+
+                    <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                      <span
+                        className={`font-medium ${
+                          isIncome ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-ink)]'
+                        }`}
+                      >
+                        {isIncome ? '+' : '−'} R${' '}
+                        {formatCurrency(Math.abs(Number(tx.amount || 0)), isConcealed)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTxTarget(tx)}
+                        title="Excluir lançamento"
+                        className="w-6 h-6 rounded-md flex items-center justify-center text-[var(--kaxxa-muted)] opacity-0 group-hover:opacity-100 hover:text-rose-500 hover:bg-rose-500/10 transition-all"
+                      >
+                        <Trash2 size={12.5} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
 
-        {/* PAINEL DIREITO ESCURO (EXATAMENTE COMO "Next up" NA REFERÊNCIA) */}
-        <aside className="kaxxa-dark-card kaxxa-reveal kaxxa-reveal-4 p-6 sm:p-7 flex flex-col justify-between gap-6">
-          <div className="space-y-5">
-            {/* Cabeçalho do Painel Escuro */}
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-base font-semibold text-white">Resumo & Contas</h2>
-                <p className="text-xs text-white/50 mt-0.5">Sua posição financeira hoje</p>
-              </div>
-              <span className="w-2.5 h-2.5 rounded-full bg-[var(--kaxxa-accent-bright)] shadow-[0_0_12px_var(--kaxxa-accent-bright)] mt-1" />
+        {/* DIREITA: METAS DO MÊS (BARRA LIMPA + VENCI / PERDI HOJE) */}
+        <div className="kaxxa-card p-4 sm:px-[18px] flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-medium text-[var(--kaxxa-ink)]">Metas do mês</span>
+            <Link
+              href="/dashboard/metas"
+              className="text-[11.5px] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors"
+            >
+              Ver todas →
+            </Link>
+          </div>
+
+          {habits.length === 0 ? (
+            <div className="py-5 flex flex-col items-center justify-center text-center gap-2">
+              <p className="text-xs text-[var(--kaxxa-muted)]">Nenhuma meta de hábito criada ainda.</p>
+              <Link
+                href="/dashboard/metas?novo=1"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[8px] bg-[var(--kaxxa-ink)] text-[var(--kaxxa-canvas)] text-[11.5px] font-medium"
+              >
+                <Plus size={12} />
+                <span>Criar meta</span>
+              </Link>
             </div>
+          ) : (
+            <div className="divide-y divide-[var(--kaxxa-border)]">
+              {habits.slice(0, 3).map(h => {
+                const monthChecks = h.checkIns.filter(c => c.date.startsWith(currentMonthKey));
+                const wonCount = monthChecks.filter(c => (c.status || 'WON') === 'WON').length;
+                const totalMarked = monthChecks.length;
+                const pct = totalMarked > 0 ? Math.round((wonCount / totalMarked) * 100) : 0;
+                const todayEntry = h.checkIns.find(c => c.date === todayIso);
+                const todayStatus: HabitCheckStatus | null = todayEntry
+                  ? todayEntry.status || 'WON'
+                  : null;
 
-            {/* Card Interno Elevado de Destaque (como "Library massing review" na referência) */}
-            <div className="kaxxa-dark-inner p-5 space-y-4">
-              <div>
-                <span className="text-[11px] text-white/55 font-medium">Saldo líquido do período</span>
-                <h3 className="mt-1 text-2xl font-semibold text-white tracking-tight tabular-nums">
-                  {periodTotals.net >= 0 ? '+' : '−'} R$ {formatCurrency(Math.abs(periodTotals.net), isConcealed)}
-                </h3>
-                <p className="mt-1 text-[11px] text-white/50 tabular-nums">
-                  Entradas R$ {formatCurrency(periodTotals.income, isConcealed)} · Dívidas R${' '}
-                  {formatCurrency(totalDebts, isConcealed)}
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pt-2">
-                {/* Avatares empilhados das contas */}
-                <div className="flex items-center -space-x-2">
-                  {accounts.slice(0, 3).map(acc => (
-                    <div
-                      key={acc.id}
-                      className="w-8 h-8 rounded-full bg-white/10 ring-2 ring-[#161D18] flex items-center justify-center overflow-hidden"
-                      title={acc.name}
-                    >
-                      <BankLogo name={acc.name} size="sm" />
-                    </div>
-                  ))}
-                  {accounts.length === 0 && (
-                    <span className="text-[11px] text-white/50">Sem contas</span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Link
-                    href="/dashboard/configuracoes?tab=contas"
-                    className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-[11px] font-medium text-white/85 transition-colors"
-                  >
-                    + Conta
-                  </Link>
-                  <Link
-                    href="/dashboard/transacoes"
-                    className="px-4 py-1.5 rounded-full bg-white hover:bg-white/90 text-[#0D110E] text-xs font-semibold transition-all active:scale-95"
-                  >
-                    Abrir
-                  </Link>
-                </div>
-              </div>
-            </div>
-
-            {/* Lista Escura Inferior (como "After that" na referência) */}
-            <div className="space-y-1">
-              <span className="text-[11px] text-white/45 font-medium block mb-2">Suas contas & acessos</span>
-
-              {accounts.slice(0, 4).map(account => {
-                const balance = accountBalance(account);
                 return (
-                  <Link
-                    key={account.id}
-                    href="/dashboard/transacoes"
-                    className="group flex items-center justify-between gap-3 py-3 border-b border-white/[0.07] hover:pl-1 transition-all"
+                  <div
+                    key={h.id}
+                    className="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-3"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-xs font-mono text-white/45 tabular-nums w-16 shrink-0 truncate">
-                        {account.type === 'SAVINGS' ? 'Poup.' : 'Conta'}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-white truncate">{account.name}</p>
-                        <p className="text-[11px] text-white/50 tabular-nums">
-                          R$ {formatCurrency(balance, isConcealed)}
-                        </p>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between text-xs mb-1.5 gap-2">
+                        <strong className="font-medium text-[var(--kaxxa-ink)] truncate">
+                          {h.name}
+                        </strong>
+                        <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums shrink-0">
+                          {pct}% no mês
+                        </span>
+                      </div>
+                      <div className="h-[5px] rounded-full bg-[var(--kaxxa-border-strong)] overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            todayStatus === 'LOST' ? 'bg-rose-500' : 'bg-[#10B981]'
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
                       </div>
                     </div>
-                    <ChevronRight
-                      size={14}
-                      className="text-white/35 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0"
-                    />
-                  </Link>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTodayHabit(h.id, 'WON')}
+                        className={`px-2 py-1 rounded-[7px] text-[10.5px] font-medium border transition-all ${
+                          todayStatus === 'WON'
+                            ? 'kaxxa-accent-bg-soft border-transparent'
+                            : 'border-[var(--kaxxa-border-strong)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                        }`}
+                      >
+                        Venci
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTodayHabit(h.id, 'LOST')}
+                        className={`px-2 py-1 rounded-[7px] text-[10.5px] font-medium border transition-all ${
+                          todayStatus === 'LOST'
+                            ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-transparent'
+                            : 'border-[var(--kaxxa-border-strong)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
+                        }`}
+                      >
+                        Perdi
+                      </button>
+                    </div>
+                  </div>
                 );
               })}
-
-              <Link
-                href="/dashboard/dividas"
-                className="group flex items-center justify-between gap-3 py-3 border-b border-white/[0.07] hover:pl-1 transition-all"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="text-xs font-mono text-white/45 w-16 shrink-0">Dívidas</span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-white">Passivos ativos</p>
-                    <p className="text-[11px] text-white/50 tabular-nums">
-                      R$ {formatCurrency(totalDebts, isConcealed)} · {debts.length} contratos
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight
-                  size={14}
-                  className="text-white/35 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0"
-                />
-              </Link>
-
-              <Link
-                href="/dashboard/terceiros"
-                className="group flex items-center justify-between gap-3 py-3 hover:pl-1 transition-all"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="text-xs font-mono text-white/45 w-16 shrink-0">Rateios</span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-white">Acertos com terceiros</p>
-                    <p className="text-[11px] text-white/50">Controlar valores a receber e pagar</p>
-                  </div>
-                </div>
-                <ChevronRight
-                  size={14}
-                  className="text-white/35 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0"
-                />
-              </Link>
             </div>
-          </div>
-        </aside>
+          )}
+        </div>
       </section>
 
-      {/* Modal de confirmação de exclusão de lançamento direto da Visão Geral */}
+      {/* Modal de confirmação de exclusão de lançamento */}
       {deleteTxTarget && (
         <div
-          className="fixed inset-0 z-[9999] bg-[#09140F]/70 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4"
           onClick={() => !deletingTx && setDeleteTxTarget(null)}
         >
           <div
             onClick={e => e.stopPropagation()}
-            className="w-full max-w-sm rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl p-6 space-y-4 text-center kaxxa-reveal"
+            className="w-full max-w-sm rounded-[22px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] shadow-2xl p-5 space-y-4 text-center"
           >
-            <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
-              <Trash2 size={20} />
+            <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
+              <Trash2 size={18} />
             </div>
 
-            <div className="space-y-1.5">
-              <h3 className="text-base font-semibold text-[var(--kaxxa-ink)]">Excluir lançamento</h3>
+            <div className="space-y-1">
+              <h3 className="text-sm font-medium text-[var(--kaxxa-ink)]">Excluir lançamento</h3>
               <p className="text-xs text-[var(--kaxxa-muted)] leading-relaxed">
                 Deseja remover{' '}
                 <strong className="text-[var(--kaxxa-ink)]">{deleteTxTarget.description}</strong> (R${' '}
-                {formatCurrency(Math.abs(Number(deleteTxTarget.amount || 0)), false)} em{' '}
-                {new Date(`${deleteTxTarget.date}T12:00:00`).toLocaleDateString('pt-BR')})?
+                {formatCurrency(Math.abs(Number(deleteTxTarget.amount || 0)), false)})?
               </p>
               {relatedDeleteTransactions.length > 1 && (
-                <p className="mt-2 px-3 py-2 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11px] font-medium leading-snug">
+                <p className="mt-2 px-3 py-2 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11px] font-medium">
                   Encontramos <strong>{relatedDeleteTransactions.length} lançamentos/parcelas</strong> com
-                  este mesmo nome. Você pode remover apenas este ou limpar todos de uma vez.
+                  este mesmo nome.
                 </p>
               )}
             </div>
@@ -1637,7 +1588,7 @@ export default function DashboardPage() {
                   type="button"
                   disabled={deletingTx}
                   onClick={() => handleConfirmDeleteTransaction('ALL')}
-                  className="w-full py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold text-xs shadow-sm transition-colors"
+                  className="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-medium text-xs transition-colors"
                 >
                   {deletingTx
                     ? 'Excluindo...'
@@ -1648,7 +1599,7 @@ export default function DashboardPage() {
                     type="button"
                     disabled={deletingTx}
                     onClick={() => setDeleteTxTarget(null)}
-                    className="flex-1 py-2.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold text-xs hover:opacity-85 transition-opacity"
+                    className="flex-1 py-2 rounded-xl bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-medium text-xs"
                   >
                     Cancelar
                   </button>
@@ -1656,19 +1607,19 @@ export default function DashboardPage() {
                     type="button"
                     disabled={deletingTx}
                     onClick={() => handleConfirmDeleteTransaction('SINGLE')}
-                    className="flex-1 py-2.5 rounded-full border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 disabled:opacity-50 font-semibold text-xs transition-colors"
+                    className="flex-1 py-2 rounded-xl border border-rose-500/40 text-rose-600 dark:text-rose-400 font-medium text-xs"
                   >
                     Só este
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="flex gap-2.5">
+              <div className="flex gap-2">
                 <button
                   type="button"
                   disabled={deletingTx}
                   onClick={() => setDeleteTxTarget(null)}
-                  className="flex-1 py-2.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-semibold text-xs hover:opacity-85 transition-opacity"
+                  className="flex-1 py-2 rounded-xl bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] font-medium text-xs"
                 >
                   Cancelar
                 </button>
@@ -1676,7 +1627,7 @@ export default function DashboardPage() {
                   type="button"
                   disabled={deletingTx}
                   onClick={() => handleConfirmDeleteTransaction('SINGLE')}
-                  className="flex-1 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold text-xs shadow-sm transition-colors"
+                  className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-medium text-xs"
                 >
                   {deletingTx ? 'Excluindo...' : 'Excluir'}
                 </button>
