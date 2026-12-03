@@ -772,26 +772,21 @@ export default function SaldoExtratoPage() {
 
   return (
     <>
-      <div className="w-full pb-12 space-y-4 sm:space-y-5 font-sans">
-        {/* CABEÇALHO EDITORIAL KAXXA */}
-        <header className="kaxxa-reveal flex flex-col lg:flex-row lg:items-end justify-between gap-3 pt-0.5">
-          <div>
-            <h1 className="text-2xl sm:text-[30px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
-              Saldo e Extrato
-            </h1>
-            <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)] tabular-nums">
-              {banks.length} {banks.length === 1 ? 'conta bancária' : 'contas bancárias'} ·{' '}
-              <span className="font-medium text-[var(--kaxxa-ink)]">
-                {transactions.length} {transactions.length === 1 ? 'lançamento registrado' : 'lançamentos registrados'}
-              </span>
-            </p>
-          </div>
+      <div className="w-full pb-12 space-y-3.5 font-sans">
+        {/* BARRA DE AÇÕES COMPACTA BASE 01 v3 */}
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <p className="text-xs text-[var(--kaxxa-muted)] tabular-nums">
+            <strong className="font-medium text-[var(--kaxxa-ink)]">{banks.length}</strong>{' '}
+            {banks.length === 1 ? 'conta ativa' : 'contas ativas'} ·{' '}
+            <strong className="font-medium text-[var(--kaxxa-ink)]">{transactions.length}</strong>{' '}
+            {transactions.length === 1 ? 'lançamento no extrato' : 'lançamentos no extrato'}
+          </p>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setIsTransferModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs font-medium text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
             >
               <ArrowRightLeft size={13} className="kaxxa-accent-text" />
               <span>Transferir</span>
@@ -800,7 +795,7 @@ export default function SaldoExtratoPage() {
             <button
               type="button"
               onClick={() => setIsPayInvoiceModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs font-medium text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
             >
               <CreditCard size={13} className="kaxxa-accent-text" />
               <span>Pagar fatura</span>
@@ -812,7 +807,7 @@ export default function SaldoExtratoPage() {
                 setIsImportModalOpen(true);
                 setImportStep(1);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs font-medium text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
             >
               <Upload size={13} className="text-[var(--kaxxa-muted)]" />
               <span>Importar</span>
@@ -821,57 +816,63 @@ export default function SaldoExtratoPage() {
             <button
               type="button"
               onClick={handleOpenNewTransaction}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-[10px] kaxxa-btn-primary text-xs font-medium"
             >
-              <Plus size={14} strokeWidth={2.2} />
+              <Plus size={13} strokeWidth={2.2} />
               <span>Novo lançamento</span>
             </button>
           </div>
         </header>
 
         {/* =========================================================================
-            1. HERO BENTO GRID: SALDO CONSOLIDADO & CARROSSEL DE CONTAS
+            1. FAIXA 1 BASE 01 v3: SALDO CONSOLIDADO + RÉGUA INTEGRADA & CONTAS
         ========================================================================= */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-          {/* Card Principal: Saldo Total em Contas (Alto contraste no claro e no escuro) */}
-          <div className="lg:col-span-4 kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-4 sm:p-5 text-white relative overflow-hidden flex flex-col justify-between min-h-[146px]">
+          {/* Card Principal v3: Saldo Total em Contas + Régua de Fluxo */}
+          <div className="lg:col-span-5 kaxxa-card p-5 flex flex-col justify-between gap-4">
             <div>
-              <div className="flex justify-between items-center mb-2.5">
-                <span className="text-xs text-white/75 font-medium flex items-center gap-2">
-                  <Wallet size={14} className="text-[#34D399]" />
-                  <span>Saldo total em contas</span>
-                </span>
-                <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-white/10 text-white/90 font-semibold tabular-nums">
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-xs text-[var(--kaxxa-muted)]">Saldo total em contas</span>
+                <span className="text-[11px] px-2 py-0.5 rounded-[7px] bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)] tabular-nums">
                   {banks.length} {banks.length === 1 ? 'conta' : 'contas'}
                 </span>
               </div>
 
-              <div className="text-2xl sm:text-[28px] font-semibold text-white tracking-[-0.03em] mb-1 flex items-baseline tabular-nums leading-none">
-                <span className="text-sm text-white/60 mr-1.5 font-medium">R$</span>
+              <div className="mt-2.5 text-[34px] sm:text-[38px] font-light tracking-[-0.045em] text-[var(--kaxxa-ink)] tabular-nums leading-none">
+                <span className="text-[0.46em] text-[var(--kaxxa-muted)] mr-1.5 align-[0.62em] font-normal">R$</span>
                 <span>{formatCurrency(totalBalance)}</span>
               </div>
-
-              <p className="text-[11px] text-white/55">
-                Disponibilidade imediata em caixa
-              </p>
+              <p className="mt-1.5 text-xs text-[var(--kaxxa-muted)]">Disponibilidade imediata em caixa</p>
             </div>
 
-            <div className="pt-3 border-t border-white/10 mt-3 flex justify-between items-center text-[11px] tabular-nums">
-              <span className="text-white/65">Balanço do período</span>
-              <span
-                className={`font-semibold px-2 py-0.5 rounded-full ${
-                  netBalance >= 0
-                    ? 'bg-[#22C55E]/20 text-[#6EE7B7]'
-                    : 'bg-rose-500/20 text-rose-300'
-                }`}
-              >
-                {netBalance >= 0 ? '+' : '-'}R$ {formatCurrency(Math.abs(netBalance))}
-              </span>
+            <div className="grid grid-cols-3 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
+              <div className="bg-[var(--kaxxa-surface-muted)] px-3 py-2 flex flex-col gap-0.5 min-w-0">
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Entradas</span>
+                <strong className="text-xs sm:text-[13px] font-medium text-[#10B981] tabular-nums truncate">
+                  +R$ {formatCurrency(totalIncome)}
+                </strong>
+              </div>
+              <div className="bg-[var(--kaxxa-surface-muted)] px-3 py-2 flex flex-col gap-0.5 min-w-0">
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Saídas</span>
+                <strong className="text-xs sm:text-[13px] font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
+                  −R$ {formatCurrency(totalExpense)}
+                </strong>
+              </div>
+              <div className="bg-[var(--kaxxa-surface-muted)] px-3 py-2 flex flex-col gap-0.5 min-w-0">
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Balanço</span>
+                <strong
+                  className={`text-xs sm:text-[13px] font-medium tabular-nums truncate ${
+                    netBalance >= 0 ? 'kaxxa-accent-text' : 'text-rose-500'
+                  }`}
+                >
+                  {netBalance >= 0 ? '+' : '−'}R$ {formatCurrency(Math.abs(netBalance))}
+                </strong>
+              </div>
             </div>
           </div>
 
           {/* Carrossel de Contas Bancárias */}
-          <div className="lg:col-span-8 kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-4 sm:p-5 flex flex-col justify-between relative">
+          <div className="lg:col-span-7 kaxxa-card p-4 sm:p-5 flex flex-col justify-between relative">
             <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
@@ -1253,9 +1254,9 @@ export default function SaldoExtratoPage() {
             2. EXTRATO DE ENTRADAS & SAÍDAS (ALTO CONTRASTE CLARO + ESCURO)
         ========================================================================= */}
         <section className="kaxxa-card overflow-hidden kaxxa-reveal">
-          {/* Header com Filtros e Busca */}
-          <div className="p-4 sm:p-5 border-b border-[var(--kaxxa-border)] flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
-            <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 overflow-x-auto max-w-full">
+          {/* Header com Filtros e Busca (Base 01 v3) */}
+          <div className="p-4 border-b border-[var(--kaxxa-border)] flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
+            <div className="kaxxa-v3-seg overflow-x-auto max-w-full">
               {(
                 [
                   ['ALL', 'Todas'],
@@ -1269,11 +1270,7 @@ export default function SaldoExtratoPage() {
                   key={key}
                   type="button"
                   onClick={() => setActiveTab(key)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all ${
-                    activeTab === key
-                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
-                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
-                  }`}
+                  className={`kaxxa-v3-seg-btn ${activeTab === key ? 'kaxxa-v3-seg-btn-active' : ''}`}
                 >
                   {label}
                 </button>
@@ -1282,15 +1279,15 @@ export default function SaldoExtratoPage() {
 
             <div className="relative w-full lg:w-64">
               <Search
-                size={14}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none"
+                size={13}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none"
               />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Buscar por nome, banco ou categoria..."
-                className="w-full rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-9 pr-8 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                className="w-full h-[32px] rounded-[9px] bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-8 pr-7 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
               />
               {searchQuery && (
                 <button

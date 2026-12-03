@@ -383,6 +383,8 @@ export default function InvestimentosPage() {
   const [hoveredEvolutionIdx, setHoveredEvolutionIdx] = useState<number | null>(null);
   const [hoveredAporteIdx, setHoveredAporteIdx] = useState<number | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [inspectAssetKey, setInspectAssetKey] = useState<string | null>(null);
+  const [linkedCofrinhoKey, setLinkedCofrinhoKey] = useState<string | null>(null);
 
   // Metas de alocação
   const [allocationTargets, setAllocationTargets] = useState<AllocationTarget>(() => {
@@ -1042,6 +1044,8 @@ export default function InvestimentosPage() {
     setRfLiquidity('DIARIA');
     setRfDueDate('');
     setRfAmount('');
+    setRfGoalAmount('');
+    setLinkedCofrinhoKey(null);
 
     setRvCategory('Ações');
     setRvSearchTicker('');
@@ -1535,42 +1539,37 @@ export default function InvestimentosPage() {
   }, [modalTab, tdAmount, tdRate, tdName, rfAmount, rfRate, rfSubtype, rfName, market]);
 
   return (
-    <div className="w-full pb-12 space-y-4 sm:space-y-5 font-sans">
+    <div className="w-full pb-12 space-y-3.5 font-sans">
       {/* =========================================================================
-          1. CABEÇALHO EDITORIAL + TAXAS OFICIAIS DO BANCO CENTRAL
+          1. BARRA COMPACTA BASE 01 v3 + TAXAS OFICIAIS DO BANCO CENTRAL
       ========================================================================= */}
-      <header className="kaxxa-reveal flex flex-col lg:flex-row lg:items-end justify-between gap-3 pt-0.5">
-        <div>
-          <h1 className="text-2xl sm:text-[30px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
-            Investimentos
-          </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
-              Selic <strong className="text-[var(--kaxxa-ink)]">{market.selic.toFixed(2).replace('.', ',')}%</strong>
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
-              CDI <strong className="text-[var(--kaxxa-ink)]">{market.cdi.toFixed(2).replace('.', ',')}%</strong>
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
-              IPCA 12m <strong className="text-[var(--kaxxa-ink)]">{market.ipca12m.toFixed(2).replace('.', ',')}%</strong>
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
-              USD <strong className="text-[var(--kaxxa-ink)]">R$ {market.usdBrl.toFixed(2).replace('.', ',')}</strong>
-            </span>
-            {loadingMarket && <span className="text-[10.5px] opacity-60">Sincronizando BCB...</span>}
-          </div>
+      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
+            Selic <strong className="font-medium text-[var(--kaxxa-ink)]">{market.selic.toFixed(2).replace('.', ',')}%</strong>
+          </span>
+          <span className="px-2.5 py-1 rounded-[8px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
+            CDI <strong className="font-medium text-[var(--kaxxa-ink)]">{market.cdi.toFixed(2).replace('.', ',')}%</strong>
+          </span>
+          <span className="px-2.5 py-1 rounded-[8px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
+            IPCA 12m <strong className="font-medium text-[var(--kaxxa-ink)]">{market.ipca12m.toFixed(2).replace('.', ',')}%</strong>
+          </span>
+          <span className="px-2.5 py-1 rounded-[8px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
+            USD <strong className="font-medium text-[var(--kaxxa-ink)]">R$ {market.usdBrl.toFixed(2).replace('.', ',')}</strong>
+          </span>
+          {loadingMarket && <span className="text-[10.5px] opacity-60">Sincronizando BCB...</span>}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={handleManualRefreshQuotes}
             disabled={refreshingQuotes}
-            className="kaxxa-pill-bar w-9 h-9 rounded-full flex items-center justify-center text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+            className="w-[32px] h-[32px] rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] flex items-center justify-center text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
             title="Atualizar cotações ao vivo"
           >
-            <RefreshCw size={14} className={refreshingQuotes ? 'animate-spin' : ''} />
+            <RefreshCw size={13} className={refreshingQuotes ? 'animate-spin' : ''} />
           </button>
 
           <button
@@ -1580,7 +1579,7 @@ export default function InvestimentosPage() {
               setB3Error('');
               setIsB3ModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs font-medium text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
           >
             <Upload size={13} className="kaxxa-accent-text" />
             <span>Importar B3</span>
@@ -1592,7 +1591,7 @@ export default function InvestimentosPage() {
               setDraftTargets(allocationTargets);
               setIsTargetsModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs font-medium text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
           >
             <Target size={13} className="kaxxa-accent-text" />
             <span>Metas</span>
@@ -1601,9 +1600,9 @@ export default function InvestimentosPage() {
           <button
             type="button"
             onClick={() => handleOpenNewInvestment('VARIAVEL')}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-[10px] kaxxa-btn-primary text-xs font-medium"
           >
-            <Plus size={14} strokeWidth={2.2} />
+            <Plus size={13} strokeWidth={2.2} />
             <span>Novo aporte</span>
           </button>
         </div>
@@ -1611,7 +1610,7 @@ export default function InvestimentosPage() {
 
       {/* TOAST */}
       {toastMsg && (
-        <div className="kaxxa-reveal px-4 py-3 rounded-2xl kaxxa-accent-bg-soft border border-[var(--kaxxa-border)] flex items-center justify-between text-xs font-medium">
+        <div className="kaxxa-reveal px-4 py-3 rounded-[14px] kaxxa-accent-bg-soft border border-[var(--kaxxa-border)] flex items-center justify-between text-xs font-medium">
           <span className="inline-flex items-center gap-2">
             <CheckCircle2 size={15} />
             <span>{toastMsg}</span>
@@ -1623,122 +1622,77 @@ export default function InvestimentosPage() {
       )}
 
       {/* =========================================================================
-          2. 4 KPI CARDS EXECUTIVOS COMPACTOS (VALOR APLICADO VS ATUAL)
+          2. FAIXA 1 BASE 01 v3: PATRIMÔNIO INVESTIDO + RÉGUA INTEGRADA DE 4 KPIs
       ========================================================================= */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* Card 1 — HERO OBSIDIAN: PATRIMÔNIO ATUAL + ALTA/QUEDA */}
-        <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
-          <div className="flex items-center justify-between gap-2 text-xs text-white/65 font-medium">
-            <span className="flex items-center gap-2">
-              {isPortfolioDown ? (
-                <TrendingDown size={14} className="text-rose-400" />
-              ) : (
-                <TrendingUp size={14} className="text-[var(--kaxxa-accent-bright)]" />
+      <section className="kaxxa-card p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-[var(--kaxxa-muted)]">Patrimônio investido</span>
+              {totalInvestedGlobal > 0 && (
+                <span
+                  className={`inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-[7px] tabular-nums ${
+                    isPortfolioDown ? 'bg-rose-500/10 text-rose-500' : 'kaxxa-accent-bg-soft'
+                  }`}
+                >
+                  {isPortfolioDown ? '▼' : '▲'} {capitalGainPct >= 0 ? '+' : ''}
+                  {capitalGainPct.toFixed(2)}%
+                </span>
               )}
-              <span>Valor atual</span>
-            </span>
-            {totalInvestedGlobal > 0 && (
-              <span
-                className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${
-                  isPortfolioDown ? 'bg-rose-500/20 text-rose-300' : 'bg-[#22C55E]/20 text-[#34D399]'
-                }`}
-              >
-                {isPortfolioDown ? '▼' : '▲'} {capitalGainPct >= 0 ? '+' : ''}
-                {capitalGainPct.toFixed(2)}%
-              </span>
-            )}
+            </div>
+
+            <div className="mt-2 text-[34px] sm:text-[40px] font-light tracking-[-0.045em] text-[var(--kaxxa-ink)] tabular-nums leading-none">
+              <span className="text-[0.46em] text-[var(--kaxxa-muted)] mr-1.5 align-[0.62em] font-normal">R$</span>
+              <span>{formatCurrency(currentBalanceGlobal)}</span>
+            </div>
           </div>
 
-          <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] text-white tabular-nums leading-none">
-            R$ {formatCurrency(currentBalanceGlobal)}
-          </div>
-
-          <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
-            <span className="text-white/55">
-              Aplicado: <strong className="text-white/85">R$ {formatCurrency(totalInvestedGlobal)}</strong>
-            </span>
-            <span className={`font-semibold ${isPortfolioDown ? 'text-rose-300' : 'text-[#34D399]'}`}>
-              {capitalGainTotal >= 0 ? '+' : '-'}R$ {formatCurrency(Math.abs(capitalGainTotal))}
-            </span>
-          </div>
+          <p className="text-xs text-[var(--kaxxa-muted)] tabular-nums">
+            Proventos acumulados:{' '}
+            <strong className="font-medium text-[var(--kaxxa-ink)]">R$ {formatCurrency(dividendsReceivedTotal)}</strong>
+          </p>
         </div>
 
-        {/* Card 2 — GANHO / QUEDA DE CAPITAL (VARIAÇÃO REAL) */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
-          <div className="flex items-center justify-between gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-            <span className="flex items-center gap-1.5">
-              {isPortfolioDown ? (
-                <TrendingDown size={14} className="text-rose-500" />
-              ) : (
-                <TrendingUp size={14} className="kaxxa-accent-text" />
-              )}
-              <span>Variação patrimonial</span>
-            </span>
-            <span
-              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                isPortfolioDown ? 'bg-rose-500/10 text-rose-500' : 'kaxxa-accent-bg-soft'
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
+          <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
+            <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Total aplicado</span>
+            <strong className="text-sm font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
+              R$ {formatCurrency(totalInvestedGlobal)}
+            </strong>
+          </div>
+
+          <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
+            <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Variação patrimonial</span>
+            <strong
+              className={`text-sm font-medium tabular-nums truncate ${
+                isPortfolioDown ? 'text-rose-500' : 'text-[#10B981]'
               }`}
             >
-              {isPortfolioDown ? 'Em queda' : 'Em alta'}
-            </span>
+              {capitalGainTotal >= 0 ? '+' : '−'}R$ {formatCurrency(Math.abs(capitalGainTotal))}
+            </strong>
           </div>
 
-          <div
-            className={`my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] tabular-nums leading-none ${
-              isPortfolioDown ? 'text-rose-500' : 'kaxxa-accent-text'
-            }`}
-          >
-            {capitalGainTotal >= 0 ? '+' : '-'}R$ {formatCurrency(Math.abs(capitalGainTotal))}
+          <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
+            <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Líquido estimado (pós-IR)</span>
+            <strong className="text-sm font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
+              R$ {formatCurrency(totalNetBalance)}
+            </strong>
           </div>
 
-          <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-            <span>Aplicado R$ {formatCurrency(totalInvestedGlobal)}</span>
-            <span className={`font-semibold ${isPortfolioDown ? 'text-rose-500' : 'kaxxa-accent-text'}`}>
-              {capitalGainPct >= 0 ? '+' : ''}
-              {capitalGainPct.toFixed(2)}%
-            </span>
+          <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
+            <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Renda mensal est.</span>
+            <strong className="text-sm font-medium text-[#10B981] tabular-nums truncate">
+              +R$ {formatCurrency(totalMonthlyEstimatedIncome)}
+            </strong>
           </div>
-        </div>
-
-        {/* Card 3 — VALOR LÍQUIDO PÓS-IR */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
-          <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-            <Shield size={14} className="kaxxa-accent-text" />
-            <span>Líquido estimado (pós-IR)</span>
-          </div>
-
-          <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums leading-none">
-            R$ {formatCurrency(totalNetBalance)}
-          </div>
-
-          <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-            <span>IR regressivo est.</span>
-            <span className="font-semibold text-[var(--kaxxa-ink)]">R$ {formatCurrency(totalEstimatedTax)}</span>
-          </div>
-        </div>
-
-        {/* Card 4 — RENDA MENSAL & PROVENTOS */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-4 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
-          <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-            <Coins size={14} className="kaxxa-accent-text" />
-            <span>Rendimento mensal est.</span>
-          </div>
-
-          <div className="my-2 text-xl sm:text-[24px] font-semibold tracking-[-0.025em] kaxxa-accent-text tabular-nums leading-none">
-            +R$ {formatCurrency(totalMonthlyEstimatedIncome)}
-          </div>
-
-          <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-            Proventos recebidos: <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(dividendsReceivedTotal)}</strong>
-          </span>
         </div>
       </section>
 
       {/* =========================================================================
-          3. SELETOR DE VISÕES LIMPO (CARTEIRA | METAS & PROVENTOS | LANÇAMENTOS)
+          3. SELETOR DE VISÕES BASE 01 v3 (CARTEIRA | METAS & PROVENTOS | LANÇAMENTOS)
       ========================================================================= */}
-      <section className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 self-start overflow-x-auto max-w-full">
+      <section className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <div className="kaxxa-v3-seg self-start overflow-x-auto max-w-full">
           {(
             [
               ['CARTEIRA', 'Carteira'],
@@ -1750,11 +1704,7 @@ export default function InvestimentosPage() {
               key={key}
               type="button"
               onClick={() => setActiveView(key)}
-              className={`px-4 py-1.5 rounded-full text-xs whitespace-nowrap transition-all ${
-                activeView === key
-                  ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
-                  : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
-              }`}
+              className={`kaxxa-v3-seg-btn ${activeView === key ? 'kaxxa-v3-seg-btn-active' : ''}`}
             >
               {label}
             </button>
@@ -1764,15 +1714,15 @@ export default function InvestimentosPage() {
         {(activeView === 'CARTEIRA' || activeView === 'LANCAMENTOS') && (
           <div className="relative w-full md:w-64">
             <Search
-              size={14}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none"
+              size={13}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none"
             />
             <input
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Buscar ativo, ticker ou banco..."
-              className="w-full rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] pl-9 pr-8 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+              className="w-full h-[32px] rounded-[9px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] pl-8 pr-7 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
             />
             {searchQuery && (
               <button
@@ -2331,7 +2281,11 @@ export default function InvestimentosPage() {
                       const primaryItem = asset.items[0];
                       const isDown = asset.profit < -0.01;
                       return (
-                        <tr key={asset.key} className="hover:bg-[var(--kaxxa-surface-muted)] transition-colors group">
+                        <tr
+                          key={asset.key}
+                          onClick={() => setInspectAssetKey(asset.key)}
+                          className="hover:bg-[var(--kaxxa-surface-muted)] transition-colors group cursor-pointer"
+                        >
                           <td className="py-3.5 px-5">
                             <div className="flex items-center gap-3 min-w-0">
                               <div className="w-9 h-9 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-center shrink-0">
@@ -2346,9 +2300,12 @@ export default function InvestimentosPage() {
                                 )}
                               </div>
                               <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
+                                <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className="font-semibold text-[var(--kaxxa-ink)] truncate">
                                     {asset.ticker ? asset.ticker : asset.name}
+                                  </span>
+                                  <span className="text-[9.5px] px-1.5 py-0.5 rounded-full bg-[var(--kaxxa-border)] text-[var(--kaxxa-muted)] font-medium shrink-0">
+                                    {asset.items.length} {asset.items.length === 1 ? 'aporte' : 'aportes'}
                                   </span>
                                   {asset.taxExempt && (
                                     <span className="text-[9.5px] px-1.5 py-0.5 rounded-full kaxxa-accent-bg-soft font-semibold shrink-0">
@@ -2429,21 +2386,62 @@ export default function InvestimentosPage() {
                           <td className="py-3.5 px-4 text-right text-[var(--kaxxa-muted)] whitespace-nowrap tabular-nums">
                             {asset.portfolioPct.toFixed(1)}%
                           </td>
-                          <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                          <td
+                            className="py-3.5 px-5 text-right whitespace-nowrap"
+                            onClick={e => e.stopPropagation()}
+                          >
                             <div className="flex items-center justify-end gap-1">
+                              {asset.macroType === 'FIXA' && asset.category !== 'TESOURO_DIRETO' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingInvestment(null);
+                                    setModalTab('FIXA');
+                                    setLinkedCofrinhoKey(asset.key);
+                                    setRfSubtype(
+                                      asset.category === 'CAIXINHA_PORQUINHO'
+                                        ? 'CAIXINHA_PORQUINHO'
+                                        : asset.taxExempt
+                                          ? 'LCI_LCA'
+                                          : 'CDB'
+                                    );
+                                    setRfName(asset.name);
+                                    setRfInstitution(asset.institutionsList[0] || '');
+                                    setRfRate(asset.rateOrYield || '100% do CDI');
+                                    setRfGoalAmount(asset.goalAmount > 0 ? String(asset.goalAmount) : '');
+                                    setRfAmount('');
+                                    setAporteDate(new Date().toISOString().split('T')[0]);
+                                    setIsModalOpen(true);
+                                  }}
+                                  className="px-2 py-1 rounded-lg kaxxa-accent-bg-soft text-[10.5px] font-medium hover:opacity-85 transition-opacity"
+                                  title="Novo aporte neste cofrinho"
+                                >
+                                  + Aportar
+                                </button>
+                              )}
                               <button
                                 type="button"
-                                onClick={() => handleEditInvestment(primaryItem)}
+                                onClick={() => setInspectAssetKey(asset.key)}
                                 className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
-                                title="Editar ativo"
+                                title="Ver lançamentos / editar aportes"
                               >
                                 <Pencil size={13} />
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setDeleteCandidate(primaryItem)}
+                                onClick={() => {
+                                  if (asset.items.length > 1) {
+                                    setInspectAssetKey(asset.key);
+                                  } else {
+                                    setDeleteCandidate(primaryItem);
+                                  }
+                                }}
                                 className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                                title="Excluir ativo"
+                                title={
+                                  asset.items.length > 1
+                                    ? 'Abrir lançamentos para excluir aportes'
+                                    : 'Excluir ativo'
+                                }
                               >
                                 <Trash2 size={13} />
                               </button>
@@ -2902,6 +2900,86 @@ export default function InvestimentosPage() {
             {/* === ABA RENDA FIXA === */}
             {modalTab === 'FIXA' && (
               <div className="space-y-4">
+                {/* Seletor inteligente: Vincular a Cofrinho / Aplicação já existente */}
+                {!editingInvestment && (() => {
+                  const existingCofrinhos = consolidatedAssets.filter(
+                    a => a.macroType === 'FIXA' && a.category !== 'TESOURO_DIRETO'
+                  );
+                  if (existingCofrinhos.length === 0) return null;
+
+                  const matchedByName = existingCofrinhos.find(
+                    a => a.name.trim().toLowerCase() === rfName.trim().toLowerCase() && rfName.trim().length > 0
+                  );
+
+                  return (
+                    <div className="p-3 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-[var(--kaxxa-muted)]">
+                          Vincular a cofrinho / porquinho existente
+                        </span>
+                        {linkedCofrinhoKey && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLinkedCofrinhoKey(null);
+                              setRfName('');
+                              setRfInstitution('');
+                              setRfGoalAmount('');
+                            }}
+                            className="text-[10.5px] font-medium kaxxa-accent-text hover:underline"
+                          >
+                            + Criar novo separado
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {existingCofrinhos.map(cof => {
+                          const isSelected =
+                            linkedCofrinhoKey === cof.key || matchedByName?.key === cof.key;
+                          return (
+                            <button
+                              key={cof.key}
+                              type="button"
+                              onClick={() => {
+                                setLinkedCofrinhoKey(cof.key);
+                                setRfSubtype(
+                                  cof.category === 'CAIXINHA_PORQUINHO'
+                                    ? 'CAIXINHA_PORQUINHO'
+                                    : cof.taxExempt
+                                      ? 'LCI_LCA'
+                                      : 'CDB'
+                                );
+                                setRfName(cof.name);
+                                setRfInstitution(cof.institutionsList[0] || '');
+                                setRfRate(cof.rateOrYield || '100% do CDI');
+                                setRfGoalAmount(cof.goalAmount > 0 ? String(cof.goalAmount) : '');
+                              }}
+                              className={`px-2.5 py-1.5 rounded-xl text-[11px] border transition-all flex items-center gap-1.5 ${
+                                isSelected
+                                  ? 'border-[var(--kaxxa-accent)] kaxxa-accent-bg-soft font-medium'
+                                  : 'border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)]'
+                              }`}
+                            >
+                              <span className="truncate max-w-[130px]">{cof.name}</span>
+                              <span className="opacity-70 tabular-nums">
+                                R$ {formatCurrency(cof.currentBalance)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {matchedByName && (
+                        <p className="text-[11px] kaxxa-accent-text font-medium pt-0.5">
+                          ✓ Identificado! Este aporte será somado ao cofrinho &ldquo;{matchedByName.name}&rdquo; ({matchedByName.items.length}{' '}
+                          {matchedByName.items.length === 1 ? 'aporte atual' : 'aportes atuais'}).
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {(
                     [
@@ -3496,6 +3574,166 @@ export default function InvestimentosPage() {
           </div>
         </PortalModal>
       )}
+      {/* =========================================================================
+          MODAL DE DETALHES E LANÇAMENTOS DO COFRINHO / ATIVO (EDITAR OU EXCLUIR APORTES)
+      ========================================================================= */}
+      {inspectAssetKey && (() => {
+        const inspectedAsset = consolidatedAssets.find(a => a.key === inspectAssetKey);
+        if (!inspectedAsset) return null;
+
+        const sortedAportes = [...inspectedAsset.items].sort((a, b) => {
+          const da = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+          const db = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+          return db - da;
+        });
+
+        return (
+          <InvestModalShell
+            title={inspectedAsset.ticker || inspectedAsset.name}
+            subtitle={`${getCategoryLabel(inspectedAsset.category)} · ${
+              inspectedAsset.institutionsList[0] || 'Carteira'
+            } · ${sortedAportes.length} ${sortedAportes.length === 1 ? 'lançamento' : 'lançamentos'}`}
+            icon={
+              <BankLogo
+                name={inspectedAsset.institutionsList[0] || inspectedAsset.name}
+                size="sm"
+              />
+            }
+            maxWidth="max-w-lg"
+            onClose={() => setInspectAssetKey(null)}
+            footer={
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setInspectAssetKey(null)}
+                  className="px-4 py-2 rounded-full text-xs font-medium text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
+                >
+                  Fechar
+                </button>
+                {inspectedAsset.macroType === 'FIXA' &&
+                  inspectedAsset.category !== 'TESOURO_DIRETO' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInspectAssetKey(null);
+                        setEditingInvestment(null);
+                        setModalTab('FIXA');
+                        setLinkedCofrinhoKey(inspectedAsset.key);
+                        setRfSubtype(
+                          inspectedAsset.category === 'CAIXINHA_PORQUINHO'
+                            ? 'CAIXINHA_PORQUINHO'
+                            : inspectedAsset.taxExempt
+                              ? 'LCI_LCA'
+                              : 'CDB'
+                        );
+                        setRfName(inspectedAsset.name);
+                        setRfInstitution(inspectedAsset.institutionsList[0] || '');
+                        setRfRate(inspectedAsset.rateOrYield || '100% do CDI');
+                        setRfGoalAmount(
+                          inspectedAsset.goalAmount > 0 ? String(inspectedAsset.goalAmount) : ''
+                        );
+                        setRfAmount('');
+                        setAporteDate(new Date().toISOString().split('T')[0]);
+                        setIsModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full kaxxa-btn-primary text-xs font-medium"
+                    >
+                      <Plus size={13} />
+                      <span>Novo aporte neste cofrinho</span>
+                    </button>
+                  )}
+              </div>
+            }
+          >
+            <div className="space-y-4">
+              {/* Resumo Consolidado do Cofrinho */}
+              <div className="p-4 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
+                <div>
+                  <span className="text-[11px] text-[var(--kaxxa-muted)] block">
+                    Saldo acumulado ({sortedAportes.length}{' '}
+                    {sortedAportes.length === 1 ? 'aporte' : 'aportes'})
+                  </span>
+                  <strong className="text-2xl font-light tracking-[-0.03em] text-[var(--kaxxa-ink)] tabular-nums">
+                    R$ {formatCurrency(inspectedAsset.currentBalance)}
+                  </strong>
+                </div>
+                <div className="text-right tabular-nums">
+                  <span className="text-[11px] text-[var(--kaxxa-muted)] block">Total aportado</span>
+                  <strong className="text-sm font-medium text-[var(--kaxxa-ink)]">
+                    R$ {formatCurrency(inspectedAsset.totalInvested)}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Lista individual de cada lançamento / aporte */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] px-1">
+                  <span>Histórico de aportes</span>
+                  <span>Editar ou excluir individualmente</span>
+                </div>
+
+                <div className="divide-y divide-[var(--kaxxa-border)] rounded-2xl border border-[var(--kaxxa-border)] overflow-hidden">
+                  {sortedAportes.map((item, idx) => {
+                    const dateLabel = item.createdAt
+                      ? new Date(
+                          item.createdAt.length === 10 ? `${item.createdAt}T12:00:00` : item.createdAt
+                        ).toLocaleDateString('pt-BR')
+                      : 'Sem data';
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="px-4 py-3 bg-[var(--kaxxa-surface)] hover:bg-[var(--kaxxa-surface-muted)] flex items-center justify-between gap-3 transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-[var(--kaxxa-ink)] flex items-center gap-2">
+                            <span>Aporte #{sortedAportes.length - idx}</span>
+                            <span className="text-[10.5px] font-normal text-[var(--kaxxa-muted)]">
+                              · {dateLabel}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[var(--kaxxa-muted)] truncate">
+                            {item.institution || 'Carteira'}
+                            {item.rateOrYield ? ` · ${item.rateOrYield}` : ''}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <strong className="text-xs font-medium text-[var(--kaxxa-ink)] tabular-nums mr-1">
+                            R$ {formatCurrency(item.totalInvested)}
+                          </strong>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInspectAssetKey(null);
+                              handleEditInvestment(item);
+                            }}
+                            className="w-7 h-7 rounded-lg border border-[var(--kaxxa-border)] flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors"
+                            title="Editar este aporte"
+                          >
+                            <Pencil size={12.5} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (sortedAportes.length <= 1) setInspectAssetKey(null);
+                              setDeleteCandidate(item);
+                            }}
+                            className="w-7 h-7 rounded-lg border border-[var(--kaxxa-border)] flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:border-rose-500/30 transition-colors"
+                            title="Excluir este aporte"
+                          >
+                            <Trash2 size={12.5} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </InvestModalShell>
+        );
+      })()}
     </div>
   );
 }

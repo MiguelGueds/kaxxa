@@ -1550,26 +1550,21 @@ export default function MinhasFaturasPage() {
 
   return (
     <>
-      <div className="w-full pb-12 space-y-4 sm:space-y-5 font-sans">
+      <div className="w-full pb-12 space-y-3.5 font-sans">
         {/* =========================================================================
-            1. CABEÇALHO EDITORIAL COM SELETOR DE MÊS INTEGRADO
+            1. BARRA DE AÇÕES COMPACTA BASE 01 v3 + SELETOR DE MÊS
         ========================================================================= */}
-        <header className="kaxxa-reveal flex flex-col lg:flex-row lg:items-end justify-between gap-3 pt-0.5">
-          <div>
-            <h1 className="text-2xl sm:text-[30px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
-              Minhas Faturas
-            </h1>
-            <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)] tabular-nums">
-              {cards.length} {cards.length === 1 ? 'cartão ativo' : 'cartões ativos'} ·{' '}
-              <span className="font-medium text-[var(--kaxxa-ink)]">
-                {monthExpenses.length} {monthExpenses.length === 1 ? 'lançamento' : 'lançamentos'} em {currentMonthLabel}
-              </span>
-            </p>
-          </div>
+        <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <p className="text-xs text-[var(--kaxxa-muted)] tabular-nums">
+            <strong className="font-medium text-[var(--kaxxa-ink)]">{cards.length}</strong>{' '}
+            {cards.length === 1 ? 'cartão ativo' : 'cartões ativos'} ·{' '}
+            <strong className="font-medium text-[var(--kaxxa-ink)]">{monthExpenses.length}</strong>{' '}
+            {monthExpenses.length === 1 ? 'lançamento' : 'lançamentos'} em {currentMonthLabel}
+          </p>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Navegador de Mês em Cápsula */}
-            <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Navegador de Mês Base 01 v3 */}
+            <div className="inline-flex items-center gap-0.5 h-[32px] px-1 rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)]">
               <button
                 type="button"
                 onClick={() => {
@@ -1581,13 +1576,13 @@ export default function MinhasFaturasPage() {
                     setSelectedYear(String(parseInt(selectedYear, 10) - 1));
                   }
                 }}
-                className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                className="w-6 h-6 rounded-[7px] inline-flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
                 aria-label="Mês anterior"
               >
                 <ChevronLeft size={14} />
               </button>
 
-              <span className="text-xs font-semibold text-[var(--kaxxa-ink)] px-2.5 tabular-nums min-w-[104px] text-center">
+              <span className="text-xs font-medium text-[var(--kaxxa-ink)] px-2 tabular-nums min-w-[104px] text-center">
                 {currentMonthLabel} {selectedYear}
               </span>
 
@@ -1602,7 +1597,7 @@ export default function MinhasFaturasPage() {
                     setSelectedYear(String(parseInt(selectedYear, 10) + 1));
                   }
                 }}
-                className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                className="w-6 h-6 rounded-[7px] inline-flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
                 aria-label="Próximo mês"
               >
                 <ChevronRight size={14} />
@@ -1616,7 +1611,7 @@ export default function MinhasFaturasPage() {
                   setSelectedYear(todayParts.year);
                   setSelectedMonthNum(todayParts.month);
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full kaxxa-accent-bg-soft text-xs font-semibold hover:bg-[var(--kaxxa-accent)] hover:text-white transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-[10px] kaxxa-accent-bg-soft text-xs font-medium hover:bg-[var(--kaxxa-accent)] hover:text-white transition-colors"
                 title="Voltar para a fatura do mês atual"
               >
                 <Calendar size={12} />
@@ -1630,7 +1625,7 @@ export default function MinhasFaturasPage() {
                 setIsImportModalOpen(true);
                 setImportStep(1);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs font-medium text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
             >
               <Upload size={13} className="kaxxa-accent-text" />
               <span>Importar</span>
@@ -1639,7 +1634,7 @@ export default function MinhasFaturasPage() {
             <button
               type="button"
               onClick={() => setIsNewCardModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full kaxxa-pill-bar text-xs font-semibold text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs font-medium text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
             >
               <CreditCard size={13} className="kaxxa-accent-text" />
               <span>Novo cartão</span>
@@ -1648,9 +1643,9 @@ export default function MinhasFaturasPage() {
             <button
               type="button"
               onClick={handleOpenNewExpense}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-[10px] kaxxa-btn-primary text-xs font-medium"
             >
-              <Plus size={14} strokeWidth={2.2} />
+              <Plus size={13} strokeWidth={2.2} />
               <span>Nova compra</span>
             </button>
           </div>
@@ -1658,7 +1653,7 @@ export default function MinhasFaturasPage() {
 
         {/* TOAST DE FEEDBACK */}
         {actionToast && (
-          <div className="kaxxa-reveal px-4 py-3 rounded-2xl kaxxa-accent-bg-soft border border-[var(--kaxxa-border)] flex items-center justify-between text-xs font-medium">
+          <div className="kaxxa-reveal px-4 py-3 rounded-[14px] kaxxa-accent-bg-soft border border-[var(--kaxxa-border)] flex items-center justify-between text-xs font-medium">
             <span className="inline-flex items-center gap-2">
               <CheckCheck size={15} />
               <span>{actionToast}</span>
@@ -1674,95 +1669,81 @@ export default function MinhasFaturasPage() {
         )}
 
         {/* =========================================================================
-            2. RESUMO EXECUTIVO EM 3 CARDS EQUILIBRADOS
+            2. FAIXA 1 BASE 01 v3: FATURA DO MÊS + RÉGUA INTEGRADA & PROJEÇÃO 6M
         ========================================================================= */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-          {/* Card 1 (4 cols) — HERO OBSIDIAN: FATURA DO MÊS */}
-          <div className="lg:col-span-4 kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-4 sm:p-5 flex flex-col justify-between min-h-[140px]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-white/65 font-medium flex items-center gap-2">
-                <CreditCard size={14} className="text-[var(--kaxxa-accent-bright)]" />
-                <span>Fatura de {currentMonthLabel}</span>
-              </span>
-              <div className="flex items-center gap-1.5">
-                <span
-                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                    isSelectedCurrent
-                      ? 'bg-[#22C55E]/20 text-[#34D399]'
-                      : isSelectedFuture
-                        ? 'bg-amber-400/20 text-amber-300'
-                        : 'bg-white/10 text-white/70'
-                  }`}
-                >
-                  {isSelectedCurrent ? 'Atual' : isSelectedFuture ? 'Projeção' : 'Passada'}
+          {/* Card Principal v3 (7 cols): Fatura + Régua Integrada (Pago | Falta | Limite Livre) */}
+          <div className="lg:col-span-7 kaxxa-card p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-[var(--kaxxa-muted)]">
+                  Fatura consolidada · {currentMonthLabel} {selectedYear}
                 </span>
-                <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-white/85 tabular-nums">
-                  {paidProgressMonthPct.toFixed(0)}% pago
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`text-[10.5px] font-medium px-2 py-0.5 rounded-[7px] ${
+                      isSelectedCurrent
+                        ? 'kaxxa-accent-bg-soft'
+                        : isSelectedFuture
+                          ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                          : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
+                    }`}
+                  >
+                    {isSelectedCurrent ? 'Mês atual' : isSelectedFuture ? 'Projeção' : 'Histórico'}
+                  </span>
+                  <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-[7px] bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-ink)] tabular-nums">
+                    {paidProgressMonthPct.toFixed(0)}% pago
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-2.5 flex items-end justify-between gap-4">
+                <div className="text-[34px] sm:text-[38px] font-light tracking-[-0.045em] text-[var(--kaxxa-ink)] leading-none tabular-nums">
+                  <span className="text-[0.46em] text-[var(--kaxxa-muted)] mr-1.5 align-[0.62em] font-normal">R$</span>
+                  <span>{formatCurrency(totalInvoiceMonth)}</span>
+                </div>
+                <span className="text-xs text-[var(--kaxxa-muted)] tabular-nums">
+                  {limitUsagePct.toFixed(1)}% do limite em uso
                 </span>
               </div>
-            </div>
 
-            <div className="my-3 text-2xl sm:text-[30px] font-semibold tracking-[-0.03em] text-white leading-none tabular-nums">
-              R$ {formatCurrency(totalInvoiceMonth)}
-            </div>
-
-            <div className="space-y-2">
-              <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden mt-3">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#34D399] transition-all duration-500"
+                  className="h-full rounded-full bg-[#10B981] transition-all duration-500"
                   style={{ width: `${paidProgressMonthPct}%` }}
                 />
               </div>
-              <p className="text-[11.5px] font-medium">
-                {totalInvoiceMonth === 0 ? (
-                  <span className="text-white/55">
-                    {isSelectedFuture ? 'Sem parcelas projetadas neste mês' : 'Sem lançamentos nesta competência'}
-                  </span>
-                ) : totalRemainingMonth > 0 ? (
-                  <span className="text-amber-300 tabular-nums">
-                    Restam R$ {formatCurrency(totalRemainingMonth)} para quitar
-                  </span>
-                ) : (
-                  <span className="text-[#34D399] inline-flex items-center gap-1.5">
-                    <CheckCheck size={13} /> Fatura totalmente quitada
-                  </span>
-                )}
-              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
+              <div className="bg-[var(--kaxxa-surface-muted)] px-3 py-2 flex flex-col gap-0.5 min-w-0">
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Já pago</span>
+                <strong className="text-xs sm:text-[13px] font-medium text-[#10B981] tabular-nums truncate">
+                  R$ {formatCurrency(Math.max(0, totalInvoiceMonth - totalRemainingMonth))}
+                </strong>
+              </div>
+              <div className="bg-[var(--kaxxa-surface-muted)] px-3 py-2 flex flex-col gap-0.5 min-w-0">
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Falta quitar</span>
+                <strong className="text-xs sm:text-[13px] font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
+                  R$ {formatCurrency(totalRemainingMonth)}
+                </strong>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsLimitPopupOpen(true)}
+                className="bg-[var(--kaxxa-surface-muted)] hover:bg-[var(--kaxxa-surface)] px-3 py-2 flex flex-col gap-0.5 min-w-0 text-left transition-colors"
+                title="Ver limite disponível por cartão"
+              >
+                <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Limite livre ↗</span>
+                <strong className="text-xs sm:text-[13px] font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
+                  R$ {formatCurrency(totalLimitAvailable)}
+                </strong>
+              </button>
             </div>
           </div>
 
-          {/* Card 2 (4 cols) — LIMITE DISPONÍVEL CONSOLIDADO */}
-          <div
-            onClick={() => setIsLimitPopupOpen(true)}
-            className="lg:col-span-4 kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-2 p-4 sm:p-5 flex flex-col justify-between min-h-[140px] cursor-pointer group"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-[var(--kaxxa-muted)] font-medium">Limite disponível</span>
-              <span className="text-[11px] font-medium kaxxa-accent-text group-hover:underline">
-                Ver por cartão
-              </span>
-            </div>
-
-            <div className="my-3 text-2xl sm:text-[28px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] leading-none tabular-nums">
-              R$ {formatCurrency(totalLimitAvailable)}
-            </div>
-
-            <div className="space-y-2">
-              <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] transition-all duration-500"
-                  style={{ width: `${Math.min(100, limitUsagePct)}%` }}
-                />
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-                <span>{limitUsagePct.toFixed(1)}% utilizado</span>
-                <span>Total R$ {formatCurrency(totalLimitGlobal)}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 3 (4 cols) — PROJEÇÃO INTERATIVA DOS PRÓXIMOS 6 MESES */}
-          <div className="lg:col-span-4 kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-4 sm:p-5 flex flex-col justify-between min-h-[140px]">
+          {/* Card Direito v3 (5 cols): PROJEÇÃO INTERATIVA DOS PRÓXIMOS 6 MESES */}
+          <div className="lg:col-span-5 kaxxa-card p-5 flex flex-col justify-between min-h-[168px]">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-[var(--kaxxa-muted)] font-medium flex items-center gap-1.5">
                 <Activity size={13} className="kaxxa-accent-text" />
@@ -2047,7 +2028,7 @@ export default function MinhasFaturasPage() {
               </p>
             </div>
 
-            <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 self-start lg:self-auto">
+            <div className="kaxxa-v3-seg self-start lg:self-auto">
               {(
                 [
                   ['ALL', 'Passadas + Projeções'],
@@ -2059,11 +2040,7 @@ export default function MinhasFaturasPage() {
                   key={modeKey}
                   type="button"
                   onClick={() => setTimelineMode(modeKey)}
-                  className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-all ${
-                    timelineMode === modeKey
-                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
-                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
-                  }`}
+                  className={`kaxxa-v3-seg-btn ${timelineMode === modeKey ? 'kaxxa-v3-seg-btn-active' : ''}`}
                 >
                   {label}
                 </button>

@@ -25,6 +25,7 @@ import {
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
 import { debtsService } from '@/lib/services/debts';
+import { thirdPartiesService, ThirdPartyPerson, compressAvatarImage } from '@/lib/services/thirdParties';
 import { packNotesWithMeta, unpackNotesWithMeta } from '@/lib/services/dbSyncHelper';
 
 interface DebtBalloon {
@@ -246,14 +247,26 @@ export default function DividasPage() {
       return [];
     }
   });
+  const [people, setPeople] = useState<ThirdPartyPerson[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      return thirdPartiesService.getCachedPeople();
+    } catch {
+      return [];
+    }
+  });
   const [loading, setLoading] = useState(() => debts.length === 0);
 
   useEffect(() => {
     let active = true;
     async function loadDebts() {
       try {
-        const dbDebts = await debtsService.fetchDebts();
+        const [dbDebts, dbPeople] = await Promise.all([
+          debtsService.fetchDebts(),
+          thirdPartiesService.fetchPeople(),
+        ]);
         if (!active) return;
+        if (dbPeople) setPeople(dbPeople);
         if (dbDebts && dbDebts.length > 0) {
           setDebts(dbDebts.map(mapDbDebtToItem));
         } else {
@@ -988,137 +1001,90 @@ export default function DividasPage() {
 
   return (
     <>
-      <div className="w-full pb-12 space-y-5">
+      <div className="w-full pb-12 space-y-3.5">
         {/* =========================================================================
-            1. CABEÇALHO EDITORIAL KAXXA
+            1. BARRA COMPACTA BASE 01 v3
         ========================================================================= */}
-        <header className="kaxxa-reveal flex flex-col gap-3 md:flex-row md:items-end md:justify-between pt-0.5">
-          <div>
-            <h1 className="text-2xl sm:text-[30px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
-              Dívidas e Empréstimos
-            </h1>
-            <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
-              {activeDebts.length} {activeDebts.length === 1 ? 'contrato ativo' : 'contratos ativos'} ·{' '}
-              <span className="font-medium text-[var(--kaxxa-ink)]">
-                {overallProgressPct.toFixed(0)}% do total já quitado
-              </span>
-            </p>
-          </div>
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <p className="text-xs text-[var(--kaxxa-muted)] tabular-nums">
+            <strong className="font-medium text-[var(--kaxxa-ink)]">{activeDebts.length}</strong>{' '}
+            {activeDebts.length === 1 ? 'contrato ativo' : 'contratos ativos'} ·{' '}
+            <strong className="font-medium text-[var(--kaxxa-ink)]">{overallProgressPct.toFixed(0)}%</strong> do total já quitado
+          </p>
 
           <button
             type="button"
             onClick={handleOpenNewDebt}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm self-start md:self-auto"
+            className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-[10px] kaxxa-btn-primary text-xs font-medium self-start sm:self-auto"
           >
-            <Plus size={14} strokeWidth={2.2} />
+            <Plus size={13} strokeWidth={2.2} />
             <span>Nova dívida</span>
           </button>
         </header>
 
         {/* =========================================================================
-            2. LINHA DE 4 KPI CARDS (HERO ESCURO + 3 CARDS MINIMALISTAS)
+            2. FAIXA 1 BASE 01 v3: SALDO DEVEDOR + RÉGUA INTEGRADA DE 4 KPIs
         ========================================================================= */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {/* Card 1 — HERO OBSIDIAN */}
-          <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-4 sm:p-5 flex flex-col justify-between min-h-[124px]">
-            <div className="flex items-center justify-between gap-2 text-xs text-white/65 font-medium">
-              <span className="flex items-center gap-2">
-                <TrendingDown size={14} className="text-[var(--kaxxa-accent-bright)]" />
-                <span>Saldo devedor</span>
-              </span>
-              {totalThirdPartyDebt > 0 && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/80">
-                  Inclui terceiros
-                </span>
-              )}
+        <section className="kaxxa-card p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[var(--kaxxa-muted)]">Saldo devedor ativo</span>
+                {totalThirdPartyDebt > 0 && (
+                  <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-[7px] bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)]">
+                    Inclui terceiros
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-2 text-[34px] sm:text-[40px] font-light tracking-[-0.045em] text-[var(--kaxxa-ink)] tabular-nums leading-none">
+                <span className="text-[0.46em] text-[var(--kaxxa-muted)] mr-1.5 align-[0.62em] font-normal">R$</span>
+                <span>{loading ? '...' : formatCurrency(totalActiveBalance)}</span>
+              </div>
             </div>
 
-            {loading ? (
-              <div className="my-3 flex items-center gap-2 text-xs text-white/60">
-                <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
-                <span>Carregando...</span>
+            <div className="w-full sm:w-56 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] tabular-nums">
+                <span className="text-[var(--kaxxa-muted)]">Progresso de quitação</span>
+                <strong className="font-medium text-[#10B981]">{overallProgressPct.toFixed(0)}%</strong>
               </div>
-            ) : (
-              <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-white tabular-nums">
-                R$ {formatCurrency(totalActiveBalance)}
-              </div>
-            )}
-
-            <div className="flex items-end justify-between gap-3">
-              <span className="text-[11px] text-white/55 truncate">
-                Passivo direto: R$ {formatCurrency(totalMyOwnDebt)}
-              </span>
-              <svg viewBox="0 0 64 22" className="w-16 h-6 shrink-0 overflow-visible">
-                <path
-                  d="M2 4 L14 8 L26 7 L38 14 L50 13 L62 19"
-                  fill="none"
-                  stroke="var(--kaxxa-accent-bright)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+              <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#10B981] transition-all duration-500"
+                  style={{ width: `${Math.min(100, overallProgressPct)}%` }}
                 />
-              </svg>
+              </div>
             </div>
           </div>
 
-          {/* Card 2 — TOTAL JÁ QUITADO */}
-          <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-4 sm:p-5 flex flex-col justify-between min-h-[124px]">
-            <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-              <CheckCircle2 size={14} className="kaxxa-accent-text" />
-              <span>Total já quitado</span>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
+            <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Passivo próprio</span>
+              <strong className="text-sm font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
+                R$ {formatCurrency(totalMyOwnDebt)}
+              </strong>
             </div>
 
-            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] kaxxa-accent-text tabular-nums">
-              R$ {formatCurrency(totalPaidSum)}
+            <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Total já quitado</span>
+              <strong className="text-sm font-medium text-[#10B981] tabular-nums truncate">
+                R$ {formatCurrency(totalPaidSum)}
+              </strong>
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium kaxxa-accent-bg-soft">
-                {overallProgressPct.toFixed(0)}% pago
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]">
-                Original R$ {formatCurrency(totalOriginal)}
-              </span>
-            </div>
-          </div>
-
-          {/* Card 3 — PARCELAS NO MÊS */}
-          <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-4 sm:p-5 flex flex-col justify-between min-h-[124px]">
-            <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-              <Clock size={14} />
-              <span>Parcelas no mês</span>
+            <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Parcelas no mês</span>
+              <strong className="text-sm font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
+                R$ {formatCurrency(totalMonthlyCommitment)}
+              </strong>
             </div>
 
-            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
-              R$ {formatCurrency(totalMonthlyCommitment)}
+            <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Descontos obtidos</span>
+              <strong className="text-sm font-medium text-[#10B981] tabular-nums truncate">
+                R$ {formatCurrency(totalDiscountsSum)}
+              </strong>
             </div>
-
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)]">
-                {activeDebts.length} {activeDebts.length === 1 ? 'ativo' : 'ativos'}
-              </span>
-              {projectionInfo && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]">
-                  ~{projectionInfo.monthsLeft} {projectionInfo.monthsLeft === 1 ? 'mês' : 'meses'}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Card 4 — DESCONTOS OBTIDOS */}
-          <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-4 p-4 sm:p-5 flex flex-col justify-between min-h-[124px]">
-            <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-              <Sparkles size={14} className="kaxxa-accent-text" />
-              <span>Descontos obtidos</span>
-            </div>
-
-            <div className="my-2.5 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
-              R$ {formatCurrency(totalDiscountsSum)}
-            </div>
-
-            <span className="text-[11px] text-[var(--kaxxa-muted)]">
-              Juros poupados em amortizações antecipadas
-            </span>
           </div>
         </section>
 
@@ -1248,10 +1214,10 @@ export default function DividasPage() {
         )}
 
         {/* =========================================================================
-            4. BARRA DE FILTROS & VISUALIZAÇÃO EM CÁPSULA
+            4. BARRA DE FILTROS & VISUALIZAÇÃO BASE 01 v3
         ========================================================================= */}
-        <section className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 pt-1">
-          <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 self-start overflow-x-auto max-w-full">
+        <section className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-2.5 pt-0.5">
+          <div className="kaxxa-v3-seg self-start overflow-x-auto max-w-full">
             {(
               [
                 ['ALL', 'Todas'],
@@ -1264,29 +1230,25 @@ export default function DividasPage() {
                 key={key}
                 type="button"
                 onClick={() => setFilterStatus(key)}
-                className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all duration-150 ${
-                  filterStatus === key
-                    ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
-                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
-                }`}
+                className={`kaxxa-v3-seg-btn ${filterStatus === key ? 'kaxxa-v3-seg-btn-active' : ''}`}
               >
                 {label}
               </button>
             ))}
           </div>
 
-          <div className="flex items-center gap-2.5 flex-1 md:flex-initial justify-end">
+          <div className="flex items-center gap-2 flex-1 md:flex-initial justify-end">
             <div className="relative flex-1 md:w-64">
               <Search
-                size={14}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none"
+                size={13}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none"
               />
               <input
                 type="text"
                 placeholder="Buscar contrato ou credor..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="w-full rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] pl-9 pr-8 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
+                className="w-full h-[32px] rounded-[9px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] pl-8 pr-7 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
               />
               {searchQuery && (
                 <button
@@ -1389,9 +1351,31 @@ export default function DividasPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
                         {isPerson ? (
-                          <div className="w-8 h-8 rounded-full kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
-                            <User size={14} />
-                          </div>
+                          (() => {
+                            const matched = people.find(
+                              p => p.name.trim().toLowerCase() === (debt.bank || '').trim().toLowerCase()
+                            );
+                            const initials = (debt.bank || 'PF')
+                              .split(' ')
+                              .map(w => w[0])
+                              .filter(Boolean)
+                              .slice(0, 2)
+                              .join('')
+                              .toUpperCase();
+                            return matched?.avatar_url ? (
+                              <div className="w-8 h-8 rounded-full overflow-hidden ring-1 ring-[var(--kaxxa-border-strong)] shrink-0">
+                                <img
+                                  src={matched.avatar_url}
+                                  alt={debt.bank}
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                            ) : (
+                              <div className="w-8 h-8 rounded-full kaxxa-accent-bg-soft flex items-center justify-center text-[11px] font-medium shrink-0">
+                                {initials || <User size={14} />}
+                              </div>
+                            );
+                          })()
                         ) : (
                           <BankLogo name={debt.bank} size="sm" />
                         )}
@@ -1427,11 +1411,25 @@ export default function DividasPage() {
                             Inicia {formatStartMonthLabel(debt.startDate)}
                           </span>
                         )}
-                        {debt.isThirdPartyResponsibility && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 text-[10px] font-medium">
-                            {debt.thirdPartyDebtorName || 'Terceiro'}
-                          </span>
-                        )}
+                        {debt.isThirdPartyResponsibility && (() => {
+                          const matchedTp = people.find(
+                            p =>
+                              p.name.trim().toLowerCase() ===
+                              (debt.thirdPartyDebtorName || '').trim().toLowerCase()
+                          );
+                          return (
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-medium">
+                              {matchedTp?.avatar_url && (
+                                <img
+                                  src={matchedTp.avatar_url}
+                                  alt={debt.thirdPartyDebtorName || 'Terceiro'}
+                                  className="w-3.5 h-3.5 rounded-full object-cover"
+                                />
+                              )}
+                              <span>{debt.thirdPartyDebtorName || 'Terceiro'}</span>
+                            </span>
+                          );
+                        })()}
                         {(debt.monthlyAdjustmentRate || 0) > 0 && (
                           <span className="px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] text-[10px] tabular-nums">
                             ~{debt.monthlyAdjustmentRate}%/mês
@@ -1569,9 +1567,31 @@ export default function DividasPage() {
                         <td className="py-3.5 px-5">
                           <div className="flex items-center gap-3">
                             {isPerson ? (
-                              <div className="w-8 h-8 rounded-full kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
-                                <User size={13} />
-                              </div>
+                              (() => {
+                                const matched = people.find(
+                                  p => p.name.trim().toLowerCase() === (debt.bank || '').trim().toLowerCase()
+                                );
+                                const initials = (debt.bank || 'PF')
+                                  .split(' ')
+                                  .map(w => w[0])
+                                  .filter(Boolean)
+                                  .slice(0, 2)
+                                  .join('')
+                                  .toUpperCase();
+                                return matched?.avatar_url ? (
+                                  <div className="w-8 h-8 rounded-full overflow-hidden ring-1 ring-[var(--kaxxa-border-strong)] shrink-0">
+                                    <img
+                                      src={matched.avatar_url}
+                                      alt={debt.bank}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  </div>
+                                ) : (
+                                  <div className="w-8 h-8 rounded-full kaxxa-accent-bg-soft flex items-center justify-center text-[11px] font-medium shrink-0">
+                                    {initials || <User size={13} />}
+                                  </div>
+                                );
+                              })()
                             ) : (
                               <BankLogo name={debt.bank} size="xs" />
                             )}
@@ -1738,15 +1758,100 @@ export default function DividasPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
-                  {formCreditorType === 'PERSON' ? 'Nome do credor' : 'Banco ou instituição'}
+                  {formCreditorType === 'PERSON' ? 'Pessoa (cadastrada no Kaxxa)' : 'Banco ou instituição'}
                 </label>
-                <input
-                  type="text"
-                  placeholder={formCreditorType === 'PERSON' ? 'Ex: Lucas Ferreira...' : 'Ex: Caixa, Santander...'}
-                  value={formCreditorName}
-                  onChange={e => setFormCreditorName(e.target.value)}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
-                />
+                <div className="flex items-center gap-2">
+                  {formCreditorType === 'PERSON' && (() => {
+                    const matched = people.find(
+                      p => p.name.trim().toLowerCase() === formCreditorName.trim().toLowerCase()
+                    );
+                    return (
+                      <label
+                        className="w-10 h-10 rounded-full overflow-hidden bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border-strong)] flex items-center justify-center shrink-0 cursor-pointer hover:border-[var(--kaxxa-accent)] transition-colors"
+                        title="Clique para adicionar/alterar foto desta pessoa"
+                      >
+                        {matched?.avatar_url ? (
+                          <img
+                            src={matched.avatar_url}
+                            alt={matched.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <User size={15} className="text-[var(--kaxxa-muted)]" />
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async e => {
+                            const file = e.target.files?.[0];
+                            if (!file || !formCreditorName.trim()) return;
+                            try {
+                              const compressed = await compressAvatarImage(file);
+                              if (matched) {
+                                await thirdPartiesService.updatePerson(matched.id, {
+                                  avatar_url: compressed,
+                                });
+                                setPeople(prev =>
+                                  prev.map(p =>
+                                    p.id === matched.id ? { ...p, avatar_url: compressed } : p
+                                  )
+                                );
+                              } else {
+                                const created = await thirdPartiesService.createPerson(
+                                  formCreditorName.trim(),
+                                  { avatar_url: compressed }
+                                );
+                                if (created) setPeople(prev => [...prev, created]);
+                              }
+                            } catch {}
+                          }}
+                        />
+                      </label>
+                    );
+                  })()}
+                  <input
+                    type="text"
+                    placeholder={formCreditorType === 'PERSON' ? 'Ex: Lucas Ferreira...' : 'Ex: Caixa, Santander...'}
+                    value={formCreditorName}
+                    onChange={e => setFormCreditorName(e.target.value)}
+                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
+                  />
+                </div>
+
+                {formCreditorType === 'PERSON' && people.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {people.map(p => {
+                      const active =
+                        formCreditorName.trim().toLowerCase() === p.name.trim().toLowerCase();
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setFormCreditorName(p.name)}
+                          className={`inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-[11px] border transition-all ${
+                            active
+                              ? 'border-[var(--kaxxa-accent)] kaxxa-accent-bg-soft font-medium'
+                              : 'border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)]'
+                          }`}
+                        >
+                          {p.avatar_url ? (
+                            <img
+                              src={p.avatar_url}
+                              alt={p.name}
+                              className="w-4 h-4 rounded-full object-cover"
+                            />
+                          ) : (
+                            <span className="w-4 h-4 rounded-full bg-[var(--kaxxa-border-strong)] flex items-center justify-center text-[9px] font-medium">
+                              {p.name.slice(0, 1).toUpperCase()}
+                            </span>
+                          )}
+                          <span className="truncate max-w-[100px]">{p.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -2053,13 +2158,49 @@ export default function DividasPage() {
                 <span>Está no meu nome, mas é paga por outra pessoa</span>
               </label>
               {formIsThirdPartyResponsibility && (
-                <input
-                  type="text"
-                  placeholder="Nome do responsável real (ex: Irmão, Sócio...)"
-                  value={formThirdPartyDebtorName}
-                  onChange={e => setFormThirdPartyDebtorName(e.target.value)}
-                  className="w-full rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                />
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    placeholder="Nome do responsável real (ex: Irmão, Sócio...)"
+                    value={formThirdPartyDebtorName}
+                    onChange={e => setFormThirdPartyDebtorName(e.target.value)}
+                    className="w-full rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
+                  />
+                  {people.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {people.map(p => {
+                        const active =
+                          formThirdPartyDebtorName.trim().toLowerCase() ===
+                          p.name.trim().toLowerCase();
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => setFormThirdPartyDebtorName(p.name)}
+                            className={`inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-[11px] border transition-all ${
+                              active
+                                ? 'border-[var(--kaxxa-accent)] kaxxa-accent-bg-soft font-medium'
+                                : 'border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)]'
+                            }`}
+                          >
+                            {p.avatar_url ? (
+                              <img
+                                src={p.avatar_url}
+                                alt={p.name}
+                                className="w-4 h-4 rounded-full object-cover"
+                              />
+                            ) : (
+                              <span className="w-4 h-4 rounded-full bg-[var(--kaxxa-border-strong)] flex items-center justify-center text-[9px] font-medium">
+                                {p.name.slice(0, 1).toUpperCase()}
+                              </span>
+                            )}
+                            <span className="truncate max-w-[100px]">{p.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           </div>

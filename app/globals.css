@@ -107,11 +107,14 @@ h4 {
   letter-spacing: -0.015em;
 }
 
-/* Valores numéricos grandes com leveza uniforme em todas as páginas */
+/* Valores numéricos grandes com leveza Base 01 v3 em todas as páginas */
 .tabular-nums.text-2xl,
 .tabular-nums.text-3xl,
-.tabular-nums.text-xl {
-  font-weight: 400 !important;
+.tabular-nums.text-xl,
+.dashboard-content .tabular-nums.text-2xl,
+.dashboard-content .tabular-nums.text-3xl {
+  font-weight: 300 !important;
+  letter-spacing: -0.04em;
 }
 
 /* Proteção contra Modo Escuro Forçado (Samsung Internet, Xiaomi & Edge Mobile) */
@@ -147,13 +150,13 @@ html.dark body {
 
 html.dark .bg-\[\#F5F6F9\],
 html.dark .bg-canvas {
-  background-color: #080A09 !important;
+  background-color: var(--kaxxa-canvas) !important;
 }
 
 html.dark .bg-\[\#FFFFFF\],
 html.dark .bg-white:not(.kaxxa-dock-active),
 html.dark .bg-surface {
-  background-color: rgba(17, 22, 19, 0.68) !important;
+  background-color: var(--kaxxa-surface) !important;
 }
 
 html.dark .bg-\[\#F8FAFC\],
@@ -161,7 +164,7 @@ html.dark .bg-\[\#F1F3F7\],
 html.dark .bg-slate-50,
 html.dark .bg-gray-50,
 html.dark .bg-gray-100 {
-  background-color: rgba(255, 255, 255, 0.04) !important;
+  background-color: var(--kaxxa-surface-muted) !important;
 }
 
 html.dark .border-\[\#E5E7EB\],
@@ -213,7 +216,7 @@ html.dark .hover\:bg-\[\#F8FAFC\]:hover,
 html.dark .hover\:bg-\[\#F1F3F7\]:hover,
 html.dark .hover\:bg-slate-50:hover,
 html.dark .hover\:bg-gray-50:hover {
-  background-color: #1A2234 !important;
+  background-color: var(--kaxxa-dark-elevated) !important;
 }
 
 ::selection {
@@ -645,17 +648,17 @@ html.dark .kaxxa-silk-band-b {
   );
 }
 
-/* Top Floating Pill Capsule */
+/* Top Floating Pill Capsule -> Base 01 v3 Surface Control */
 .kaxxa-pill-bar {
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid var(--kaxxa-border);
-  box-shadow: 0 2px 14px -4px rgba(17, 20, 18, 0.06), 0 1px 2px rgba(17, 20, 18, 0.03);
+  background: var(--kaxxa-surface);
+  border: 1px solid var(--kaxxa-border-strong);
+  box-shadow: 0 1px 2px rgba(11, 13, 12, 0.03);
 }
 
 html.dark .kaxxa-pill-bar {
-  background: rgba(16, 25, 20, 0.94);
-  border-color: var(--kaxxa-border);
-  box-shadow: 0 6px 24px -8px rgba(0, 0, 0, 0.55);
+  background: var(--kaxxa-surface);
+  border-color: var(--kaxxa-border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 14px -6px rgba(0, 0, 0, 0.6);
 }
 
 /* Active & Inactive Pill Navigation */
@@ -854,24 +857,56 @@ html.dark .kaxxa-dock-active {
   border-radius: 20px;
 }
 
-/* Brand Accent Utility Classes (driven by --kaxxa-accent) */
+/* Brand Accent Utility Classes (Base 01 v3) */
 .kaxxa-btn-primary {
-  background: var(--kaxxa-dark);
-  color: #FFFFFF;
-  transition: background-color 180ms ease, transform 150ms ease, box-shadow 180ms ease;
+  background: var(--kaxxa-ink);
+  color: var(--kaxxa-canvas);
+  border-radius: 10px;
+  transition: background-color 180ms ease, opacity 180ms ease, transform 150ms ease, box-shadow 180ms ease;
 }
 .kaxxa-btn-primary:hover {
-  background: var(--kaxxa-accent);
+  opacity: 0.9;
 }
 .kaxxa-btn-primary:active {
   transform: scale(0.98);
 }
 
 html.dark .kaxxa-btn-primary {
-  background: var(--kaxxa-accent);
+  background: #F3F5F4;
+  color: #060707;
 }
 html.dark .kaxxa-btn-primary:hover {
-  background: var(--kaxxa-accent-hover);
+  background: #FFFFFF;
+}
+
+.kaxxa-v3-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--kaxxa-border);
+  border: 1px solid var(--kaxxa-border);
+}
+
+.kaxxa-v3-seg-btn {
+  padding: 5px 11px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--kaxxa-muted);
+  white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.kaxxa-v3-seg-btn:hover {
+  color: var(--kaxxa-ink);
+}
+
+.kaxxa-v3-seg-btn-active {
+  background: var(--kaxxa-surface);
+  color: var(--kaxxa-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 .kaxxa-accent-text {
@@ -882,7 +917,7 @@ html.dark .kaxxa-btn-primary:hover {
   color: var(--kaxxa-accent);
 }
 
-/* Harmonize all internal subpage cards automatically into 24px minimalist stone style */
+/* Harmonize all internal subpage cards & controls into Base 01 v3 (18px crisp surface) */
 .dashboard-content {
   font-variant-numeric: tabular-nums;
 }
@@ -894,11 +929,9 @@ html.dark .kaxxa-btn-primary:hover {
 .dashboard-content .bg-\[\#FFFFFF\].rounded-3xl {
   background-color: var(--kaxxa-surface);
   border-color: var(--kaxxa-border);
-  border-radius: 24px !important;
-  box-shadow: 0 1px 3px rgba(17, 20, 18, 0.03), 0 10px 30px -20px rgba(17, 20, 18, 0.07);
-  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: 18px !important;
+  box-shadow: 0 1px 2px rgba(11, 13, 12, 0.035), 0 10px 26px -14px rgba(11, 13, 12, 0.08);
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 180ms ease;
 }
 
 html.dark .dashboard-content .card-luxury-float,
@@ -908,7 +941,12 @@ html.dark .dashboard-content .bg-\[\#FFFFFF\].rounded-2xl,
 html.dark .dashboard-content .bg-\[\#FFFFFF\].rounded-3xl {
   background-color: var(--kaxxa-surface) !important;
   border-color: var(--kaxxa-border) !important;
-  box-shadow: 0 4px 20px -10px rgba(0, 0, 0, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 14px 32px -16px rgba(0, 0, 0, 0.72);
+}
+
+.dashboard-content .kaxxa-pill-bar,
+.dashboard-content .kaxxa-btn-primary {
+  border-radius: 10px !important;
 }
 
 .dashboard-content input:not([type="checkbox"]):not([type="radio"]):focus,

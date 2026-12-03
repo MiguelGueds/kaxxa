@@ -222,35 +222,29 @@ export default function MetasPage() {
   }, [habits, monthKey, todayIso]);
 
   return (
-    <div className="space-y-6 pb-8">
-      {/* Cabeçalho minimalista */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between pt-2">
-        <div>
-          <span className="block w-6 h-[2px] rounded-full bg-[var(--kaxxa-accent)] mb-2.5" />
-          <h1 className="text-3xl sm:text-[34px] font-normal tracking-[-0.025em] text-[var(--kaxxa-ink)] leading-tight">
-            Metas &amp; Hábitos
-          </h1>
-          <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
-            Marque suas vitórias e deslizes do mês com anotações diárias
-          </p>
-        </div>
+    <div className="space-y-3.5 pb-8">
+      {/* Barra compacta Base 01 v3 */}
+      <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs text-[var(--kaxxa-muted)]">
+          Marque suas vitórias (<strong className="font-medium text-[#10B981]">Venci</strong>) e deslizes (<strong className="font-medium text-rose-500">Perdi</strong>) com anotações diárias
+        </p>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center gap-1 rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-2 py-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="inline-flex items-center gap-0.5 h-[32px] px-1 rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)]">
             <button
               type="button"
               onClick={() => shiftMonth(-1)}
-              className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]"
+              className="w-6 h-6 rounded-[7px] flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]"
             >
               <ChevronLeft size={14} />
             </button>
-            <span className="text-xs font-medium text-[var(--kaxxa-ink)] px-2 min-w-[116px] text-center">
+            <span className="text-xs font-medium text-[var(--kaxxa-ink)] px-2 min-w-[112px] text-center tabular-nums">
               {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
             </span>
             <button
               type="button"
               onClick={() => shiftMonth(1)}
-              className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]"
+              className="w-6 h-6 rounded-[7px] flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]"
             >
               <ChevronRight size={14} />
             </button>
@@ -259,46 +253,48 @@ export default function MetasPage() {
           <button
             type="button"
             onClick={openNewGoal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium kaxxa-btn-primary"
+            className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-[10px] text-xs font-medium kaxxa-btn-primary"
           >
-            <Plus size={14} />
+            <Plus size={13} strokeWidth={2.2} />
             <span>Nova meta</span>
           </button>
         </div>
       </header>
 
-      {/* Faixa minimalista de 4 KPIs */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-y-4 lg:gap-y-0 lg:divide-x divide-[var(--kaxxa-border)] py-3 border-y border-[var(--kaxxa-border)]">
-        <div className="lg:pr-6">
-          <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Aproveitamento</span>
-          <span className="mt-0.5 text-2xl font-normal text-[var(--kaxxa-ink)] tabular-nums block">
-            {stats.winRate}%
-          </span>
-          <span className="text-[11px] kaxxa-accent-text block mt-0.5">Taxa de vitórias no mês</span>
-        </div>
+      {/* Card Base 01 v3 com Régua Integrada de 4 KPIs */}
+      <section className="kaxxa-card p-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
+          <div className="bg-[var(--kaxxa-surface-muted)] px-4 py-3 flex flex-col gap-0.5">
+            <span className="text-[11px] text-[var(--kaxxa-muted)]">Aproveitamento</span>
+            <span className="text-2xl font-light text-[var(--kaxxa-ink)] tabular-nums">
+              {stats.winRate}%
+            </span>
+            <span className="text-[10.5px] kaxxa-accent-text">Taxa de vitórias no mês</span>
+          </div>
 
-        <div className="lg:px-6">
-          <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Venci</span>
-          <span className="mt-0.5 text-2xl font-normal kaxxa-accent-text tabular-nums block">
-            {stats.won}
-          </span>
-          <span className="text-[11px] text-[var(--kaxxa-muted)] block mt-0.5">Dias cumpridos</span>
-        </div>
+          <div className="bg-[var(--kaxxa-surface-muted)] px-4 py-3 flex flex-col gap-0.5">
+            <span className="text-[11px] text-[var(--kaxxa-muted)]">Venci</span>
+            <span className="text-2xl font-light text-[#10B981] tabular-nums">
+              {stats.won}
+            </span>
+            <span className="text-[10.5px] text-[var(--kaxxa-muted)]">Dias cumpridos</span>
+          </div>
 
-        <div className="lg:px-6">
-          <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Perdi</span>
-          <span className="mt-0.5 text-2xl font-normal text-rose-500 tabular-nums block">
-            {stats.lost}
-          </span>
-          <span className="text-[11px] text-[var(--kaxxa-muted)] block mt-0.5">Dias perdidos</span>
-        </div>
+          <div className="bg-[var(--kaxxa-surface-muted)] px-4 py-3 flex flex-col gap-0.5">
+            <span className="text-[11px] text-[var(--kaxxa-muted)]">Perdi</span>
+            <span className="text-2xl font-light text-rose-500 tabular-nums">
+              {stats.lost}
+            </span>
+            <span className="text-[10.5px] text-[var(--kaxxa-muted)]">Dias perdidos</span>
+          </div>
 
-        <div className="lg:pl-6">
-          <span className="text-[11.5px] text-[var(--kaxxa-muted)] block">Hoje</span>
-          <span className="mt-0.5 text-2xl font-normal text-[var(--kaxxa-ink)] tabular-nums block">
-            {stats.wonToday}/{habits.length}
-          </span>
-          <span className="text-[11px] text-[var(--kaxxa-muted)] block mt-0.5">Vitórias de hoje</span>
+          <div className="bg-[var(--kaxxa-surface-muted)] px-4 py-3 flex flex-col gap-0.5">
+            <span className="text-[11px] text-[var(--kaxxa-muted)]">Hoje</span>
+            <span className="text-2xl font-light text-[var(--kaxxa-ink)] tabular-nums">
+              {stats.wonToday}/{habits.length}
+            </span>
+            <span className="text-[10.5px] text-[var(--kaxxa-muted)]">Vitórias de hoje</span>
+          </div>
         </div>
       </section>
 

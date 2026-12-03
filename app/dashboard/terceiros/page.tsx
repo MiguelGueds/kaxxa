@@ -849,41 +849,35 @@ export default function TerceirosPage() {
   };
 
   return (
-    <div className="w-full pb-14 space-y-5">
+    <div className="w-full pb-14 space-y-3.5">
       {/* =========================================================================
-          1. CABEÇALHO EDITORIAL KAXXA
+          1. BARRA COMPACTA BASE 01 v3
       ========================================================================= */}
-      <header className="kaxxa-reveal flex flex-col gap-3 md:flex-row md:items-end md:justify-between pt-0.5">
-        <div>
-          <h1 className="text-2xl sm:text-[30px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
-            Acertos com Terceiros
-          </h1>
-          <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
-            {peopleWithPendingBalance.length}{' '}
-            {peopleWithPendingBalance.length === 1 ? 'pessoa com saldo em aberto' : 'pessoas com saldo em aberto'} ·{' '}
-            <span className="font-medium text-[var(--kaxxa-ink)]">
-              {debts.length} {debts.length === 1 ? 'lançamento registrado' : 'lançamentos registrados'}
-            </span>
-          </p>
-        </div>
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <p className="text-xs text-[var(--kaxxa-muted)] tabular-nums">
+          <strong className="font-medium text-[var(--kaxxa-ink)]">{peopleWithPendingBalance.length}</strong>{' '}
+          {peopleWithPendingBalance.length === 1 ? 'pessoa com saldo em aberto' : 'pessoas com saldo em aberto'} ·{' '}
+          <strong className="font-medium text-[var(--kaxxa-ink)]">{debts.length}</strong>{' '}
+          {debts.length === 1 ? 'lançamento registrado' : 'lançamentos registrados'}
+        </p>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {peopleWithPendingBalance.length > 0 && (
             <button
               type="button"
               onClick={handleOpenGlobalPaymentModal}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold kaxxa-pill-bar text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs font-medium text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
             >
-              <Coins size={14} className="kaxxa-accent-text" />
+              <Coins size={13} className="kaxxa-accent-text" />
               <span>Registrar recebimento</span>
             </button>
           )}
           <button
             type="button"
             onClick={handleOpenNewModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-[10px] kaxxa-btn-primary text-xs font-medium"
           >
-            <Plus size={14} strokeWidth={2.2} />
+            <Plus size={13} strokeWidth={2.2} />
             <span>Novo lançamento</span>
           </button>
         </div>
@@ -892,7 +886,7 @@ export default function TerceirosPage() {
       {/* TOAST DE FEEDBACK */}
       {paymentToast && (
         <div
-          className={`kaxxa-reveal px-4 py-3 rounded-2xl border flex items-center justify-between text-xs font-medium ${
+          className={`kaxxa-reveal px-4 py-3 rounded-[14px] border flex items-center justify-between text-xs font-medium ${
             paymentToast.type === 'success'
               ? 'kaxxa-accent-bg-soft border-[var(--kaxxa-border)]'
               : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
@@ -913,123 +907,58 @@ export default function TerceirosPage() {
       )}
 
       {/* =========================================================================
-          2. LINHA DE 4 KPI CARDS (HERO ESCURO + 3 CARDS MINIMALISTAS)
+          2. FAIXA 1 BASE 01 v3: TOTAL A RECEBER + RÉGUA INTEGRADA & MAIORES SALDOS
       ========================================================================= */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* Card 1 — HERO OBSIDIAN */}
-        <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-1 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
-          <div className="flex items-center justify-between gap-2 text-xs text-white/65 font-medium">
-            <span className="flex items-center gap-2">
-              <Users size={14} className="text-[var(--kaxxa-accent-bright)]" />
-              <span>Total a receber</span>
-            </span>
-            {totalReceivable === 0 && (
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-[#34D399]">
-                Zerado
-              </span>
-            )}
-          </div>
-
-          {loading ? (
-            <div className="my-3 flex items-center gap-2 text-xs text-white/60">
-              <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
-              <span>Carregando...</span>
-            </div>
-          ) : totalReceivable <= 0.005 ? (
-            <div className="my-2.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-sm font-medium text-white/50">R$</span>
-              <span className="text-2xl sm:text-[28px] font-semibold tracking-[-0.025em] text-white/90">0</span>
-              <span className="text-base font-medium text-white/45">,00</span>
-            </div>
-          ) : (
-            <div className="my-2.5 flex items-baseline gap-1 tabular-nums">
-              <span className="text-sm font-medium text-white/60">R$</span>
-              <span className="text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-white">
-                {formatCurrency(totalReceivable)}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        {/* Card Principal v3 (7 cols): Total a Receber + Régua (Recebido | Cartão | PIX) */}
+        <div className="lg:col-span-7 kaxxa-card p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-[var(--kaxxa-muted)]">Total a receber de terceiros</span>
+              <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-[7px] bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)]">
+                {projectedPayoff ? `Previsão: ${projectedPayoff.label}` : 'Carteira em dia'}
               </span>
             </div>
-          )}
 
-          <div className="flex items-end justify-between gap-3">
-            <span className="text-[11px] text-white/55 truncate tabular-nums">
-              Já recebido: R$ {formatCurrency(totalSettled)}
-            </span>
-            <svg viewBox="0 0 64 22" className="w-16 h-6 shrink-0 overflow-visible">
-              <path
-                d="M2 17 L14 14 L26 15 L38 9 L50 11 L62 4"
-                fill="none"
-                stroke="var(--kaxxa-accent-bright)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-        </div>
-
-        {/* Card 2 — ORIGEM DO SALDO */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-2 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
-          <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-            <BarChart3 size={14} className="kaxxa-accent-text" />
-            <span>Origem do saldo</span>
-          </div>
-
-          <div className="space-y-3 my-1">
-            <div>
-              <div className="flex justify-between text-[11px] mb-1">
-                <span className="text-[var(--kaxxa-muted)] flex items-center gap-1">
-                  <CreditCard size={11} /> Cartão
-                </span>
-                <span
-                  className={`font-semibold tabular-nums ${
-                    cardReceivable <= 0.005 ? 'text-[var(--kaxxa-muted)] font-medium' : 'text-[var(--kaxxa-ink)]'
-                  }`}
-                >
-                  {cardReceivable <= 0.005 ? 'Sem saldo' : `R$ ${formatCurrency(cardReceivable)}`}
-                </span>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[#0F6E4A] transition-all duration-700"
-                  style={{ width: `${originBreakdown.card.pct}%` }}
-                />
-              </div>
+            <div className="mt-2.5 text-[34px] sm:text-[38px] font-light tracking-[-0.045em] text-[var(--kaxxa-ink)] tabular-nums leading-none">
+              <span className="text-[0.46em] text-[var(--kaxxa-muted)] mr-1.5 align-[0.62em] font-normal">R$</span>
+              <span>{loading ? '...' : formatCurrency(Math.max(0, totalReceivable))}</span>
             </div>
+          </div>
 
-            <div>
-              <div className="flex justify-between text-[11px] mb-1">
-                <span className="text-[var(--kaxxa-muted)] flex items-center gap-1">
-                  <Wallet size={11} /> PIX / Conta
-                </span>
-                <span
-                  className={`font-semibold tabular-nums ${
-                    accountReceivable <= 0.005 ? 'text-[var(--kaxxa-muted)] font-medium' : 'text-[var(--kaxxa-ink)]'
-                  }`}
-                >
-                  {accountReceivable <= 0.005 ? 'Sem saldo' : `R$ ${formatCurrency(accountReceivable)}`}
-                </span>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[#22C55E] transition-all duration-700"
-                  style={{ width: `${originBreakdown.account.pct}%` }}
-                />
-              </div>
+          <div className="grid grid-cols-3 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
+            <div className="bg-[var(--kaxxa-surface-muted)] px-3 py-2 flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Já recebido</span>
+              <strong className="text-xs sm:text-[13px] font-medium text-[#10B981] tabular-nums truncate">
+                R$ {formatCurrency(totalSettled)}
+              </strong>
+            </div>
+            <div className="bg-[var(--kaxxa-surface-muted)] px-3 py-2 flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Via Cartão</span>
+              <strong className="text-xs sm:text-[13px] font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
+                R$ {formatCurrency(cardReceivable)}
+              </strong>
+            </div>
+            <div className="bg-[var(--kaxxa-surface-muted)] px-3 py-2 flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Via PIX / Conta</span>
+              <strong className="text-xs sm:text-[13px] font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
+                R$ {formatCurrency(accountReceivable)}
+              </strong>
             </div>
           </div>
         </div>
 
-        {/* Card 3 — MAIORES SALDOS */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-3 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
+        {/* Card Direito v3 (5 cols): MAIORES SALDOS PENDENTES */}
+        <div className="lg:col-span-5 kaxxa-card p-5 flex flex-col justify-between min-h-[156px]">
           <div className="flex items-center justify-between gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-2 text-[var(--kaxxa-ink)]">
               <UserCheck size={14} className="kaxxa-accent-text" />
-              <span>Maiores saldos</span>
+              <span>Maiores saldos pendentes</span>
             </span>
             <span className="text-[11px] tabular-nums">{peopleWithPendingBalance.length} ativos</span>
           </div>
 
-          <div className="space-y-2 my-1">
+          <div className="space-y-2.5 my-2">
             {peopleWithPendingBalance.length === 0 ? (
               <p className="text-xs text-[var(--kaxxa-muted)] py-2">Nenhum saldo pendente no momento.</p>
             ) : (
@@ -1046,44 +975,13 @@ export default function TerceirosPage() {
                       {person.name}
                     </span>
                   </span>
-                  <span className="font-semibold text-[var(--kaxxa-ink)] tabular-nums shrink-0">
+                  <span className="font-medium text-[var(--kaxxa-ink)] tabular-nums shrink-0">
                     R$ {formatCurrency(person.totalRemaining)}
                   </span>
                 </button>
               ))
             )}
           </div>
-        </div>
-
-        {/* Card 4 — PREVISÃO DE QUITAÇÃO */}
-        <div className="kaxxa-card kaxxa-reveal kaxxa-reveal-4 p-4 sm:p-5 flex flex-col justify-between min-h-[128px]">
-          <div className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] font-medium">
-            <Clock size={14} />
-            <span>Previsão de quitação</span>
-          </div>
-
-          {projectedPayoff ? (
-            <>
-              <div className="my-2 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] text-[var(--kaxxa-ink)] capitalize">
-                {projectedPayoff.label}
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium kaxxa-accent-bg-soft">
-                  ~{projectedPayoff.months} {projectedPayoff.months === 1 ? 'mês' : 'meses'}
-                </span>
-                <span className="text-[11px] text-[var(--kaxxa-muted)] truncate">no ritmo atual</span>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="my-2 text-2xl sm:text-[26px] font-semibold tracking-[-0.025em] kaxxa-accent-text">
-                Em dia
-              </div>
-              <span className="text-[11px] text-[var(--kaxxa-muted)]">
-                Carteira zerada, sem valores a receber
-              </span>
-            </>
-          )}
         </div>
       </section>
 
@@ -1173,8 +1071,8 @@ export default function TerceirosPage() {
           4. EXTRATO DE LANÇAMENTOS DE TERCEIROS
       ========================================================================= */}
       <section className="kaxxa-card overflow-hidden kaxxa-reveal">
-        <div className="p-4 sm:p-5 border-b border-[var(--kaxxa-border)] flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 self-start overflow-x-auto max-w-full">
+        <div className="p-4 border-b border-[var(--kaxxa-border)] flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+          <div className="kaxxa-v3-seg self-start overflow-x-auto max-w-full">
             {(
               [
                 ['ALL', 'Todos'],
@@ -1188,11 +1086,7 @@ export default function TerceirosPage() {
                 key={key}
                 type="button"
                 onClick={() => setActiveFilterTab(key)}
-                className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all ${
-                  activeFilterTab === key
-                    ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
-                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
-                }`}
+                className={`kaxxa-v3-seg-btn ${activeFilterTab === key ? 'kaxxa-v3-seg-btn-active' : ''}`}
               >
                 {label}
               </button>
@@ -1201,15 +1095,15 @@ export default function TerceirosPage() {
 
           <div className="relative flex-1 md:flex-initial md:w-64">
             <Search
-              size={14}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none"
+              size={13}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none"
             />
             <input
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Buscar pessoa ou descrição..."
-              className="w-full rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-9 pr-8 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
+              className="w-full h-[32px] rounded-[9px] bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-8 pr-7 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] transition-colors"
             />
             {searchQuery && (
               <button

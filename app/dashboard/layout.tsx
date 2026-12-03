@@ -408,15 +408,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       ========================================================================= */}
       <header className="relative z-30 w-full lg:pl-[82px] px-4 sm:px-6 lg:pr-7 pt-3.5 pb-1">
         <div className="w-full max-w-[1420px] mx-auto flex items-center justify-between gap-3">
-          {/* ESQUERDA: Wordmark kaxxa. + Saudação + Mês/Página */}
+          {/* ESQUERDA: Logo Oficial Kaxxa + Saudação + Mês */}
           <div className="flex items-center gap-2.5 text-[13px] text-[var(--kaxxa-muted)] min-w-0">
             <Link
               href="/dashboard"
-              className="flex items-end gap-[2px] text-[19px] font-medium tracking-[-0.05em] leading-none text-[var(--kaxxa-ink)] shrink-0 hover:opacity-85 transition-opacity"
+              className="flex items-center shrink-0 hover:opacity-85 transition-opacity"
               title="kaxxa"
             >
-              <span>kaxxa</span>
-              <span className="w-[5px] h-[5px] rounded-full bg-[#10B981] mb-[2.5px]" />
+              <KaxxaLogo size={21} accentPulse={false} />
             </Link>
             <span className="hidden sm:inline-block w-px h-[13px] bg-[var(--kaxxa-border-strong)] shrink-0" />
             <span className="hidden sm:inline font-medium text-[var(--kaxxa-ink)] truncate">
@@ -677,14 +676,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] lg:bottom-auto lg:left-4 lg:top-1/2 lg:-translate-y-1/2 lg:translate-x-0 lg:max-w-none"
       >
         <div className="kaxxa-v3-dock rounded-[26px] px-2 py-1.5 lg:w-[52px] lg:px-0 lg:py-[9px] flex lg:flex-col items-center gap-1 lg:gap-[3px] overflow-x-auto lg:overflow-visible no-scrollbar">
-          {/* Monograma k. no topo do dock (Desktop) */}
+          {/* Ícone Oficial Kaxxa no topo do dock (Desktop) */}
           <Link
             href="/dashboard"
             aria-label="Início Kaxxa"
-            className="hidden lg:grid w-8 h-8 rounded-[10px] bg-[var(--kaxxa-ink)] text-[var(--kaxxa-canvas)] place-items-center mb-[5px] font-medium text-base leading-none relative shrink-0"
+            className="hidden lg:grid w-9 h-9 rounded-[11px] bg-[#0B0E0D] place-items-center mb-[5px] shrink-0 hover:scale-105 transition-transform"
           >
-            <span>k</span>
-            <span className="absolute right-[5.5px] bottom-[6.5px] w-1 h-1 rounded-full bg-[#10B981]" />
+            <KaxxaKLogo size={20} fgColor="#F3F5F3" accentColor="#22C55E" />
           </Link>
 
           {primaryNavItems.map(item => {

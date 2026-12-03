@@ -737,14 +737,31 @@ function SettingsContent() {
             };
 
   return (
-    <div className="space-y-6 pb-10 w-full">
-      {/* Cabeçalho Editorial Único (sem segunda barra de navegação duplicada) */}
-      <header className="kaxxa-reveal flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between pt-1">
-        <div>
-          <h1 className="text-3xl sm:text-[36px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
-            {sectionHeader.title}
-          </h1>
-          <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)] tabular-nums">
+    <div className="space-y-4 pb-10 w-full">
+      {/* Barra Compacta Base 01 v3 com Seletor de Abas Integrado */}
+      <header className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="kaxxa-v3-seg self-start overflow-x-auto max-w-full">
+            {(
+              [
+                ['CONTAS', 'Contas'],
+                ['CARTOES', 'Cartões'],
+                ['CATEGORIAS', 'Categorias'],
+                ['TERCEIROS', 'Pessoas'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => handleSelectTab(key)}
+                className={`kaxxa-v3-seg-btn ${activeTab === key ? 'kaxxa-v3-seg-btn-active' : ''}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <p className="text-xs text-[var(--kaxxa-muted)] tabular-nums">
             {sectionHeader.subtitle}
           </p>
         </div>
@@ -752,9 +769,9 @@ function SettingsContent() {
         <button
           type="button"
           onClick={() => sectionHeader.onCta()}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold kaxxa-btn-primary shadow-sm self-start sm:self-auto"
+          className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-[10px] text-xs font-medium kaxxa-btn-primary self-start lg:self-auto"
         >
-          <Plus size={14} strokeWidth={2.2} />
+          <Plus size={13} strokeWidth={2.2} />
           <span>{sectionHeader.ctaLabel}</span>
         </button>
       </header>

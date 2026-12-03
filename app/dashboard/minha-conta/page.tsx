@@ -493,26 +493,19 @@ function MinhaContaContent() {
     subscription?.status === 'TRIAL' || (subscription?.amount === 0 && !isAdminEmail(userEmail));
 
   return (
-    <div className="w-full space-y-6 pb-12">
-      {/* Cabeçalho Editorial Kaxxa com Seletor em Cápsula */}
-      <header className="kaxxa-reveal flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between pt-1">
-        <div>
-          <h1 className="text-3xl sm:text-[36px] font-semibold tracking-[-0.03em] text-[var(--kaxxa-ink)] leading-tight">
-            Minha Conta
-          </h1>
-          <p className="mt-1 text-xs sm:text-[13px] text-[var(--kaxxa-muted)]">
-            Gerencie seus dados pessoais, assinatura e segurança da sua conta Kaxxa.
-          </p>
-        </div>
+    <div className="w-full space-y-4 pb-12">
+      {/* Barra Compacta Base 01 v3 com Seletor Segmentado */}
+      <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs text-[var(--kaxxa-muted)]">
+          Gerencie seus dados pessoais, foto de perfil, assinatura e segurança da conta.
+        </p>
 
-        <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 self-start sm:self-auto">
+        <div className="kaxxa-v3-seg self-start sm:self-auto">
           <button
             type="button"
             onClick={() => handleSelectTab('PERFIL')}
-            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs transition-all ${
-              activeTab === 'PERFIL'
-                ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
-                : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
+            className={`kaxxa-v3-seg-btn inline-flex items-center gap-1.5 ${
+              activeTab === 'PERFIL' ? 'kaxxa-v3-seg-btn-active' : ''
             }`}
           >
             <User size={13} />
@@ -522,10 +515,8 @@ function MinhaContaContent() {
           <button
             type="button"
             onClick={() => handleSelectTab('ASSINATURA')}
-            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs transition-all ${
-              activeTab === 'ASSINATURA'
-                ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
-                : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
+            className={`kaxxa-v3-seg-btn inline-flex items-center gap-1.5 ${
+              activeTab === 'ASSINATURA' ? 'kaxxa-v3-seg-btn-active' : ''
             }`}
           >
             <ShieldCheck size={13} />
@@ -535,15 +526,15 @@ function MinhaContaContent() {
       </header>
 
       {/* =========================================================================
-          ABA 1: MEU PERFIL (GRID EXECUTIVO EM 2 COLUNAS)
+          ABA 1: MEU PERFIL (GRID EXECUTIVO EM 2 COLUNAS BASE 01 v3)
       ========================================================================= */}
       {activeTab === 'PERFIL' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 kaxxa-reveal">
-          {/* Coluna Esquerda (4 cols): Hero Card de Identidade + Zona de Perigo */}
-          <div className="lg:col-span-4 space-y-5">
-            <div className="kaxxa-hero-card p-6 flex flex-col items-center text-center gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 kaxxa-reveal">
+          {/* Coluna Esquerda (4 cols): Card de Identidade Base 01 v3 + Zona de Perigo */}
+          <div className="lg:col-span-4 space-y-4">
+            <div className="kaxxa-card p-6 flex flex-col items-center text-center gap-3.5">
               <div className="relative group">
-                <div className="w-24 h-24 rounded-full overflow-hidden bg-gradient-to-br from-[#0F6E4A] to-[#22C55E] text-white flex items-center justify-center font-semibold text-2xl ring-4 ring-white/10 shadow-lg">
+                <div className="w-24 h-24 rounded-full overflow-hidden bg-gradient-to-br from-[#0F6E4A] to-[#22C55E] text-white flex items-center justify-center font-medium text-2xl ring-4 ring-[var(--kaxxa-surface-muted)] shadow-sm">
                   {userAvatar ? (
                     <img src={userAvatar} alt="Avatar" className="w-full h-full object-cover" />
                   ) : (
@@ -560,29 +551,29 @@ function MinhaContaContent() {
                 </button>
               </div>
 
-              <div className="space-y-1 min-w-0 w-full">
-                <h2 className="text-base font-semibold text-white truncate">{userName || 'Usuário Kaxxa'}</h2>
-                <p className="text-xs text-white/60 truncate">{userEmail}</p>
+              <div className="space-y-0.5 min-w-0 w-full">
+                <h2 className="text-base font-medium text-[var(--kaxxa-ink)] truncate">{userName || 'Usuário Kaxxa'}</h2>
+                <p className="text-xs text-[var(--kaxxa-muted)] truncate">{userEmail}</p>
               </div>
 
               <span
-                className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full ${
+                className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-[8px] ${
                   isAdmin
-                    ? 'bg-[#22C55E]/20 text-[#34D399]'
+                    ? 'kaxxa-accent-bg-soft'
                     : isTrialAccount
-                      ? 'bg-amber-400/15 text-amber-300'
-                      : 'bg-[#22C55E]/20 text-[#34D399]'
+                      ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                      : 'kaxxa-accent-bg-soft'
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-current" />
                 {isAdmin ? 'Admin Master' : isTrialAccount ? 'Período teste' : 'Acesso Pro'}
               </span>
 
-              <div className="flex items-center gap-2 pt-2 w-full">
+              <div className="flex items-center gap-2 pt-1.5 w-full">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex-1 py-2 px-3 rounded-full bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition-colors"
+                  className="flex-1 py-2 px-3 rounded-[10px] bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border-strong)] hover:border-[var(--kaxxa-accent)] text-[var(--kaxxa-ink)] text-xs font-medium transition-colors"
                 >
                   Alterar foto
                 </button>
@@ -590,13 +581,13 @@ function MinhaContaContent() {
                   <button
                     type="button"
                     onClick={handleRemoveAvatar}
-                    className="py-2 px-3 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold transition-colors"
+                    className="py-2 px-3 rounded-[10px] bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-medium transition-colors"
                   >
                     Remover
                   </button>
                 )}
               </div>
-              <p className="text-[11px] text-white/45">PNG, JPG ou GIF até 2MB.</p>
+              <p className="text-[11px] text-[var(--kaxxa-muted)]">PNG, JPG ou GIF até 5MB.</p>
               <input
                 type="file"
                 ref={fileInputRef}
@@ -718,15 +709,15 @@ function MinhaContaContent() {
               <span>Carregando detalhes da sua assinatura...</span>
             </div>
           ) : isAdmin ? (
-            <div className="space-y-5">
-              <div className="kaxxa-hero-card p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div className="space-y-4">
+              <div className="kaxxa-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
                 <div className="space-y-1.5">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full bg-[#22C55E]/20 text-[#34D399]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#34D399]" />
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-[8px] kaxxa-accent-bg-soft">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
                     Master Developer · Vitalício
                   </span>
-                  <h2 className="text-xl sm:text-2xl font-semibold text-white tracking-tight pt-1">{userEmail}</h2>
-                  <p className="text-xs text-white/60">
+                  <h2 className="text-xl sm:text-2xl font-light text-[var(--kaxxa-ink)] tracking-tight pt-1">{userEmail}</h2>
+                  <p className="text-xs text-[var(--kaxxa-muted)]">
                     Acesso completo administrativo e de desenvolvimento ao ecossistema Kaxxa.
                   </p>
                 </div>
@@ -734,38 +725,38 @@ function MinhaContaContent() {
                 <button
                   type="button"
                   onClick={() => router.push('/dashboard/admin')}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#22C55E] hover:bg-[#16A34A] text-[#09140F] text-xs font-semibold transition-colors shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-4 h-[34px] rounded-[10px] kaxxa-btn-primary text-xs font-medium shrink-0"
                 >
                   <ShieldCheck size={14} />
                   <span>Ir para Gestão</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div className="kaxxa-card p-5 space-y-1">
                   <span className="text-xs text-[var(--kaxxa-muted)]">Cobrança</span>
-                  <p className="text-base font-semibold kaxxa-accent-text">Isento permanente</p>
+                  <p className="text-base font-medium kaxxa-accent-text">Isento permanente</p>
                 </div>
                 <div className="kaxxa-card p-5 space-y-1">
                   <span className="text-xs text-[var(--kaxxa-muted)]">Permissões</span>
-                  <p className="text-base font-semibold text-[var(--kaxxa-ink)]">Acesso total de sistema</p>
+                  <p className="text-base font-medium text-[var(--kaxxa-ink)]">Acesso total de sistema</p>
                 </div>
                 <div className="kaxxa-card p-5 space-y-1">
                   <span className="text-xs text-[var(--kaxxa-muted)]">Validade</span>
-                  <p className="text-base font-semibold text-[var(--kaxxa-ink)]">Ativo indefinidamente</p>
+                  <p className="text-base font-medium text-[var(--kaxxa-ink)]">Ativo indefinidamente</p>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="space-y-5">
-              {/* Hero do Plano */}
-              <div className="kaxxa-hero-card p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-4">
+              {/* Card Principal do Plano (Base 01 v3) */}
+              <div className="kaxxa-card p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
                 <div className="space-y-2">
                   <span
-                    className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full ${
+                    className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-[8px] ${
                       isCreditCardRecurring
-                        ? 'bg-[#22C55E]/20 text-[#34D399]'
-                        : 'bg-amber-400/15 text-amber-300'
+                        ? 'kaxxa-accent-bg-soft'
+                        : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
                     }`}
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-current" />
@@ -775,22 +766,22 @@ function MinhaContaContent() {
                         ? 'Cancelamento agendado'
                         : getTrialRemainingText(subscription?.current_period_end).text}
                   </span>
-                  <h2 className="text-2xl font-semibold text-white tracking-tight">Kaxxa Pro</h2>
-                  <p className="text-xs text-white/60 max-w-md">
+                  <h2 className="text-2xl font-light text-[var(--kaxxa-ink)] tracking-tight">Kaxxa Pro</h2>
+                  <p className="text-xs text-[var(--kaxxa-muted)] max-w-md">
                     Acesso completo a contas, faturas, investimentos, dívidas e acertos com terceiros.
                   </p>
                 </div>
 
                 <div className="flex flex-col sm:items-end gap-3">
                   <div className="text-left sm:text-right">
-                    <span className="text-2xl sm:text-3xl font-semibold text-white tabular-nums">R$ 39,90</span>
-                    <span className="text-xs text-white/55 ml-1">/ mês</span>
+                    <span className="text-3xl font-light text-[var(--kaxxa-ink)] tabular-nums">R$ 39,90</span>
+                    <span className="text-xs text-[var(--kaxxa-muted)] ml-1">/ mês</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => router.push('/planos?change_method=true')}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-[10px] bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border-strong)] hover:border-[var(--kaxxa-accent)] text-[var(--kaxxa-ink)] text-xs font-medium transition-colors"
                     >
                       <RefreshCw size={13} />
                       <span>Mudar método</span>
@@ -800,7 +791,7 @@ function MinhaContaContent() {
                       <button
                         type="button"
                         onClick={() => setIsCancelModalOpen(true)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-semibold transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-[10px] bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-medium transition-colors"
                       >
                         <X size={13} />
                         <span>Cancelar renovação</span>
