@@ -624,7 +624,7 @@ export default function DashboardPage() {
     stackCards[cardOrder[0]] || cardsWithMonthlySplit[0] || null;
 
   return (
-    <div className="space-y-3.5 pb-6">
+    <div className="dashboard-overview space-y-3.5 pb-6">
       {/* Indicador leve de carregamento na 1ª visita */}
       {loading && (
         <div className="flex items-center justify-between gap-3 px-4 py-2 rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
@@ -640,7 +640,7 @@ export default function DashboardPage() {
       {/* =========================================================================
           FAIXA 1 — HERO EM 2 BLOCOS (PATRIMÔNIO COM 4 SALDOS + CARTEIRA SPATIAL 3D)
       ========================================================================= */}
-      <section className="grid grid-cols-1 xl:grid-cols-[1fr_1.15fr] gap-3.5 items-stretch">
+      <section className="grid grid-cols-1 xl:grid-cols-[1fr_1fr] 2xl:grid-cols-[1fr_1.08fr] gap-3.5 items-stretch">
         {/* BLOCO ESQUERDO: PATRIMÔNIO LÍQUIDO + 4 SALDOS INTEGRADOS NA RÉGUA */}
         <div className="kaxxa-card p-5 flex flex-col justify-between gap-4">
           <div>
@@ -679,7 +679,7 @@ export default function DashboardPage() {
 
             <div className="mt-2 flex items-end justify-between gap-4">
               <div>
-                <div className="text-[36px] sm:text-[42px] font-light tracking-[-0.045em] leading-none text-[var(--kaxxa-ink)] tabular-nums">
+                <div className="text-[36px] sm:text-[40px] 2xl:text-[44px] font-normal tracking-[-0.035em] leading-none text-[var(--kaxxa-ink)] tabular-nums">
                   {netWorthFormattedParts.sign}
                   <span className="text-[0.46em] text-[var(--kaxxa-muted)] mr-1.5 align-[0.65em] font-normal">
                     R$
@@ -1023,7 +1023,7 @@ export default function DashboardPage() {
       {/* =========================================================================
           FAIXA 2 — 3 CARDS ORGANIZADOS (FLUXO DE CAIXA + GASTOS POR CATEGORIA + CONSOLIDADO)
       ========================================================================= */}
-      <section className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr_1fr] gap-3.5 items-stretch">
+      <section className="dashboard-analytics grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1.2fr_.9fr_.9fr] 2xl:grid-cols-[1.35fr_1fr_1fr] gap-3.5 items-stretch">
         {/* 1. FLUXO DE CAIXA */}
         <div className="kaxxa-card kaxxa-card-interactive p-4 sm:px-[18px] flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2 text-xs">
@@ -1052,9 +1052,9 @@ export default function DashboardPage() {
                     { key: 'a', label: '', income: 0, expense: 0, isCurrent: false },
                     { key: 'b', label: '', income: 0, expense: 0, isCurrent: true },
                   ];
-            const W = 460;
+            const W = 500;
             const H = 146;
-            const L = 8;
+            const L = 42;
             const R = 8;
             const T = 10;
             const B = 22;
@@ -1081,7 +1081,7 @@ export default function DashboardPage() {
                 <svg
                   viewBox={`0 0 ${W} ${H}`}
                   preserveAspectRatio="none"
-                  className={`w-full h-[146px] overflow-visible ${
+                  className={`dashboard-flow-chart w-full h-[156px] 2xl:h-[190px] overflow-visible ${
                     isConcealed ? 'blur-xs opacity-55' : ''
                   }`}
                 >
@@ -1095,15 +1095,25 @@ export default function DashboardPage() {
                   {[0.33, 0.66, 1].map(step => {
                     const y = T + (1 - step) * (H - T - B);
                     return (
-                      <line
-                        key={step}
-                        x1={L}
-                        x2={W - R}
-                        y1={y}
-                        y2={y}
-                        stroke="var(--kaxxa-border)"
-                        strokeDasharray="2 4"
-                      />
+                      <g key={step}>
+                        <line
+                          x1={L}
+                          x2={W - R}
+                          y1={y}
+                          y2={y}
+                          stroke="var(--kaxxa-border)"
+                          strokeDasharray="2 4"
+                        />
+                        <text
+                          x={L - 6}
+                          y={y - 3}
+                          textAnchor="end"
+                          fontSize="9"
+                          fill="var(--kaxxa-muted)"
+                        >
+                          {formatCompactK(maxVal * step, isConcealed)}
+                        </text>
+                      </g>
                     );
                   })}
 
@@ -1114,8 +1124,8 @@ export default function DashboardPage() {
                   <path
                     d={expPath}
                     fill="none"
-                    stroke="var(--kaxxa-ink)"
-                    strokeOpacity="0.42"
+                    stroke="var(--kaxxa-muted)"
+                    strokeOpacity="0.7"
                     strokeWidth="1.5"
                     vectorEffect="non-scaling-stroke"
                   />
@@ -1209,7 +1219,7 @@ export default function DashboardPage() {
                   className="flex items-center gap-3.5"
                   onMouseLeave={() => setHoveredCatIdx(null)}
                 >
-                  <div className="relative w-[112px] h-[112px] shrink-0">
+                  <div className="dashboard-category-ring relative w-[126px] h-[126px] xl:w-[146px] xl:h-[146px] shrink-0">
                     <svg viewBox={`0 0 ${S} ${S}`} className="w-full h-full -rotate-90">
                       <circle
                         cx={S / 2}
@@ -1242,15 +1252,17 @@ export default function DashboardPage() {
                       })}
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
-                      <span className="text-[9.5px] text-[var(--kaxxa-muted)] truncate max-w-[76px]">
-                        {focused ? focused.label : 'Este mês'}
+                      <span className="text-[9.5px] text-[var(--kaxxa-muted)] truncate max-w-[96px]">
+                        {focused ? focused.label : 'Total no mês'}
                       </span>
                       <strong className="text-[13.5px] font-medium text-[var(--kaxxa-ink)] tabular-nums mt-0.5">
                         {focused
                           ? isConcealed
                             ? '••••'
                             : `R$ ${Math.round(focused.amount).toLocaleString('pt-BR')}`
-                          : '100%'}
+                          : isConcealed
+                            ? '••••'
+                            : `R$ ${Math.round(categoryBreakdown.total).toLocaleString('pt-BR')}`}
                       </strong>
                     </div>
                   </div>
@@ -1291,7 +1303,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-baseline justify-between gap-2">
-            <div className="text-[26px] font-light tracking-[-0.035em] text-[var(--kaxxa-ink)] tabular-nums">
+            <div className="text-[24px] font-normal tracking-[-0.025em] text-[var(--kaxxa-ink)] tabular-nums">
               R$ {formatCurrency(consolidatedData.total, isConcealed)}
             </div>
             {consolidatedData.remaining > 0 && (
@@ -1368,7 +1380,7 @@ export default function DashboardPage() {
       {/* =========================================================================
           FAIXA 3 — RODAPÉ ORGANIZADO EM 2 COLUNAS (MOVIMENTAÇÕES + METAS DO MÊS)
       ========================================================================= */}
-      <section className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-3.5 items-stretch">
+      <section className="dashboard-activity-row grid grid-cols-1 xl:grid-cols-[1.35fr_1fr] 2xl:grid-cols-[1.45fr_1fr] gap-3.5 items-stretch">
         {/* ESQUERDA: ÚLTIMAS MOVIMENTAÇÕES */}
         <div className="kaxxa-card p-4 sm:px-[18px] flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">

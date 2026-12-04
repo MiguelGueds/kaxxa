@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -53,7 +53,7 @@ html {
 body {
   background-color: var(--kaxxa-canvas);
   color: var(--kaxxa-ink);
-  font-family: 'Inter Tight', 'Manrope', system-ui, sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Manrope', system-ui, sans-serif;
   font-feature-settings: "tnum" 1, "ss01" 1;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -113,8 +113,12 @@ h4 {
 .tabular-nums.text-xl,
 .dashboard-content .tabular-nums.text-2xl,
 .dashboard-content .tabular-nums.text-3xl {
-  font-weight: 300 !important;
-  letter-spacing: -0.04em;
+  font-weight: 400 !important;
+  letter-spacing: -0.035em;
+}
+
+.dashboard-content .tabular-nums {
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 /* Proteção contra Modo Escuro Forçado (Samsung Internet, Xiaomi & Edge Mobile) */
@@ -768,6 +772,23 @@ html.dark .kaxxa-dock-active {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 
+@media (min-width: 1280px) {
+  .kaxxa-v3-dock {
+    align-items: stretch;
+    gap: 7px;
+    border-radius: 22px;
+  }
+
+  .kaxxa-v3-dock > a,
+  .kaxxa-v3-dock > .relative > button {
+    border-radius: 11px;
+  }
+
+  .kaxxa-v3-dock > a:hover:not(.kaxxa-dock-active) {
+    background: var(--kaxxa-accent-soft);
+  }
+}
+
 /* =========================================================================
    CARTEIRA SPATIAL 3D (BASE 01 v3 — TITÂNIO, ESMERALDA E CERÂMICA)
 ========================================================================= */
@@ -784,10 +805,10 @@ html.dark .kaxxa-dock-active {
 
 .kaxxa-3d-card {
   position: absolute;
-  width: 232px;
-  height: 144px;
-  left: -116px;
-  top: -72px;
+  width: 248px;
+  height: 154px;
+  left: -124px;
+  top: -77px;
   border-radius: 13px;
   transform-style: preserve-3d;
   transition: transform 0.6s cubic-bezier(0.2, 0.85, 0.2, 1), filter 0.4s ease;
@@ -920,6 +941,71 @@ html.dark .kaxxa-btn-primary:hover {
 /* Harmonize all internal subpage cards & controls into Base 01 v3 (18px crisp surface) */
 .dashboard-content {
   font-variant-numeric: tabular-nums;
+}
+
+.dashboard-overview .dashboard-flow-chart {
+  height: clamp(156px, 12vw, 210px) !important;
+}
+
+.dashboard-overview .kaxxa-3d-stage {
+  min-height: 198px;
+}
+
+.dashboard-overview .kaxxa-card {
+  border-radius: 15px;
+}
+
+@media (min-width: 1280px) {
+  .dashboard-overview .dashboard-analytics {
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--kaxxa-border);
+    border-radius: 16px;
+    background: var(--kaxxa-surface);
+  }
+
+  .dashboard-overview .dashboard-analytics > .kaxxa-card {
+    min-width: 0;
+    padding: 20px 22px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-overview .dashboard-analytics > .kaxxa-card + .kaxxa-card {
+    border-left: 1px solid var(--kaxxa-border);
+  }
+
+  .dashboard-overview .dashboard-activity-row {
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--kaxxa-border);
+    border-radius: 16px;
+    background: var(--kaxxa-surface);
+  }
+
+  .dashboard-overview .dashboard-activity-row > .kaxxa-card {
+    min-width: 0;
+    padding: 18px 22px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-overview .dashboard-activity-row > .kaxxa-card + .kaxxa-card {
+    border-left: 1px solid var(--kaxxa-border);
+  }
+}
+
+@media (min-width: 1536px) {
+  .kaxxa-3d-card {
+    width: 260px;
+    height: 160px;
+    left: -130px;
+    top: -80px;
+  }
 }
 
 .dashboard-content .card-luxury-float,

@@ -406,8 +406,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       {/* =========================================================================
           1. TOPBAR LIMPA BASE 01 v3 (LINHA ÚNICA EXECUTIVA)
       ========================================================================= */}
-      <header className="relative z-30 w-full lg:pl-[82px] px-4 sm:px-6 lg:pr-7 pt-3.5 pb-1">
-        <div className="w-full max-w-[1420px] mx-auto flex items-center justify-between gap-3">
+      <header className="relative z-30 w-full lg:pl-[82px] xl:pl-[218px] px-4 sm:px-6 lg:pr-7 pt-3.5 pb-1">
+        <div className="w-full max-w-[1760px] mx-auto flex items-center justify-between gap-3">
           {/* ESQUERDA: Logo Oficial Kaxxa + Saudação + Mês */}
           <div className="flex items-center gap-2.5 text-[13px] text-[var(--kaxxa-muted)] min-w-0">
             <Link
@@ -426,21 +426,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             </span>
           </div>
 
-          {/* DIREITA: Busca ⌘K + Ajustes + Privacidade + Tema + Avatar Conic */}
+          {/* DIREITA: Busca + Ajustes + Privacidade + Tema + Avatar */}
           <div className="flex items-center gap-[7px] shrink-0">
             <button
               type="button"
               onClick={() => setIsCommandPaletteOpen(true)}
               className="hidden sm:flex items-center justify-between gap-2 w-44 lg:w-[198px] h-[33px] px-2.5 rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
-              title="Buscar no Kaxxa (⌘K)"
+              title="Buscar no Kaxxa"
             >
               <span className="inline-flex items-center gap-1.5 truncate">
                 <Search size={13} strokeWidth={1.8} />
                 <span>Buscar…</span>
               </span>
-              <kbd className="font-mono text-[9.5px] px-1.5 py-[1px] rounded border border-[var(--kaxxa-border-strong)] text-[var(--kaxxa-muted)]">
-                ⌘K
-              </kbd>
             </button>
 
             <button
@@ -659,10 +656,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       {/* =========================================================================
           2. CONTEÚDO PRINCIPAL BASE 01 v3 (ALINHADO AO DOCK DE 52PX)
       ========================================================================= */}
-      <main className="relative z-10 flex-1 w-full pb-24 lg:pb-8 lg:pl-[82px]">
+      <main className="relative z-10 flex-1 w-full pb-24 lg:pb-8 lg:pl-[82px] xl:pl-[218px]">
         <div
           key={pathname}
-          className="dashboard-content w-full max-w-[1420px] mx-auto px-4 sm:px-6 lg:pl-1.5 lg:pr-7 pt-2.5"
+          className="dashboard-content w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:pl-1.5 lg:pr-7 2xl:px-10 pt-2.5"
         >
           {children}
         </div>
@@ -673,16 +670,19 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       ========================================================================= */}
       <nav
         aria-label="Navegação principal"
-        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] lg:bottom-auto lg:left-4 lg:top-1/2 lg:-translate-y-1/2 lg:translate-x-0 lg:max-w-none"
+        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] lg:bottom-auto lg:left-4 lg:top-1/2 lg:-translate-y-1/2 lg:translate-x-0 lg:max-w-none xl:top-4 xl:bottom-4 xl:translate-y-0 xl:w-[190px]"
       >
-        <div className="kaxxa-v3-dock rounded-[26px] px-2 py-1.5 lg:w-[52px] lg:px-0 lg:py-[9px] flex lg:flex-col items-center gap-1 lg:gap-[3px] overflow-x-auto lg:overflow-visible no-scrollbar">
-          {/* Ícone Oficial Kaxxa no topo do dock (Desktop) */}
+        <div className="kaxxa-v3-dock rounded-[26px] px-2 py-1.5 lg:w-[52px] lg:px-0 lg:py-[9px] flex lg:flex-col items-center gap-1 lg:gap-[3px] overflow-x-auto lg:overflow-visible no-scrollbar xl:w-full xl:h-full xl:rounded-[22px] xl:px-3 xl:py-4 xl:items-stretch xl:gap-2">
+          {/* Identidade Kaxxa no topo do menu expandido */}
           <Link
             href="/dashboard"
             aria-label="Início Kaxxa"
-            className="hidden lg:grid w-9 h-9 rounded-[11px] bg-[#0B0E0D] place-items-center mb-[5px] shrink-0 hover:scale-105 transition-transform"
+            className="hidden xl:flex w-full h-10 rounded-[11px] items-center gap-2 px-2 mb-2 shrink-0 hover:bg-white/5 transition-colors"
           >
-            <KaxxaKLogo size={20} fgColor="#F3F5F3" accentColor="#22C55E" />
+            <span className="grid w-8 h-8 shrink-0 place-items-center rounded-[9px] bg-[#0B0E0D]">
+              <KaxxaKLogo size={18} fgColor="#F3F5F3" accentColor="#22C55E" />
+            </span>
+            <span className="text-[11px] font-medium tracking-[0.12em] text-[var(--kaxxa-ink)]">KAXXA</span>
           </Link>
 
           {primaryNavItems.map(item => {
@@ -694,8 +694,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 aria-label={item.label}
                 className={`group relative flex items-center justify-center gap-1.5 rounded-[12px] text-xs whitespace-nowrap transition-all shrink-0 ${
                   active
-                    ? 'kaxxa-dock-active font-medium px-3 py-2 lg:w-9 lg:h-9 lg:p-0'
-                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-border)] p-2 lg:w-9 lg:h-9 lg:p-0'
+                    ? 'kaxxa-dock-active font-medium px-3 py-2 lg:w-9 lg:h-9 lg:p-0 xl:w-full xl:h-10 xl:px-3 xl:justify-start'
+                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-border)] p-2 lg:w-9 lg:h-9 lg:p-0 xl:w-full xl:h-10 xl:px-3 xl:justify-start'
                 }`}
               >
                 {active && (
@@ -703,18 +703,19 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 )}
                 <item.icon size={17} strokeWidth={active ? 1.9 : 1.7} className="shrink-0" />
                 {active && <span className="lg:hidden">{item.label}</span>}
+                <span className="hidden xl:inline text-[11px]">{item.label}</span>
 
                 {/* Tooltip v3 */}
-                <span className="hidden lg:flex items-center pointer-events-none absolute left-12 top-1/2 -translate-y-1/2 -translate-x-1 group-hover:translate-x-0 px-2.5 py-1 rounded-[8px] bg-[var(--kaxxa-ink)] text-[var(--kaxxa-canvas)] text-[11.5px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all duration-150 shadow-lg z-50">
+                <span className="hidden lg:flex xl:hidden items-center pointer-events-none absolute left-12 top-1/2 -translate-y-1/2 -translate-x-1 group-hover:translate-x-0 px-2.5 py-1 rounded-[8px] bg-[var(--kaxxa-ink)] text-[var(--kaxxa-canvas)] text-[11.5px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all duration-150 shadow-lg z-50">
                   {item.label}
                 </span>
               </Link>
             );
           })}
 
-          <div className="hidden lg:block w-5 h-px bg-[var(--kaxxa-border-strong)] my-1" />
+          <div className="hidden lg:block w-5 h-px bg-[var(--kaxxa-border-strong)] my-1 xl:w-full xl:my-2" />
 
-          <div className="relative ml-1 lg:ml-0 lg:mt-0.5 shrink-0">
+            <div className="relative ml-1 lg:ml-0 lg:mt-0.5 shrink-0 xl:mt-auto xl:w-full">
             <button
               type="button"
               onClick={() => {
@@ -722,15 +723,16 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 setIsQuickCreateOpen(prev => !prev);
               }}
               aria-label="Criar novo"
-              className={`group relative w-9 h-9 rounded-[12px] flex items-center justify-center transition-all duration-200 ${
+              className={`group relative w-9 h-9 rounded-[12px] flex items-center justify-center transition-all duration-200 xl:w-full xl:h-10 xl:gap-2 ${
                 isQuickCreateOpen
-                  ? 'kaxxa-dock-active rotate-45'
+                  ? 'kaxxa-dock-active rotate-45 xl:rotate-0'
                   : 'bg-[#10B981] hover:bg-[#0F6E4A] text-white active:scale-95'
               }`}
             >
               <Plus size={17} strokeWidth={2.3} />
+              <span className="hidden xl:inline text-[10px] font-medium">Nova movimentação</span>
               {!isQuickCreateOpen && (
-                <span className="hidden lg:flex items-center pointer-events-none absolute left-12 top-1/2 -translate-y-1/2 -translate-x-1 group-hover:translate-x-0 px-2.5 py-1 rounded-[8px] bg-[var(--kaxxa-ink)] text-[var(--kaxxa-canvas)] text-[11.5px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all duration-150 shadow-lg z-50">
+                <span className="hidden lg:flex xl:hidden items-center pointer-events-none absolute left-12 top-1/2 -translate-y-1/2 -translate-x-1 group-hover:translate-x-0 px-2.5 py-1 rounded-[8px] bg-[var(--kaxxa-ink)] text-[11.5px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all duration-150 shadow-lg z-50">
                   Criar novo
                 </span>
               )}
@@ -745,7 +747,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               className="fixed inset-0 z-30"
               onClick={() => setIsQuickCreateOpen(false)}
             />
-            <div className="kaxxa-pop-in fixed bottom-20 left-1/2 -translate-x-1/2 lg:translate-x-0 lg:bottom-auto lg:left-[76px] lg:top-1/2 lg:-translate-y-1/2 z-50 w-[232px] rounded-[16px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] shadow-2xl p-[7px] text-[var(--kaxxa-ink)]">
+            <div className="kaxxa-pop-in fixed bottom-20 left-1/2 -translate-x-1/2 lg:translate-x-0 lg:bottom-auto lg:left-[76px] xl:left-[208px] lg:top-1/2 lg:-translate-y-1/2 z-50 w-[232px] rounded-[16px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] shadow-2xl p-[7px] text-[var(--kaxxa-ink)]">
               <div className="px-3 py-1.5 flex items-center justify-between border-b border-[var(--kaxxa-border)] mb-1">
                 <span className="text-[10.5px] uppercase tracking-[0.12em] kaxxa-accent-text font-medium">
                   Criar novo
