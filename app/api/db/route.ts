@@ -18,6 +18,10 @@ const TABLE_COLUMNS: Record<string, Set<string>> = {
     'invested_amount', 'current_value', 'profitability_pct', 'account_id',
     'notes', 'created_at', 'updated_at',
   ]),
+  shopping_lists: new Set([
+    'id', 'user_id', 'name', 'kind', 'store', 'budget', 'status', 'items',
+    'purchased_at', 'transaction_id', 'created_at', 'updated_at',
+  ]),
   debts: new Set([
     'id', 'user_id', 'name', 'bank', 'creditor_type', 'category',
     'original_amount', 'current_balance', 'monthly_payment', 'total_paid',

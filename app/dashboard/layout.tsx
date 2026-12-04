@@ -32,6 +32,7 @@ import {
   PanelLeftOpen,
   Target,
   Image as ImageIcon,
+  ShoppingBasket,
 } from 'lucide-react';
 
 import { useTheme } from '@/app/contexts/ThemeContext';
@@ -327,6 +328,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     { href: '/dashboard/transacoes', icon: Wallet, label: 'Extrato' },
     { href: '/dashboard/investimentos', icon: TrendingUp, label: 'Investimentos' },
     { href: '/dashboard/cartoes', icon: CreditCard, label: 'Faturas' },
+    { href: '/dashboard/compras', icon: ShoppingBasket, label: 'Compras' },
     { href: '/dashboard/terceiros', icon: Users, label: 'Terceiros' },
     { href: '/dashboard/dividas', icon: Landmark, label: 'Dívidas' },
     { href: '/dashboard/metas', icon: Target, label: 'Metas' },
@@ -769,6 +771,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     icon: TrendingUp,
                     title: 'Novo investimento',
                     sub: 'Renda fixa, caixinha ou ação',
+                  },
+                  {
+                    href: '/dashboard/compras?novo=1',
+                    icon: ShoppingBasket,
+                    title: 'Nova lista de compras',
+                    sub: 'Feira, mercado ou farmácia',
                   },
                   {
                     href: '/dashboard/metas?novo=1',

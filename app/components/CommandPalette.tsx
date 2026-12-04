@@ -17,6 +17,7 @@ import {
   PlusCircle,
   UserCircle2,
   Tag,
+  ShoppingBasket,
 } from 'lucide-react';
 import { isAdminEmail } from '@/lib/admin';
 
@@ -47,6 +48,7 @@ export function CommandPalette({ isOpen, onClose, userEmail }: CommandPalettePro
     { id: 'nav-dashboard', title: 'Visão Geral', subtitle: 'Painel principal com patrimônio e resumo', icon: LayoutDashboard, href: '/dashboard', category: 'Navegação' },
     { id: 'nav-transacoes', title: 'Saldo e Extrato', subtitle: 'Entradas, saídas e controle de fluxo', icon: Wallet, href: '/dashboard/transacoes', category: 'Navegação' },
     { id: 'nav-cartoes', title: 'Minhas Faturas', subtitle: 'Cartões de crédito e limite comprometido', icon: CreditCard, href: '/dashboard/cartoes', category: 'Navegação' },
+    { id: 'nav-compras', title: 'Listas de Compras', subtitle: 'Organize feira, mercado e farmácia', icon: ShoppingBasket, href: '/dashboard/compras', category: 'Navegação' },
     { id: 'nav-investimentos', title: 'Investimentos', subtitle: 'Renda fixa, ações, FIIs e criptoativos', icon: TrendingUp, href: '/dashboard/investimentos', category: 'Navegação' },
     { id: 'nav-terceiros', title: 'Acertos com Terceiros', subtitle: 'Gastos e empréstimos com amigos ou parentes', icon: Users, href: '/dashboard/terceiros', category: 'Navegação' },
     { id: 'nav-dividas', title: 'Dívidas e Empréstimos', subtitle: 'Amortizações e projeção de quitação', icon: Landmark, href: '/dashboard/dividas', category: 'Navegação' },
@@ -59,6 +61,7 @@ export function CommandPalette({ isOpen, onClose, userEmail }: CommandPalettePro
     { id: 'nav-config-pessoas', title: 'Pessoas e Terceiros', subtitle: 'Contatos cadastrados para rateios e empréstimos', icon: Users, href: '/dashboard/configuracoes?tab=terceiros', category: 'Ajustes' },
 
     { id: 'act-transacao', title: 'Nova Transação', subtitle: 'Lançar nova receita ou despesa no extrato', icon: PlusCircle, href: '/dashboard/transacoes', category: 'Ações Rápidas' },
+    { id: 'act-compras', title: 'Nova Lista de Compras', subtitle: 'Começar uma lista de feira ou mercado', icon: ShoppingBasket, href: '/dashboard/compras?novo=1', category: 'Ações Rápidas' },
     { id: 'act-cartao', title: 'Cadastrar Novo Cartão', subtitle: 'Adicionar limite e vencimento do cartão', icon: PlusCircle, href: '/dashboard/configuracoes?tab=cartoes', category: 'Ações Rápidas' },
     { id: 'act-divida', title: 'Adicionar Dívida / Empréstimo', subtitle: 'Cadastrar contrato para acompanhamento', icon: PlusCircle, href: '/dashboard/dividas', category: 'Ações Rápidas' },
     { id: 'act-terceiro', title: 'Novo Acerto com Terceiro', subtitle: 'Vincular despesa ou empréstimo a uma pessoa', icon: PlusCircle, href: '/dashboard/terceiros', category: 'Ações Rápidas' },
