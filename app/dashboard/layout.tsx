@@ -218,23 +218,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    if (typeof window !== 'undefined') {
-      try {
-        const localTrial = localStorage.getItem('kaxxa_trial_active');
-        if (localTrial) {
-          const parsed = JSON.parse(localTrial);
-          const endsAt = parsed.endsAt || parsed.subscription?.current_period_end;
-          if (endsAt && new Date(endsAt).getTime() <= Date.now()) {
-            localStorage.removeItem('kaxxa_trial_active');
-            localStorage.removeItem('kaxxa_access_granted');
-            setAccessGranted(false);
-            router.replace('/planos?expired=trial');
-            return;
-          }
-        }
-      } catch {}
-    }
-
     async function checkSubscription() {
       try {
         const { granted, subscription, expiredReason } = await subscriptionService.isAccessGranted();
