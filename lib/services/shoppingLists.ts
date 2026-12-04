@@ -95,18 +95,61 @@ export const shoppingListsService = {
         .eq('user_id', user.id)
         .order('updated_at', { ascending: false });
       if (!error && Array.isArray(data)) {
-        const lists = data.map(row => normalizeList(row, user.id));
+        const cloudLists = data.map(row => normalizeList(row, user.id));
+        const cloudIds = new Set(cloudLists.map(list => list.id));
+        const localOnly = readLocal(user.id).filter(list => !cloudIds.has(list.id));
+        const migrated: ShoppingList[] = [];
+        let allLocalListsSynced = true;
+
+        for (const list of localOnly) {
+          try {
+            const { error: upsertError } = await client.from('shopping_lists').upsert(list, { onConflict: 'id' });
+            if (!upsertError) {
+              migrated.push(list);
+              continue;
+            }
+          } catch {}
+
+          try {
+            if (await dbProxyUpsert('shopping_lists', list as unknown as Record<string, any>)) {
+              migrated.push(list);
+              continue;
+            }
+          } catch {}
+
+          allLocalListsSynced = false;
+          migrated.push(list);
+        }
+
+        const lists = [...cloudLists, ...migrated].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
         writeLocal(user.id, lists);
-        return { lists, cloudAvailable: true };
+        return { lists, cloudAvailable: allLocalListsSynced };
       }
     } catch {}
 
     try {
       const rows = await dbProxySelect<any>('shopping_lists', user.id);
       if (Array.isArray(rows)) {
-        const lists = rows.map(row => normalizeList(row, user.id));
+        const cloudLists = rows.map(row => normalizeList(row, user.id));
+        const cloudIds = new Set(cloudLists.map(list => list.id));
+        const localOnly = readLocal(user.id).filter(list => !cloudIds.has(list.id));
+        const migrated: ShoppingList[] = [];
+        let allLocalListsSynced = true;
+
+        for (const list of localOnly) {
+          try {
+            if (await dbProxyUpsert('shopping_lists', list as unknown as Record<string, any>)) {
+              migrated.push(list);
+              continue;
+            }
+          } catch {}
+          allLocalListsSynced = false;
+          migrated.push(list);
+        }
+
+        const lists = [...cloudLists, ...migrated].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
         writeLocal(user.id, lists);
-        return { lists, cloudAvailable: true };
+        return { lists, cloudAvailable: allLocalListsSynced };
       }
     } catch {}
 
