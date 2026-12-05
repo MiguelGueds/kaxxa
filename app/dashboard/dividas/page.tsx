@@ -1046,11 +1046,11 @@ export default function DividasPage() {
             <div className="w-full sm:w-56 space-y-1.5">
               <div className="flex items-center justify-between text-[11px] tabular-nums">
                 <span className="text-[var(--kaxxa-muted)]">Progresso de quitação</span>
-                <strong className="font-medium text-[#6D5CE7]">{overallProgressPct.toFixed(0)}%</strong>
+                <strong className="font-medium text-[#10B981]">{overallProgressPct.toFixed(0)}%</strong>
               </div>
               <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[#6D5CE7] transition-all duration-500"
+                  className="h-full rounded-full bg-[#10B981] transition-all duration-500"
                   style={{ width: `${Math.min(100, overallProgressPct)}%` }}
                 />
               </div>
@@ -1067,7 +1067,7 @@ export default function DividasPage() {
 
             <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
               <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Total já quitado</span>
-              <strong className="text-sm font-medium text-[#6D5CE7] tabular-nums truncate">
+              <strong className="text-sm font-medium text-[#10B981] tabular-nums truncate">
                 R$ {formatCurrency(totalPaidSum)}
               </strong>
             </div>
@@ -1081,7 +1081,7 @@ export default function DividasPage() {
 
             <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
               <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Descontos obtidos</span>
-              <strong className="text-sm font-medium text-[#6D5CE7] tabular-nums truncate">
+              <strong className="text-sm font-medium text-[#10B981] tabular-nums truncate">
                 R$ {formatCurrency(totalDiscountsSum)}
               </strong>
             </div>
@@ -1116,12 +1116,12 @@ export default function DividasPage() {
               <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-28 sm:h-32 overflow-visible">
                 <defs>
                   <linearGradient id="kaxxaDebtArea" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#6D5CE7" stopOpacity="0.22" />
-                    <stop offset="100%" stopColor="#6D5CE7" stopOpacity="0" />
+                    <stop offset="0%" stopColor="#10B981" stopOpacity="0.22" />
+                    <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
                   </linearGradient>
                   <linearGradient id="kaxxaDebtStroke" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#5144C4" />
-                    <stop offset="100%" stopColor="#8B7CFF" />
+                    <stop offset="0%" stopColor="#0F6E4A" />
+                    <stop offset="100%" stopColor="#22C55E" />
                   </linearGradient>
                 </defs>
 
@@ -1167,8 +1167,8 @@ export default function DividasPage() {
                         cx={pt.x}
                         cy={pt.y}
                         r={isHovered ? 6 : pt.isNow || pt.isZero ? 4.5 : 3.5}
-                        fill={pt.isZero ? '#8B7CFF' : 'var(--kaxxa-surface)'}
-                        stroke={pt.isZero ? '#5144C4' : '#6D5CE7'}
+                        fill={pt.isZero ? '#22C55E' : 'var(--kaxxa-surface)'}
+                        stroke={pt.isZero ? '#0F6E4A' : '#10B981'}
                         strokeWidth={2}
                       />
 
@@ -1406,7 +1406,7 @@ export default function DividasPage() {
                     {(isFutureStartDate(debt.startDate) || debt.isThirdPartyResponsibility || (debt.monthlyAdjustmentRate || 0) > 0 || balloonsCount > 0 || constructionFeesTotal > 0) && (
                       <div className="flex flex-wrap gap-1">
                         {isFutureStartDate(debt.startDate) && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#6D5CE7]/12 text-[#6D5CE7] text-[10px] font-semibold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#10B981]/12 text-[#10B981] text-[10px] font-semibold">
                             <Clock size={9} />
                             Inicia {formatStartMonthLabel(debt.startDate)}
                           </span>
@@ -1464,7 +1464,7 @@ export default function DividasPage() {
                       </div>
                       <div className="w-full h-1 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[#6D5CE7]"
+                          className="h-full rounded-full bg-[#10B981]"
                           style={{ width: `${progress}%` }}
                         />
                       </div>
@@ -1880,7 +1880,7 @@ export default function DividasPage() {
                   onClick={() => setFormPaymentPlan('INSTALLMENTS')}
                   className={`py-1.5 px-3 rounded-full text-xs font-semibold transition-all ${
                     formPaymentPlan === 'INSTALLMENTS'
-                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[#5144C4] text-white shadow-xs'
+                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[#0F6E4A] text-white shadow-xs'
                       : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                   }`}
                 >
@@ -1891,7 +1891,7 @@ export default function DividasPage() {
                   onClick={() => setFormPaymentPlan('FLEXIBLE')}
                   className={`py-1.5 px-3 rounded-full text-xs font-semibold transition-all ${
                     formPaymentPlan === 'FLEXIBLE'
-                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[#5144C4] text-white shadow-xs'
+                      ? 'bg-[var(--kaxxa-dark)] dark:bg-[#0F6E4A] text-white shadow-xs'
                       : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                   }`}
                 >
@@ -1910,7 +1910,7 @@ export default function DividasPage() {
                     placeholder="0,00"
                     value={formOriginalAmount}
                     onChange={e => setFormOriginalAmount(e.target.value)}
-                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[#5144C4] px-3.5 py-2.5 text-sm font-semibold text-[var(--kaxxa-ink)] focus:outline-none"
+                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[#0F6E4A] px-3.5 py-2.5 text-sm font-semibold text-[var(--kaxxa-ink)] focus:outline-none"
                   />
                 </div>
                 <div className="rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3.5 py-2.5 flex items-center text-[11px] text-[var(--kaxxa-muted)] leading-snug">
@@ -2017,7 +2017,7 @@ export default function DividasPage() {
                     type="checkbox"
                     checked={formIsZeroInterest}
                     onChange={e => setFormIsZeroInterest(e.target.checked)}
-                    className="rounded accent-[#5144C4]"
+                    className="rounded accent-[#0F6E4A]"
                   />
                   <span>Sem juros (0%)</span>
                 </label>
@@ -2057,7 +2057,7 @@ export default function DividasPage() {
                   placeholder="0,00 (sem reajuste mensal)"
                   value={formMonthlyAdjustmentRate}
                   onChange={e => setFormMonthlyAdjustmentRate(e.target.value)}
-                  className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4] tabular-nums"
+                  className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] tabular-nums"
                 />
               </div>
 
@@ -2101,13 +2101,13 @@ export default function DividasPage() {
                     placeholder="Ex: Intercalada #1"
                     value={newBalloonLabel}
                     onChange={e => setNewBalloonLabel(e.target.value)}
-                    className="rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-2.5 py-1.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4]"
+                    className="rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-2.5 py-1.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
                   />
                   <input
                     type="month"
                     value={newBalloonDate}
                     onChange={e => setNewBalloonDate(e.target.value)}
-                    className="rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-2.5 py-1.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4]"
+                    className="rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-2.5 py-1.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
                   />
                   <div className="flex gap-1.5">
                     <input
@@ -2116,7 +2116,7 @@ export default function DividasPage() {
                       placeholder="R$ 7000"
                       value={newBalloonAmount}
                       onChange={e => setNewBalloonAmount(e.target.value)}
-                      className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-2.5 py-1.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4] tabular-nums"
+                      className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-2.5 py-1.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] tabular-nums"
                     />
                     <button
                       type="button"
@@ -2137,7 +2137,7 @@ export default function DividasPage() {
                         setNewBalloonDate('');
                         setNewBalloonAmount('');
                       }}
-                      className="px-2.5 py-1.5 rounded-xl bg-[#5144C4] text-white text-xs font-semibold shrink-0 hover:bg-[#4338A8]"
+                      className="px-2.5 py-1.5 rounded-xl bg-[#0F6E4A] text-white text-xs font-semibold shrink-0 hover:bg-[#047857]"
                       title="Adicionar intercalada"
                     >
                       <Plus size={13} />
@@ -2153,7 +2153,7 @@ export default function DividasPage() {
                   type="checkbox"
                   checked={formIsThirdPartyResponsibility}
                   onChange={e => setFormIsThirdPartyResponsibility(e.target.checked)}
-                  className="rounded accent-[#5144C4]"
+                  className="rounded accent-[#0F6E4A]"
                 />
                 <span>Está no meu nome, mas é paga por outra pessoa</span>
               </label>
@@ -2380,7 +2380,7 @@ export default function DividasPage() {
                     <button
                       type="button"
                       onClick={() => setAmortizeDiscount(suggestedDiscount.toFixed(2))}
-                      className="w-full px-3.5 py-2 rounded-xl bg-violet-500/12 hover:bg-violet-500/20 text-violet-700 dark:text-violet-300 text-xs font-semibold text-left flex items-center justify-between gap-2 transition-colors"
+                      className="w-full px-3.5 py-2 rounded-xl bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold text-left flex items-center justify-between gap-2 transition-colors"
                     >
                       <span>
                         Parcela original R$ {formatCurrency(expectedFull)} · aplicar desconto
@@ -2389,12 +2389,12 @@ export default function DividasPage() {
                     </button>
                   )}
                   {discNum > 0 && paidNum > 0 && (
-                    <div className="px-3.5 py-2 rounded-xl bg-[var(--kaxxa-surface-muted)] border border-violet-500/30 text-[11px] text-[var(--kaxxa-ink)] flex items-center justify-between gap-2">
+                    <div className="px-3.5 py-2 rounded-xl bg-[var(--kaxxa-surface-muted)] border border-emerald-500/30 text-[11px] text-[var(--kaxxa-ink)] flex items-center justify-between gap-2">
                       <span>
                         {amortizeInstallmentNumber ? `Parcela #${amortizeInstallmentNumber} · ` : ''}
                         Abate <strong>R$ {formatCurrency(paidNum + discNum)}</strong> do saldo
                       </span>
-                      <span className="font-semibold text-violet-600 dark:text-violet-400 tabular-nums shrink-0">
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
                         {economyPct > 0 ? `${economyPct.toFixed(1)}% economia` : `Economia R$ ${formatCurrency(discNum)}`}
                       </span>
                     </div>
@@ -2559,7 +2559,7 @@ export default function DividasPage() {
                     </span>
                   </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#5144C4]/15 text-[#5144C4] dark:text-[#B2A7FF] tabular-nums">
+                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#0F6E4A]/15 text-[#0F6E4A] dark:text-[#34D399] tabular-nums">
                   {totalSettledPct.toFixed(1)}% quitado
                 </span>
               </div>
@@ -2567,12 +2567,12 @@ export default function DividasPage() {
               {/* Barra de progresso dupla (Pago + Descontos) */}
               <div className="w-full h-2 rounded-full bg-[var(--kaxxa-surface)] overflow-hidden flex">
                 <div
-                  className="h-full bg-[#5144C4] transition-all duration-500"
+                  className="h-full bg-[#0F6E4A] transition-all duration-500"
                   style={{ width: `${paidPct}%` }}
                   title={`Pago: R$ ${formatCurrency(activeHistoryDebt.totalPaid)}`}
                 />
                 <div
-                  className="h-full bg-[#B2A7FF] transition-all duration-500"
+                  className="h-full bg-[#34D399] transition-all duration-500"
                   style={{ width: `${discPct}%` }}
                   title={`Descontos: R$ ${formatCurrency(activeHistoryDebt.totalDiscounts)}`}
                 />
@@ -2582,7 +2582,7 @@ export default function DividasPage() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-xs tabular-nums">
                 <div>
                   <span className="text-[10.5px] text-[var(--kaxxa-muted)] flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#5144C4]" /> Já pago
+                    <span className="w-2 h-2 rounded-full bg-[#0F6E4A]" /> Já pago
                   </span>
                   <span className="font-semibold text-[var(--kaxxa-ink)] block mt-0.5">
                     R$ {formatCurrency(activeHistoryDebt.totalPaid)}
@@ -2590,7 +2590,7 @@ export default function DividasPage() {
                 </div>
                 <div>
                   <span className="text-[10.5px] text-[var(--kaxxa-muted)] flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#B2A7FF]" /> Descontos
+                    <span className="w-2 h-2 rounded-full bg-[#34D399]" /> Descontos
                   </span>
                   <span className="font-semibold kaxxa-accent-text block mt-0.5">
                     R$ {formatCurrency(activeHistoryDebt.totalDiscounts)}
@@ -2621,7 +2621,7 @@ export default function DividasPage() {
                   onClick={() => setHistoryModalTab('MAP')}
                   className={`py-1.5 px-2.5 rounded-full text-[11.5px] font-semibold transition-all truncate ${
                     effectiveTab === 'MAP'
-                      ? 'bg-[#17172A] dark:bg-[#5144C4] text-white shadow-xs'
+                      ? 'bg-[#0D1613] dark:bg-[#0F6E4A] text-white shadow-xs'
                       : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                   }`}
                 >
@@ -2633,7 +2633,7 @@ export default function DividasPage() {
                 onClick={() => setHistoryModalTab('HISTORY')}
                 className={`py-1.5 px-2.5 rounded-full text-[11.5px] font-semibold transition-all truncate ${
                   effectiveTab === 'HISTORY'
-                    ? 'bg-[#17172A] dark:bg-[#5144C4] text-white shadow-xs'
+                    ? 'bg-[#0D1613] dark:bg-[#0F6E4A] text-white shadow-xs'
                     : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                 }`}
               >
@@ -2644,7 +2644,7 @@ export default function DividasPage() {
                 onClick={() => setHistoryModalTab('EXTRAS')}
                 className={`py-1.5 px-2.5 rounded-full text-[11.5px] font-semibold transition-all truncate ${
                   effectiveTab === 'EXTRAS'
-                    ? 'bg-[#17172A] dark:bg-[#5144C4] text-white shadow-xs'
+                    ? 'bg-[#0D1613] dark:bg-[#0F6E4A] text-white shadow-xs'
                     : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                 }`}
               >
@@ -2661,7 +2661,7 @@ export default function DividasPage() {
                     onClick={() => setExtrasSubTab('BALLOONS')}
                     className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
                       extrasSubTab === 'BALLOONS'
-                        ? 'bg-[#5144C4] text-white'
+                        ? 'bg-[#0F6E4A] text-white'
                         : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                     }`}
                   >
@@ -2672,7 +2672,7 @@ export default function DividasPage() {
                     onClick={() => setExtrasSubTab('OBRA')}
                     className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
                       extrasSubTab === 'OBRA'
-                        ? 'bg-[#5144C4] text-white'
+                        ? 'bg-[#0F6E4A] text-white'
                         : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                     }`}
                   >
@@ -2706,13 +2706,13 @@ export default function DividasPage() {
                         placeholder="Ex: Intercalada #1 ou Chaves"
                         value={quickBalloonLabel}
                         onChange={e => setQuickBalloonLabel(e.target.value)}
-                        className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4]"
+                        className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
                       />
                       <input
                         type="month"
                         value={quickBalloonDate}
                         onChange={e => setQuickBalloonDate(e.target.value)}
-                        className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4]"
+                        className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
                       />
                       <div className="flex gap-1.5">
                         <input
@@ -2721,7 +2721,7 @@ export default function DividasPage() {
                           placeholder="Valor (R$)"
                           value={quickBalloonAmount}
                           onChange={e => setQuickBalloonAmount(e.target.value)}
-                          className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4] tabular-nums"
+                          className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] tabular-nums"
                         />
                         <button
                           type="button"
@@ -2746,7 +2746,7 @@ export default function DividasPage() {
                             setQuickBalloonDate('');
                             setQuickBalloonAmount('');
                           }}
-                          className="px-3 py-2 rounded-xl bg-[#5144C4] text-white text-xs font-semibold shrink-0 hover:bg-[#4338A8]"
+                          className="px-3 py-2 rounded-xl bg-[#0F6E4A] text-white text-xs font-semibold shrink-0 hover:bg-[#047857]"
                         >
                           Adicionar
                         </button>
@@ -2789,7 +2789,7 @@ export default function DividasPage() {
                                 }}
                                 className={`px-2.5 py-1 rounded-full text-[10.5px] font-semibold transition-colors ${
                                   b.paid
-                                    ? 'bg-[#5144C4]/15 text-[#5144C4] dark:text-[#B2A7FF]'
+                                    ? 'bg-[#0F6E4A]/15 text-[#0F6E4A] dark:text-[#34D399]'
                                     : 'kaxxa-btn-primary'
                                 }`}
                               >
@@ -2872,7 +2872,7 @@ export default function DividasPage() {
                             setNewFeeAmount('');
                             setNewFeeNotes('');
                           }}
-                          className="px-3 py-2 rounded-xl bg-[#5144C4] text-white text-xs font-semibold shrink-0 hover:bg-[#4338A8]"
+                          className="px-3 py-2 rounded-xl bg-[#0F6E4A] text-white text-xs font-semibold shrink-0 hover:bg-[#047857]"
                         >
                           Lançar
                         </button>
@@ -2929,7 +2929,7 @@ export default function DividasPage() {
                         setMapPageStart(1);
                       }}
                       placeholder="Buscar #parcela ou mês (ex: 60, Jan/29)..."
-                      className="w-full rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-7 pr-6 py-1 text-[11px] text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#6D5CE7]"
+                      className="w-full rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-7 pr-6 py-1 text-[11px] text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#10B981]"
                     />
                     {installmentSearch && (
                       <button
@@ -2960,7 +2960,7 @@ export default function DividasPage() {
                         }}
                         className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors ${
                           installmentFilter === key
-                            ? 'bg-[#5144C4] text-white'
+                            ? 'bg-[#0F6E4A] text-white'
                             : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                         }`}
                       >
@@ -2993,7 +2993,7 @@ export default function DividasPage() {
                       <button
                         type="button"
                         onClick={() => setMapPageStart((totalPages - 1) * pageSize + 1)}
-                        className="px-2.5 py-1 rounded-full bg-violet-500/12 text-violet-700 dark:text-violet-300 font-semibold hover:bg-violet-500/20"
+                        className="px-2.5 py-1 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-semibold hover:bg-emerald-500/20"
                       >
                         Últimas
                       </button>
@@ -3053,7 +3053,7 @@ export default function DividasPage() {
                                   }
                                 }}
                                 className={`cursor-pointer transition-colors hover:bg-[var(--kaxxa-surface-muted)] ${
-                                  isDiscounted ? 'bg-violet-500/5' : ''
+                                  isDiscounted ? 'bg-emerald-500/5' : ''
                                 }`}
                               >
                                 <td className="py-2 px-3 font-bold text-[var(--kaxxa-ink)] whitespace-nowrap">
@@ -3079,7 +3079,7 @@ export default function DividasPage() {
                                 </td>
                                 <td className="py-2 px-3 text-right whitespace-nowrap">
                                   {isDiscounted ? (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-500/15 text-violet-700 dark:text-violet-300">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                                       Antecipada
                                     </span>
                                   ) : rec ? (
@@ -3087,7 +3087,7 @@ export default function DividasPage() {
                                       Paga
                                     </span>
                                   ) : (
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-ink)] hover:border-[#5144C4]">
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-ink)] hover:border-[#0F6E4A]">
                                       Pagar
                                     </span>
                                   )}
@@ -3190,7 +3190,7 @@ export default function DividasPage() {
       {deleteCandidate && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => setDeleteCandidate(null)}
           >
             <div
@@ -3256,7 +3256,7 @@ function DebtModalShell({
   return (
     <PortalModal>
       <div
-        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 flex items-center justify-center p-4 sm:p-6"
+        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 flex items-center justify-center p-4 sm:p-6"
         onClick={onClose}
       >
         <div

@@ -49,12 +49,12 @@ export function KaxxaFlowCanvas({ className = '' }: { className?: string }) {
       // 1. Base editorial limpa (sem manchas verdes sobre o texto)
       const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
       if (isDark) {
-        bgGrad.addColorStop(0, '#0D1020');
+        bgGrad.addColorStop(0, '#090D0C');
         bgGrad.addColorStop(0.55, '#101326');
-        bgGrad.addColorStop(1, '#0D1020');
+        bgGrad.addColorStop(1, '#090D0C');
       } else {
         bgGrad.addColorStop(0, '#FCFCFF');
-        bgGrad.addColorStop(0.55, '#F4F5FB');
+        bgGrad.addColorStop(0.55, '#F1F5F4');
         bgGrad.addColorStop(1, '#EBEBF6');
       }
       ctx.fillStyle = bgGrad;
@@ -65,11 +65,11 @@ export function KaxxaFlowCanvas({ className = '' }: { className?: string }) {
       const hy = height * 0.72;
       const horizonGlow = ctx.createRadialGradient(hx, hy, 10, hx, hy, Math.max(width, height) * 0.52);
       if (isDark) {
-        horizonGlow.addColorStop(0, 'rgba(109, 92, 231, 0.16)');
-        horizonGlow.addColorStop(0.42, 'rgba(81, 68, 196, 0.06)');
+        horizonGlow.addColorStop(0, 'rgba(16, 185, 129, 0.16)');
+        horizonGlow.addColorStop(0.42, 'rgba(15, 110, 74, 0.06)');
         horizonGlow.addColorStop(1, 'rgba(13, 16, 32, 0)');
       } else {
-        horizonGlow.addColorStop(0, 'rgba(109, 92, 231, 0.10)');
+        horizonGlow.addColorStop(0, 'rgba(16, 185, 129, 0.10)');
         horizonGlow.addColorStop(0.45, 'rgba(255, 255, 255, 0.45)');
         horizonGlow.addColorStop(1, 'rgba(244, 245, 251, 0)');
       }
@@ -121,11 +121,11 @@ export function KaxxaFlowCanvas({ className = '' }: { className?: string }) {
         if (isDark) {
           mGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
           mGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.05)');
-          mGrad.addColorStop(1, 'rgba(139, 124, 255, 0.09)');
+          mGrad.addColorStop(1, 'rgba(52, 211, 153, 0.09)');
         } else {
           mGrad.addColorStop(0, 'rgba(38, 38, 57, 0)');
           mGrad.addColorStop(0.5, 'rgba(38, 38, 57, 0.045)');
-          mGrad.addColorStop(1, 'rgba(81, 68, 196, 0.08)');
+          mGrad.addColorStop(1, 'rgba(15, 110, 74, 0.08)');
         }
         ctx.strokeStyle = mGrad;
         ctx.lineWidth = 0.85;

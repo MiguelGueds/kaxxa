@@ -24,7 +24,7 @@ export interface HabitGoal {
   createdAt: string;
 }
 
-function toCanonicalUserId(userId: string): string {
+export function toCanonicalHabitUserId(userId: string): string {
   return UNIFIED_USER_IDS.includes(userId) ? CANONICAL_UNIFIED_ID : userId;
 }
 
@@ -32,7 +32,7 @@ function readLocalHabits(userId?: string): HabitGoal[] {
   if (typeof window === 'undefined') return [];
   try {
     const keys = userId
-      ? [`${STORAGE_KEY_PREFIX}${toCanonicalUserId(userId)}`, `${STORAGE_KEY_PREFIX}${userId}`, 'kaxxa_habits_backup']
+      ? [`${STORAGE_KEY_PREFIX}${toCanonicalHabitUserId(userId)}`, `${STORAGE_KEY_PREFIX}${userId}`, 'kaxxa_habits_backup']
       : ['kaxxa_habits_backup'];
     for (const key of keys) {
       const raw = localStorage.getItem(key);
@@ -51,7 +51,7 @@ function writeLocalHabits(userId: string, habits: HabitGoal[]) {
   if (typeof window === 'undefined') return;
   try {
     const serialized = JSON.stringify(habits);
-    localStorage.setItem(`${STORAGE_KEY_PREFIX}${toCanonicalUserId(userId)}`, serialized);
+    localStorage.setItem(`${STORAGE_KEY_PREFIX}${toCanonicalHabitUserId(userId)}`, serialized);
     localStorage.setItem(`${STORAGE_KEY_PREFIX}${userId}`, serialized);
     localStorage.setItem('kaxxa_habits_backup', serialized);
   } catch (e) {
@@ -103,7 +103,7 @@ export const habitsService = {
     const user = await getAuthenticatedUser();
     if (!user) return readLocalHabits();
 
-    const canonicalId = toCanonicalUserId(user.id);
+    const canonicalId = toCanonicalHabitUserId(user.id);
     if (typeof window !== 'undefined') {
       try {
         const remote = await fetchRemoteHabitsRow(canonicalId);
@@ -130,7 +130,7 @@ export const habitsService = {
       return;
     }
 
-    const canonicalId = toCanonicalUserId(user.id);
+    const canonicalId = toCanonicalHabitUserId(user.id);
     writeLocalHabits(user.id, habits);
     if (typeof window !== 'undefined') {
       await persistRemoteHabits(canonicalId, habits);

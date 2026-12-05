@@ -453,39 +453,21 @@ export const transactionsService = {
     const currentLocal = getLocalTransactions(user.id);
     const localTx = currentLocal.find(t => String(t.id) === String(id));
 
-    // 2. Marca imediatamente como excluído e purga de todas as filas/caches locais
+    // Exclui sempre no escopo do usuário autenticado antes de limpar o cache local.
+    const client = supabaseAdmin || supabase;
+    if (isValidUuid(id)) {
+      const { error } = await client
+        .from('transactions')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', user.id);
+      if (error) throw new Error(error.message || 'Não foi possível excluir o lançamento.');
+    }
+
     addDeletedTxId(id);
     saveLocalTransactions(user.id, currentLocal.filter(t => String(t.id) !== String(id)));
     const pendingQueue = getPendingTransactionSyncQueue(user.id);
     savePendingTransactionSyncQueue(user.id, pendingQueue.filter(t => String(t.id) !== String(id)));
-
-    const client = supabaseAdmin || supabase;
-
-    // 2. Exclui imediatamente no servidor (/api/db) e no Supabase direto em paralelo
-    try {
-      const ops: Promise<any>[] = [];
-      if (typeof window !== 'undefined' && isValidUuid(id)) {
-        ops.push(
-          fetch('/api/db', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'delete', table: 'transactions', id }),
-          }).catch(() => null)
-        );
-      }
-      if (isValidUuid(id)) {
-        ops.push(
-          Promise.resolve(
-            client
-              .from('transactions')
-              .delete()
-              .eq('id', id)
-              .eq('user_id', user.id)
-          ).catch(() => null)
-        );
-      }
-      await Promise.all(ops);
-    } catch {}
 
     // 3. Reverte o saldo da conta bancária vinculada
     if (localTx && localTx.account_id && localTx.is_paid !== false) {

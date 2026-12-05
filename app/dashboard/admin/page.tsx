@@ -377,7 +377,7 @@ export default function AdminDashboardPage() {
         <div
           className={`kaxxa-reveal px-4 py-3 rounded-2xl text-xs font-semibold flex items-center justify-between gap-3 border ${
             adminToast.type === 'ok'
-              ? 'bg-violet-500/10 border-violet-500/25 text-violet-700 dark:text-violet-300'
+              ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
               : 'bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300'
           }`}
         >
@@ -423,12 +423,12 @@ export default function AdminDashboardPage() {
         <div className="kaxxa-card kaxxa-card-interactive kaxxa-reveal kaxxa-reveal-3 p-5 sm:p-6 flex flex-col justify-between min-h-[144px]">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[var(--kaxxa-muted)]">Assinantes Ativos</span>
-            <span className="w-8 h-8 rounded-full bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center">
+            <span className="w-8 h-8 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <ShieldCheck size={15} />
             </span>
           </div>
           <div className="mt-4">
-            <h3 className="text-2xl font-semibold text-violet-600 dark:text-violet-400 tabular-nums">
+            <h3 className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
               {metrics.activePaying}
             </h3>
             <p className="text-[11px] text-[var(--kaxxa-muted)] mt-1">Planos pagos em dia</p>
@@ -539,7 +539,7 @@ export default function AdminDashboardPage() {
           <div className="overflow-x-auto -mx-2 px-2">
             {loading ? (
               <div className="py-12 flex flex-col items-center justify-center gap-2">
-                <RefreshCw size={20} className="animate-spin text-[#5144C4] dark:text-violet-400" />
+                <RefreshCw size={20} className="animate-spin text-[#0F6E4A] dark:text-emerald-400" />
                 <span className="text-xs text-slate-400">Carregando base de clientes...</span>
               </div>
             ) : filteredUsers.length === 0 ? (
@@ -582,7 +582,7 @@ export default function AdminDashboardPage() {
                       >
                         <td className="py-3.5 pr-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-xl bg-[#E3F5EC] dark:bg-violet-500/15 text-[#5144C4] dark:text-violet-300 flex items-center justify-center font-semibold text-xs uppercase shrink-0">
+                            <div className="w-8 h-8 rounded-xl bg-[#E3F5EC] dark:bg-emerald-500/15 text-[#0F6E4A] dark:text-emerald-300 flex items-center justify-center font-semibold text-xs uppercase shrink-0">
                               {user.email.charAt(0)}
                             </div>
                             <div className="min-w-0">
@@ -598,8 +598,8 @@ export default function AdminDashboardPage() {
 
                         <td className="py-3.5 px-4">
                           {isPaying ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300">
-                              <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                               Ativo
                             </span>
                           ) : isTrial && daysLeft > 0 ? (
@@ -625,7 +625,7 @@ export default function AdminDashboardPage() {
                               Pix
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5144C4] dark:text-violet-300 bg-[#E3F5EC] dark:bg-violet-500/15 px-2.5 py-0.5 rounded-lg">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0F6E4A] dark:text-emerald-300 bg-[#E3F5EC] dark:bg-emerald-500/15 px-2.5 py-0.5 rounded-lg">
                               <CreditCard size={11} /> Cartão
                             </span>
                           )}
@@ -633,7 +633,7 @@ export default function AdminDashboardPage() {
 
                         <td className="py-3.5 px-4">
                           {isMaster ? (
-                            <span className="text-[11px] font-semibold text-[#5144C4] dark:text-violet-400">
+                            <span className="text-[11px] font-semibold text-[#0F6E4A] dark:text-emerald-400">
                               Vitalício Admin
                             </span>
                           ) : (
@@ -662,7 +662,7 @@ export default function AdminDashboardPage() {
                                     className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold transition-all disabled:opacity-40 ${
                                       delta < 0
                                         ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300'
-                                        : 'bg-violet-500/10 hover:bg-violet-500/20 text-[#5144C4] dark:text-violet-300'
+                                        : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-[#0F6E4A] dark:text-emerald-300'
                                     }`}
                                   >
                                     {delta > 0 ? `+${delta}d` : `${delta}d`}
@@ -727,12 +727,12 @@ export default function AdminDashboardPage() {
 
           {loading ? (
             <div className="py-12 flex flex-col items-center justify-center gap-2">
-              <RefreshCw size={20} className="animate-spin text-[#5144C4] dark:text-violet-400" />
+              <RefreshCw size={20} className="animate-spin text-[#0F6E4A] dark:text-emerald-400" />
               <span className="text-xs text-slate-400">Buscando solicitações...</span>
             </div>
           ) : refunds.length === 0 ? (
             <div className="py-12 text-center space-y-2">
-              <div className="w-11 h-11 rounded-2xl bg-violet-50 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center mx-auto">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
                 <CheckCircle2 size={20} />
               </div>
               <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -772,7 +772,7 @@ export default function AdminDashboardPage() {
                           className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
                             isPending
                               ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                              : 'bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300'
+                              : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                           }`}
                         >
                           {isPending ? 'Pendente' : 'Estornado'}
@@ -819,13 +819,13 @@ export default function AdminDashboardPage() {
                           type="button"
                           disabled={isProcessing}
                           onClick={() => handleMarkRefunded(req.id)}
-                          className="py-2 px-3.5 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-[0.98] disabled:opacity-50"
+                          className="py-2 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-[0.98] disabled:opacity-50"
                         >
                           {isProcessing ? <RefreshCw size={12} className="animate-spin" /> : <Check size={12} />}
                           <span>Marcar como Estornado</span>
                         </button>
                       ) : (
-                        <span className="text-xs font-semibold text-violet-600 dark:text-violet-400 flex items-center gap-1.5 px-3 py-1.5 bg-violet-50 dark:bg-violet-500/15 rounded-xl">
+                        <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-500/15 rounded-xl">
                           <CheckCircle2 size={13} /> Devolvido
                         </span>
                       )}
@@ -872,8 +872,8 @@ export default function AdminDashboardPage() {
 
               {createdCredentials ? (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-2xl bg-violet-500/10 border border-violet-500/25 space-y-2 text-xs">
-                    <div className="flex items-center gap-2 text-[#5144C4] dark:text-violet-300 font-semibold">
+                  <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-2 text-xs">
+                    <div className="flex items-center gap-2 text-[#0F6E4A] dark:text-emerald-300 font-semibold">
                       <CheckCircle2 size={16} />
                       <span>
                         {createdCredentials.alreadyExisted
@@ -1006,7 +1006,7 @@ export default function AdminDashboardPage() {
                           onClick={() => setTestDays(preset)}
                           className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all ${
                             testDays === preset
-                              ? 'bg-[#5144C4] text-white'
+                              ? 'bg-[#0F6E4A] text-white'
                               : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                           }`}
                         >

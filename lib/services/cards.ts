@@ -543,25 +543,6 @@ export const cardsService = {
   },
 
   async deleteCardExpense(id: string): Promise<boolean> {
-    const user = await getAuthenticatedUser();
-    if (!user) return false;
-
-    try {
-      if (typeof window !== 'undefined') {
-        await fetch('/api/db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'delete', table: 'transactions', id }),
-        });
-      }
-      const client = supabaseAdmin || supabase;
-      await client
-        .from('transactions')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', user.id);
-    } catch {}
-
-    return true;
+    return transactionsService.deleteTransaction(id);
   }
 };

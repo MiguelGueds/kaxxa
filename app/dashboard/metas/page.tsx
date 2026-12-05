@@ -30,6 +30,18 @@ function getTodayIso(): string {
   return `${y}-${m}-${d}`;
 }
 
+function getCurrentStreak(checkIns: HabitGoal['checkIns'], todayIso: string): number {
+  const wins = new Set(checkIns.filter(check => (check.status || 'WON') === 'WON').map(check => check.date));
+  let cursor = new Date(`${todayIso}T12:00:00`);
+  if (!wins.has(todayIso)) cursor.setDate(cursor.getDate() - 1);
+  let streak = 0;
+  while (wins.has(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`)) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
 export default function MetasPage() {
   const [habits, setHabits] = useState<HabitGoal[]>(() => {
     if (typeof window === 'undefined') return [];
@@ -51,6 +63,7 @@ export default function MetasPage() {
   const [checkStatus, setCheckStatus] = useState<HabitCheckStatus>('WON');
   const [checkComment, setCheckComment] = useState('');
   const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -99,7 +112,12 @@ export default function MetasPage() {
 
   const persist = async (next: HabitGoal[]) => {
     setHabits(next);
-    await habitsService.saveHabits(next);
+    setSaving(true);
+    try {
+      await habitsService.saveHabits(next);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const openNewGoal = () => {
@@ -174,6 +192,22 @@ export default function MetasPage() {
     await persist(next);
   };
 
+  const handleToggleCheckIn = async (habit: HabitGoal, dateIso: string) => {
+    const existing = habit.checkIns.find(check => check.date === dateIso);
+    const next = habits.map(item => {
+      if (item.id !== habit.id) return item;
+      if (existing && (existing.status || 'WON') === 'WON') {
+        return { ...item, checkIns: item.checkIns.filter(check => check.date !== dateIso) };
+      }
+      const others = item.checkIns.filter(check => check.date !== dateIso);
+      return {
+        ...item,
+        checkIns: [{ date: dateIso, status: 'WON' as const, comment: existing?.comment, createdAt: Date.now() }, ...others].sort((a, b) => b.date.localeCompare(a.date)),
+      };
+    });
+    await persist(next);
+  };
+
   const handleConfirmCheckIn = async () => {
     if (!checkModalTarget) return;
     const { habit, dateIso } = checkModalTarget;
@@ -226,7 +260,7 @@ export default function MetasPage() {
       {/* Barra compacta Base 01 v3 */}
       <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-[var(--kaxxa-muted)]">
-          Marque suas vitórias (<strong className="font-medium text-[#6D5CE7]">Venci</strong>) e deslizes (<strong className="font-medium text-rose-500">Perdi</strong>) com anotações diárias
+          Toque em um dia para marcar ou desfazer uma vitória. Use os botões para registrar hoje e adicione notas quando precisar.
         </p>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -258,6 +292,7 @@ export default function MetasPage() {
             <Plus size={13} strokeWidth={2.2} />
             <span>Nova meta</span>
           </button>
+          {saving && <span className="text-[10px] text-[var(--kaxxa-muted)]" role="status">Salvando…</span>}
         </div>
       </header>
 
@@ -274,7 +309,7 @@ export default function MetasPage() {
 
           <div className="bg-[var(--kaxxa-surface-muted)] px-4 py-3 flex flex-col gap-0.5">
             <span className="text-[11px] text-[var(--kaxxa-muted)]">Venci</span>
-            <span className="text-2xl font-light text-[#6D5CE7] tabular-nums">
+            <span className="text-2xl font-light text-[#10B981] tabular-nums">
               {stats.won}
             </span>
             <span className="text-[10.5px] text-[var(--kaxxa-muted)]">Dias cumpridos</span>
@@ -339,7 +374,10 @@ export default function MetasPage() {
                 {/* Topo: Título + Descrição + Botões Venci / Perdi Hoje */}
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-[15px] font-medium text-[var(--kaxxa-ink)] truncate">{habit.name}</h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-[15px] font-medium text-[var(--kaxxa-ink)] truncate">{habit.name}</h3>
+                      <span className="px-2 py-0.5 rounded-full kaxxa-accent-bg-soft kaxxa-accent-text text-[10px] font-semibold tabular-nums">{getCurrentStreak(habit.checkIns, todayIso)} dias seguidos</span>
+                    </div>
                     {habit.description && (
                       <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5 line-clamp-2">{habit.description}</p>
                     )}
@@ -351,8 +389,8 @@ export default function MetasPage() {
                       onClick={() => handleQuickMarkToday(habit, 'WON')}
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
                         todayStatus === 'WON'
-                          ? 'bg-[#5144C4] dark:bg-[#6D5CE7] text-white'
-                          : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] hover:text-[#6D5CE7]'
+                          ? 'bg-[#0F6E4A] dark:bg-[#10B981] text-white'
+                          : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] hover:text-[#10B981]'
                       }`}
                     >
                       <Check size={11} />
@@ -403,7 +441,7 @@ export default function MetasPage() {
                   <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden flex">
                     {wonCount > 0 && (
                       <div
-                        className="h-full bg-[#5144C4] dark:bg-[#6D5CE7] transition-all duration-300"
+                        className="h-full bg-[#0F6E4A] dark:bg-[#10B981] transition-all duration-300"
                         style={{ width: `${winPct}%` }}
                       />
                     )}
@@ -421,7 +459,7 @@ export default function MetasPage() {
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-[10.5px] text-[var(--kaxxa-muted)] flex items-center gap-1">
                       <Calendar size={10.5} />
-                      Clique no dia para marcar Venci / Perdi ou comentar
+                      Toque para marcar Venci · duplo clique para registrar perda ou nota
                     </span>
                     {notesCount > 0 && (
                       <button
@@ -447,7 +485,8 @@ export default function MetasPage() {
                         <button
                           key={day}
                           type="button"
-                          onClick={() => openCheckInModal(habit, dateIso)}
+                          onClick={() => handleToggleCheckIn(habit, dateIso)}
+                          onDoubleClick={() => openCheckInModal(habit, dateIso)}
                           title={
                             status === 'WON'
                               ? `${day}/${selectedMonth}: Venci${check?.comment ? ` — ${check.comment}` : ''}`
@@ -457,7 +496,7 @@ export default function MetasPage() {
                           }
                           className={`relative h-7 rounded-lg text-[10.5px] font-medium tabular-nums flex items-center justify-center transition-colors ${
                             status === 'WON'
-                              ? 'bg-[#5144C4] dark:bg-[#6D5CE7] text-white'
+                              ? 'bg-[#0F6E4A] dark:bg-[#10B981] text-white'
                               : status === 'LOST'
                                 ? 'bg-rose-600 text-white'
                                 : isToday
@@ -489,7 +528,7 @@ export default function MetasPage() {
                           <div className="flex items-center gap-1.5 shrink-0">
                             <span
                               className={`w-1.5 h-1.5 rounded-full ${
-                                c.status === 'LOST' ? 'bg-rose-500' : 'bg-[#6D5CE7]'
+                                c.status === 'LOST' ? 'bg-rose-500' : 'bg-[#10B981]'
                               }`}
                             />
                             <span className="text-[var(--kaxxa-muted)] tabular-nums">
@@ -616,7 +655,7 @@ export default function MetasPage() {
                       onClick={() => setCheckStatus('WON')}
                       className={`py-2.5 px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors ${
                         checkStatus === 'WON'
-                          ? 'bg-[#5144C4] dark:bg-[#6D5CE7] border-transparent text-white'
+                          ? 'bg-[#0F6E4A] dark:bg-[#10B981] border-transparent text-white'
                           : 'bg-[var(--kaxxa-surface-muted)] border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                       }`}
                     >

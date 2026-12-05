@@ -534,7 +534,7 @@ function MinhaContaContent() {
           <div className="lg:col-span-4 space-y-4">
             <div className="kaxxa-card p-6 flex flex-col items-center text-center gap-3.5">
               <div className="relative group">
-                <div className="w-24 h-24 rounded-full overflow-hidden bg-gradient-to-br from-[#5144C4] to-[#8B7CFF] text-white flex items-center justify-center font-medium text-2xl ring-4 ring-[var(--kaxxa-surface-muted)] shadow-sm">
+                <div className="w-24 h-24 rounded-full overflow-hidden bg-gradient-to-br from-[#0F6E4A] to-[#22C55E] text-white flex items-center justify-center font-medium text-2xl ring-4 ring-[var(--kaxxa-surface-muted)] shadow-sm">
                   {userAvatar ? (
                     <img src={userAvatar} alt="Avatar" className="w-full h-full object-cover" />
                   ) : (
@@ -713,7 +713,7 @@ function MinhaContaContent() {
               <div className="kaxxa-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
                 <div className="space-y-1.5">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-[8px] kaxxa-accent-bg-soft">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#6D5CE7]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
                     Master Developer · Vitalício
                   </span>
                   <h2 className="text-xl sm:text-2xl font-light text-[var(--kaxxa-ink)] tracking-tight pt-1">{userEmail}</h2>
@@ -862,7 +862,7 @@ function MinhaContaContent() {
       {isCancelModalOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 flex items-center justify-center p-4"
             onClick={() => setIsCancelModalOpen(false)}
           >
             <div
@@ -920,7 +920,7 @@ function MinhaContaContent() {
       {isRefundModalOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 flex items-center justify-center p-4"
             onClick={() => setIsRefundModalOpen(false)}
           >
             <div
@@ -1002,7 +1002,7 @@ function MinhaContaContent() {
       {isDeleteModalOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 flex items-center justify-center p-4"
             onClick={() => setIsDeleteModalOpen(false)}
           >
             <div
@@ -1087,7 +1087,7 @@ function MinhaContaContent() {
       {isCropModalOpen && cropImageSrc && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 flex items-center justify-center p-4"
             onClick={() => {
               setIsCropModalOpen(false);
               setCropImageSrc(null);
@@ -1121,7 +1121,7 @@ function MinhaContaContent() {
 
               <div className="p-6 space-y-5">
                 <div
-                  className="relative w-[240px] h-[240px] mx-auto rounded-3xl overflow-hidden bg-[#17172A] border-2 border-[var(--kaxxa-accent)] cursor-grab active:cursor-grabbing select-none"
+                  className="relative w-[240px] h-[240px] mx-auto rounded-3xl overflow-hidden bg-[#0D1613] border-2 border-[var(--kaxxa-accent)] cursor-grab active:cursor-grabbing select-none"
                   onMouseDown={e => {
                     setIsDraggingCrop(true);
                     setDragStartPos({ x: e.clientX - cropOffset.x, y: e.clientY - cropOffset.y });
@@ -1184,7 +1184,7 @@ function MinhaContaContent() {
                     step="0.05"
                     value={cropScale}
                     onChange={e => setCropScale(parseFloat(e.target.value))}
-                    className="w-full h-1.5 bg-[var(--kaxxa-surface-muted)] rounded-lg appearance-none cursor-pointer accent-[#5144C4]"
+                    className="w-full h-1.5 bg-[var(--kaxxa-surface-muted)] rounded-lg appearance-none cursor-pointer accent-[#0F6E4A]"
                   />
                 </div>
               </div>

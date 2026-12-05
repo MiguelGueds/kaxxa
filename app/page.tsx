@@ -174,7 +174,7 @@ export default function LandingPage() {
   const activeIndex = VIEW_ORDER.indexOf(activeView);
 
   return (
-    <div className="min-h-screen bg-[var(--kaxxa-canvas)] text-[var(--kaxxa-ink)] relative overflow-x-clip selection:bg-[#5144C4] selection:text-white">
+    <div className="min-h-screen bg-[var(--kaxxa-canvas)] text-[var(--kaxxa-ink)] relative overflow-x-clip selection:bg-[#0F6E4A] selection:text-white">
       {/* Fundo estático em degradê */}
       <KaxxaFlowCanvas />
 
@@ -215,7 +215,7 @@ export default function LandingPage() {
               className="p-1.5 inline-flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors"
             >
               <Moon className="w-4 h-4 dark:hidden" />
-              <Sun className="w-4 h-4 hidden dark:block text-[#B2A7FF]" />
+              <Sun className="w-4 h-4 hidden dark:block text-[#34D399]" />
             </button>
 
             <Link
@@ -227,7 +227,7 @@ export default function LandingPage() {
 
             <Link
               href="/planos"
-              className="kaxxa-btn-sheen group inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-semibold bg-gradient-to-r from-[#5144C4] to-[#6D5CE7] hover:from-[#4338A8] hover:to-[#5144C4] dark:from-[#6D5CE7] dark:to-[#8B7CFF] text-white dark:text-[#17172A] transition-all"
+              className="kaxxa-btn-sheen group inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-semibold bg-gradient-to-r from-[#0F6E4A] to-[#10B981] hover:from-[#047857] hover:to-[#0F6E4A] dark:from-[#10B981] dark:to-[#22C55E] text-white dark:text-[#0D1613] transition-all"
             >
               <span>Começar</span>
               <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -262,7 +262,7 @@ export default function LandingPage() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5 kaxxa-stage-in kaxxa-stage-d2">
               <Link
                 href="/planos"
-                className="kaxxa-btn-sheen group inline-flex items-center gap-2 px-7 py-3.5 rounded-full text-[14px] font-semibold bg-gradient-to-r from-[#17172A] via-[#5144C4] to-[#6D5CE7] dark:from-[#6D5CE7] dark:via-[#8B7CFF] dark:to-[#B2A7FF] text-white dark:text-[#17172A] shadow-[0_16px_38px_-12px_rgba(81,68,196,0.55)] transition-all hover:scale-[1.015]"
+                className="kaxxa-btn-sheen group inline-flex items-center gap-2 px-7 py-3.5 rounded-full text-[14px] font-semibold bg-gradient-to-r from-[#0D1613] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#0D1613] shadow-[0_16px_38px_-12px_rgba(81,68,196,0.55)] transition-all hover:scale-[1.015]"
               >
                 <span>Começar agora</span>
                 <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -284,7 +284,7 @@ export default function LandingPage() {
           >
             <span>Explorar</span>
             <span className="relative w-[1.5px] h-8 rounded-full bg-[var(--kaxxa-border)] overflow-hidden">
-              <span className="absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-transparent via-[#6D5CE7] to-[#B2A7FF] kaxxa-scroll-drop" />
+              <span className="absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-transparent via-[#10B981] to-[#34D399] kaxxa-scroll-drop" />
             </span>
           </a>
         </section>
@@ -297,7 +297,7 @@ export default function LandingPage() {
             <div>
               {/* Linha estática do ciclo selecionado */}
               <div aria-hidden="true" className="relative h-[1.5px] w-full bg-[var(--kaxxa-border)] overflow-hidden mb-8">
-                <div className="h-full w-full bg-gradient-to-r from-[#5144C4] via-[#6D5CE7] to-[#B2A7FF]" />
+                <div className="h-full w-full bg-gradient-to-r from-[#0F6E4A] via-[#10B981] to-[#34D399]" />
               </div>
 
               {/* Cabeçalho limpo + seletor deslizante */}
@@ -317,7 +317,7 @@ export default function LandingPage() {
                     <span
                       aria-hidden="true"
                       style={{ transform: `translateX(${activeIndex * 100}%)` }}
-                      className="absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.6px)] rounded-full bg-[#17172A] dark:bg-[#6D5CE7] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                      className="absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.6px)] rounded-full bg-[#0D1613] dark:bg-[#10B981] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
                     />
                     {VIEW_ORDER.map((key) => {
                       const active = activeView === key;
@@ -331,7 +331,7 @@ export default function LandingPage() {
                           }}
                           className={`relative z-10 py-1.5 text-[12px] font-medium text-center transition-colors ${
                             active
-                              ? 'text-[#F3F2FC] dark:text-[#17172A] font-semibold'
+                              ? 'text-[#F0F5F3] dark:text-[#0D1613] font-semibold'
                               : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                           }`}
                         >
@@ -372,12 +372,12 @@ export default function LandingPage() {
                       <path
                         d={current.curve}
                         fill="none"
-                        stroke="#6D5CE7"
+                        stroke="#10B981"
                         strokeWidth="2.2"
                         strokeLinecap="round"
                         className="kaxxa-curve-draw"
                       />
-                      <circle cx="180" cy="48" r="3.5" fill="#8B7CFF" />
+                      <circle cx="180" cy="48" r="3.5" fill="#22C55E" />
                     </svg>
 
                     <div className="relative z-10 grid grid-cols-6 gap-3 sm:gap-4 items-end h-[132px] pt-3">
@@ -397,8 +397,8 @@ export default function LandingPage() {
                                 style={{ height: `${bar.h}%` }}
                                 className={`w-full rounded-t-2xl kaxxa-bar-grow transition-all duration-200 ${
                                   isHovered || (hoveredBar === null && isLast)
-                                    ? 'bg-gradient-to-t from-[#5144C4] to-[#8B7CFF] shadow-[0_8px_22px_-6px_rgba(81,68,196,0.5)]'
-                                    : 'bg-[#5144C4]/15 dark:bg-violet-400/15 group-hover:bg-[#6D5CE7]/40'
+                                    ? 'bg-gradient-to-t from-[#0F6E4A] to-[#22C55E] shadow-[0_8px_22px_-6px_rgba(81,68,196,0.5)]'
+                                    : 'bg-[#0F6E4A]/15 dark:bg-emerald-400/15 group-hover:bg-[#10B981]/40'
                                 }`}
                               />
                             </div>
@@ -447,7 +447,7 @@ export default function LandingPage() {
                     <div className="h-1.5 w-full rounded-full bg-[var(--kaxxa-border)] overflow-hidden">
                       <div
                         style={{ width: `${current.allocationPct}%` }}
-                        className="h-full rounded-full bg-gradient-to-r from-[#5144C4] to-[#8B7CFF] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                        className="h-full rounded-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
                       />
                     </div>
                   </div>
@@ -486,7 +486,7 @@ export default function LandingPage() {
                     {/* Linha esmeralda animada no hover */}
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -top-[1px] left-0 h-[1.5px] w-0 bg-gradient-to-r from-[#5144C4] to-[#8B7CFF] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:w-full"
+                      className="pointer-events-none absolute -top-[1px] left-0 h-[1.5px] w-0 bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:w-full"
                     />
 
                     <div className="flex items-start justify-between gap-4">
@@ -565,7 +565,7 @@ export default function LandingPage() {
 
                 <Link
                   href="/planos"
-                  className="kaxxa-btn-sheen group inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full text-[14px] font-semibold bg-gradient-to-r from-[#17172A] via-[#5144C4] to-[#6D5CE7] dark:from-[#6D5CE7] dark:via-[#8B7CFF] dark:to-[#B2A7FF] text-white dark:text-[#17172A] shadow-[0_16px_36px_-12px_rgba(81,68,196,0.5)] transition-all hover:scale-[1.015]"
+                  className="kaxxa-btn-sheen group inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full text-[14px] font-semibold bg-gradient-to-r from-[#0D1613] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#0D1613] shadow-[0_16px_36px_-12px_rgba(81,68,196,0.5)] transition-all hover:scale-[1.015]"
                 >
                   <span>Ativar meu Kaxxa</span>
                   <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />

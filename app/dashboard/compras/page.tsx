@@ -4,7 +4,6 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Archive,
-  ArrowDownLeft,
   ArrowRight,
   Check,
   CheckCheck,
@@ -98,8 +97,7 @@ export default function ComprasPage() {
   const { isConcealed } = usePrivacy();
   const [lists, setLists] = useState<ShoppingList[]>(() => shoppingListsService.getCachedLists());
   const [selectedId, setSelectedId] = useState<string | null>(() => shoppingListsService.getCachedLists()[0]?.id || null);
-  const [cloudAvailable, setCloudAvailable] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => shoppingListsService.getCachedLists().length === 0);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
   const [isNewListOpen, setIsNewListOpen] = useState(false);
@@ -120,29 +118,35 @@ export default function ComprasPage() {
   const [creatingExpense, setCreatingExpense] = useState(false);
   const persistQueue = useRef<Promise<void>>(Promise.resolve());
   const quickAddRef = useRef<HTMLInputElement>(null);
+  const financeDataLoaded = useRef(false);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      shoppingListsService.fetchLists(),
-      accountsService.fetchAccounts(),
-      categoriesService.fetchCategories(),
-    ]).then(([shoppingData, accountData, categoryData]) => {
+    shoppingListsService.fetchLists().then(shoppingData => {
       if (!active) return;
       setLists(shoppingData.lists);
-      setCloudAvailable(shoppingData.cloudAvailable);
-      setAccounts(accountData || []);
-      setCategories(categoryData || []);
       setSelectedId(current => current && shoppingData.lists.some(list => list.id === current)
         ? current
         : shoppingData.lists[0]?.id || null);
     }).catch(() => {
-      if (active) setCloudAvailable(false);
+      // A lista local continua disponível mesmo quando a nuvem está lenta.
     }).finally(() => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!showExpenseForm || financeDataLoaded.current) return;
+    financeDataLoaded.current = true;
+    Promise.all([accountsService.fetchAccounts(), categoriesService.fetchCategories()])
+      .then(([accountData, categoryData]) => {
+        setAccounts(accountData || []);
+        setCategories(categoryData || []);
+        setExpenseAccount(current => current || accountData?.[0]?.id || '');
+      })
+      .catch(() => { financeDataLoaded.current = false; });
+  }, [showExpenseForm]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -186,10 +190,8 @@ export default function ComprasPage() {
     persistQueue.current = persistQueue.current.then(async () => {
       const result = await shoppingListsService.saveList(updated);
       setLists(previous => [result.list, ...previous.filter(list => list.id !== result.list.id)]);
-      if (result.cloudSaved) setCloudAvailable(true);
-      else setCloudAvailable(false);
       if (message) showToastMessage(message);
-    }).catch(() => setCloudAvailable(false)).finally(() => setSaving(false));
+    }).catch(() => showToastMessage('Não foi possível salvar a lista. Tente novamente.')).finally(() => setSaving(false));
   };
 
   const updateSelected = (patch: Partial<ShoppingList>, message?: string) => {
@@ -250,6 +252,11 @@ export default function ComprasPage() {
   const updateItem = (itemId: string, patch: Partial<ShoppingListItem>) => {
     if (!selectedList) return;
     updateSelected({ items: selectedList.items.map(item => item.id === itemId ? { ...item, ...patch } : item) });
+  };
+
+  const markAllItems = (checked: boolean) => {
+    if (!selectedList) return;
+    updateSelected({ items: selectedList.items.map(item => ({ ...item, checked })) });
   };
 
   const duplicateList = (list: ShoppingList) => {
@@ -364,13 +371,6 @@ export default function ComprasPage() {
         </button>
       </header>
 
-      {!cloudAvailable && !loading && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/8 px-3.5 py-2.5 text-[11px] text-[var(--kaxxa-muted)]">
-          <ArrowDownLeft size={14} className="text-amber-600 shrink-0 mt-0.5" />
-          <span>As listas ficam salvas neste dispositivo enquanto a sincronização em nuvem não estiver disponível.</span>
-        </div>
-      )}
-
       {isNewListOpen && (
         <form onSubmit={handleCreateList} className="kaxxa-card p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr_1fr_1fr_auto] gap-3 items-end">
           <label className="block">
@@ -413,7 +413,7 @@ export default function ComprasPage() {
         </div>
       </section>
 
-      {loading ? (
+      {loading && lists.length === 0 ? (
         <div className="kaxxa-card min-h-56 flex items-center justify-center gap-2 text-xs text-[var(--kaxxa-muted)]"><LoaderCircle size={16} className="animate-spin" /> Carregando suas listas...</div>
       ) : lists.length === 0 ? (
         <section className="kaxxa-card min-h-[340px] flex flex-col items-center justify-center text-center p-7">
@@ -548,7 +548,7 @@ export default function ComprasPage() {
 
               <section className="kaxxa-card overflow-hidden">
                 <div className="px-4 py-3 border-b border-[var(--kaxxa-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2"><ListChecks size={15} className="kaxxa-accent-text" /><h3 className="text-xs font-semibold text-[var(--kaxxa-ink)]">Itens da compra</h3><span className="text-[9px] text-[var(--kaxxa-muted)]">{checkedCount} de {totalItems} marcados</span></div>
+                  <div className="flex flex-wrap items-center gap-2"><ListChecks size={15} className="kaxxa-accent-text" /><h3 className="text-xs font-semibold text-[var(--kaxxa-ink)]">Itens da compra</h3><span className="text-[9px] text-[var(--kaxxa-muted)]">{checkedCount} de {totalItems} marcados</span>{selectedList.status === 'ACTIVE' && pendingCount > 0 && <button type="button" onClick={() => markAllItems(true)} className="ml-1 rounded-lg px-2 py-1 text-[9px] font-semibold kaxxa-accent-bg-soft kaxxa-accent-text">Marcar pendentes</button>}{selectedList.status === 'ACTIVE' && checkedCount > 0 && <button type="button" onClick={() => markAllItems(false)} className="rounded-lg px-2 py-1 text-[9px] font-semibold text-[var(--kaxxa-muted)] hover:bg-[var(--kaxxa-surface-muted)]">Desmarcar todos</button>}</div>
                   {totalItems > 4 && <div className="relative"><Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)]" /><input value={itemSearch} onChange={event => setItemSearch(event.target.value)} placeholder="Buscar item" className="w-full sm:w-44 h-8 rounded-lg border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] pl-8 pr-2 text-[10px] text-[var(--kaxxa-ink)] outline-none focus:border-[var(--kaxxa-accent)]" /></div>}
                 </div>
 

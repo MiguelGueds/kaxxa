@@ -119,6 +119,7 @@ export default function SaldoExtratoPage() {
   const [importStep, setImportStep] = useState<1 | 2>(1);
   const [selectedImportBank, setSelectedImportBank] = useState('Mercado Pago');
   const [deleteCandidate, setDeleteCandidate] = useState<TransactionItem | null>(null);
+  const [selectedTransactionIds, setSelectedTransactionIds] = useState<Set<string>>(() => new Set());
 
   // Filtros
   const [activeTab, setActiveTab] = useState<'ALL' | 'INCOME' | 'EXPENSE' | 'THIRD_PARTY' | 'TRANSFERS'>('ALL');
@@ -726,27 +727,46 @@ export default function SaldoExtratoPage() {
   };
 
   // Excluir Lançamento (aguarda exclusão definitiva na nuvem e limpa caches)
-  const handleDeleteTransaction = async (id: string | number) => {
+  const handleDeleteTransaction = async (id: string | number, quiet = false): Promise<boolean> => {
     const target = transactions.find(t => t.id === id);
     setTransactions(prev => prev.filter(t => t.id !== id));
     setDeleteCandidate(null);
 
+    const revertedBalance = target
+      ? target.type === 'INCOME' ? -target.amount : Math.abs(target.amount)
+      : 0;
     if (target) {
       setBanks(prev => prev.map(b => {
         if (b.name === target.bank) {
-          const revert = target.type === 'INCOME' ? -target.amount : Math.abs(target.amount);
-          return { ...b, balance: b.balance + revert };
+          return { ...b, balance: b.balance + revertedBalance };
         }
         return b;
       }));
     }
 
     try {
-      await transactionsService.deleteTransaction(id.toString());
+      const deleted = await transactionsService.deleteTransaction(id.toString());
+      if (!deleted) throw new Error('Não foi possível excluir o lançamento. Entre novamente na sua conta.');
       window.dispatchEvent(new CustomEvent('kaxxa_refresh_data'));
+      return true;
     } catch (err) {
       console.error('Erro ao excluir transação no Supabase:', err);
+      if (target) {
+        setTransactions(prev => prev.some(tx => String(tx.id) === String(target.id)) ? prev : [target, ...prev]);
+        setBanks(prev => prev.map(bank => bank.name === target.bank ? { ...bank, balance: bank.balance - revertedBalance } : bank));
+      }
+      if (!quiet) window.alert('Não foi possível excluir esse lançamento. Ele continua no extrato.');
+      return false;
     }
+  };
+
+  const handleDeleteSelectedTransactions = async () => {
+    const ids = filteredTransactions.filter(tx => selectedTransactionIds.has(String(tx.id))).map(tx => tx.id);
+    if (!ids.length || !window.confirm(`Excluir ${ids.length} lançamento(s) selecionado(s) do extrato? Essa ação não pode ser desfeita.`)) return;
+    const results = await Promise.all(ids.map(id => handleDeleteTransaction(id, true)));
+    const failedIds = ids.filter((_, index) => !results[index]).map(String);
+    setSelectedTransactionIds(new Set(failedIds));
+    if (failedIds.length) window.alert(`${failedIds.length} lançamento(s) não puderam ser excluídos. Eles continuam selecionados no extrato.`);
   };
 
   // Filtragem
@@ -769,6 +789,10 @@ export default function SaldoExtratoPage() {
       return true;
     });
   }, [transactions, activeTab, selectedBankFilter, searchQuery]);
+
+  useEffect(() => {
+    setSelectedTransactionIds(new Set());
+  }, [activeTab, selectedBankFilter, searchQuery]);
 
   return (
     <>
@@ -848,7 +872,7 @@ export default function SaldoExtratoPage() {
             <div className="grid grid-cols-3 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
               <div className="bg-[var(--kaxxa-surface-muted)] px-3 py-2 flex flex-col gap-0.5 min-w-0">
                 <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Entradas</span>
-                <strong className="text-xs sm:text-[13px] font-medium text-[#6D5CE7] tabular-nums truncate">
+                <strong className="text-xs sm:text-[13px] font-medium text-[#10B981] tabular-nums truncate">
                   +R$ {formatCurrency(totalIncome)}
                 </strong>
               </div>
@@ -1005,7 +1029,7 @@ export default function SaldoExtratoPage() {
                         </p>
                         <div className="w-full h-1.5 bg-[var(--kaxxa-surface)] rounded-full overflow-hidden mt-2">
                           <div
-                            className="h-full bg-gradient-to-r from-[#5144C4] to-[#8B7CFF] rounded-full transition-all duration-500"
+                            className="h-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] rounded-full transition-all duration-500"
                             style={{ width: `${Math.min(100, pct)}%` }}
                           />
                         </div>
@@ -1301,6 +1325,18 @@ export default function SaldoExtratoPage() {
             </div>
           </div>
 
+          <div className="px-4 py-2 border-b border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] cursor-pointer">
+              <input type="checkbox" aria-label="Selecionar todos os lançamentos visíveis" checked={filteredTransactions.length > 0 && filteredTransactions.every(tx => selectedTransactionIds.has(String(tx.id)))} onChange={e => setSelectedTransactionIds(e.target.checked ? new Set(filteredTransactions.map(tx => String(tx.id))) : new Set())} className="accent-emerald-600" />
+              Selecionar lançamentos visíveis
+            </label>
+            {selectedTransactionIds.size > 0 && (
+              <button type="button" onClick={handleDeleteSelectedTransactions} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/15">
+                <Trash2 size={13} /> Excluir {selectedTransactionIds.size} selecionado(s)
+              </button>
+            )}
+          </div>
+
           {/* Lista de Lançamentos */}
           <div className="divide-y divide-[var(--kaxxa-border)]">
             {filteredTransactions.length > 0 ? (
@@ -1316,13 +1352,14 @@ export default function SaldoExtratoPage() {
                     className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-[var(--kaxxa-surface-muted)]/75 transition-colors group"
                   >
                     <div className="flex items-center gap-3 min-w-0">
+                      <input type="checkbox" aria-label={`Selecionar ${tx.name}`} checked={selectedTransactionIds.has(String(tx.id))} onChange={e => setSelectedTransactionIds(prev => { const next = new Set(prev); e.target.checked ? next.add(String(tx.id)) : next.delete(String(tx.id)); return next; })} className="accent-emerald-600 shrink-0" />
                       {/* Ícone circular com contraste adaptado ao modo claro e escuro */}
                       <div
                         className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 ${
                           isTransfer
                             ? 'bg-sky-500/12 text-sky-600 dark:text-sky-400'
                             : isIncome
-                              ? 'bg-violet-500/12 text-violet-600 dark:text-violet-400'
+                              ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
                               : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
                         }`}
                       >
@@ -1370,7 +1407,7 @@ export default function SaldoExtratoPage() {
                           isTransfer
                             ? 'text-sky-600 dark:text-sky-400'
                             : isIncome
-                              ? 'text-violet-600 dark:text-violet-400'
+                              ? 'text-emerald-600 dark:text-emerald-400'
                               : 'text-rose-600 dark:text-rose-400'
                         }`}
                       >
@@ -1414,7 +1451,7 @@ export default function SaldoExtratoPage() {
       {isModalOpen && (
         <PortalModal>
           <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/70 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 transition-all duration-200"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/70 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 transition-all duration-200"
             onClick={() => { setIsModalOpen(false); setEditingTransaction(null); }}
           >
             <div 
@@ -1423,9 +1460,9 @@ export default function SaldoExtratoPage() {
             >
             
             {/* Cabeçalho Executivo Preto + Esmeralda */}
-            <div className="px-5 py-3.5 bg-[#17172A] text-white flex justify-between items-center gap-3 shrink-0">
+            <div className="px-5 py-3.5 bg-[#0D1613] text-white flex justify-between items-center gap-3 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-[#5144C4] text-[#B2A7FF] flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[#0F6E4A] text-[#34D399] flex items-center justify-center shrink-0">
                   <Wallet size={15} />
                 </div>
                 <div className="min-w-0">
@@ -1473,11 +1510,11 @@ export default function SaldoExtratoPage() {
                   }}
                   className={`py-1.5 px-3 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
                     transactionType === 'INCOME' 
-                      ? 'bg-[#5144C4] text-white shadow-xs'
+                      ? 'bg-[#0F6E4A] text-white shadow-xs'
                       : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                   }`}
                 >
-                  <ArrowUp size={13} className={transactionType === 'INCOME' ? 'text-violet-200' : ''} />
+                  <ArrowUp size={13} className={transactionType === 'INCOME' ? 'text-emerald-200' : ''} />
                   Entrada / Receita
                 </button>
               </div>
@@ -1492,7 +1529,7 @@ export default function SaldoExtratoPage() {
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder="0,00"
-                    className="w-full bg-[var(--kaxxa-surface-muted)] border border-[#5144C4]/50 rounded-xl py-2 px-3 text-sm text-[var(--kaxxa-ink)] font-bold tabular-nums placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#5144C4]"
+                    className="w-full bg-[var(--kaxxa-surface-muted)] border border-[#0F6E4A]/50 rounded-xl py-2 px-3 text-sm text-[var(--kaxxa-ink)] font-bold tabular-nums placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#0F6E4A]"
                   />
                   <div className="flex flex-wrap gap-1 mt-1">
                     {[50, 100, 200, 500].map(val => (
@@ -1515,7 +1552,7 @@ export default function SaldoExtratoPage() {
                       <button
                         type="button"
                         onClick={() => setDate(new Date().toISOString().split('T')[0])}
-                        className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-[#5144C4]/12 text-[#5144C4] dark:text-[#B2A7FF] font-semibold"
+                        className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-[#0F6E4A]/12 text-[#0F6E4A] dark:text-[#34D399] font-semibold"
                       >
                         Hoje
                       </button>
@@ -1536,7 +1573,7 @@ export default function SaldoExtratoPage() {
                     type="date" 
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="w-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] rounded-xl py-2 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4] cursor-pointer font-medium"
+                    className="w-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] rounded-xl py-2 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium"
                   />
                 </div>
               </div>
@@ -1557,7 +1594,7 @@ export default function SaldoExtratoPage() {
                     }
                   }}
                   placeholder="Ex: Supermercado, Uber, iFood, Salário..."
-                  className="w-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] rounded-xl py-2 px-3 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#5144C4] font-medium"
+                  className="w-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] rounded-xl py-2 px-3 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#0F6E4A] font-medium"
                 />
               </div>
 
@@ -1577,7 +1614,7 @@ export default function SaldoExtratoPage() {
                   <CategoryPicker
                     categories={transactionType === 'EXPENSE' ? expenseCategories : incomeCategories}
                     value={selectedCategory}
-                    accent={transactionType === 'EXPENSE' ? 'rose' : 'violet'}
+                    accent={transactionType === 'EXPENSE' ? 'rose' : 'green'}
                     onChange={(catName) => {
                       const availableCategories = transactionType === 'EXPENSE' ? expenseCategories : incomeCategories;
                       selectCategory(catName, availableCategories);
@@ -1595,7 +1632,7 @@ export default function SaldoExtratoPage() {
                   <button
                     type="button"
                     onClick={() => setIsQuickAccountOpen(v => !v)}
-                    className="text-[10.5px] font-semibold text-[#5144C4] dark:text-[#B2A7FF] hover:underline flex items-center gap-1"
+                    className="text-[10.5px] font-semibold text-[#0F6E4A] dark:text-[#34D399] hover:underline flex items-center gap-1"
                   >
                     <Plus size={11} />
                     {isQuickAccountOpen ? 'Fechar' : 'Nova conta'}
@@ -1609,7 +1646,7 @@ export default function SaldoExtratoPage() {
                       setSelectedBank(e.target.value);
                       if (e.target.value) setAccountError('');
                     }}
-                    className={`w-full bg-[var(--kaxxa-surface-muted)] border rounded-xl py-2 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4] cursor-pointer font-medium ${
+                    className={`w-full bg-[var(--kaxxa-surface-muted)] border rounded-xl py-2 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium ${
                       accountError ? 'border-rose-500 ring-1 ring-rose-500/30' : 'border-[var(--kaxxa-border)]'
                     }`}
                   >
@@ -1629,19 +1666,19 @@ export default function SaldoExtratoPage() {
                 )}
 
                 {isQuickAccountOpen && (
-                  <div className="rounded-xl border border-[#5144C4]/30 bg-[var(--kaxxa-surface-muted)] p-2.5 space-y-2">
+                  <div className="rounded-xl border border-[#0F6E4A]/30 bg-[var(--kaxxa-surface-muted)] p-2.5 space-y-2">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <input
                         type="text"
                         value={quickAccountName}
                         onChange={(e) => setQuickAccountName(e.target.value)}
                         placeholder="Nome (ex: Itaú, Inter...)"
-                        className="w-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-xl py-1.5 px-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4]"
+                        className="w-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-xl py-1.5 px-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
                       />
                       <select
                         value={quickAccountType}
                         onChange={(e) => setQuickAccountType(e.target.value)}
-                        className="w-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-xl py-1.5 px-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4]"
+                        className="w-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-xl py-1.5 px-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
                       >
                         <option value="CHECKING">Conta Corrente</option>
                         <option value="SAVINGS">Poupança</option>
@@ -1656,13 +1693,13 @@ export default function SaldoExtratoPage() {
                         value={quickAccountBalance}
                         onChange={(e) => setQuickAccountBalance(e.target.value)}
                         placeholder="Saldo inicial (R$)"
-                        className="flex-1 bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-xl py-1.5 px-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4]"
+                        className="flex-1 bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-xl py-1.5 px-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
                       />
                       <button
                         type="button"
                         disabled={creatingQuickAccount || !quickAccountName.trim()}
                         onClick={handleQuickCreateAccount}
-                        className="px-3 py-1.5 rounded-xl bg-[#5144C4] hover:bg-[#4338A8] disabled:opacity-50 text-white text-xs font-semibold shrink-0"
+                        className="px-3 py-1.5 rounded-xl bg-[#0F6E4A] hover:bg-[#047857] disabled:opacity-50 text-white text-xs font-semibold shrink-0"
                       >
                         {creatingQuickAccount ? '...' : 'Salvar'}
                       </button>
@@ -1683,7 +1720,7 @@ export default function SaldoExtratoPage() {
                       type="checkbox" 
                       checked={isThirdParty}
                       onChange={(e) => setIsThirdParty(e.target.checked)}
-                      className="rounded accent-[#5144C4] w-4 h-4 cursor-pointer shrink-0"
+                      className="rounded accent-[#0F6E4A] w-4 h-4 cursor-pointer shrink-0"
                     />
                   </label>
 
@@ -1693,7 +1730,7 @@ export default function SaldoExtratoPage() {
                         <select
                           value={thirdPartyName}
                           onChange={(e) => setThirdPartyName(e.target.value)}
-                          className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] py-2 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4] font-medium"
+                          className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] py-2 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] font-medium"
                         >
                           <option value="">Selecione a pessoa...</option>
                           {registeredThirdParties.map(r => (
@@ -1707,7 +1744,7 @@ export default function SaldoExtratoPage() {
                             value={thirdPartyName}
                             onChange={(e) => setThirdPartyName(e.target.value)}
                             placeholder="Nome da pessoa..."
-                            className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] py-2 px-3 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#5144C4] font-medium"
+                            className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] py-2 px-3 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#0F6E4A] font-medium"
                           />
                           <p className="text-[10.5px] text-[var(--kaxxa-muted)]">
                             Cadastre em{' '}
@@ -1736,7 +1773,7 @@ export default function SaldoExtratoPage() {
                 type="button" 
                 onClick={handleSaveTransaction}
                 disabled={!(transactionType === 'EXPENSE' && isThirdParty) && !selectedCategory}
-                className="flex-1 px-3 py-2 rounded-full bg-[#5144C4] hover:bg-[#4338A8] text-white font-semibold text-xs transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 px-3 py-2 rounded-full bg-[#0F6E4A] hover:bg-[#047857] text-white font-semibold text-xs transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Salvar lançamento
               </button>
@@ -1763,7 +1800,7 @@ export default function SaldoExtratoPage() {
               
               <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex justify-between items-center bg-[#F8FAFC] shrink-0">
                 <h2 className="text-sm font-bold text-[#181B22] flex items-center gap-2">
-                  <ArrowRightLeft size={15} className="text-[#5144C4]" />
+                  <ArrowRightLeft size={15} className="text-[#0F6E4A]" />
                   Transferir entre Minhas Contas
                 </h2>
               </div>
@@ -1776,7 +1813,7 @@ export default function SaldoExtratoPage() {
                     <select 
                       value={transferOrigin}
                       onChange={(e) => setTransferOrigin(e.target.value)}
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#5144C4] cursor-pointer font-medium"
+                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium"
                     >
                       {banks.map(b => (
                         <option key={b.id} value={b.name}>{b.name}</option>
@@ -1789,7 +1826,7 @@ export default function SaldoExtratoPage() {
                     <select 
                       value={transferDest}
                       onChange={(e) => setTransferDest(e.target.value)}
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#5144C4] cursor-pointer font-medium"
+                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium"
                     >
                       {banks.map(b => (
                         <option key={b.id} value={b.name}>{b.name}</option>
@@ -1807,7 +1844,7 @@ export default function SaldoExtratoPage() {
                       value={transferAmount}
                       onChange={(e) => setTransferAmount(e.target.value)}
                       placeholder="0,00"
-                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] font-bold focus:outline-none focus:border-[#5144C4]"
+                      className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] font-bold focus:outline-none focus:border-[#0F6E4A]"
                     />
                   </div>
 
@@ -1835,7 +1872,7 @@ export default function SaldoExtratoPage() {
                 <button 
                   type="button" 
                   onClick={handleConfirmTransfer}
-                  className="flex-1 px-3 py-2 rounded-xl bg-[#5144C4] hover:bg-[#4338A8] text-white font-semibold text-xs transition-all shadow-md active:scale-95"
+                  className="flex-1 px-3 py-2 rounded-xl bg-[#0F6E4A] hover:bg-[#047857] text-white font-semibold text-xs transition-all shadow-md active:scale-95"
                 >
                   Confirmar Transferência
                 </button>
@@ -1862,7 +1899,7 @@ export default function SaldoExtratoPage() {
               
               <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex justify-between items-center bg-[#F8FAFC] shrink-0">
                 <h2 className="text-sm font-bold text-[#181B22] flex items-center gap-2">
-                  <CreditCard size={15} className="text-[#8B7CFF]" />
+                  <CreditCard size={15} className="text-[#22C55E]" />
                   Pagar Fatura de Cartão com Saldo
                 </h2>
               </div>
@@ -1903,7 +1940,7 @@ export default function SaldoExtratoPage() {
                       step="0.01"
                       value={payAmount}
                       onChange={(e) => setPayAmount(e.target.value)}
-                      className="w-full bg-[#F1F3F7] border border-[#8B7CFF]/30 rounded-xl py-2 px-3 text-xs text-[#8B7CFF] font-bold focus:outline-none"
+                      className="w-full bg-[#F1F3F7] border border-[#22C55E]/30 rounded-xl py-2 px-3 text-xs text-[#22C55E] font-bold focus:outline-none"
                     />
                   </div>
 
@@ -1931,7 +1968,7 @@ export default function SaldoExtratoPage() {
                 <button 
                   type="button" 
                   onClick={handleConfirmPayInvoice}
-                  className="flex-1 px-3 py-2 rounded-xl bg-[#8B7CFF] hover:bg-[#0284C7] text-white font-semibold text-xs transition-all shadow-md active:scale-95"
+                  className="flex-1 px-3 py-2 rounded-xl bg-[#22C55E] hover:bg-[#0284C7] text-white font-semibold text-xs transition-all shadow-md active:scale-95"
                 >
                   Confirmar Pagamento
                 </button>
@@ -1958,7 +1995,7 @@ export default function SaldoExtratoPage() {
               
               <div className="px-5 py-3.5 border-b border-[#E5E7EB] flex justify-between items-center bg-[#F8FAFC] shrink-0">
                 <h2 className="text-sm font-bold text-[#181B22] flex items-center gap-2">
-                  <Upload size={15} className="text-[#5144C4]" />
+                  <Upload size={15} className="text-[#0F6E4A]" />
                   Importar Extrato Bancário
                 </h2>
               </div>
@@ -1972,7 +2009,7 @@ export default function SaldoExtratoPage() {
                       <select 
                         value={selectedImportBank}
                         onChange={(e) => setSelectedImportBank(e.target.value)}
-                        className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#5144C4] cursor-pointer font-medium"
+                        className="w-full bg-[#F1F3F7] border border-[#E5E7EB] rounded-xl py-2 px-3 text-xs text-[#181B22] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium"
                       >
                         {banks.map(b => (
                           <option key={b.id} value={b.name}>{b.name}</option>
@@ -1982,9 +2019,9 @@ export default function SaldoExtratoPage() {
 
                     <div 
                       onClick={() => setImportStep(2)}
-                      className="border-2 border-dashed border-[#CBD5E1] hover:border-[#5144C4] rounded-2xl p-8 text-center cursor-pointer transition-all bg-[#F8FAFC] hover:bg-[#5144C4]/[0.03]"
+                      className="border-2 border-dashed border-[#CBD5E1] hover:border-[#0F6E4A] rounded-2xl p-8 text-center cursor-pointer transition-all bg-[#F8FAFC] hover:bg-[#0F6E4A]/[0.03]"
                     >
-                      <div className="w-12 h-12 rounded-full bg-[#5144C4]/10 text-[#5144C4] flex items-center justify-center mx-auto mb-3 border border-[#5144C4]/20">
+                      <div className="w-12 h-12 rounded-full bg-[#0F6E4A]/10 text-[#0F6E4A] flex items-center justify-center mx-auto mb-3 border border-[#0F6E4A]/20">
                         <FileSpreadsheet size={22} />
                       </div>
                       <h3 className="text-xs font-bold text-[#181B22] mb-1">Arraste seu arquivo de extrato aqui</h3>
@@ -2000,7 +2037,7 @@ export default function SaldoExtratoPage() {
                       <span className="text-xs font-bold text-[#181B22]">Lançamentos Identificados ({extractedExtrato.length})</span>
                       <button 
                         onClick={() => setImportStep(1)}
-                        className="text-[11px] text-[#5144C4] font-bold hover:underline"
+                        className="text-[11px] text-[#0F6E4A] font-bold hover:underline"
                       >
                         Trocar arquivo
                       </button>
@@ -2011,7 +2048,7 @@ export default function SaldoExtratoPage() {
                         <div 
                           key={row.id} 
                           className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-all ${
-                            row.checked ? 'bg-[#F8FAFC] border-[#5144C4]/30' : 'bg-[#FFFFFF] border-[#E5E7EB] opacity-50'
+                            row.checked ? 'bg-[#F8FAFC] border-[#0F6E4A]/30' : 'bg-[#FFFFFF] border-[#E5E7EB] opacity-50'
                           }`}
                         >
                           <div className="flex items-center gap-2.5">
@@ -2022,14 +2059,14 @@ export default function SaldoExtratoPage() {
                                 const chk = e.target.checked;
                                 setExtractedExtrato(prev => prev.map(r => r.id === row.id ? { ...r, checked: chk } : r));
                               }}
-                              className="rounded accent-[#5144C4] w-4 h-4 cursor-pointer"
+                              className="rounded accent-[#0F6E4A] w-4 h-4 cursor-pointer"
                             />
                             <div>
                               <p className="font-bold text-[#181B22] truncate">{row.name}</p>
                               <p className="text-[10px] text-[#64748B]">{row.date} • {row.category}</p>
                             </div>
                           </div>
-                          <span className={`font-bold ${row.type === 'INCOME' ? 'text-[#5144C4]' : 'text-rose-500'}`}>
+                          <span className={`font-bold ${row.type === 'INCOME' ? 'text-[#0F6E4A]' : 'text-rose-500'}`}>
                             {row.type === 'INCOME' ? '+' : '-'} R$ {formatCurrency(Math.abs(row.amount))}
                           </span>
                         </div>
@@ -2052,7 +2089,7 @@ export default function SaldoExtratoPage() {
                   <button 
                     type="button" 
                     onClick={handleConfirmImport}
-                    className="flex-1 px-3 py-2 rounded-xl bg-[#5144C4] hover:bg-[#4338A8] text-white font-semibold text-xs transition-all shadow-md active:scale-95"
+                    className="flex-1 px-3 py-2 rounded-xl bg-[#0F6E4A] hover:bg-[#047857] text-white font-semibold text-xs transition-all shadow-md active:scale-95"
                   >
                     Importar ({extractedExtrato.filter(r => r.checked).length}) Lançamentos
                   </button>
@@ -2106,7 +2143,7 @@ export default function SaldoExtratoPage() {
                       step="0.01"
                       value={editAccountBalance}
                       onChange={e => setEditAccountBalance(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2 border border-[#E5E7EB] rounded-xl text-sm font-bold text-[#181B22] focus:outline-none focus:border-[#5144C4]"
+                      className="w-full pl-9 pr-3 py-2 border border-[#E5E7EB] rounded-xl text-sm font-bold text-[#181B22] focus:outline-none focus:border-[#0F6E4A]"
                       placeholder="0.00"
                     />
                   </div>
@@ -2137,7 +2174,7 @@ export default function SaldoExtratoPage() {
                         setIsManagingAccount(false);
                       }
                     }}
-                    className="flex-1 py-2 px-3 rounded-xl bg-[#5144C4] hover:bg-[#4338A8] text-white font-semibold text-xs transition-all shadow-md active:scale-95 disabled:opacity-50"
+                    className="flex-1 py-2 px-3 rounded-xl bg-[#0F6E4A] hover:bg-[#047857] text-white font-semibold text-xs transition-all shadow-md active:scale-95 disabled:opacity-50"
                   >
                     {isManagingAccount ? 'Salvando...' : 'Salvar Saldo'}
                   </button>

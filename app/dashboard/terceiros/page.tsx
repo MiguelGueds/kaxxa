@@ -929,7 +929,7 @@ export default function TerceirosPage() {
           <div className="grid grid-cols-3 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
             <div className="bg-[var(--kaxxa-surface-muted)] px-3 py-2 flex flex-col gap-0.5 min-w-0">
               <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Já recebido</span>
-              <strong className="text-xs sm:text-[13px] font-medium text-[#6D5CE7] tabular-nums truncate">
+              <strong className="text-xs sm:text-[13px] font-medium text-[#10B981] tabular-nums truncate">
                 R$ {formatCurrency(totalSettled)}
               </strong>
             </div>
@@ -1447,7 +1447,7 @@ export default function TerceirosPage() {
                 <div className="space-y-1.5">
                   <div className="w-full h-2 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#5144C4] to-[#8B7CFF] transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] transition-all duration-500"
                       style={{ width: `${paidPct}%` }}
                     />
                   </div>
@@ -2233,7 +2233,7 @@ export default function TerceirosPage() {
       {deleteCandidate && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/70 flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/70 flex items-center justify-center p-4"
             onClick={() => setDeleteCandidate(null)}
           >
             <div
@@ -2298,7 +2298,7 @@ function ThirdPartyModalShell({
   return (
     <PortalModal>
       <div
-        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/70 flex items-center justify-center p-4 sm:p-6"
+        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/70 flex items-center justify-center p-4 sm:p-6"
         onClick={onClose}
       >
         <div

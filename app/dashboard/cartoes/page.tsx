@@ -192,6 +192,7 @@ export default function MinhasFaturasPage() {
   const [paymentMode, setPaymentMode] = useState<'TOTAL' | 'PARTIAL'>('TOTAL');
   const [customPaymentAmount, setCustomPaymentAmount] = useState('');
   const [deleteCandidate, setDeleteCandidate] = useState<CardExpense | null>(null);
+  const [selectedExpenseIds, setSelectedExpenseIds] = useState<Set<string>>(() => new Set());
   const [isLimitPopupOpen, setIsLimitPopupOpen] = useState(false);
 
   // Cartões Cadastrados
@@ -210,7 +211,7 @@ export default function MinhasFaturasPage() {
       limitUsed: c.limit_used,
       closingDay: c.closing_day,
       dueDay: c.due_day,
-      color: c.color || 'from-purple-600 to-violet-700'
+      color: c.color || 'from-[#0F6E4A] to-[#10B981]'
     }));
   });
 
@@ -320,7 +321,7 @@ export default function MinhasFaturasPage() {
         limitUsed: c.limit_used,
         closingDay: c.closing_day,
         dueDay: c.due_day,
-        color: c.color || '#3B6CF0'
+        color: c.color || '#0F6E4A'
       })));
     }
     if (cachedTxs.length > 0) {
@@ -391,7 +392,7 @@ export default function MinhasFaturasPage() {
             limitUsed: c.limit_used,
             closingDay: c.closing_day,
             dueDay: c.due_day,
-            color: c.color || '#3B6CF0'
+            color: c.color || '#0F6E4A'
           })));
         } else {
           setCards([]);
@@ -815,11 +816,11 @@ export default function MinhasFaturasPage() {
       if (remaining <= 0) {
         statusKey = 'PAGA';
         statusLabel = 'Quitada';
-        statusBadgeColor = 'bg-violet-500/15 text-violet-400 border-violet-500/25';
+        statusBadgeColor = 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25';
       } else if (paidAmount > 0) {
         statusKey = 'PARCIAL';
         statusLabel = `Pago R$ ${formatCurrency(paidAmount)}`;
-        statusBadgeColor = 'bg-violet-500/15 text-violet-300 border-violet-500/25';
+        statusBadgeColor = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25';
       }
     } else {
       statusLabel = 'Sem Gastos';
@@ -1296,7 +1297,7 @@ export default function MinhasFaturasPage() {
         credit_limit: parsedLimit,
         closing_day: parseInt(newCardClosingDay, 10) || 15,
         due_day: parseInt(newCardDueDay, 10) || 22,
-        color: '#3B6CF0',
+        color: '#0F6E4A',
       });
 
       const newCard: CardItem = created ? {
@@ -1309,7 +1310,7 @@ export default function MinhasFaturasPage() {
         limitUsed: created.limit_used,
         closingDay: created.closing_day,
         dueDay: created.due_day,
-        color: created.color || '#3B6CF0',
+        color: created.color || '#0F6E4A',
       } : {
         id: `card-${Date.now()}`,
         name: newCardName.trim(),
@@ -1320,7 +1321,7 @@ export default function MinhasFaturasPage() {
         limitUsed: 0,
         closingDay: parseInt(newCardClosingDay, 10) || 15,
         dueDay: parseInt(newCardDueDay, 10) || 22,
-        color: '#3B6CF0'
+        color: '#0F6E4A'
       };
 
       setCards(prev => [...prev, newCard]);
@@ -1336,7 +1337,7 @@ export default function MinhasFaturasPage() {
         limitUsed: 0,
         closingDay: parseInt(newCardClosingDay, 10) || 15,
         dueDay: parseInt(newCardDueDay, 10) || 22,
-        color: '#3B6CF0'
+        color: '#0F6E4A'
       };
       setCards(prev => [...prev, fallbackCard]);
     }
@@ -1434,9 +1435,12 @@ export default function MinhasFaturasPage() {
         : [id];
 
     try {
-      await Promise.all(idsToDelete.map(eid => cardsService.deleteCardExpense(eid)));
+      const results = await Promise.all(idsToDelete.map(eid => cardsService.deleteCardExpense(eid)));
+      if (results.some(result => !result)) throw new Error('Não foi possível excluir todos os lançamentos selecionados.');
     } catch (e) {
       console.error('Erro ao excluir despesa do cartão no Supabase:', e);
+      window.alert('Não foi possível excluir esse lançamento. Ele continua na fatura.');
+      return;
     }
     const idSet = new Set(idsToDelete);
     setExpenses(prev => prev.filter(e => !idSet.has(e.id)));
@@ -1472,6 +1476,28 @@ export default function MinhasFaturasPage() {
     () => filteredExpenses.reduce((sum, exp) => sum + exp.amount, 0),
     [filteredExpenses]
   );
+
+  const selectableExpenseIds = filteredExpenses.filter(exp => !exp.isProjected).map(exp => exp.id);
+  const allVisibleExpensesSelected = selectableExpenseIds.length > 0 && selectableExpenseIds.every(id => selectedExpenseIds.has(id));
+
+  useEffect(() => {
+    setSelectedExpenseIds(new Set());
+  }, [selectedMonth, selectedYear, selectedCardFilter, searchQuery]);
+
+  const handleDeleteSelectedExpenses = async () => {
+    const ids = selectableExpenseIds.filter(id => selectedExpenseIds.has(id));
+    if (!ids.length || !window.confirm(`Excluir ${ids.length} lançamento(s) das faturas? Essa ação não pode ser desfeita.`)) return;
+    try {
+      const results = await Promise.all(ids.map(id => cardsService.deleteCardExpense(id)));
+      if (results.some(result => !result)) throw new Error('Sua sessão expirou. Entre novamente para excluir lançamentos.');
+      const deleted = new Set(ids);
+      setExpenses(prev => prev.filter(exp => !deleted.has(exp.id)));
+      setSelectedExpenseIds(new Set());
+    } catch (error) {
+      console.error('Erro ao excluir lançamentos das faturas:', error);
+      window.alert('Não foi possível excluir todos os lançamentos selecionados. Atualize a tela e confira os dados.');
+    }
+  };
 
   const paidProgressMonthPct = useMemo(() => {
     if (totalInvoiceMonth <= 0) return 100;
@@ -1709,7 +1735,7 @@ export default function MinhasFaturasPage() {
 
               <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden mt-3">
                 <div
-                  className="h-full rounded-full bg-[#6D5CE7] transition-all duration-500"
+                  className="h-full rounded-full bg-[#10B981] transition-all duration-500"
                   style={{ width: `${paidProgressMonthPct}%` }}
                 />
               </div>
@@ -1718,7 +1744,7 @@ export default function MinhasFaturasPage() {
             <div className="grid grid-cols-3 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
               <div className="bg-[var(--kaxxa-surface-muted)] px-3 py-2 flex flex-col gap-0.5 min-w-0">
                 <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Já pago</span>
-                <strong className="text-xs sm:text-[13px] font-medium text-[#6D5CE7] tabular-nums truncate">
+                <strong className="text-xs sm:text-[13px] font-medium text-[#10B981] tabular-nums truncate">
                   R$ {formatCurrency(Math.max(0, totalInvoiceMonth - totalRemainingMonth))}
                 </strong>
               </div>
@@ -1779,9 +1805,9 @@ export default function MinhasFaturasPage() {
                       <div
                         className={`w-full max-w-[26px] rounded-full transition-all duration-300 ${
                           m.current
-                            ? 'bg-gradient-to-t from-[#5144C4] to-[#8B7CFF]'
+                            ? 'bg-gradient-to-t from-[#0F6E4A] to-[#22C55E]'
                             : m.isTodayMonth
-                              ? 'bg-[#6D5CE7]/50 group-hover:bg-[var(--kaxxa-accent)]'
+                              ? 'bg-[#10B981]/50 group-hover:bg-[var(--kaxxa-accent)]'
                               : isHovered
                                 ? 'bg-[var(--kaxxa-accent)]'
                                 : 'bg-[var(--kaxxa-surface-muted)] group-hover:bg-[var(--kaxxa-accent)]'
@@ -1958,7 +1984,7 @@ export default function MinhasFaturasPage() {
                               row.status === 'PAGA'
                                 ? 'kaxxa-accent-bg-soft'
                                 : row.status === 'PARCIAL'
-                                  ? 'bg-violet-500/10 text-violet-700 dark:text-violet-300'
+                                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                                   : row.status === 'ABERTA'
                                     ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                                     : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
@@ -2069,7 +2095,7 @@ export default function MinhasFaturasPage() {
             <div className="p-3.5 rounded-2xl kaxxa-accent-bg-soft border border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
               <div>
                 <span className="text-[11px] flex items-center gap-1.5 font-medium">
-                  <span className="w-2 h-2 rounded-full bg-[#8B7CFF]" />
+                  <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
                   Fatura atual ({MONTH_NAMES.find(m => m.value === todayParts.month)?.label})
                 </span>
                 <span className="text-base font-semibold tabular-nums block mt-0.5">
@@ -2093,7 +2119,7 @@ export default function MinhasFaturasPage() {
             <div className="p-3.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
               <div>
                 <span className="text-[11px] text-[var(--kaxxa-muted)] flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#6D5CE7]/50 border border-[#6D5CE7]" />
+                  <span className="w-2 h-2 rounded-full bg-[#10B981]/50 border border-[#10B981]" />
                   Projeção próx. 6 meses
                 </span>
                 <span className="text-base font-semibold text-[var(--kaxxa-ink)] tabular-nums block mt-0.5">
@@ -2116,11 +2142,11 @@ export default function MinhasFaturasPage() {
                   Passadas
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-t from-[#5144C4] to-[#8B7CFF]" />
+                  <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-t from-[#0F6E4A] to-[#22C55E]" />
                   Mês atual
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-[#6D5CE7]/25 border border-[#6D5CE7]" />
+                  <span className="w-2.5 h-2.5 rounded-sm bg-[#10B981]/25 border border-[#10B981]" />
                   Projeção futura
                 </span>
               </div>
@@ -2161,13 +2187,13 @@ export default function MinhasFaturasPage() {
                   const heightPct = m.amount > 0 ? Math.max(12, (m.amount / maxTimelineAmount) * 100) : 6;
                   const isHovered = hoveredTimelineKey === m.key;
                   const barClasses = m.isSelected
-                    ? 'bg-gradient-to-t from-[#5144C4] to-[#8B7CFF] ring-2 ring-[#8B7CFF]/40'
+                    ? 'bg-gradient-to-t from-[#0F6E4A] to-[#22C55E] ring-2 ring-[#22C55E]/40'
                     : m.phase === 'CURRENT'
-                      ? 'bg-gradient-to-t from-[#5144C4]/90 to-[#8B7CFF]/90'
+                      ? 'bg-gradient-to-t from-[#0F6E4A]/90 to-[#22C55E]/90'
                       : m.phase === 'FUTURE'
                         ? isHovered
-                          ? 'bg-[#6D5CE7]/60 border border-[#6D5CE7]'
-                          : 'bg-[#6D5CE7]/20 border border-dashed border-[#6D5CE7]/60'
+                          ? 'bg-[#10B981]/60 border border-[#10B981]'
+                          : 'bg-[#10B981]/20 border border-dashed border-[#10B981]/60'
                         : isHovered
                           ? 'bg-slate-400 dark:bg-slate-400'
                           : 'bg-slate-300/80 dark:bg-slate-600/60';
@@ -2223,7 +2249,7 @@ export default function MinhasFaturasPage() {
                         <span
                           className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
                             m.phase === 'CURRENT'
-                              ? 'bg-[#8B7CFF]'
+                              ? 'bg-[#22C55E]'
                               : m.isSelected
                                 ? 'bg-[var(--kaxxa-ink)]'
                                 : 'bg-transparent'
@@ -2341,7 +2367,7 @@ export default function MinhasFaturasPage() {
                     onClick={() => setSelectedCardFilter(isSelected ? 'ALL' : card.id)}
                     className={`p-5 flex flex-col justify-between gap-4 cursor-pointer relative overflow-hidden transition-all ${
                       isSelected
-                        ? 'kaxxa-hero-card ring-2 ring-[#8B7CFF]'
+                        ? 'kaxxa-hero-card ring-2 ring-[#22C55E]'
                         : 'kaxxa-card kaxxa-card-interactive'
                     }`}
                   >
@@ -2399,7 +2425,7 @@ export default function MinhasFaturasPage() {
                         }`}
                       >
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#5144C4] to-[#8B7CFF]"
+                          className="h-full rounded-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E]"
                           style={{ width: `${usedRatio}%` }}
                         />
                       </div>
@@ -2440,7 +2466,7 @@ export default function MinhasFaturasPage() {
                           }}
                           className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors ${
                             isSelected
-                              ? 'bg-[#8B7CFF] text-[#17172A] hover:bg-[#6558D9]'
+                              ? 'bg-[#22C55E] text-[#0D1613] hover:bg-[#059669]'
                               : 'kaxxa-accent-bg-soft hover:bg-[var(--kaxxa-accent)] hover:text-white'
                           }`}
                         >
@@ -2449,7 +2475,7 @@ export default function MinhasFaturasPage() {
                       ) : (
                         <span
                           className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
-                            isSelected ? 'text-[#B2A7FF]' : 'kaxxa-accent-text'
+                            isSelected ? 'text-[#34D399]' : 'kaxxa-accent-text'
                           }`}
                         >
                           <CheckCheck size={12} />
@@ -2570,10 +2596,22 @@ export default function MinhasFaturasPage() {
             </div>
           </div>
 
+          <div className="px-4 py-2 border-b border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] cursor-pointer">
+              <input type="checkbox" aria-label="Selecionar todos os lançamentos da fatura" checked={allVisibleExpensesSelected} onChange={e => setSelectedExpenseIds(e.target.checked ? new Set(selectableExpenseIds) : new Set())} className="accent-emerald-600" />
+              Selecionar lançamentos visíveis
+            </label>
+            {selectedExpenseIds.size > 0 && (
+              <button type="button" onClick={handleDeleteSelectedExpenses} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/15">
+                <Trash2 size={13} /> Excluir {selectedExpenseIds.size} selecionado(s)
+              </button>
+            )}
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] text-[11px] font-semibold text-[var(--kaxxa-muted)]">
+                  <th className="py-3.5 px-3 w-10" aria-label="Selecionar" />
                   <th className="py-3.5 px-5">Data</th>
                   <th className="py-3.5 px-4">Descrição</th>
                   <th className="py-3.5 px-4">Cartão</th>
@@ -2589,6 +2627,9 @@ export default function MinhasFaturasPage() {
                 {filteredExpenses.length > 0 ? (
                   filteredExpenses.map(exp => (
                     <tr key={exp.id} className="hover:bg-[var(--kaxxa-surface-muted)] transition-colors group">
+                      <td className="py-3.5 px-3">
+                        {!exp.isProjected && <input type="checkbox" aria-label={`Selecionar ${exp.description}`} checked={selectedExpenseIds.has(exp.id)} onChange={e => setSelectedExpenseIds(prev => { const next = new Set(prev); e.target.checked ? next.add(exp.id) : next.delete(exp.id); return next; })} className="accent-emerald-600" />}
+                      </td>
                       <td className="py-3.5 px-5 text-[var(--kaxxa-muted)] whitespace-nowrap tabular-nums">
                         {exp.date.split('-').reverse().join('/')}
                       </td>
@@ -2627,7 +2668,7 @@ export default function MinhasFaturasPage() {
                       </td>
                       <td className="py-3.5 px-5 text-right whitespace-nowrap">
                         {exp.isProjected ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#6D5CE7]/10 text-[#5144C4] dark:text-[#B2A7FF]">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#10B981]/10 text-[#0F6E4A] dark:text-[#34D399]">
                             Projetada
                           </span>
                         ) : (
@@ -2655,7 +2696,7 @@ export default function MinhasFaturasPage() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={8} className="text-center py-12 text-[var(--kaxxa-muted)] text-xs">
+                    <td colSpan={9} className="text-center py-12 text-[var(--kaxxa-muted)] text-xs">
                       Nenhum lançamento encontrado em {currentMonthLabel} para os filtros selecionados.
                     </td>
                   </tr>
@@ -2672,7 +2713,7 @@ export default function MinhasFaturasPage() {
       {isLimitPopupOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => setIsLimitPopupOpen(false)}
           >
             <div
@@ -2732,7 +2773,7 @@ export default function MinhasFaturasPage() {
       {isNewCardModalOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => setIsNewCardModalOpen(false)}
           >
             <div
@@ -2860,7 +2901,7 @@ export default function MinhasFaturasPage() {
       {isNewExpenseModalOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => {
               setIsNewExpenseModalOpen(false);
               setEditingExpense(null);
@@ -2871,9 +2912,9 @@ export default function MinhasFaturasPage() {
               className="w-full max-w-md rounded-[24px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl flex flex-col max-h-[88dvh] overflow-hidden my-auto kaxxa-reveal shrink-0"
             >
               {/* Cabeçalho Executivo Preto + Esmeralda */}
-              <div className="px-5 py-3.5 bg-[#17172A] text-white flex justify-between items-center gap-3 shrink-0">
+              <div className="px-5 py-3.5 bg-[#0D1613] text-white flex justify-between items-center gap-3 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-[#5144C4] text-[#B2A7FF] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#0F6E4A] text-[#34D399] flex items-center justify-center shrink-0">
                     {editingExpense ? <Pencil size={15} /> : <CreditCard size={15} />}
                   </div>
                   <div className="min-w-0">
@@ -2902,7 +2943,7 @@ export default function MinhasFaturasPage() {
                     <select
                       value={formCardId}
                       onChange={e => setFormCardId(e.target.value)}
-                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs font-medium text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4]"
+                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs font-medium text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
                     >
                       {cards.map(c => (
                         <option key={c.id} value={c.id}>
@@ -2919,7 +2960,7 @@ export default function MinhasFaturasPage() {
                       value={formDesc}
                       onChange={e => setFormDesc(e.target.value)}
                       placeholder="Ex: iFood, Uber, Amazon..."
-                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#5144C4]"
+                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#0F6E4A]"
                     />
                   </div>
                 </div>
@@ -2941,7 +2982,7 @@ export default function MinhasFaturasPage() {
                       value={formAmount}
                       onChange={e => setFormAmount(e.target.value)}
                       placeholder="0,00"
-                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[#5144C4]/50 px-3 py-2 text-sm font-bold text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4] tabular-nums"
+                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[#0F6E4A]/50 px-3 py-2 text-sm font-bold text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] tabular-nums"
                     />
                   </div>
                   <div>
@@ -2950,7 +2991,7 @@ export default function MinhasFaturasPage() {
                       type="date"
                       value={formDate}
                       onChange={e => setFormDate(e.target.value)}
-                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#5144C4]"
+                      className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
                     />
                   </div>
                 </div>
@@ -2970,7 +3011,7 @@ export default function MinhasFaturasPage() {
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-semibold text-[var(--kaxxa-ink)]">Fatura de destino</span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-500/12 text-violet-700 dark:text-violet-300">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
                             {formInvoiceMonthManual
                               ? 'Manual'
                               : `Auto · fecha dia ${activeCard?.closingDay || 15}`}
@@ -3044,7 +3085,7 @@ export default function MinhasFaturasPage() {
                     <CategoryPicker
                       categories={categoriesList}
                       value={formCategory}
-                      accent="violet"
+                      accent="green"
                       onChange={(catName) => setFormCategory(catName)}
                     />
                   </div>
@@ -3058,7 +3099,7 @@ export default function MinhasFaturasPage() {
                         type="checkbox"
                         checked={formIsInstallment}
                         onChange={e => setFormIsInstallment(e.target.checked)}
-                        className="rounded accent-[#5144C4]"
+                        className="rounded accent-[#0F6E4A]"
                       />
                       <span>Compra parcelada</span>
                     </label>
@@ -3236,7 +3277,7 @@ export default function MinhasFaturasPage() {
                       type="checkbox"
                       checked={formIsThirdParty}
                       onChange={e => setFormIsThirdParty(e.target.checked)}
-                      className="rounded accent-[#5144C4]"
+                      className="rounded accent-[#0F6E4A]"
                     />
                     <span>Compra de terceiro / amigo</span>
                   </label>
@@ -3303,7 +3344,7 @@ export default function MinhasFaturasPage() {
       {isPaymentModalOpen && paymentTargetCard && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => {
               setIsPaymentModalOpen(false);
               setPaymentTargetCard(null);
@@ -3413,7 +3454,7 @@ export default function MinhasFaturasPage() {
       {isImportModalOpen && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => setIsImportModalOpen(false)}
           >
             <div
@@ -3572,7 +3613,7 @@ export default function MinhasFaturasPage() {
                                     prev.map(p => (p.id === item.id ? { ...p, checked: !p.checked } : p))
                                   )
                                 }
-                                className="rounded accent-[#5144C4] w-4 h-4 cursor-pointer shrink-0"
+                                className="rounded accent-[#0F6E4A] w-4 h-4 cursor-pointer shrink-0"
                               />
                               <div className="min-w-0">
                                 <p className="font-semibold text-[var(--kaxxa-ink)] text-xs truncate">
@@ -3671,7 +3712,7 @@ export default function MinhasFaturasPage() {
         return (
           <PortalModal>
             <div
-              className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+              className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
               onClick={() => setDeleteCandidate(null)}
             >
               <div

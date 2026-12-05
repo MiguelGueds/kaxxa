@@ -17,6 +17,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ChevronDown,
+  Database,
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase, getAuthenticatedUser } from '@/lib/supabase';
@@ -26,6 +27,7 @@ import { cardsService } from '@/lib/services/cards';
 import { thirdPartiesService, compressAvatarImage } from '@/lib/services/thirdParties';
 import { BankLogo } from '@/app/components/BankLogo';
 import { PortalModal } from '@/app/components/PortalModal';
+import { clearFinancialData, DataCleanupScope } from '@/lib/services/dataCleanup';
 
 type Category = { id: string; name: string; type: string; parent_id: string | null };
 type Account = { id: string; name: string; type: string; balance: number };
@@ -146,6 +148,9 @@ function SettingsContent() {
     name: string;
     subWarning?: string;
   } | null>(null);
+  const [cleanupTarget, setCleanupTarget] = useState<DataCleanupScope | null>(null);
+  const [cleanupConfirmation, setCleanupConfirmation] = useState('');
+  const [cleanupError, setCleanupError] = useState('');
 
   useEffect(() => {
     const cachedCats = getCachedCategories();
@@ -198,21 +203,24 @@ function SettingsContent() {
     }
   }, [tabParam, router]);
 
-  const activeTab: 'CONTAS' | 'CARTOES' | 'CATEGORIAS' | 'TERCEIROS' =
+  const activeTab: 'CONTAS' | 'CARTOES' | 'CATEGORIAS' | 'TERCEIROS' | 'DADOS' =
     tabParam === 'cartoes'
       ? 'CARTOES'
       : tabParam === 'categorias'
         ? 'CATEGORIAS'
         : tabParam === 'terceiros' || tabParam === 'pessoas'
           ? 'TERCEIROS'
-          : 'CONTAS';
+          : tabParam === 'dados'
+            ? 'DADOS'
+            : 'CONTAS';
 
-  const handleSelectTab = (newTab: 'CONTAS' | 'CARTOES' | 'CATEGORIAS' | 'TERCEIROS') => {
+  const handleSelectTab = (newTab: 'CONTAS' | 'CARTOES' | 'CATEGORIAS' | 'TERCEIROS' | 'DADOS') => {
     const map: Record<typeof newTab, string> = {
       CONTAS: 'contas',
       CARTOES: 'cartoes',
       CATEGORIAS: 'categorias',
       TERCEIROS: 'terceiros',
+      DADOS: 'dados',
     };
     router.replace(`/dashboard/configuracoes?tab=${map[newTab]}`, { scroll: false });
   };
@@ -530,6 +538,23 @@ function SettingsContent() {
     }
   };
 
+  const handleConfirmDataCleanup = async () => {
+    if (!cleanupTarget || cleanupConfirmation.trim() !== 'APAGAR') return;
+    setIsSubmitting(true);
+    setCleanupError('');
+    try {
+      await clearFinancialData(cleanupTarget);
+      setCleanupTarget(null);
+      setCleanupConfirmation('');
+      setSuccessMsg('Os dados selecionados foram apagados.');
+      await fetchData();
+    } catch (err: any) {
+      setCleanupError(err?.message || 'Não foi possível apagar esses dados.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   // --- CONTAS ---
   const handleOpenAccountModal = () => {
     setAccountName('');
@@ -603,7 +628,7 @@ function SettingsContent() {
         credit_limit: parsedLimit,
         closing_day: parsedClosing,
         due_day: parsedDue,
-        color: '#5144C4',
+        color: '#0F6E4A',
       });
       if (created) {
         setCards(prev => [
@@ -729,11 +754,18 @@ function SettingsContent() {
               ctaLabel: 'Nova categoria',
               onCta: handleOpenMainCategoryModal,
             }
-          : {
+          : activeTab === 'TERCEIROS'
+          ? {
               title: 'Pessoas e terceiros',
               subtitle: `${thirdParties.length} ${thirdParties.length === 1 ? 'pessoa cadastrada' : 'pessoas cadastradas'} para rateios e empréstimos`,
               ctaLabel: 'Nova pessoa',
               onCta: handleOpenThirdPartyModal,
+            }
+          : {
+              title: 'Dados e privacidade',
+              subtitle: 'Escolha quais grupos de dados apagar da sua conta',
+              ctaLabel: '',
+              onCta: () => {},
             };
 
   return (
@@ -748,6 +780,7 @@ function SettingsContent() {
                 ['CARTOES', 'Cartões'],
                 ['CATEGORIAS', 'Categorias'],
                 ['TERCEIROS', 'Pessoas'],
+                ['DADOS', 'Dados'],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -766,14 +799,14 @@ function SettingsContent() {
           </p>
         </div>
 
-        <button
+        {activeTab !== 'DADOS' && <button
           type="button"
           onClick={() => sectionHeader.onCta()}
           className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-[10px] text-xs font-medium kaxxa-btn-primary self-start lg:self-auto"
         >
           <Plus size={13} strokeWidth={2.2} />
           <span>{sectionHeader.ctaLabel}</span>
-        </button>
+        </button>}
       </header>
 
       {/* ======================================================== */}
@@ -1042,7 +1075,7 @@ function SettingsContent() {
                       <div className="flex items-center gap-3 min-w-0">
                         <span
                           className={`w-1 h-6 rounded-full shrink-0 ${
-                            isIncome ? 'bg-[#6D5CE7]' : 'bg-rose-500'
+                            isIncome ? 'bg-[#10B981]' : 'bg-rose-500'
                           }`}
                         />
                         <div className="min-w-0">
@@ -1136,7 +1169,7 @@ function SettingsContent() {
                                 <div className="flex items-center gap-2.5 min-w-0 pl-2">
                                   <span
                                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                      isIncome ? 'bg-[#6D5CE7]' : 'bg-rose-400'
+                                      isIncome ? 'bg-[#10B981]' : 'bg-rose-400'
                                     }`}
                                   />
                                   <span className="text-xs font-medium text-[var(--kaxxa-ink)] truncate">
@@ -1287,7 +1320,7 @@ function SettingsContent() {
                     value={personSearch}
                     onChange={e => setPersonSearch(e.target.value)}
                     placeholder="Buscar pessoa por nome ou telefone..."
-                    className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-8 pr-7 py-1.5 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#6D5CE7]"
+                    className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-8 pr-7 py-1.5 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#10B981]"
                   />
                   {personSearch && (
                     <button
@@ -1385,6 +1418,62 @@ function SettingsContent() {
         </section>
         );
       })()}
+
+      {activeTab === 'DADOS' && (
+        <section className="kaxxa-reveal space-y-4">
+          <div className="kaxxa-card p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center kaxxa-accent-text shrink-0"><Database size={18} /></div>
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Limpeza seletiva</h2>
+                <p className="text-xs text-[var(--kaxxa-muted)] mt-1 leading-relaxed">Apague apenas o grupo escolhido. A exclusão também remove os registros vinculados e não pode ser desfeita.</p>
+              </div>
+            </div>
+          </div>
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {([
+              ['ACCOUNT_DATA', 'Contas e extratos', 'Apaga contas bancárias e os lançamentos vinculados.'],
+              ['CARD_DATA', 'Cartões e faturas', 'Apaga cartões e os lançamentos vinculados às faturas.'],
+              ['TRANSACTIONS', 'Todos os lançamentos', 'Apaga os lançamentos do extrato, mantendo contas e cartões.'],
+              ['INVESTMENTS', 'Investimentos', 'Apaga os registros de investimentos.'],
+              ['CATEGORIES', 'Categorias', 'Apaga as categorias personalizadas.'],
+              ['PEOPLE', 'Pessoas e acertos', 'Apaga pessoas e dívidas compartilhadas vinculadas a elas.'],
+              ['SHOPPING_LISTS', 'Listas de compras', 'Apaga suas listas e itens de compras.'],
+              ['HABITS', 'Metas e hábitos', 'Apaga metas, check-ins e comentários de hábitos.'],
+            ] as [DataCleanupScope, string, string][]).map(([scope, title, description]) => (
+              <button key={scope} type="button" onClick={() => { setCleanupTarget(scope); setCleanupConfirmation(''); setCleanupError(''); }} className="kaxxa-card p-4 text-left hover:border-rose-500/40 hover:bg-rose-500/[0.03] transition-colors group">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-sm font-semibold text-[var(--kaxxa-ink)]">{title}</h3>
+                  <Trash2 size={15} className="text-[var(--kaxxa-muted)] group-hover:text-rose-500 transition-colors" />
+                </div>
+                <p className="text-xs text-[var(--kaxxa-muted)] mt-2 leading-relaxed">{description}</p>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {cleanupTarget && (
+        <PortalModal>
+          <div className="fixed inset-0 z-[99999] bg-[#0D1613]/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => !isSubmitting && setCleanupTarget(null)}>
+            <div className="w-full max-w-md rounded-3xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl p-6 space-y-4 kaxxa-reveal" onClick={e => e.stopPropagation()}>
+              <div className="w-11 h-11 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center"><Trash2 size={19} /></div>
+              <div>
+                <h2 className="text-base font-semibold text-[var(--kaxxa-ink)]">Confirmar exclusão</h2>
+                <p className="text-sm text-[var(--kaxxa-muted)] mt-2 leading-relaxed">Você está prestes a apagar <strong className="text-[var(--kaxxa-ink)]">{{ACCOUNT_DATA:'contas e extratos',CARD_DATA:'cartões e faturas',TRANSACTIONS:'todos os lançamentos',INVESTMENTS:'investimentos',CATEGORIES:'categorias',PEOPLE:'pessoas e acertos',SHOPPING_LISTS:'listas de compras',HABITS:'metas e hábitos'}[cleanupTarget]}</strong> e os dados vinculados. Essa ação é permanente.</p>
+              </div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-ink)]">Digite APAGAR para continuar
+                <input autoFocus value={cleanupConfirmation} onChange={e => setCleanupConfirmation(e.target.value)} className="mt-2 w-full h-11 rounded-xl border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] px-3 text-sm outline-none focus:border-rose-500" placeholder="APAGAR" />
+              </label>
+              {cleanupError && <p role="alert" className="text-xs text-rose-500">{cleanupError}</p>}
+              <div className="flex gap-2 pt-1">
+                <button type="button" disabled={isSubmitting} onClick={() => setCleanupTarget(null)} className="flex-1 py-2.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] text-xs font-semibold disabled:opacity-50">Cancelar</button>
+                <button type="button" disabled={isSubmitting || cleanupConfirmation.trim() !== 'APAGAR'} onClick={handleConfirmDataCleanup} className="flex-1 py-2.5 rounded-full bg-rose-600 text-white text-xs font-semibold disabled:opacity-40">{isSubmitting ? 'Apagando…' : 'Apagar dados'}</button>
+              </div>
+            </div>
+          </div>
+        </PortalModal>
+      )}
 
       {/* ======================================================== */}
       {/* --- POPUPS / MODAIS NO PADRÃO KAXXA --- */}
@@ -1748,7 +1837,7 @@ function SettingsContent() {
       {deleteTarget && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => setDeleteTarget(null)}
           >
             <div
@@ -1821,7 +1910,7 @@ function KaxxaModal({
   return (
     <PortalModal>
       <div
-        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6"
+        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/65 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6"
         onClick={onClose}
       >
         <div

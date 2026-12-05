@@ -19,11 +19,11 @@ export function KaxxaKLogo({
   animated?: boolean;
 }) {
   const strokeFg = fgColor || 'currentColor';
-  const strokeAccent = accentColor || '#8B7CFF';
+  const strokeAccent = accentColor || '#22C55E';
 
   return (
     <span
-      className={`inline-flex items-center justify-center shrink-0 select-none text-[#17172A] dark:text-[#F3F2FC] ${className}`}
+      className={`inline-flex items-center justify-center shrink-0 select-none text-[#0D1613] dark:text-[#F0F5F3] ${className}`}
       style={{ width: size, height: size }}
       aria-label="Kaxxa Ícone"
     >
@@ -86,7 +86,7 @@ export function KaxxaWordmark({
   animated?: boolean;
   accentPulse?: boolean;
 }) {
-  const colorClass = textColor || 'text-[#17172A] dark:text-[#F3F2FC]';
+  const colorClass = textColor || 'text-[#0D1613] dark:text-[#F0F5F3]';
 
   return (
     <span
@@ -166,7 +166,7 @@ export function KaxxaWordmark({
         {(animated || accentPulse) && (
           <path
             d="M70 37.5 C80 26 86 15.5 94 15.5 C103 15.5 96 37.5 105 37.5 C113 37.5 119 27 129 15.5"
-            stroke="#8B7CFF"
+            stroke="#22C55E"
             strokeWidth="3.9"
             strokeLinecap="round"
             pathLength={1}
