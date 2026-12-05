@@ -269,9 +269,10 @@ function MinhaContaContent() {
       const effectiveUserId = userId || 'b0a91108-2b2f-4e43-86a8-260969705b7f';
       
       // Atualiza Supabase Auth diretamente
+      // A foto NÃO vai para o Auth: ela entra no token de login e, grande, faz o Supabase recusar tudo (erro 431).
+      // Ela fica no perfil (nuvem + cache local).
       await supabase.auth.updateUser({
         data: {
-          avatar_url: userAvatar,
           full_name: userName,
           phone: userPhone
         }

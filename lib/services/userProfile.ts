@@ -168,7 +168,9 @@ export const userProfileService = {
       const updatePayload: Record<string, any> = {};
       if (data.name !== undefined) updatePayload.full_name = data.name;
       if (data.phone !== undefined) updatePayload.phone = data.phone;
-      if (data.avatar === null || (typeof data.avatar === 'string' && data.avatar.length <= 28_000)) {
+      // Foto só vai ao Auth se for um link curto (nunca imagem embutida): ela entra no token e,
+      // grande, faz o Supabase recusar as requisições com erro 431.
+      if (data.avatar === null || (typeof data.avatar === 'string' && !data.avatar.startsWith('data:') && data.avatar.length <= 500)) {
         updatePayload.avatar_url = data.avatar;
       }
       if (Object.keys(updatePayload).length > 0) {
