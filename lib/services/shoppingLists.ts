@@ -1,4 +1,5 @@
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
+import { secureDeleteRow } from './secureDelete';
 import { generateUuid } from '@/lib/utils/uuid';
 import { dbProxySelect, dbProxyUpsert } from './dbSyncHelper';
 
@@ -160,14 +161,6 @@ export const shoppingListsService = {
     const userId = user?.id || 'default';
     writeLocal(userId, readLocal(userId).filter(list => list.id !== id));
     if (!user) return;
-    const client = supabaseAdmin || supabase;
-    const { error } = await client.from('shopping_lists').delete().eq('id', id).eq('user_id', user.id);
-    if (error && typeof window !== 'undefined') {
-      await fetch('/api/db', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'delete', table: 'shopping_lists', id }),
-      }).catch(() => null);
-    }
+    await secureDeleteRow('shopping_lists', id);
   },
 };

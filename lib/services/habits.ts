@@ -1,3 +1,4 @@
+import { authedFetch } from './authedFetch';
 import { getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid } from '@/lib/utils/uuid';
 import { dbProxySelect } from './dbSyncHelper';
@@ -76,7 +77,7 @@ async function persistRemoteHabits(canonicalId: string, habits: HabitGoal[]): Pr
     contact_info: JSON.stringify({ habits, updatedAt: Date.now() }),
   };
 
-  await fetch('/api/db', {
+  await authedFetch('/api/db', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(

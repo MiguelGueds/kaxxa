@@ -1,4 +1,6 @@
+import { authedFetch } from './authedFetch';
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
+import { secureDeleteRow } from './secureDelete';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { accountsService } from './accounts';
 import { dbProxyUpsert, dbProxyBatchUpsert, dbProxyUpdate, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
@@ -237,7 +239,7 @@ export const transactionsService = {
     if (typeof window !== 'undefined') {
       try {
         await syncPendingTransactionsToRemote(user.id);
-        const response = await fetch('/api/db', {
+        const response = await authedFetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'select', table: 'transactions', filters: { user_id: user.id } })
@@ -327,7 +329,7 @@ export const transactionsService = {
 
     if (!insertedData && typeof window !== 'undefined') {
       try {
-        const response = await fetch('/api/db', {
+        const response = await authedFetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -454,14 +456,8 @@ export const transactionsService = {
     const localTx = currentLocal.find(t => String(t.id) === String(id));
 
     // Exclui sempre no escopo do usuário autenticado antes de limpar o cache local.
-    const client = supabaseAdmin || supabase;
     if (isValidUuid(id)) {
-      const { error } = await client
-        .from('transactions')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', user.id);
-      if (error) throw new Error(error.message || 'Não foi possível excluir o lançamento.');
+      await secureDeleteRow('transactions', id);
     }
 
     addDeletedTxId(id);

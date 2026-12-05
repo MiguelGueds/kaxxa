@@ -1,6 +1,8 @@
-// Motor de micro-sons táteis Liquid Glass via Web Audio API (sempre ativo, 0ms latência)
+// Motor acústico minimalista de alta relojoaria / cerâmica fosca via Web Audio API (0ms latência)
 
 let audioCtx: AudioContext | null = null;
+let noiseBuffer: AudioBuffer | null = null;
+let lastClickAt = 0;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -21,97 +23,142 @@ function getAudioContext(): AudioContext | null {
   }
 }
 
-/** Toque cristalino tipo vidro/cerâmica (botões, abas e links — mais audível e limpo) */
+function getVelvetNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) return noiseBuffer;
+  const length = Math.floor(ctx.sampleRate * 0.018); // 18ms micro-impulso
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    const env = Math.pow(1 - i / length, 2.6);
+    data[i] = (Math.random() * 2 - 1) * env;
+  }
+  noiseBuffer = buffer;
+  return buffer;
+}
+
+/**
+ * Toque mecânico suave tipo cerâmica fosca / Apple Force Touch (14ms, grave-médio aveludado, zero "bip" agudo)
+ */
 export function playClickSound(): void {
+  const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (nowMs - lastClickAt < 32) return;
+  lastClickAt = nowMs;
+
   const ctx = getAudioContext();
   if (!ctx) return;
 
   try {
     const now = ctx.currentTime;
 
-    // Camada 1: ressonância cristalina curta (marimba/vidro)
-    const osc1 = ctx.createOscillator();
-    const gain1 = ctx.createGain();
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(1040, now);
-    osc1.frequency.exponentialRampToValueAtTime(520, now + 0.045);
+    // Camada 1: corpo grave-quente amortecido (sensação tátil física de titânio/cerâmica)
+    const bodyOsc = ctx.createOscillator();
+    const bodyFilter = ctx.createBiquadFilter();
+    const bodyGain = ctx.createGain();
 
-    gain1.gain.setValueAtTime(0.001, now);
-    gain1.gain.linearRampToValueAtTime(0.16, now + 0.004);
-    gain1.gain.exponentialRampToValueAtTime(0.0008, now + 0.055);
+    bodyOsc.type = 'sine';
+    bodyOsc.frequency.setValueAtTime(175, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(68, now + 0.016);
 
-    osc1.connect(gain1);
-    gain1.connect(ctx.destination);
-    osc1.start(now);
-    osc1.stop(now + 0.06);
+    bodyFilter.type = 'lowpass';
+    bodyFilter.frequency.setValueAtTime(480, now);
 
-    // Camada 2: harmônico agudo sutil para sensação tátil nítida
-    const osc2 = ctx.createOscillator();
-    const gain2 = ctx.createGain();
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(2080, now);
-    osc2.frequency.exponentialRampToValueAtTime(1240, now + 0.022);
+    bodyGain.gain.setValueAtTime(0.0001, now);
+    bodyGain.gain.linearRampToValueAtTime(0.052, now + 0.0018);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.018);
 
-    gain2.gain.setValueAtTime(0.07, now);
-    gain2.gain.exponentialRampToValueAtTime(0.0008, now + 0.026);
+    bodyOsc.connect(bodyFilter);
+    bodyFilter.connect(bodyGain);
+    bodyGain.connect(ctx.destination);
+    bodyOsc.start(now);
+    bodyOsc.stop(now + 0.02);
 
-    osc2.connect(gain2);
-    gain2.connect(ctx.destination);
-    osc2.start(now);
-    osc2.stop(now + 0.03);
+    // Camada 2: micro-textura seca de relojoaria (8ms filtrados, sem tom musical)
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = getVelvetNoiseBuffer(ctx);
+
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.setValueAtTime(1280, now);
+    band.Q.setValueAtTime(2.6, now);
+
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.015, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0004, now + 0.009);
+
+    noiseSrc.connect(band);
+    band.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
+    noiseSrc.start(now);
+    noiseSrc.stop(now + 0.012);
   } catch {}
 }
 
-/** Bolha ascendente Liquid Glass (abrir menu "+", trocar visão ou abrir modal) */
+/**
+ * Abertura aveludada discreta (quinta harmônica grave filtrada — abrir menu "+", modais ou alternar visão)
+ */
 export function playPopSound(): void {
   const ctx = getAudioContext();
   if (!ctx) return;
 
   try {
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(680, now);
+    filter.connect(ctx.destination);
 
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(480, now);
-    osc.frequency.exponentialRampToValueAtTime(1120, now + 0.085);
+    const freqs = [196.0, 293.66]; // G3 + D4 suave e arquitetônico
+    freqs.forEach((freq, idx) => {
+      const start = now + idx * 0.014;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
 
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.19, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.11);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
 
-    osc.connect(gain);
-    gain.connect(ctx.destination);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(idx === 0 ? 0.036 : 0.028, start + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0005, start + 0.055);
 
-    osc.start(now);
-    osc.stop(now + 0.12);
+      osc.connect(gain);
+      gain.connect(filter);
+      osc.start(start);
+      osc.stop(start + 0.06);
+    });
   } catch {}
 }
 
-/** Acorde cristalino de confirmação */
+/**
+ * Acorde quente minimalista de confirmação (voicing grave-médio amortecido)
+ */
 export function playSuccessSound(): void {
   const ctx = getAudioContext();
   if (!ctx) return;
 
   try {
     const now = ctx.currentTime;
-    const notes = [587.33, 880, 1174.66]; // D5 -> A5 -> D6
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(820, now);
+    filter.connect(ctx.destination);
+
+    const notes = [220.0, 277.18, 329.63]; // A3 -> C#4 -> E4
     notes.forEach((freq, idx) => {
-      const start = now + idx * 0.045;
+      const start = now + idx * 0.032;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
+
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, start);
 
-      gain.gain.setValueAtTime(0.001, start);
-      gain.gain.linearRampToValueAtTime(0.14, start + 0.006);
-      gain.gain.exponentialRampToValueAtTime(0.0008, start + 0.14);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.032, start + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0005, start + 0.13);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
-
+      gain.connect(filter);
       osc.start(start);
-      osc.stop(start + 0.15);
+      osc.stop(start + 0.14);
     });
   } catch {}
 }

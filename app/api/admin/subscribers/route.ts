@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 async function resolveAdminEmail(req: Request): Promise<string | null> {
   const authHeader = req.headers.get('authorization') || '';
   const token = authHeader.replace(/^Bearer\s+/i, '');
-  let userEmail: string | null = req.headers.get('x-user-email') || null;
+  let userEmail: string | null = null; // Só o token verificado identifica o admin (cabeçalhos do navegador podem ser forjados)
 
   if (token) {
     try {
@@ -222,7 +222,7 @@ export async function POST(req: Request) {
 
     if (!supabaseAdmin) {
       return NextResponse.json(
-        { error: 'SUPABASE_SERVICE_ROLE_KEY não configurada no servidor.' },
+        { error: 'SUPABASE_SERVICE_ROLE_KEY não configurada no servidor. Cadastre a chave secreta do Supabase (Project Settings → API Keys → secret) nas variáveis de ambiente da hospedagem e faça um novo deploy. Em ambiente local, reinicie o npm run dev após editar o .env.local.' },
         { status: 500 }
       );
     }
@@ -353,7 +353,7 @@ export async function PATCH(req: Request) {
 
     if (!supabaseAdmin) {
       return NextResponse.json(
-        { error: 'SUPABASE_SERVICE_ROLE_KEY não configurada no servidor.' },
+        { error: 'SUPABASE_SERVICE_ROLE_KEY não configurada no servidor. Cadastre a chave secreta do Supabase (Project Settings → API Keys → secret) nas variáveis de ambiente da hospedagem e faça um novo deploy. Em ambiente local, reinicie o npm run dev após editar o .env.local.' },
         { status: 500 }
       );
     }

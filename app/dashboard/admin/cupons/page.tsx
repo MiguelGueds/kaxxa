@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { authedFetch } from '@/lib/services/authedFetch';
 import { useRouter } from 'next/navigation';
 import { 
   Ticket, 
@@ -59,7 +60,7 @@ export default function AdminCouponsPage() {
   const loadCoupons = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/coupons');
+      const res = await authedFetch('/api/coupons');
       const data = await res.json();
       if (res.ok && data.coupons) {
         const apiCoupons: CouponItem[] = data.coupons;
@@ -99,7 +100,7 @@ export default function AdminCouponsPage() {
         discountDurationMonths: newCouponType === 'TRIAL_DAYS' ? 1 : newCouponDurationMonths
       };
 
-      const res = await fetch('/api/coupons', {
+      const res = await authedFetch('/api/coupons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -144,7 +145,7 @@ export default function AdminCouponsPage() {
     try {
       setErrorMsg('');
       setSuccessMsg('');
-      const res = await fetch(`/api/coupons?id=${encodeURIComponent(idOrCode)}`, { method: 'DELETE' });
+      const res = await authedFetch(`/api/coupons?id=${encodeURIComponent(idOrCode)}`, { method: 'DELETE' });
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || 'Não foi possível excluir o cupom.');

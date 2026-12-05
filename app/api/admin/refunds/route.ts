@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   try {
     const authHeader = req.headers.get('authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '');
-    let userEmail: string | null = req.headers.get('x-user-email') || null;
+    let userEmail: string | null = null; // Só o token verificado identifica o admin (cabeçalhos do navegador podem ser forjados)
 
     if (token) {
       try {
@@ -36,7 +36,7 @@ export async function PATCH(req: Request) {
   try {
     const authHeader = req.headers.get('authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '');
-    let userEmail: string | null = req.headers.get('x-user-email') || null;
+    let userEmail: string | null = null; // Só o token verificado identifica o admin (cabeçalhos do navegador podem ser forjados)
 
     if (token) {
       try {

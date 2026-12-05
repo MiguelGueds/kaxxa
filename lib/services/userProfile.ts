@@ -1,3 +1,4 @@
+import { authedFetch } from './authedFetch';
 import { supabase } from '@/lib/supabase';
 import { generateUuid } from '@/lib/utils/uuid';
 import { dbProxySelect } from './dbSyncHelper';
@@ -74,7 +75,7 @@ async function saveRemoteProfileRow(canonicalId: string, data: UserProfileData):
     contact_info: JSON.stringify(merged),
   };
 
-  const res = await fetch('/api/db', {
+  const res = await authedFetch('/api/db', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(

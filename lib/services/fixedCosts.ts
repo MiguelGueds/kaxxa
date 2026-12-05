@@ -1,3 +1,4 @@
+import { authedFetch } from './authedFetch';
 import { getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid } from '@/lib/utils/uuid';
 import { dbProxySelect } from './dbSyncHelper';
@@ -66,7 +67,7 @@ async function persistRemote(canonicalId: string, items: FixedCostItem[]): Promi
     contact_info: JSON.stringify({ items, updatedAt: Date.now() }),
   };
 
-  await fetch('/api/db', {
+  await authedFetch('/api/db', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(

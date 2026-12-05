@@ -58,9 +58,136 @@ function currency(value: number) {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
-function normalizeAmount(raw: string) {
-  const parsed = Number(raw.replace(',', '.'));
+// Aceita "1", "0,5", "12,90", "1.234,56" e "12.5". Vírgula é sempre o separador decimal brasileiro.
+function normalizeAmount(raw: string | number | undefined | null) {
+  if (typeof raw === 'number') return Number.isFinite(raw) && raw > 0 ? raw : 0;
+  const text = String(raw ?? '').trim().replace(/[^\d.,]/g, '');
+  if (!text) return 0;
+  const normalized = text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text;
+  const parsed = Number(normalized);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+const UNITS = ['un', 'kg', 'g', 'L', 'pct', 'maço', 'dúzia'];
+
+// Passo do botão − / + de acordo com a unidade.
+function stepFor(unit: string) {
+  if (unit === 'kg' || unit === 'L') return 0.5;
+  if (unit === 'g') return 100;
+  return 1;
+}
+
+function formatQty(quantity: number) {
+  return quantity.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+}
+
+function formatInputAmount(value?: number) {
+  return value ? value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+}
+
+// Sugere a unidade mais comum pelo nome do item (o usuário pode trocar).
+function detectUnit(name: string): string {
+  const value = name.toLocaleLowerCase('pt-BR');
+  if (/carne|frango|peixe|lingui[cç]a|bife|patinho|ac[eé]m|costela|fil[eé]|salm[aã]o|camar[aã]o|queijo mussarela|presunto|mortadela/.test(value)) return 'kg';
+  if (/banana|tomate|cebola|batata|cenoura|ma[cç][aã]|laranja|lim[aã]o|uva|mam[aã]o|chuchu|abobrinha|piment[aã]o/.test(value)) return 'kg';
+  if (/couve|alface|salsa|cebolinha|coentro|r[uú]cula|agri[aã]o|espinafre/.test(value)) return 'maço';
+  if (/^ovos?\b/.test(value)) return 'dúzia';
+  return 'un';
+}
+
+// Entende atalhos como "2 arroz", "1,5kg tomate" ou "3 un sabonete".
+function parseQuickItem(raw: string): { name: string; quantity?: number; unit?: string } {
+  const match = raw.trim().match(/^(\d+(?:[.,]\d+)?)\s*(kg|g|l|un|pct|ma[cç]o|d[uú]zia|dz)?\s+(.+)$/i);
+  if (!match) return { name: raw.trim() };
+  const unitRaw = (match[2] || '').toLowerCase();
+  const unit = !unitRaw ? undefined : unitRaw === 'l' ? 'L' : unitRaw === 'dz' || unitRaw.startsWith('d') ? 'dúzia' : unitRaw.startsWith('ma') ? 'maço' : unitRaw;
+  return { name: match[3].trim(), quantity: normalizeAmount(match[1]) || undefined, unit };
+}
+
+// Campo de valor em texto: deixa digitar "0,5" ou "12," sem apagar o que a pessoa escreveu.
+function DecimalInput({ value, onCommit, placeholder, ariaLabel, className, disabled }: {
+  value?: number;
+  onCommit: (value: number | undefined) => void;
+  placeholder?: string;
+  ariaLabel?: string;
+  className?: string;
+  disabled?: boolean;
+}) {
+  const [text, setText] = useState(formatInputAmount(value));
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!focused.current) setText(formatInputAmount(value));
+  }, [value]);
+  const commit = () => {
+    const parsed = normalizeAmount(text);
+    onCommit(parsed || undefined);
+    setText(formatInputAmount(parsed || undefined));
+  };
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={text}
+      disabled={disabled}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      onFocus={() => { focused.current = true; }}
+      onChange={event => setText(event.target.value.replace(/[^\d.,]/g, ''))}
+      onBlur={() => { focused.current = false; commit(); }}
+      onKeyDown={event => { if (event.key === 'Enter') (event.target as HTMLInputElement).blur(); }}
+      className={className}
+    />
+  );
+}
+
+// Quantidade com − / +; aceita digitar qualquer valor (1, 2, 0,5…).
+function QuantityControl({ quantity, unit, onChange, disabled, compact }: {
+  quantity: string;
+  unit: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  compact?: boolean;
+}) {
+  const step = stepFor(unit);
+  const current = normalizeAmount(quantity);
+  const bump = (direction: 1 | -1) => {
+    const next = Math.round((current + direction * step) * 1000) / 1000;
+    onChange(formatQty(next > 0 ? next : step));
+  };
+  const size = compact ? 'h-7 w-6' : 'h-10 w-8';
+  return (
+    <div className={`flex items-center rounded-xl border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] ${compact ? 'rounded-lg' : ''} ${disabled ? 'opacity-60' : ''}`}>
+      <button type="button" disabled={disabled} onClick={() => bump(-1)} className={`${size} shrink-0 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] disabled:cursor-default`} aria-label="Diminuir quantidade">−</button>
+      <input
+        type="text"
+        inputMode="decimal"
+        value={quantity}
+        disabled={disabled}
+        onChange={event => onChange(event.target.value.replace(/[^\d.,]/g, ''))}
+        onBlur={() => { if (!normalizeAmount(quantity)) onChange(formatQty(step)); }}
+        aria-label="Quantidade"
+        className={`w-full min-w-0 bg-transparent text-center outline-none tabular-nums text-[var(--kaxxa-ink)] ${compact ? 'text-[11px]' : 'text-xs'}`}
+      />
+      <button type="button" disabled={disabled} onClick={() => bump(1)} className={`${size} shrink-0 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] disabled:cursor-default`} aria-label="Aumentar quantidade">+</button>
+    </div>
+  );
+}
+
+// Quantidade editável de um item já na lista: salva ao sair do campo ou ao usar − / +.
+function ItemQuantity({ item, disabled, onCommit }: { item: ShoppingListItem; disabled?: boolean; onCommit: (quantity: number) => void }) {
+  const [text, setText] = useState(formatQty(item.quantity));
+  useEffect(() => { setText(formatQty(item.quantity)); }, [item.quantity]);
+  const handleChange = (value: string) => {
+    setText(value);
+    const parsed = normalizeAmount(value);
+    // Botões − / + mandam valores completos: salva na hora. Digitação é salva no blur.
+    if (parsed && document.activeElement?.tagName !== 'INPUT') onCommit(parsed);
+  };
+  return (
+    <div onBlur={() => { const parsed = normalizeAmount(text); if (parsed && parsed !== item.quantity) onCommit(parsed); }}>
+      <QuantityControl quantity={text} unit={item.unit} onChange={handleChange} disabled={disabled} compact />
+    </div>
+  );
 }
 
 function detectCategory(name: string): string {
@@ -71,7 +198,7 @@ function detectCategory(name: string): string {
   if (/leite|queijo|iogurte|manteiga|requeij[aã]o|creme de leite/.test(value)) return 'Laticínios';
   if (/suco|[aá]gua|refrigerante|caf[eé]|ch[aá]|cerveja|vinho/.test(value)) return 'Bebidas';
   if (/detergente|sab[aã]o|amaciante|desinfetante|esponja|limpador|saco de lixo|papel toalha/.test(value)) return 'Limpeza';
-  if (/shampoo|sabonete|creme dental|desodorante|papel higi[eê]nico|absorvente/.test(value)) return 'Higiene';
+  if (/shampoo|condicionador|sabonete|creme dental|pasta de dente|escova de dente|fio dental|desodorante|papel higi[eê]nico|absorvente|gilete|l[aâ]mina|barbear|aparelho de barbear|cotonete|fralda/.test(value)) return 'Higiene';
   return 'Mercearia';
 }
 
@@ -108,6 +235,7 @@ export default function ComprasPage() {
   const [itemName, setItemName] = useState('');
   const [itemQuantity, setItemQuantity] = useState('1');
   const [itemUnit, setItemUnit] = useState('un');
+  const unitTouched = useRef(false);
   const [quickQuery, setQuickQuery] = useState('');
   const [itemSearch, setItemSearch] = useState('');
   const [accounts, setAccounts] = useState<DbAccount[]>([]);
@@ -226,24 +354,27 @@ export default function ComprasPage() {
 
   const addItem = (rawName: string) => {
     if (!selectedList || selectedList.status !== 'ACTIVE') return;
-    const name = rawName.trim();
+    const parsed = parseQuickItem(rawName);
+    const name = parsed.name;
     if (!name) return;
-    const quantity = Math.max(0.01, normalizeAmount(itemQuantity) || 1);
-    const duplicate = selectedList.items.find(item => item.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR') && item.unit === itemUnit && !item.checked);
+    const unit = parsed.unit || (unitTouched.current ? itemUnit : detectUnit(name)) || 'un';
+    const quantity = parsed.quantity || normalizeAmount(itemQuantity) || stepFor(unit);
+    const duplicate = selectedList.items.find(item => item.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR') && item.unit === unit && !item.checked);
     let updatedItems: ShoppingListItem[];
     if (duplicate) {
-      updatedItems = selectedList.items.map(item => item.id === duplicate.id ? { ...item, quantity: item.quantity + quantity } : item);
+      updatedItems = selectedList.items.map(item => item.id === duplicate.id ? { ...item, quantity: Math.round((item.quantity + quantity) * 1000) / 1000 } : item);
       showToastMessage(`${name} somado à lista.`);
     } else {
       updatedItems = [
         ...selectedList.items,
-        { id: newId(), name, quantity, unit: itemUnit || 'un', category: detectCategory(name), checked: false },
+        { id: newId(), name, quantity, unit, category: detectCategory(name), checked: false },
       ];
     }
     updateSelected({ items: updatedItems });
     setItemName('');
     setItemQuantity('1');
     setItemUnit('un');
+    unitTouched.current = false;
     setQuickQuery('');
     setItemSearch('');
     quickAddRef.current?.focus();
@@ -279,7 +410,7 @@ export default function ComprasPage() {
   const finishShopping = () => {
     if (!selectedList) return;
     updateSelected({ status: 'COMPLETED', purchased_at: new Date().toISOString() }, 'Compra finalizada.');
-    setExpenseAmount(totals.purchased > 0 ? totals.purchased.toFixed(2) : '');
+    setExpenseAmount(formatInputAmount(totals.purchased || undefined));
     setShowExpenseForm(true);
   };
 
@@ -359,7 +490,7 @@ export default function ComprasPage() {
             <ChevronRight size={12} />
             <span>Planejamento de compras</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--kaxxa-ink)]">Compras</h1>
+          <h1 className="hidden lg:block text-xl sm:text-2xl font-semibold tracking-tight text-[var(--kaxxa-ink)]">Listas</h1>
           <p className="text-xs text-[var(--kaxxa-muted)] mt-1">Organize a feira, acompanhe o gasto e leve o total para o financeiro.</p>
         </div>
         <button
@@ -389,7 +520,7 @@ export default function ComprasPage() {
           </label>
           <label className="block">
             <span className="block text-[10px] font-semibold text-[var(--kaxxa-muted)] mb-1.5">ORÇAMENTO (OPCIONAL)</span>
-            <input type="number" step="0.01" min="0" value={listBudget} onChange={event => setListBudget(event.target.value)} placeholder="R$ 0,00" className="w-full h-10 rounded-xl border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] px-3 text-sm text-[var(--kaxxa-ink)] outline-none focus:border-[var(--kaxxa-accent)] tabular-nums" />
+            <input type="text" inputMode="decimal" value={listBudget} onChange={event => setListBudget(event.target.value.replace(/[^\d.,]/g, ''))} placeholder="R$ 0,00" className="w-full h-10 rounded-xl border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] px-3 text-sm text-[var(--kaxxa-ink)] outline-none focus:border-[var(--kaxxa-accent)] tabular-nums" />
           </label>
           <div className="flex gap-2 sm:col-span-2 xl:col-span-1">
             <button type="submit" className="h-10 flex-1 px-4 rounded-xl kaxxa-btn-primary text-xs font-semibold">Criar lista</button>
@@ -502,11 +633,11 @@ export default function ComprasPage() {
 
                 {selectedList.status === 'ACTIVE' && (
                   <div className="border-t border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)]/55 p-3.5 sm:p-4 space-y-2.5">
-                    <form onSubmit={event => { event.preventDefault(); addItem(itemName); }} className="grid grid-cols-[minmax(0,1fr)_68px_72px_40px] gap-2">
-                      <input ref={quickAddRef} value={itemName} onChange={event => { setItemName(event.target.value); setQuickQuery(event.target.value); }} onFocus={event => setQuickQuery(event.target.value)} onBlur={() => window.setTimeout(() => setQuickQuery(''), 140)} placeholder="Adicionar item à lista..." className="h-10 min-w-0 rounded-xl border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] px-3 text-xs text-[var(--kaxxa-ink)] outline-none focus:border-[var(--kaxxa-accent)]" />
-                      <input type="number" step="0.1" min="0.01" value={itemQuantity} onChange={event => setItemQuantity(event.target.value)} aria-label="Quantidade" className="h-10 rounded-xl border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] px-2 text-xs text-[var(--kaxxa-ink)] outline-none tabular-nums" />
-                      <select value={itemUnit} onChange={event => setItemUnit(event.target.value)} aria-label="Unidade" className="h-10 rounded-xl border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] px-2 text-xs text-[var(--kaxxa-ink)] outline-none">
-                        {['un', 'kg', 'g', 'maço', 'dúzia', 'L', 'pct'].map(unit => <option key={unit}>{unit}</option>)}
+                    <form onSubmit={event => { event.preventDefault(); addItem(itemName); }} className="grid grid-cols-[minmax(0,1fr)_104px_76px_40px] gap-2">
+                      <input ref={quickAddRef} value={itemName} onChange={event => { const value = event.target.value; setItemName(value); setQuickQuery(value); if (!unitTouched.current) setItemUnit(parseQuickItem(value).unit || detectUnit(parseQuickItem(value).name)); }} onFocus={event => setQuickQuery(event.target.value)} onBlur={() => window.setTimeout(() => setQuickQuery(''), 140)} placeholder="Adicionar item… ex.: arroz, 2 sabonete, 1,5kg tomate" className="h-10 min-w-0 rounded-xl border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] px-3 text-xs text-[var(--kaxxa-ink)] outline-none focus:border-[var(--kaxxa-accent)]" />
+                      <QuantityControl quantity={itemQuantity} unit={itemUnit} onChange={setItemQuantity} />
+                      <select value={itemUnit} onChange={event => { unitTouched.current = true; setItemUnit(event.target.value); }} aria-label="Unidade" className="h-10 rounded-xl border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] px-2 text-xs text-[var(--kaxxa-ink)] outline-none">
+                        {UNITS.map(unit => <option key={unit}>{unit}</option>)}
                       </select>
                       <button type="submit" className="h-10 w-10 rounded-xl kaxxa-btn-primary flex items-center justify-center" aria-label="Adicionar item"><Plus size={16} /></button>
                     </form>
@@ -515,7 +646,7 @@ export default function ComprasPage() {
                         {suggestions.map(name => <button key={name} type="button" onMouseDown={event => event.preventDefault()} onClick={() => addItem(name)} className="px-2.5 py-1 rounded-full border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] text-[10px] text-[var(--kaxxa-muted)] hover:border-[var(--kaxxa-accent)] hover:text-[var(--kaxxa-ink)]">+ {name}</button>)}
                       </div>
                     )}
-                    <p className="text-[9px] text-[var(--kaxxa-muted)]">Itens repetidos somam a quantidade. O setor é sugerido automaticamente e pode ser alterado.</p>
+                    <p className="text-[9px] text-[var(--kaxxa-muted)]">Dica: escreva “2 arroz” ou “1,5kg tomate” para já informar a quantidade. Itens repetidos somam a quantidade; setor e unidade são sugeridos e podem ser alterados.</p>
                   </div>
                 )}
               </section>
@@ -528,7 +659,7 @@ export default function ComprasPage() {
                       <h3 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Levar esta compra para o extrato?</h3>
                       <p className="text-[10px] text-[var(--kaxxa-muted)] mt-0.5">Será criado um único lançamento de despesa. O detalhamento permanece nesta lista.</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
-                        <label><span className="block text-[9px] font-semibold text-[var(--kaxxa-muted)] mb-1">TOTAL PAGO</span><input type="number" min="0.01" step="0.01" value={expenseAmount} onChange={event => setExpenseAmount(event.target.value)} placeholder="R$ 0,00" className="w-full h-9 rounded-lg border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] px-3 text-xs text-[var(--kaxxa-ink)] outline-none focus:border-[var(--kaxxa-accent)] tabular-nums" /></label>
+                        <label><span className="block text-[9px] font-semibold text-[var(--kaxxa-muted)] mb-1">TOTAL PAGO</span><input type="text" inputMode="decimal" value={expenseAmount} onChange={event => setExpenseAmount(event.target.value.replace(/[^\d.,]/g, ''))} placeholder="R$ 0,00" className="w-full h-9 rounded-lg border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] px-3 text-xs text-[var(--kaxxa-ink)] outline-none focus:border-[var(--kaxxa-accent)] tabular-nums" /></label>
                         <label><span className="block text-[9px] font-semibold text-[var(--kaxxa-muted)] mb-1">CONTA (OPCIONAL)</span><select value={expenseAccount} onChange={event => setExpenseAccount(event.target.value)} className="w-full h-9 rounded-lg border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] px-3 text-xs text-[var(--kaxxa-ink)] outline-none"><option value="">Sem vincular conta</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
                       </div>
                       <div className="flex items-center justify-end gap-2 mt-3">
@@ -562,15 +693,16 @@ export default function ComprasPage() {
                       <div key={category}>
                         <div className="px-4 py-2 bg-[var(--kaxxa-surface-muted)]/60 flex items-center justify-between"><span className="text-[9px] font-bold tracking-widest text-[var(--kaxxa-muted)]">{category.toLocaleUpperCase('pt-BR')}</span><span className="text-[9px] text-[var(--kaxxa-muted)]">{items.length}</span></div>
                         {items.map(item => (
-                          <div key={item.id} className={`group grid grid-cols-[32px_minmax(0,1fr)_72px_30px] sm:grid-cols-[32px_minmax(0,1fr)_110px_30px] items-center gap-2 px-3.5 sm:px-4 py-2.5 border-t border-[var(--kaxxa-border)]/65 ${item.checked ? 'bg-[var(--kaxxa-surface-muted)]/45' : ''}`}>
+                          <div key={item.id} className={`group grid grid-cols-[32px_minmax(0,1fr)_84px_72px_30px] sm:grid-cols-[32px_minmax(0,1fr)_96px_110px_30px] items-center gap-2 px-3.5 sm:px-4 py-2.5 border-t border-[var(--kaxxa-border)]/65 ${item.checked ? 'bg-[var(--kaxxa-surface-muted)]/45' : ''}`}>
                             <button type="button" disabled={selectedList.status === 'COMPLETED'} onClick={() => updateItem(item.id, { checked: !item.checked })} aria-label={item.checked ? `Desmarcar ${item.name}` : `Marcar ${item.name} como comprado`} className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${item.checked ? 'bg-[var(--kaxxa-accent)] text-white' : 'border border-[var(--kaxxa-border-strong)] text-transparent hover:border-[var(--kaxxa-accent)]'} disabled:cursor-default`}>{item.checked ? <Check size={13} strokeWidth={3} /> : <Circle size={13} />}</button>
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5"><span className={`text-xs font-medium truncate ${item.checked ? 'line-through text-[var(--kaxxa-muted)]' : 'text-[var(--kaxxa-ink)]'}`}>{item.name}</span><span className="text-[9px] text-[var(--kaxxa-muted)] shrink-0">{item.quantity} {item.unit}</span></div>
+                              <div className="flex items-center gap-1.5"><span className={`text-xs font-medium truncate ${item.checked ? 'line-through text-[var(--kaxxa-muted)]' : 'text-[var(--kaxxa-ink)]'}`}>{item.name}</span><span className="text-[9px] text-[var(--kaxxa-muted)] shrink-0">{formatQty(item.quantity)} {item.unit}</span>{item.unitPrice ? <span className="text-[9px] text-[var(--kaxxa-muted)] shrink-0 tabular-nums">· {isConcealed ? '••••' : currency(item.unitPrice * item.quantity)}</span> : null}</div>
                               {selectedList.status === 'ACTIVE' ? (
                                 <select value={item.category} onChange={event => updateItem(item.id, { category: event.target.value })} className="mt-0.5 max-w-full bg-transparent text-[9px] text-[var(--kaxxa-muted)] outline-none"><option value={item.category}>{item.category}</option>{CATEGORY_ORDER.filter(value => value !== item.category).map(value => <option key={value}>{value}</option>)}</select>
                               ) : <p className="text-[9px] text-[var(--kaxxa-muted)] mt-0.5">{item.category}</p>}
                             </div>
-                            <label className="flex items-center gap-1.5 min-w-0"><span className="text-[9px] text-[var(--kaxxa-muted)]">R$</span><input type="number" min="0" step="0.01" value={item.unitPrice ?? ''} onChange={event => updateItem(item.id, { unitPrice: normalizeAmount(event.target.value) || undefined })} disabled={selectedList.status === 'COMPLETED'} placeholder="—" aria-label={`Preço unitário de ${item.name}`} className="w-full h-8 px-1.5 rounded-md bg-transparent border border-transparent hover:border-[var(--kaxxa-border)] focus:border-[var(--kaxxa-accent)] focus:bg-[var(--kaxxa-surface)] outline-none text-[10px] text-right text-[var(--kaxxa-ink)] tabular-nums disabled:opacity-70" /></label>
+                            <ItemQuantity item={item} disabled={selectedList.status === 'COMPLETED'} onCommit={quantity => updateItem(item.id, { quantity })} />
+                            <label className="flex items-center gap-1.5 min-w-0" title={`Preço por ${item.unit}`}><span className="text-[9px] text-[var(--kaxxa-muted)]">R$</span><DecimalInput value={item.unitPrice} onCommit={unitPrice => updateItem(item.id, { unitPrice })} disabled={selectedList.status === 'COMPLETED'} placeholder={`— /${item.unit}`} ariaLabel={`Preço unitário de ${item.name}`} className="w-full h-8 px-1.5 rounded-md bg-transparent border border-transparent hover:border-[var(--kaxxa-border)] focus:border-[var(--kaxxa-accent)] focus:bg-[var(--kaxxa-surface)] outline-none text-[10px] text-right text-[var(--kaxxa-ink)] tabular-nums disabled:opacity-70" /></label>
                             {selectedList.status === 'ACTIVE' ? <button type="button" onClick={() => updateSelected({ items: selectedList.items.filter(value => value.id !== item.id) })} className="w-7 h-7 rounded-lg text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/8 flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100" aria-label={`Remover ${item.name}`}><X size={13} /></button> : <span />}
                           </div>
                         ))}
@@ -583,7 +715,7 @@ export default function ComprasPage() {
                   <div className="sticky bottom-2 mx-2.5 mb-2.5 p-3 rounded-xl border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)]/95 backdrop-blur-md shadow-lg flex items-center justify-between gap-3">
                     <div className="min-w-0"><p className="text-[9px] text-[var(--kaxxa-muted)]">{saving ? 'Salvando...' : selectedList.status === 'COMPLETED' ? 'RESUMO DA COMPRA' : 'VALOR DOS ITENS COM PREÇO INFORMADO'}</p><strong className="text-sm font-semibold text-[var(--kaxxa-ink)] tabular-nums">{isConcealed ? '••••••' : currency(totals.purchased + totals.planned)}</strong></div>
                     {selectedList.status === 'ACTIVE' && <button type="button" disabled={totalItems === 0} onClick={finishShopping} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg kaxxa-btn-primary text-[10px] font-semibold disabled:opacity-45 disabled:cursor-not-allowed"><Archive size={13} /> Concluir</button>}
-                    {selectedList.status === 'COMPLETED' && !selectedList.transaction_id && !showExpenseForm && <button type="button" onClick={() => { setExpenseAmount(totals.purchased > 0 ? totals.purchased.toFixed(2) : ''); setShowExpenseForm(true); }} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[var(--kaxxa-border)] text-[10px] font-semibold text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]"><Wallet size={13} /> Registrar despesa</button>}
+                    {selectedList.status === 'COMPLETED' && !selectedList.transaction_id && !showExpenseForm && <button type="button" onClick={() => { setExpenseAmount(formatInputAmount(totals.purchased || undefined)); setShowExpenseForm(true); }} className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[var(--kaxxa-border)] text-[10px] font-semibold text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]"><Wallet size={13} /> Registrar despesa</button>}
                   </div>
                 )}
               </section>

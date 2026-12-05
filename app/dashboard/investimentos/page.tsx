@@ -120,6 +120,7 @@ export interface InvestmentItem {
   currentPrice?: number;
   totalInvested: number;
   currentBalance: number;
+  currentValueManual?: boolean;
   monthlyEstimatedYield?: number;
   totalDividendsReceived?: number;
   isFgcProtected?: boolean;
@@ -225,6 +226,96 @@ function getRegressiveIrRate(daysElapsed: number): number {
   return 0.15;
 }
 
+// Feriados nacionais ANBIMA (fixos + móveis via algoritmo de Páscoa) para contagem exata de Dias Úteis (Base 252)
+const FIXED_BR_HOLIDAYS = new Set([
+  '01-01', // Confraternização Universal
+  '04-21', // Tiradentes
+  '05-01', // Dia do Trabalho
+  '09-07', // Independência
+  '10-12', // Nossa Sra. Aparecida
+  '11-02', // Finados
+  '11-15', // Proclamação da República
+  '11-20', // Dia Nacional de Zumbi e da Consciência Negra
+  '12-25', // Natal
+]);
+
+const movableHolidayCache = new Map<number, Set<string>>();
+
+function getMovableBrHolidays(year: number): Set<string> {
+  const cached = movableHolidayCache.get(year);
+  if (cached) return cached;
+
+  // Algoritmo de Meeus/Jones/Butcher para domingo de Páscoa
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+
+  const easter = new Date(Date.UTC(year, month - 1, day));
+  const addDaysKey = (offset: number) => {
+    const dt = new Date(easter.getTime() + offset * 86400000);
+    const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getUTCDate()).padStart(2, '0');
+    return `${mm}-${dd}`;
+  };
+
+  // Segunda e Terça de Carnaval (-48, -47), Sexta-Feira Santa (-2) e Corpus Christi (+60)
+  const set = new Set<string>([addDaysKey(-48), addDaysKey(-47), addDaysKey(-2), addDaysKey(60)]);
+  movableHolidayCache.set(year, set);
+  return set;
+}
+
+function countAnbimaBusinessDays(createdAt?: string): { businessDays: number; calendarDays: number } {
+  if (!createdAt) return { businessDays: 0, calendarDays: 0 };
+  const datePart = createdAt.slice(0, 10);
+  const match = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+  let startUtc: Date;
+  if (match) {
+    startUtc = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  } else {
+    const parsed = new Date(createdAt);
+    if (isNaN(parsed.getTime())) return { businessDays: 0, calendarDays: 0 };
+    startUtc = new Date(Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()));
+  }
+
+  const now = new Date();
+  const todayUtc = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  if (startUtc.getTime() >= todayUtc.getTime()) {
+    return { businessDays: 0, calendarDays: 0 };
+  }
+
+  const calendarDays = Math.max(0, Math.round((todayUtc.getTime() - startUtc.getTime()) / 86400000));
+  let businessDays = 0;
+  const cursor = new Date(startUtc.getTime());
+
+  while (cursor.getTime() < todayUtc.getTime()) {
+    const dow = cursor.getUTCDay();
+    if (dow !== 0 && dow !== 6) {
+      const y = cursor.getUTCFullYear();
+      const mm = String(cursor.getUTCMonth() + 1).padStart(2, '0');
+      const dd = String(cursor.getUTCDate()).padStart(2, '0');
+      const key = `${mm}-${dd}`;
+      if (!FIXED_BR_HOLIDAYS.has(key) && !getMovableBrHolidays(y).has(key)) {
+        businessDays++;
+      }
+    }
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+
+  return { businessDays, calendarDays };
+}
+
 function calculateFixedIncomeReal(
   amount: number,
   rateOrYield: string = '100% do CDI',
@@ -234,6 +325,7 @@ function calculateFixedIncomeReal(
 ) {
   const raw = (rateOrYield || '').trim().toUpperCase();
   let annualRate = market.cdi;
+  let cdiMultiplier: number | null = null;
 
   const cdiMatch = raw.match(/(\d+(?:[.,]\d+)?)\s*%\s*(?:DO\s*)?CDI/i);
   const selicPlusMatch = raw.match(/SELIC\s*\+\s*(\d+(?:[.,]\d+)?)\s*%/i);
@@ -241,7 +333,10 @@ function calculateFixedIncomeReal(
 
   if (cdiMatch) {
     const pct = parseFloat(cdiMatch[1].replace(',', '.'));
-    annualRate = (pct / 100) * market.cdi;
+    cdiMultiplier = pct / 100;
+    // Metodologia oficial B3/CETIP: fator diário DI (8 casas decimais em Base 252) × percentual contratado
+    const dailyBaseCdi = Number((Math.pow(1 + market.cdi / 100, 1 / 252) - 1).toFixed(8));
+    annualRate = (Math.pow(1 + dailyBaseCdi * cdiMultiplier, 252) - 1) * 100;
   } else if (selicPlusMatch) {
     const spread = parseFloat(selicPlusMatch[1].replace(',', '.'));
     annualRate = market.selic + spread;
@@ -254,33 +349,39 @@ function calculateFixedIncomeReal(
     const genericMatch = raw.match(/(\d+(?:[.,]\d+)?)\s*%/i);
     if (genericMatch) {
       annualRate = parseFloat(genericMatch[1].replace(',', '.'));
+    } else {
+      cdiMultiplier = 1;
     }
   }
 
-  const monthlyRate = Math.pow(1 + annualRate / 100, 1 / 12) - 1;
+  // Mês padrão ANBIMA = 21 dias úteis sobre Base 252
+  const monthlyRate = Math.pow(1 + annualRate / 100, 21 / 252) - 1;
   const monthlyGain = amount * monthlyRate;
 
-  let daysElapsed = 0;
+  const { businessDays, calendarDays } = countAnbimaBusinessDays(createdAt);
   let accruedGross = 0;
-  if (createdAt) {
-    const createdTime = new Date(createdAt).getTime();
-    if (!isNaN(createdTime) && createdTime <= Date.now()) {
-      daysElapsed = Math.max(0, Math.floor((Date.now() - createdTime) / (1000 * 60 * 60 * 24)));
-      if (daysElapsed > 0) {
-        accruedGross = amount * (Math.pow(1 + annualRate / 100, daysElapsed / 365) - 1);
-      }
+
+  if (businessDays > 0) {
+    if (cdiMultiplier !== null) {
+      const dailyBaseCdi = Number((Math.pow(1 + market.cdi / 100, 1 / 252) - 1).toFixed(8));
+      const dailyEffective = dailyBaseCdi * cdiMultiplier;
+      accruedGross = amount * (Math.pow(1 + dailyEffective, businessDays) - 1);
+    } else {
+      accruedGross = amount * (Math.pow(1 + annualRate / 100, businessDays / 252) - 1);
     }
   }
 
+  // Tabela regressiva da Receita Federal usa dias corridos (calendarDays)
   const taxExempt = isTaxExemptFixedIncome(name, rateOrYield);
-  const irRate = taxExempt ? 0 : getRegressiveIrRate(daysElapsed);
+  const irRate = taxExempt ? 0 : getRegressiveIrRate(calendarDays);
   const estimatedTax = accruedGross * irRate;
   const accruedNet = Math.max(0, accruedGross - estimatedTax);
 
   return {
     annualRate,
     monthlyGain,
-    daysElapsed,
+    daysElapsed: calendarDays,
+    businessDays,
     accruedGross,
     accruedNet,
     estimatedTax,
@@ -332,6 +433,7 @@ function mapDbToItem(i: any): InvestmentItem {
     currentPrice: qty > 0 ? current / qty : Number(i.average_price || current),
     totalInvested: invested,
     currentBalance: current,
+    currentValueManual: Boolean(meta?.current_value_manual) || Math.abs(current - invested) > 0.009,
     totalDividendsReceived: Number(i.total_dividends_received || 0),
     isFgcProtected: resolved.category === 'CDB_LCI_LCA' || resolved.category === 'CAIXINHA_PORQUINHO',
     goalAmount: goalAmount > 0 ? goalAmount : undefined,
@@ -412,6 +514,7 @@ export default function InvestimentosPage() {
   const [tdDueDate, setTdDueDate] = useState('');
   const [tdUnitPrice, setTdUnitPrice] = useState('');
   const [tdAmount, setTdAmount] = useState('');
+  const [tdCurrentValue, setTdCurrentValue] = useState('');
   const [tdInstitution, setTdInstitution] = useState('');
 
   // Form Renda Fixa
@@ -422,6 +525,7 @@ export default function InvestimentosPage() {
   const [rfLiquidity, setRfLiquidity] = useState<'DIARIA' | 'D+1' | 'VENCIMENTO'>('DIARIA');
   const [rfDueDate, setRfDueDate] = useState('');
   const [rfAmount, setRfAmount] = useState('');
+  const [rfCurrentGross, setRfCurrentGross] = useState('');
   const [rfGoalAmount, setRfGoalAmount] = useState('');
 
   // Form Renda Variável
@@ -580,8 +684,8 @@ export default function InvestimentosPage() {
           item.createdAt,
           item.name
         );
-        const grossBalance =
-          item.currentBalance > item.totalInvested ? item.currentBalance : item.totalInvested + calc.accruedGross;
+        const hasManualCurrentValue = Boolean(item.currentValueManual) || Math.abs(item.currentBalance - item.totalInvested) > 0.009;
+        const grossBalance = hasManualCurrentValue ? item.currentBalance : item.totalInvested + calc.accruedGross;
         const grossProfit = Math.max(0, grossBalance - item.totalInvested);
         const estimatedTax = calc.taxExempt ? 0 : grossProfit * calc.irRate;
         const netBalance = grossBalance - estimatedTax;
@@ -1035,6 +1139,7 @@ export default function InvestimentosPage() {
       setTdUnitPrice('');
     }
     setTdAmount('');
+    setTdCurrentValue('');
     setTdInstitution('');
 
     setRfSubtype('CDB');
@@ -1044,6 +1149,7 @@ export default function InvestimentosPage() {
     setRfLiquidity('DIARIA');
     setRfDueDate('');
     setRfAmount('');
+    setRfCurrentGross('');
     setRfGoalAmount('');
     setLinkedCofrinhoKey(null);
 
@@ -1089,6 +1195,9 @@ export default function InvestimentosPage() {
       setTdDueDate(item.dueDate || '');
       setTdUnitPrice(item.averagePrice ? String(item.averagePrice) : '');
       setTdAmount(String(item.totalInvested));
+      setTdCurrentValue(
+        Math.abs(item.currentBalance - item.totalInvested) > 0.009 ? String(item.currentBalance) : ''
+      );
       setTdInstitution(item.institution || '');
     } else if (item.macroType === 'FIXA') {
       setModalTab('FIXA');
@@ -1106,6 +1215,7 @@ export default function InvestimentosPage() {
       setRfLiquidity(item.liquidity || 'DIARIA');
       setRfDueDate(item.dueDate || '');
       setRfAmount(String(item.totalInvested));
+      setRfCurrentGross(item.currentBalance > item.totalInvested ? String(item.currentBalance) : '');
       setRfGoalAmount(item.goalAmount ? String(item.goalAmount) : '');
     } else {
       setModalTab('VARIAVEL');
@@ -1133,6 +1243,12 @@ export default function InvestimentosPage() {
     if (modalTab === 'TESOURO') {
       const amt = parseFloat(tdAmount.replace(',', '.')) || 0;
       const pu = parseFloat(tdUnitPrice.replace(',', '.')) || 0;
+      const manualCurrent = parseFloat(tdCurrentValue.replace(',', '.')) || 0;
+      const storedCurrent = manualCurrent > 0 ? Number(manualCurrent.toFixed(2)) : amt;
+      const currentValueNotes = packNotesWithMeta('', {
+        current_value_manual: manualCurrent > 0,
+        goal_amount: editingInvestment?.goalAmount,
+      });
       if (!tdName.trim() || amt <= 0) return;
 
       const qty = pu > 0 ? Number((amt / pu).toFixed(4)) : 1;
@@ -1149,7 +1265,8 @@ export default function InvestimentosPage() {
           quantity: qty,
           average_price: avgP,
           invested_amount: amt,
-          current_value: amt,
+          current_value: storedCurrent,
+          notes: currentValueNotes || '',
           created_at: selectedIsoDate,
         });
         setInvestments(prev =>
@@ -1168,7 +1285,8 @@ export default function InvestimentosPage() {
                   averagePrice: avgP,
                   currentPrice: avgP,
                   totalInvested: amt,
-                  currentBalance: amt,
+                  currentBalance: storedCurrent,
+                  currentValueManual: manualCurrent > 0,
                   createdAt: selectedIsoDate,
                 }
               : inv
@@ -1186,7 +1304,8 @@ export default function InvestimentosPage() {
           quantity: qty,
           average_price: avgP,
           invested_amount: amt,
-          current_value: amt,
+          current_value: storedCurrent,
+          notes: currentValueNotes || '',
           profitability_pct: 0,
           created_at: selectedIsoDate,
         });
@@ -1204,7 +1323,8 @@ export default function InvestimentosPage() {
           averagePrice: avgP,
           currentPrice: avgP,
           totalInvested: amt,
-          currentBalance: amt,
+          currentBalance: storedCurrent,
+          currentValueManual: manualCurrent > 0,
           totalDividendsReceived: 0,
           isFgcProtected: false,
           createdAt: created?.created_at || selectedIsoDate,
@@ -1228,6 +1348,8 @@ export default function InvestimentosPage() {
           ? `${rfRate.trim()} (Isento IR)`
           : rfRate.trim() || '100% do CDI';
       const dueStr = rfLiquidity === 'DIARIA' ? 'Liquidez diária (D+0)' : rfDueDate.trim() || 'No vencimento';
+      const manualGross = parseFloat(rfCurrentGross.replace(',', '.')) || 0;
+      const effectiveStoredGross = manualGross > amt ? Number(manualGross.toFixed(2)) : amt;
       const goalVal = Math.max(0, parseFloat(rfGoalAmount.replace(',', '.')) || 0);
       const packedNotes = packNotesWithMeta('', {
         goal_amount: goalVal > 0 ? goalVal : undefined,
@@ -1242,7 +1364,7 @@ export default function InvestimentosPage() {
           liquidity: rfLiquidity,
           due_date: dueStr,
           invested_amount: amt,
-          current_value: amt,
+          current_value: effectiveStoredGross,
           notes: packedNotes || '',
           created_at: selectedIsoDate,
         });
@@ -1259,7 +1381,7 @@ export default function InvestimentosPage() {
                   liquidity: rfLiquidity,
                   dueDate: dueStr,
                   totalInvested: amt,
-                  currentBalance: amt,
+                  currentBalance: effectiveStoredGross,
                   goalAmount: goalVal > 0 ? goalVal : undefined,
                   createdAt: selectedIsoDate,
                 }
@@ -1278,8 +1400,8 @@ export default function InvestimentosPage() {
           quantity: 1,
           average_price: amt,
           invested_amount: amt,
-          current_value: amt,
-          profitability_pct: 0,
+          current_value: effectiveStoredGross,
+          profitability_pct: amt > 0 ? ((effectiveStoredGross - amt) / amt) * 100 : 0,
           notes: packedNotes || '',
           created_at: selectedIsoDate,
         });
@@ -1295,9 +1417,9 @@ export default function InvestimentosPage() {
           dueDate: dueStr,
           quantity: 1,
           averagePrice: amt,
-          currentPrice: amt,
+          currentPrice: effectiveStoredGross,
           totalInvested: amt,
-          currentBalance: amt,
+          currentBalance: effectiveStoredGross,
           totalDividendsReceived: 0,
           isFgcProtected: rfSubtype !== 'CRI_CRA',
           goalAmount: goalVal > 0 ? goalVal : undefined,
@@ -2872,6 +2994,24 @@ export default function InvestimentosPage() {
                   </div>
                 </div>
 
+                <div>
+                  <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                    Saldo atual no extrato (R$ · opcional)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={tdCurrentValue}
+                    onChange={e => setTdCurrentValue(e.target.value)}
+                    placeholder="Sem preencher: estimativa do Kaxxa"
+                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)] tabular-nums"
+                  />
+                  <p className="text-[10.5px] text-[var(--kaxxa-muted)] mt-1.5">
+                    Informe o valor atualizado da corretora para refletir a marcação a mercado do título.
+                  </p>
+                </div>
+
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Vencimento</label>
@@ -3081,19 +3221,35 @@ export default function InvestimentosPage() {
                   </div>
                 </div>
 
-                {/* Meta opcional (ideal para Caixinhas / Porquinho do Inter: Reserva, Viagem...) */}
-                <div>
-                  <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
-                    Meta de objetivo (R$ · opcional)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={rfGoalAmount}
-                    onChange={e => setRfGoalAmount(e.target.value)}
-                    placeholder="Ex: 10000 para Reserva de Emergência ou Viagem"
-                    className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] tabular-nums"
-                  />
+                {/* Saldo bruto no banco (opcional para bater o centavo exato) + Meta de objetivo */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                      Saldo bruto no banco (R$ · opcional)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={rfCurrentGross}
+                      onChange={e => setRfCurrentGross(e.target.value)}
+                      placeholder="Auto (Base 252 dias úteis)"
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] tabular-nums"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                      Meta de objetivo (R$ · opcional)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={rfGoalAmount}
+                      onChange={e => setRfGoalAmount(e.target.value)}
+                      placeholder="Ex: 10000"
+                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] tabular-nums"
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">

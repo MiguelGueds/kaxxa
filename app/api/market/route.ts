@@ -271,15 +271,26 @@ function buildFallbackTreasuryBonds(selic: number, ipca: number): TreasuryBondIn
 }
 
 export async function GET() {
-  const [liveSelic, liveCdi, liveIpca, liveUsd] = await Promise.all([
+  // Série 432: Meta Selic Copom (% a.a.)
+  // Série 12: Taxa de juros - CDI diária oficial B3/CETIP (% ao dia) -> anualizada em Base 252 dias úteis
+  // Série 4389: Fallback Taxa DI anualizada
+  // Série 13522: IPCA acumulado 12 meses
+  const [liveSelic, liveDailyCdiPct, liveCdiFallback, liveIpca, liveUsd] = await Promise.all([
     fetchBcbSeriesLast(432),
+    fetchBcbSeriesLast(12),
     fetchBcbSeriesLast(4389),
     fetchBcbSeriesLast(13522),
     fetchUsdBrl(),
   ]);
 
   const selic = liveSelic ?? 14.25;
-  const cdi = liveCdi ?? Number(Math.max(0, selic - 0.1).toFixed(2));
+  const annualizedFromDailyCdi =
+    liveDailyCdiPct && liveDailyCdiPct > 0 && liveDailyCdiPct < 1
+      ? Number(((Math.pow(1 + liveDailyCdiPct / 100, 252) - 1) * 100).toFixed(2))
+      : null;
+  const cdi =
+    annualizedFromDailyCdi ??
+    (liveSelic ? Number(Math.max(0, selic - 0.1).toFixed(2)) : liveCdiFallback ?? 14.15);
   const ipca12m = liveIpca ?? 4.85;
   const usdBrl = liveUsd ?? 5.75;
 

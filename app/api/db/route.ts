@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { supabase, supabaseAdmin } from '@/lib/supabase';
+import { createClient } from '@supabase/supabase-js';
+import { supabaseAdmin } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,8 +45,53 @@ const TABLE_COLUMNS: Record<string, Set<string>> = {
 
 const ALLOWED_TABLES = new Set(Object.keys(TABLE_COLUMNS));
 const UNIFIED_USER_IDS = ['b0a91108-2b2f-4e43-86a8-260969705b7f', 'b141c1ba-97c9-4b20-a662-aedeb4b38acd'];
+const CANONICAL_UNIFIED_ID = 'b0a91108-2b2f-4e43-86a8-260969705b7f';
+const UNIFIED_EMAIL = 'miguelguedes110@gmail.com';
 
-function sanitizePayload(table: string, payload: any): Record<string, any> {
+// Tabelas que o cliente só pode LER por aqui (assinatura é gravada apenas por rotas de pagamento/admin).
+const READ_ONLY_TABLES = new Set(['subscriptions']);
+
+type Requester = { canonicalId: string; ids: string[]; client: any };
+
+/**
+ * Identifica quem está chamando a partir do token da sessão (Authorization: Bearer).
+ * Toda leitura/escrita fica restrita aos dados desse usuário — o user_id enviado pelo
+ * navegador nunca é confiado.
+ */
+async function resolveRequester(req: Request): Promise<Requester | null> {
+  const token = (req.headers.get('authorization') || '').replace(/^Bearers+/i, '').trim();
+  if (!token) return null;
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+  const userClient = createClient(url, anon, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data, error } = await userClient.auth.getUser(token);
+  const user = data?.user;
+  if (error || !user) return null;
+
+  const isUnified = user.email?.toLowerCase().trim() === UNIFIED_EMAIL || UNIFIED_USER_IDS.includes(user.id);
+  return {
+    canonicalId: isUnified ? CANONICAL_UNIFIED_ID : user.id,
+    ids: isUnified ? Array.from(new Set([user.id, ...UNIFIED_USER_IDS])) : [user.id],
+    // Sem Service Role, usa o cliente do próprio usuário (RLS do Supabase continua valendo).
+    client: supabaseAdmin || userClient,
+  };
+}
+
+/** Garante que nenhum dos ids informados pertence a outro usuário (evita sequestro via upsert). */
+async function assertOwnership(client: any, table: string, ids: string[], owner: Requester): Promise<boolean> {
+  const clean = ids.filter(Boolean);
+  if (clean.length === 0) return true;
+  const { data, error } = await client.from(table).select('id, user_id').in('id', clean);
+  if (error) return false;
+  return (data || []).every((row: any) => owner.ids.includes(String(row.user_id)));
+}
+
+function sanitizePayload(table: string, payload: any, ownerId: string): Record<string, any> {
   if (!payload || typeof payload !== 'object') return payload;
   const allowed = TABLE_COLUMNS[table];
   const out: Record<string, any> = {};
@@ -56,9 +102,8 @@ function sanitizePayload(table: string, payload: any): Record<string, any> {
     out[key] = value;
   }
 
-  if (out.user_id && UNIFIED_USER_IDS.includes(out.user_id)) {
-    out.user_id = 'b0a91108-2b2f-4e43-86a8-260969705b7f';
-  }
+  // O dono do registro é sempre o usuário autenticado, nunca o valor enviado pelo navegador.
+  if (allowed?.has('user_id')) out.user_id = ownerId;
 
   return out;
 }
@@ -95,18 +140,17 @@ async function safeUpsertOne(client: any, table: string, row: Record<string, any
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { action, table, payload, rows, id, filters } = body;
-    const client = supabaseAdmin || supabase;
+    const { action, table, payload, rows, id } = body;
+
+    const owner = await resolveRequester(req);
+    if (!owner) {
+      return NextResponse.json({ error: 'Sessão inválida ou expirada. Entre novamente.' }, { status: 401 });
+    }
+    const client = owner.client;
 
     // Leitura consolidada de todas as tabelas em 1 única requisição paralela (~150ms)
     if (action === 'select_all') {
-      const rawUid = filters?.user_id;
-      if (!rawUid) {
-        return NextResponse.json({ error: 'user_id é obrigatório para select_all.' }, { status: 400 });
-      }
-      const targetId = UNIFIED_USER_IDS.includes(rawUid)
-        ? 'b0a91108-2b2f-4e43-86a8-260969705b7f'
-        : rawUid;
+      const targetId = owner.canonicalId;
 
       const [accounts, credit_cards, transactions, investments, debts, third_parties, third_party_debts, categories] =
         await Promise.all([
@@ -139,7 +183,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Tabela inválida ou não permitida.' }, { status: 400 });
     }
 
-    const safePayload = sanitizePayload(table, payload);
+    const isWrite = action !== 'select';
+    if (isWrite && READ_ONLY_TABLES.has(table)) {
+      return NextResponse.json({ error: 'Operação não permitida.' }, { status: 403 });
+    }
+
+    const safePayload = sanitizePayload(table, payload, owner.canonicalId);
+
+    if ((action === 'insert' || action === 'upsert') && safePayload?.id) {
+      if (!(await assertOwnership(client, table, [String(safePayload.id)], owner))) {
+        return NextResponse.json({ error: 'Registro pertence a outro usuário.' }, { status: 403 });
+      }
+    }
 
     if (action === 'insert') {
       const { data, error } = await safeUpsertOne(client, table, safePayload);
@@ -158,9 +213,12 @@ export async function POST(req: Request) {
     }
 
     if (action === 'batch_upsert') {
-      const list = Array.isArray(rows) ? rows.map(r => sanitizePayload(table, r)).filter(Boolean) : [];
+      const list = Array.isArray(rows) ? rows.map(r => sanitizePayload(table, r, owner.canonicalId)).filter(Boolean) : [];
       if (list.length === 0) {
         return NextResponse.json({ success: true, data: [] });
+      }
+      if (!(await assertOwnership(client, table, list.map(r => String(r.id || '')), owner))) {
+        return NextResponse.json({ error: 'Um ou mais registros pertencem a outro usuário.' }, { status: 403 });
       }
       const { data, error } = await client.from(table).upsert(list, { onConflict: 'id' }).select();
       if (!error) {
@@ -179,7 +237,7 @@ export async function POST(req: Request) {
       if (!id) {
         return NextResponse.json({ error: 'ID é obrigatório para atualização.' }, { status: 400 });
       }
-      const { data, error } = await client.from(table).update(safePayload).eq('id', id).select();
+      const { data, error } = await client.from(table).update(safePayload).eq('id', id).in('user_id', owner.ids).select();
       if (error) {
         return NextResponse.json({ error: error.message, details: error }, { status: 400 });
       }
@@ -190,7 +248,7 @@ export async function POST(req: Request) {
       if (!id) {
         return NextResponse.json({ error: 'ID é obrigatório para exclusão.' }, { status: 400 });
       }
-      const { error } = await client.from(table).delete().eq('id', id);
+      const { error } = await client.from(table).delete().eq('id', id).in('user_id', owner.ids);
       if (error) {
         return NextResponse.json({ error: error.message, details: error }, { status: 400 });
       }
@@ -200,12 +258,7 @@ export async function POST(req: Request) {
     if (action === 'select') {
       const selectCols = table === 'debts' ? '*, amortizations(*)' : '*';
       let query = client.from(table).select(selectCols);
-      if (filters?.user_id) {
-        const targetId = filters.user_id === 'b141c1ba-97c9-4b20-a662-aedeb4b38acd'
-          ? 'b0a91108-2b2f-4e43-86a8-260969705b7f'
-          : filters.user_id;
-        query = query.eq('user_id', targetId);
-      }
+      query = query.eq('user_id', owner.canonicalId);
       const { data, error } = await query;
       if (error) {
         return NextResponse.json({ error: error.message, details: error }, { status: 400 });

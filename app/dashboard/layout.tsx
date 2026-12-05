@@ -31,6 +31,7 @@ import {
   Target,
   Image as ImageIcon,
   ShoppingBasket,
+  CalendarDays,
 } from 'lucide-react';
 
 import { useTheme } from '@/app/contexts/ThemeContext';
@@ -300,30 +301,25 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const isAdmin = isAdminEmail(userInfo.email);
 
   const navGroups = [
-    {
-      title: 'Inteligência & Fluxo',
-      items: [
-        { href: '/dashboard', icon: LayoutDashboard, label: 'Visão Geral' },
-        { href: '/dashboard/transacoes', icon: Wallet, label: 'Extrato & Contas' },
-        { href: '/dashboard/cartoes', icon: CreditCard, label: 'Faturas & Cartões' },
-      ],
-    },
-    {
-      title: 'Patrimônio & Passivo',
-      items: [
-        { href: '/dashboard/investimentos', icon: TrendingUp, label: 'Investimentos' },
-        { href: '/dashboard/dividas', icon: Landmark, label: 'Dívidas' },
-        { href: '/dashboard/terceiros', icon: Users, label: 'Terceiros' },
-      ],
-    },
-    {
-      title: 'Planejamento & Base',
-      items: [
-        { href: '/dashboard/compras', icon: ShoppingBasket, label: 'Listas de Compras' },
-        { href: '/dashboard/metas', icon: Target, label: 'Metas & Hábitos' },
-        { href: '/dashboard/configuracoes', icon: Settings, label: 'Configurações' },
-      ],
-    },
+    { title: "Visão geral", icon: LayoutDashboard, items: [
+      { href: "/dashboard", icon: LayoutDashboard, label: "Visão geral" },
+    ] },
+    { title: "Contas", icon: Wallet, items: [
+      { href: "/dashboard/transacoes", icon: Wallet, label: "Extrato e contas", short: "Extrato" },
+      { href: "/dashboard/cartoes", icon: CreditCard, label: "Cartões e faturas", short: "Cartões" },
+    ] },
+    { title: "Patrimônio", icon: TrendingUp, items: [
+      { href: "/dashboard/investimentos", icon: TrendingUp, label: "Investimentos" },
+    ] },
+    { title: "Pendências", icon: Landmark, items: [
+      { href: "/dashboard/dividas", icon: Landmark, label: "Dívidas" },
+      { href: "/dashboard/terceiros", icon: Users, label: "Terceiros" },
+    ] },
+    { title: "Rotina", icon: CalendarDays, items: [
+      { href: "/dashboard/compras", icon: ShoppingBasket, label: "Listas", short: "Listas" },
+      { href: "/dashboard/calendario", icon: CalendarDays, label: "Calendário" },
+      { href: "/dashboard/metas", icon: Target, label: "Hábitos", short: "Hábitos" },
+    ] },
   ];
 
   const primaryNavItems = navGroups.flatMap(g => g.items);
@@ -400,16 +396,17 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   };
 
   const currentPageTitle = (() => {
-    if (pathname === '/dashboard') return 'Visão Geral & Decisões';
-    if (pathname === '/dashboard/transacoes') return 'Extrato & Contas';
-    if (pathname === '/dashboard/cartoes') return 'Faturas & Cartões';
+    if (pathname === '/dashboard') return 'Visão geral';
+    if (pathname === '/dashboard/transacoes') return 'Extrato e contas';
+    if (pathname === '/dashboard/cartoes') return 'Cartões e faturas';
     if (pathname === '/dashboard/investimentos') return 'Investimentos';
-    if (pathname === '/dashboard/dividas') return 'Dívidas & Financiamentos';
-    if (pathname === '/dashboard/terceiros') return 'Acertos com Terceiros';
-    if (pathname === '/dashboard/compras') return 'Listas de Compras';
-    if (pathname === '/dashboard/metas') return 'Metas & Hábitos';
-    if (pathname === '/dashboard/configuracoes') return 'Configurações & Cadastros';
-    if (pathname === '/dashboard/minha-conta') return 'Minha Conta';
+    if (pathname === '/dashboard/dividas') return 'Dívidas';
+    if (pathname === '/dashboard/terceiros') return 'Terceiros';
+    if (pathname === '/dashboard/compras') return 'Listas';
+    if (pathname === '/dashboard/calendario') return 'Calendário';
+    if (pathname === '/dashboard/metas') return 'Hábitos';
+    if (pathname === '/dashboard/configuracoes') return 'Configurações';
+    if (pathname === '/dashboard/minha-conta') return 'Minha conta';
     if (pathname?.startsWith('/dashboard/admin')) return 'Administração';
     return 'Painel';
   })();
@@ -436,7 +433,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       <aside
         aria-label="Navegação principal"
         className={`hidden lg:flex fixed inset-y-0 left-0 z-40 flex-col justify-between kaxxa-os-sidebar transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          sidebarCollapsed ? 'w-[76px]' : 'w-[264px]'
+          sidebarCollapsed ? 'w-[64px]' : 'w-[212px]'
         }`}
       >
         {/* TOPO DA SIDEBAR: LOGO OFICIAL + BOTÃO RECOLHER + CTA RÁPIDO */}
@@ -448,7 +445,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               title="Kaxxa — Visão Geral"
             >
               {sidebarCollapsed ? (
-                <span className="w-9 h-9 rounded-xl bg-[#E7F4EC] dark:bg-white/[0.06] border border-[#CEE9D9] dark:border-white/10 flex items-center justify-center">
+                <span className="w-9 h-9 rounded-xl bg-[#E7F4EC] dark:bg-white/[0.06] border border-[#CEE9D9] dark:border-[var(--kaxxa-border)] flex items-center justify-center">
                   <KaxxaKLogo size={20} fgColor={theme === 'dark' ? '#F0F5F3' : '#0D1613'} accentColor={theme === 'dark' ? '#34D399' : '#059669'} />
                 </span>
               ) : (
@@ -480,34 +477,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           )}
 
           {/* BOTÃO PRINCIPAL "+ NOVO LANÇAMENTO" */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                playPopSound();
-                setIsQuickCreateOpen(prev => !prev);
-              }}
-              className={`w-full h-10 rounded-xl kaxxa-sidebar-create font-semibold text-xs flex items-center justify-center gap-2 transition-all ${
-                sidebarCollapsed ? 'px-0' : 'px-3.5'
-              }`}
-              title="Novo lançamento rápido"
-            >
-              <Plus
-                size={16}
-                strokeWidth={2.4}
-                className={`transition-transform duration-200 ${isQuickCreateOpen ? 'rotate-45' : ''}`}
-              />
-              {!sidebarCollapsed && <span>Novo lançamento</span>}
-            </button>
-          </div>
         </div>
 
         {/* SEÇÕES ORGANIZADAS DE NAVEGAÇÃO */}
           <nav className="flex-1 overflow-y-auto no-scrollbar px-3.5 py-2 space-y-5">
           {navGroups.map(group => (
             <div key={group.title} className="space-y-1">
-              {!sidebarCollapsed && (
-                <span className="block px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--kaxxa-muted)]/75">
+              {!sidebarCollapsed && group.title !== 'Visão geral' && (
+                <span className="kx-side-title">
                   {group.title}
                 </span>
               )}
@@ -526,13 +503,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       size={17}
                       strokeWidth={active ? 2.1 : 1.75}
                       className={`shrink-0 transition-colors ${
-                        active ? 'text-[#0F6E4A]' : 'text-[var(--kaxxa-muted)] group-hover:text-[var(--kaxxa-ink)]'
+                        active ? 'text-[var(--kaxxa-accent)]' : 'text-[var(--kaxxa-muted)] group-hover:text-[var(--kaxxa-ink)]'
                       }`}
                     />
                     {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
 
                     {sidebarCollapsed && (
-                      <span className="pointer-events-none absolute left-[68px] top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-[var(--kaxxa-ink)] text-xs font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-50">
+                      <span className="pointer-events-none absolute left-[60px] top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-[var(--kaxxa-ink)] text-xs font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-50">
                         {item.label}
                       </span>
                     )}
@@ -562,7 +539,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   >
                     <adm.icon
                       size={16}
-                      className={`shrink-0 ${active ? 'text-[#0F6E4A]' : 'text-[var(--kaxxa-muted)] group-hover:text-[var(--kaxxa-ink)]'}`}
+                      className={`shrink-0 ${active ? 'text-[var(--kaxxa-accent)]' : 'text-[var(--kaxxa-muted)] group-hover:text-[var(--kaxxa-ink)]'}`}
                     />
                     {!sidebarCollapsed && <span className="truncate">{adm.label}</span>}
                   </Link>
@@ -574,6 +551,39 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
         {/* RODAPÉ DA SIDEBAR: CONTA DO USUÁRIO */}
         <div className="p-3 border-t border-[var(--kaxxa-border)]">
+          <div className={`flex items-center gap-0.5 mb-2 ${sidebarCollapsed ? 'flex-col' : 'px-1'}`}>
+            <button
+              type="button"
+              onClick={togglePrivacy}
+              aria-pressed={isConcealed}
+              className="kx-icon-btn"
+              title={isConcealed ? 'Mostrar valores' : 'Ocultar valores'}
+            >
+              {isConcealed ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="kx-icon-btn"
+              title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
+            >
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+            <Link href="/dashboard/configuracoes" className="kx-icon-btn" title="Configurações e cadastros">
+              <Settings size={16} />
+            </Link>
+            <button
+              type="button"
+              onClick={async () => {
+                await performGlobalSignOut();
+                router.push('/login');
+              }}
+              className={`kx-icon-btn hover:!text-[var(--kx-danger)] ${sidebarCollapsed ? '' : 'ml-auto'}`}
+              title="Sair da conta"
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
           <Link
             href="/dashboard/minha-conta"
             className={`flex items-center gap-2.5 p-2 rounded-xl hover:bg-[var(--kaxxa-surface-muted)] transition-colors ${
@@ -606,9 +616,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         <>
           <div className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[1px]" onClick={() => setIsQuickCreateOpen(false)} />
           <div
-            className={`kaxxa-pop-in fixed z-50 w-[272px] rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] shadow-2xl p-2 text-[var(--kaxxa-ink)] bottom-20 left-1/2 -translate-x-1/2 lg:bottom-auto lg:translate-x-0 lg:top-[108px] ${
-          sidebarCollapsed ? 'lg:left-[86px]' : 'lg:left-[274px]'
-            }`}
+            className={`kaxxa-pop-in fixed z-50 w-[272px] rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] shadow-2xl p-2 text-[var(--kaxxa-ink)] bottom-20 left-1/2 -translate-x-1/2 lg:bottom-auto lg:translate-x-0 lg:top-[60px] lg:left-auto lg:right-8`}
           >
             <div className="px-3 py-2 flex items-center justify-between border-b border-[var(--kaxxa-border)] mb-1">
               <span className="text-[11px] uppercase tracking-[0.12em] kaxxa-accent-text font-semibold">
@@ -662,108 +670,94 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           2. TOPBAR DE COMANDO FIXA (STICKY GLASS)
       ========================================================================= */}
       <header
-        className={`sticky top-0 z-30 w-full kaxxa-os-topbar transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[264px]'
-        }`}
+        className={`lg:hidden sticky top-0 z-30 w-full kaxxa-os-topbar transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${sidebarCollapsed ? 'lg:pl-[64px]' : 'lg:pl-[212px]'}`}
       >
         <div className="kaxxa-topbar-inner flex items-center justify-between gap-3">
-          {/* ESQUERDA: Logo Mobile + Breadcrumb da Página + Status Ao Vivo */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Link href="/dashboard" className="lg:hidden flex items-center shrink-0 mr-1">
+          {/* ESQUERDA: logo + navegação principal (no celular, a navegação fica na barra inferior) */}
+          <div className="flex items-center gap-5 min-w-0 flex-1">
+            <Link href="/dashboard" className="flex items-center shrink-0 lg:hidden" title="Kaxxa — Visão geral">
               <KaxxaLogo size={21} accentPulse={false} />
             </Link>
-
-            <div className="flex items-center gap-2 text-xs sm:text-[13px] min-w-0">
-              <span className="hidden sm:inline text-[var(--kaxxa-muted)]">Kaxxa</span>
-              <span className="hidden sm:inline text-[var(--kaxxa-muted)] opacity-45">/</span>
-              <span className="font-semibold text-[var(--kaxxa-ink)] truncate">{currentPageTitle}</span>
-            </div>
-
-            <span className="hidden md:inline-flex items-center gap-1.5 ml-2 px-2 py-0.5 rounded-full bg-emerald-500/10 text-[10.5px] font-medium text-emerald-600 dark:text-emerald-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Sincronizado
-            </span>
+            <nav aria-label="Navegação principal" className="kx-topnav hidden">
+              {navGroups.map(group => {
+                const active = group.items.some(i => isItemActive(i.href));
+                const multi = group.items.length > 1;
+                if (multi && active) {
+                  return (
+                    <div key={group.title} className="kx-navgroup is-open" role="group" aria-label={group.title}>
+                      <group.icon size={14} strokeWidth={2} />
+                      <span className="kx-navgroup-title">{group.title}</span>
+                      <span className="kx-navgroup-tabs">
+                        {group.items.map(item => (
+                          <Link key={item.href} href={item.href} aria-current={isItemActive(item.href) ? "page" : undefined}>
+                            {("short" in item && item.short) || item.label}
+                          </Link>
+                        ))}
+                      </span>
+                    </div>
+                  );
+                }
+                return (
+                  <div key={group.title} className="kx-navgroup">
+                    <Link href={group.items[0].href} aria-current={active ? "page" : undefined}>
+                      <group.icon size={14} strokeWidth={active ? 2 : 1.7} />
+                      <span>{group.title}</span>
+                    </Link>
+                    {multi && (
+                      <div className="kx-navmenu">
+                        {group.items.map(item => (
+                          <Link key={item.href} href={item.href}>
+                            <item.icon size={14} strokeWidth={1.7} />
+                            <span>{item.label}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {adminNavItems.length > 0 && (
+                <Link href={adminNavItems[0].href} aria-current={pathname.startsWith('/dashboard/admin') ? 'page' : undefined} title="Administração">
+                  <ShieldCheck size={14} strokeWidth={1.7} />
+                  <span>Admin</span>
+                </Link>
+              )}
+            </nav>
+            <h1 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--kaxxa-ink)] truncate">
+              {currentPageTitle}
+            </h1>
           </div>
 
           {/* DIREITA: Cadastros + Privacidade + Tema + Avatar */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => router.push('/dashboard/transacoes?novo=1')}
-              className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-xl kaxxa-sidebar-create px-3 text-xs font-semibold transition-all"
-            >
-              <Plus size={14} />
-              <span>Novo</span>
-            </button>
-            {/* Atalhos Rápidos de Cadastros */}
-            <div className="relative hidden sm:block">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMoreMenuOpen(prev => !prev);
-                  setIsUserMenuOpen(false);
-                }}
-                className="h-9 px-2.5 rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs font-medium text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] flex items-center gap-1.5 transition-colors"
-                title="Cadastros e Organização"
-              >
-                <Settings size={14} />
-                <span className="hidden xl:inline">Cadastros</span>
-              </button>
-
-              {isMoreMenuOpen && (
-                <div
-                  className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] shadow-xl p-1.5 z-50"
-                  onMouseLeave={() => setIsMoreMenuOpen(false)}
-                >
-                  <span className="px-2.5 py-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--kaxxa-muted)]">
-                    Cadastros rápidos
-                  </span>
-                  {settingsNavItems.map(sub => {
-                    const active = isItemActive(sub.href);
-                    return (
-                      <Link
-                        key={sub.href}
-                        href={sub.href}
-                        onClick={() => setIsMoreMenuOpen(false)}
-                        className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs transition-colors ${
-                          active
-                            ? 'kaxxa-accent-bg-soft font-semibold'
-                            : 'text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
-                        }`}
-                      >
-                        <sub.icon size={14} className={active ? 'kaxxa-accent-text' : 'text-[var(--kaxxa-muted)]'} />
-                        <span>{sub.label}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Privacidade */}
+          <div className="flex items-center gap-1 shrink-0 lg:hidden">
+            {/* Ocultar valores */}
             <button
               type="button"
               onClick={togglePrivacy}
-              className={`h-9 px-2.5 rounded-xl border flex items-center gap-1.5 text-xs font-medium transition-all ${
-                isConcealed
-                  ? 'bg-[var(--kaxxa-ink)] text-[var(--kaxxa-canvas)] border-transparent'
-                  : 'bg-[var(--kaxxa-surface)] border-[var(--kaxxa-border-strong)] text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)]'
-              }`}
+              aria-pressed={isConcealed}
+              className="kx-icon-btn"
               title={isConcealed ? 'Mostrar valores' : 'Ocultar valores'}
             >
-              {isConcealed ? <EyeOff size={14} /> : <Eye size={14} />}
-              <span className="hidden xl:inline">{isConcealed ? 'Oculto' : 'Visível'}</span>
+              {isConcealed ? <EyeOff size={17} /> : <Eye size={17} />}
             </button>
 
-            {/* Tema Claro / Escuro */}
+            {/* Tema */}
             <button
               type="button"
               onClick={toggleTheme}
-              className="w-9 h-9 rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] flex items-center justify-center text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-all"
+              className="kx-icon-btn"
               title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
             >
-              {theme === 'dark' ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} />}
+              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
             </button>
+
+            {/* Configurações */}
+            <Link href="/dashboard/configuracoes" className="kx-icon-btn hidden sm:inline-flex" title="Configurações e cadastros">
+              <Settings size={17} />
+            </Link>
+
+            <span className="mx-1.5 h-5 w-px bg-[var(--kaxxa-border)] hidden sm:block" />
+
 
             {/* Menu Usuário */}
             <div className="relative">
@@ -773,13 +767,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   setIsUserMenuOpen(prev => !prev);
                   setIsMoreMenuOpen(false);
                 }}
-                className="w-9 h-9 rounded-full p-[2px] flex items-center justify-center transition-transform active:scale-95"
+                className="w-8 h-8 rounded-full p-[1px] flex items-center justify-center transition-transform active:scale-95"
                 style={{
-                  background: 'conic-gradient(from 210deg, #059669, #10B981, #34D399, #059669)',
+                  background: 'var(--kaxxa-border-strong)',
                 }}
                 title={userInfo.name}
               >
-                <span className="w-full h-full rounded-full overflow-hidden bg-[#0D1613] text-white border-[1.5px] border-[var(--kaxxa-canvas)] flex items-center justify-center text-[11px] font-semibold">
+                <span className="w-full h-full rounded-full overflow-hidden bg-[var(--kaxxa-accent)] text-white dark:text-[#06140E] border-[1.5px] border-[var(--kaxxa-canvas)] flex items-center justify-center text-[11px] font-semibold">
                   {userInfo.avatar ? (
                     <img src={userInfo.avatar} alt="Avatar" className="w-full h-full object-cover" />
                   ) : (
@@ -846,14 +840,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           3. CONTEÚDO PRINCIPAL ALINHADO À SIDEBAR
       ========================================================================= */}
       <main
-        className={`relative z-10 flex-1 w-full pb-24 lg:pb-10 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[264px]'
-        }`}
+        className={`relative z-10 flex-1 w-full pb-24 lg:pb-10 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${sidebarCollapsed ? 'lg:pl-[64px]' : 'lg:pl-[212px]'}`}
       >
         <div
           key={pathname}
-          className="dashboard-content w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 pt-5"
+          className="dashboard-content w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 lg:pt-8"
         >
+          {!['/dashboard', '/dashboard/calendario', '/dashboard/compras'].includes(pathname) && !pathname.startsWith('/dashboard/admin') && (
+            <h1 className="kx-page-title hidden lg:block">{currentPageTitle}</h1>
+          )}
           {children}
         </div>
       </main>
@@ -923,12 +918,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onClick={() => setMobileMenuOpen(false)} />
           <div className="absolute inset-y-0 right-0 max-w-[300px] w-full kaxxa-os-sidebar kaxxa-os-drawer shadow-2xl p-5 flex flex-col justify-between z-10 overflow-y-auto">
             <div>
-              <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-4">
-                <KaxxaLogo size={22} textColor="text-[#F2F7F5]" accentPulse={false} />
+              <div className="flex items-center justify-between pb-4 border-b border-[var(--kaxxa-border)] mb-4">
+                <KaxxaLogo size={22} textColor="text-[var(--kaxxa-ink)]" accentPulse={false} />
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="p-1.5 rounded-xl text-white/60 hover:text-white hover:bg-white/10"
+                  className="p-1.5 rounded-xl text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]"
                   aria-label="Fechar menu"
                 >
                   <X size={18} />
@@ -938,7 +933,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               <div className="space-y-5">
                 {navGroups.map(group => (
                   <div key={group.title}>
-                    <h4 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40 px-2 mb-1.5">
+                    <h4 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--kaxxa-muted)] px-2 mb-1.5">
                       {group.title}
                     </h4>
                     <div className="flex flex-col gap-1">
@@ -951,7 +946,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                             onClick={() => setMobileMenuOpen(false)}
                             className={`kaxxa-os-nav-item ${active ? 'kaxxa-os-nav-item-active' : ''}`}
                           >
-                            <item.icon size={16} className={active ? 'text-[#34D399]' : 'text-white/60'} />
+                            <item.icon size={16} className={active ? 'text-[var(--kaxxa-accent)]' : 'text-[var(--kaxxa-muted)]'} />
                             <span>{item.label}</span>
                           </Link>
                         );
@@ -961,7 +956,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 ))}
 
                 <div>
-                  <h4 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40 px-2 mb-1.5">
+                  <h4 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--kaxxa-muted)] px-2 mb-1.5">
                     Cadastros
                   </h4>
                   <div className="flex flex-col gap-1">
@@ -974,7 +969,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                           onClick={() => setMobileMenuOpen(false)}
                           className={`kaxxa-os-nav-item ${active ? 'kaxxa-os-nav-item-active' : ''}`}
                         >
-                          <sub.icon size={16} className={active ? 'text-[#34D399]' : 'text-white/60'} />
+                          <sub.icon size={16} className={active ? 'text-[var(--kaxxa-accent)]' : 'text-[var(--kaxxa-muted)]'} />
                           <span>{sub.label}</span>
                         </Link>
                       );
@@ -984,7 +979,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
                 {adminNavItems.length > 0 && (
                   <div>
-                    <h4 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#34D399] px-2 mb-1.5">
+                    <h4 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--kaxxa-accent)] px-2 mb-1.5">
                       Administração
                     </h4>
                     <div className="flex flex-col gap-1">
@@ -1011,7 +1006,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-white/10 mt-4">
+            <div className="pt-4 border-t border-[var(--kaxxa-border)] mt-4">
               <button
                 type="button"
                 onClick={async e => {
@@ -1019,7 +1014,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   await performGlobalSignOut();
                   router.push('/login');
                 }}
-                className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-rose-500/15 text-rose-300 text-xs font-semibold hover:bg-rose-500/25 transition-colors"
+                className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-300 text-xs font-semibold hover:bg-rose-500/25 transition-colors"
               >
                 <LogOut size={14} />
                 <span>Sair da Conta</span>

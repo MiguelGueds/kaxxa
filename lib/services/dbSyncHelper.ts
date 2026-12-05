@@ -1,10 +1,11 @@
+import { authedFetch } from './authedFetch';
 export async function dbProxySelect<T = any>(
   table: string,
   userId: string
 ): Promise<T[] | null> {
   if (typeof window === 'undefined') return null;
   try {
-    const res = await fetch('/api/db', {
+    const res = await authedFetch('/api/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'select', table, filters: { user_id: userId } }),
@@ -23,7 +24,7 @@ export async function dbProxyInsert<T = any>(
 ): Promise<T | null> {
   if (typeof window === 'undefined') return null;
   try {
-    const res = await fetch('/api/db', {
+    const res = await authedFetch('/api/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'insert', table, payload }),
@@ -42,7 +43,7 @@ export async function dbProxyUpsert<T = any>(
 ): Promise<T | null> {
   if (typeof window === 'undefined') return null;
   try {
-    const res = await fetch('/api/db', {
+    const res = await authedFetch('/api/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'upsert', table, payload }),
@@ -61,7 +62,7 @@ export async function dbProxyBatchUpsert<T = any>(
 ): Promise<T[] | null> {
   if (typeof window === 'undefined' || !Array.isArray(rows) || rows.length === 0) return [];
   try {
-    const res = await fetch('/api/db', {
+    const res = await authedFetch('/api/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'batch_upsert', table, rows }),
@@ -81,7 +82,7 @@ export async function dbProxyUpdate(
 ): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   try {
-    const res = await fetch('/api/db', {
+    const res = await authedFetch('/api/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'update', table, id, payload }),

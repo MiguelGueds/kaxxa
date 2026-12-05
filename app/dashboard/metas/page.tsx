@@ -255,6 +255,30 @@ export default function MetasPage() {
     return { won, lost, total, winRate, wonToday };
   }, [habits, monthKey, todayIso]);
 
+  // Gráficos: vitórias/derrotas por dia do mês e aproveitamento de cada meta
+  const dailyChecks = useMemo(() => {
+    const days = new Date(selectedYear, selectedMonth, 0).getDate();
+    const arr = Array.from({ length: days }, (_, i) => ({ day: i + 1, won: 0, lost: 0 }));
+    for (const h of habits) {
+      for (const c of h.checkIns) {
+        if (!c.date.startsWith(monthKey)) continue;
+        const d = parseInt(c.date.slice(8, 10), 10);
+        if (!arr[d - 1]) continue;
+        if ((c.status || 'WON') === 'LOST') arr[d - 1].lost++;
+        else arr[d - 1].won++;
+      }
+    }
+    return arr;
+  }, [habits, monthKey, selectedYear, selectedMonth]);
+  const dailyPeak = Math.max(1, habits.length, ...dailyChecks.map(d => d.won + d.lost));
+
+  const habitRates = useMemo(() => habits.map(h => {
+    const checks = h.checkIns.filter(c => c.date.startsWith(monthKey));
+    const won = checks.filter(c => (c.status || 'WON') !== 'LOST').length;
+    const lost = checks.length - won;
+    return { id: h.id, name: h.name, won, lost, rate: checks.length ? Math.round((won / checks.length) * 100) : 0 };
+  }).sort((a, b) => b.won - a.won), [habits, monthKey]);
+
   return (
     <div className="space-y-3.5 pb-8">
       {/* Barra compacta Base 01 v3 */}
@@ -295,6 +319,44 @@ export default function MetasPage() {
           {saving && <span className="text-[10px] text-[var(--kaxxa-muted)]" role="status">Salvando…</span>}
         </div>
       </header>
+
+      {habits.length > 0 && (
+        <div className="kx-analytics">
+          <section className="ov-sec">
+            <header className="ov-head">
+              <h2>Vitórias por dia</h2>
+              <span>{stats.won} vitórias e {stats.lost} derrotas em {MONTH_NAMES[selectedMonth - 1].toLowerCase()}</span>
+            </header>
+            <div className="kx-days" role="img" aria-label="Vitórias e derrotas por dia do mês">
+              {dailyChecks.map(d => (
+                <div key={d.day} className="kx-days-col" title={`Dia ${d.day}: ${d.won} vitórias, ${d.lost} derrotas`}>
+                  <div className="kx-days-bar">
+                    <i style={{ height: `${(d.lost / dailyPeak) * 100}%`, background: 'var(--kx-danger)', opacity: 0.75 }} />
+                    <i style={{ height: `${(d.won / dailyPeak) * 100}%`, background: 'var(--kaxxa-accent)' }} />
+                  </div>
+                  <span>{d.day === 1 || d.day % 5 === 0 ? d.day : ''}</span>
+                </div>
+              ))}
+            </div>
+            <div className="ov-legend">
+              <span><i className="ov-sw" style={{ background: 'var(--kaxxa-accent)' }} />Vitória</span>
+              <span><i className="ov-sw" style={{ background: 'var(--kx-danger)', opacity: 0.75 }} />Derrota</span>
+            </div>
+          </section>
+          <section className="ov-sec">
+            <header className="ov-head"><h2>Aproveitamento por meta</h2><span>{stats.winRate}% no mês</span></header>
+            <ul className="kx-bars">
+              {habitRates.map(h => (
+                <li key={h.id}>
+                  <div className="kx-bars-row"><span className="truncate">{h.name}</span><b className="tabular-nums">{h.rate}%</b></div>
+                  <div className="kx-bars-track"><i style={{ width: `${h.rate}%`, background: h.rate >= 70 ? 'var(--kaxxa-accent)' : h.rate >= 40 ? 'var(--kx-warn)' : 'var(--kx-danger)' }} /></div>
+                  <small>{h.won} vitórias · {h.lost} derrotas</small>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      )}
 
       {/* Card Base 01 v3 com Régua Integrada de 4 KPIs */}
       <section className="kaxxa-card p-4">

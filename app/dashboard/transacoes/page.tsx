@@ -31,6 +31,11 @@ import { categoriesService } from '@/lib/services/categories';
 import { thirdPartiesService } from '@/lib/services/thirdParties';
 import { fixedCostsService, FixedCostItem } from '@/lib/services/fixedCosts';
 import { generateUuid } from '@/lib/utils/uuid';
+import { MonthlyFlow, Breakdown, BarList, toSlices, type FlowPoint } from '@/app/dashboard/OverviewCharts';
+
+const MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MONTHS_FULL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const isTransferTx = (t: { category: string }) => /transfer|pagamento de fatura/i.test(t.category || '');
 
 type CategoryOption = {
   id: string;
@@ -352,6 +357,45 @@ export default function SaldoExtratoPage() {
   }, [transactions]);
 
   const netBalance = totalIncome - totalExpense;
+
+  // Gráficos: últimos 12 meses de entradas x saídas e categorias do mês atual
+  const flowPoints = useMemo<FlowPoint[]>(() => {
+    const now = new Date();
+    const pts: FlowPoint[] = [];
+    const idx = new Map<string, number>();
+    for (let k = 11; k >= 0; k--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - k, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      idx.set(key, pts.length);
+      pts.push({ key, label: MONTHS_SHORT[d.getMonth()], fullLabel: `${MONTHS_FULL[d.getMonth()]} de ${d.getFullYear()}`, income: 0, expense: 0, current: k === 0 });
+    }
+    transactions.forEach(t => {
+      if (isTransferTx(t)) return;
+      const i = idx.get((t.rawDate || '').slice(0, 7));
+      if (i === undefined) return;
+      if (t.type === 'INCOME') pts[i].income += Math.abs(t.amount);
+      else pts[i].expense += Math.abs(t.amount);
+    });
+    return pts;
+  }, [transactions]);
+
+  const monthCategories = useMemo(() => {
+    const now = new Date();
+    const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    return toSlices(transactions
+      .filter(t => t.type === 'EXPENSE' && !isTransferTx(t) && (t.rawDate || '').startsWith(key))
+      .map(t => ({ name: t.category, amount: Math.abs(t.amount) })));
+  }, [transactions]);
+
+  const flowAverages = useMemo(() => {
+    const withData = flowPoints.filter(p => p.income > 0 || p.expense > 0);
+    const n = Math.max(1, withData.length);
+    return {
+      income: withData.reduce((s, p) => s + p.income, 0) / n,
+      expense: withData.reduce((s, p) => s + p.expense, 0) / n,
+    };
+  }, [flowPoints]);
+  const money0 = (v: number) => (isConcealed ? '•••' : v.toLocaleString('pt-BR', { maximumFractionDigits: 0 }));
 
   const [accountError, setAccountError] = useState('');
   const [isQuickAccountOpen, setIsQuickAccountOpen] = useState(false);
@@ -755,7 +799,7 @@ export default function SaldoExtratoPage() {
         setTransactions(prev => prev.some(tx => String(tx.id) === String(target.id)) ? prev : [target, ...prev]);
         setBanks(prev => prev.map(bank => bank.name === target.bank ? { ...bank, balance: bank.balance - revertedBalance } : bank));
       }
-      if (!quiet) window.alert('Não foi possível excluir esse lançamento. Ele continua no extrato.');
+      if (!quiet) window.alert(`Não foi possível excluir esse lançamento. Ele continua no extrato.\n\n${(err as Error)?.message || ''}`.trim());
       return false;
     }
   };
@@ -847,6 +891,35 @@ export default function SaldoExtratoPage() {
             </button>
           </div>
         </header>
+
+        <div className="kx-analytics">
+          <section className="ov-sec">
+            <header className="ov-head">
+              <h2>Entradas e saídas · 12 meses</h2>
+              <span>média de R$ {money0(flowAverages.income)} entrando e R$ {money0(flowAverages.expense)} saindo por mês</span>
+            </header>
+            <MonthlyFlow points={flowPoints} concealed={isConcealed} />
+            <div className="ov-legend">
+              <span><i className="ov-sw" style={{ background: 'var(--kaxxa-accent)' }} />Entradas</span>
+              <span><i className="ov-sw" style={{ background: 'var(--kaxxa-ink)', opacity: 0.72 }} />Saídas</span>
+              <span><i className="ov-sw" style={{ background: 'var(--kx-warn)', height: 2 }} />Sobra do mês</span>
+            </div>
+          </section>
+          <div>
+            <section className="ov-sec">
+              <header className="ov-head"><h2>Saídas do mês por categoria</h2></header>
+              <Breakdown items={monthCategories.items} total={monthCategories.total} concealed={isConcealed} caption="este mês" emptyText="Sem saídas neste mês." />
+            </section>
+            <section className="ov-sec">
+              <header className="ov-head"><h2>Saldo por conta</h2></header>
+              <BarList
+                concealed={isConcealed}
+                emptyText="Nenhuma conta cadastrada."
+                items={[...banks].sort((a, b) => b.balance - a.balance).map(b => ({ key: b.id, label: b.name, value: b.balance, color: b.balance < 0 ? 'var(--kx-danger)' : undefined }))}
+              />
+            </section>
+          </div>
+        </div>
 
         {/* =========================================================================
             1. FAIXA 1 BASE 01 v3: SALDO CONSOLIDADO + RÉGUA INTEGRADA & CONTAS

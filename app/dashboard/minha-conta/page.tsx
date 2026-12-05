@@ -1,5 +1,6 @@
 'use client';
 
+import { authedFetch } from '@/lib/services/authedFetch';
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { PortalModal } from '@/app/components/PortalModal';
 import { 
@@ -352,7 +353,7 @@ function MinhaContaContent() {
         let deletedAnyOrClean = false;
         for (const table of tables) {
           try {
-            const selRes = await fetch('/api/db', {
+            const selRes = await authedFetch('/api/db', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ action: 'select', table, filters: { user_id: targetUid } }),
@@ -363,7 +364,7 @@ function MinhaContaContent() {
               deletedAnyOrClean = true;
               for (const row of rows) {
                 if (row?.id) {
-                  await fetch('/api/db', {
+                  await authedFetch('/api/db', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action: 'delete', table, id: row.id }),

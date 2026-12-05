@@ -1,4 +1,6 @@
+import { authedFetch } from './authedFetch';
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
+import { secureDeleteRow } from './secureDelete';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { dbProxyUpsert, dbProxySelect, dbProxyUpdate } from './dbSyncHelper';
 
@@ -273,7 +275,7 @@ export const accountsService = {
 
       if (!insertedData && typeof window !== 'undefined') {
         try {
-          const res = await fetch('/api/db', {
+          const res = await authedFetch('/api/db', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'insert', table: 'accounts', payload }),
@@ -373,20 +375,7 @@ export const accountsService = {
     const currentLocal = getLocalAccounts(user.id);
     saveLocalAccounts(user.id, currentLocal.filter(a => a.id !== id));
 
-    try {
-      if (typeof window !== 'undefined') {
-        await fetch('/api/db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'delete', table: 'accounts', id }),
-        });
-      }
-      const client = supabaseAdmin || supabase;
-      await client
-        .from('accounts')
-        .delete()
-        .eq('id', id);
-    } catch {}
+    await secureDeleteRow('accounts', id);
 
     return true;
   },
@@ -425,7 +414,7 @@ export const accountsService = {
 
     if (!updatedDb && typeof window !== 'undefined') {
       try {
-        await fetch('/api/db', {
+        await authedFetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'update', table: 'accounts', id, payload }),

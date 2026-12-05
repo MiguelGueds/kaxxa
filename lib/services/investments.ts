@@ -1,4 +1,6 @@
+import { authedFetch } from './authedFetch';
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
+import { secureDeleteRow } from './secureDelete';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { dbProxyUpsert, dbProxySelect } from './dbSyncHelper';
 
@@ -231,7 +233,7 @@ export const investmentsService = {
 
     if (!insertedData && typeof window !== 'undefined') {
       try {
-        const res = await fetch('/api/db', {
+        const res = await authedFetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'insert', table: 'investments', payload: cleanPayload }),
@@ -291,7 +293,7 @@ export const investmentsService = {
     if (typeof window !== 'undefined') {
       try {
         const { total_dividends_received, ...cleanUpdates } = updates as any;
-        const res = await fetch('/api/db', {
+        const res = await authedFetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'update', table: 'investments', id, payload: cleanUpdates }),
@@ -333,22 +335,7 @@ export const investmentsService = {
     }
 
     // 3. Deleta no Supabase via proxy com Service Role Key (garante deleção física) e direto
-    try {
-      if (typeof window !== 'undefined') {
-        await fetch('/api/db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'delete', table: 'investments', id }),
-        });
-      }
-      const client = supabaseAdmin || supabase;
-      await client
-        .from('investments')
-        .delete()
-        .eq('id', id);
-    } catch (err) {
-      console.warn('Erro ao deletar investimento:', err);
-    }
+    await secureDeleteRow('investments', id);
 
     return true;
   }

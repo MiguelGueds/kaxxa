@@ -1,4 +1,6 @@
 'use client';
+import { authedFetch } from '@/lib/services/authedFetch';
+import { secureDeleteRow } from '@/lib/services/secureDelete';
 
 import { useState, useEffect, Suspense, ReactNode } from 'react';
 import {
@@ -249,7 +251,7 @@ function SettingsContent() {
       if (!cats || cats.length === 0) {
         if (typeof window !== 'undefined' && user?.id) {
           try {
-            const res = await fetch('/api/db', {
+            const res = await authedFetch('/api/db', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ action: 'select', table: 'categories', filters: { user_id: user.id } }),
@@ -372,7 +374,7 @@ function SettingsContent() {
         } catch {}
 
         if (!updated) {
-          const res = await fetch('/api/db', {
+          const res = await authedFetch('/api/db', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -399,7 +401,7 @@ function SettingsContent() {
                 .eq('id', child.id)
                 .eq('user_id', user.id);
               if (error) {
-                await fetch('/api/db', {
+                await authedFetch('/api/db', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({
@@ -458,7 +460,7 @@ function SettingsContent() {
       } catch {}
 
       if (!saved) {
-        const res = await fetch('/api/db', {
+        const res = await authedFetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'insert', table: 'categories', payload }),
@@ -501,17 +503,7 @@ function SettingsContent() {
     resetMessages();
     try {
       if (deleteTarget.type === 'CATEGORY') {
-        try {
-          if (typeof window !== 'undefined') {
-            await fetch('/api/db', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'delete', table: 'categories', id: deleteTarget.id }),
-            });
-          }
-        } catch {}
-        await supabase.from('categories').delete().eq('parent_id', deleteTarget.id);
-        await supabase.from('categories').delete().eq('id', deleteTarget.id);
+        await secureDeleteRow('categories', deleteTarget.id);
         setCategories(prev => {
           const next = prev.filter(c => c.id !== deleteTarget.id && c.parent_id !== deleteTarget.id);
           saveCachedCategories(next);
@@ -539,14 +531,14 @@ function SettingsContent() {
   };
 
   const handleConfirmDataCleanup = async () => {
-    if (!cleanupTarget || cleanupConfirmation.trim() !== 'APAGAR') return;
+    if (!cleanupTarget || cleanupConfirmation.trim().toUpperCase() !== 'APAGAR') return;
     setIsSubmitting(true);
     setCleanupError('');
     try {
-      await clearFinancialData(cleanupTarget);
+      const removed = await clearFinancialData(cleanupTarget);
       setCleanupTarget(null);
       setCleanupConfirmation('');
-      setSuccessMsg('Os dados selecionados foram apagados.');
+      setSuccessMsg(removed > 0 ? `${removed} registro(s) apagado(s).` : 'Nada para apagar nesse grupo — ele já estava vazio.');
       await fetchData();
     } catch (err: any) {
       setCleanupError(err?.message || 'Não foi possível apagar esses dados.');
@@ -1440,6 +1432,7 @@ function SettingsContent() {
               ['PEOPLE', 'Pessoas e acertos', 'Apaga pessoas e dívidas compartilhadas vinculadas a elas.'],
               ['SHOPPING_LISTS', 'Listas de compras', 'Apaga suas listas e itens de compras.'],
               ['HABITS', 'Metas e hábitos', 'Apaga metas, check-ins e comentários de hábitos.'],
+              ['DEBTS', 'Dívidas', 'Apaga dívidas cadastradas e o histórico de amortizações.'],
             ] as [DataCleanupScope, string, string][]).map(([scope, title, description]) => (
               <button key={scope} type="button" onClick={() => { setCleanupTarget(scope); setCleanupConfirmation(''); setCleanupError(''); }} className="kaxxa-card p-4 text-left hover:border-rose-500/40 hover:bg-rose-500/[0.03] transition-colors group">
                 <div className="flex items-center justify-between gap-3">
@@ -1460,7 +1453,7 @@ function SettingsContent() {
               <div className="w-11 h-11 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center"><Trash2 size={19} /></div>
               <div>
                 <h2 className="text-base font-semibold text-[var(--kaxxa-ink)]">Confirmar exclusão</h2>
-                <p className="text-sm text-[var(--kaxxa-muted)] mt-2 leading-relaxed">Você está prestes a apagar <strong className="text-[var(--kaxxa-ink)]">{{ACCOUNT_DATA:'contas e extratos',CARD_DATA:'cartões e faturas',TRANSACTIONS:'todos os lançamentos',INVESTMENTS:'investimentos',CATEGORIES:'categorias',PEOPLE:'pessoas e acertos',SHOPPING_LISTS:'listas de compras',HABITS:'metas e hábitos'}[cleanupTarget]}</strong> e os dados vinculados. Essa ação é permanente.</p>
+                <p className="text-sm text-[var(--kaxxa-muted)] mt-2 leading-relaxed">Você está prestes a apagar <strong className="text-[var(--kaxxa-ink)]">{{ACCOUNT_DATA:'contas e extratos',CARD_DATA:'cartões e faturas',TRANSACTIONS:'todos os lançamentos',INVESTMENTS:'investimentos',CATEGORIES:'categorias',PEOPLE:'pessoas e acertos',SHOPPING_LISTS:'listas de compras',HABITS:'metas e hábitos',DEBTS:'dívidas e amortizações'}[cleanupTarget]}</strong> e os dados vinculados. Essa ação é permanente.</p>
               </div>
               <label className="block text-xs font-medium text-[var(--kaxxa-ink)]">Digite APAGAR para continuar
                 <input autoFocus value={cleanupConfirmation} onChange={e => setCleanupConfirmation(e.target.value)} className="mt-2 w-full h-11 rounded-xl border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] px-3 text-sm outline-none focus:border-rose-500" placeholder="APAGAR" />
@@ -1468,7 +1461,7 @@ function SettingsContent() {
               {cleanupError && <p role="alert" className="text-xs text-rose-500">{cleanupError}</p>}
               <div className="flex gap-2 pt-1">
                 <button type="button" disabled={isSubmitting} onClick={() => setCleanupTarget(null)} className="flex-1 py-2.5 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] text-xs font-semibold disabled:opacity-50">Cancelar</button>
-                <button type="button" disabled={isSubmitting || cleanupConfirmation.trim() !== 'APAGAR'} onClick={handleConfirmDataCleanup} className="flex-1 py-2.5 rounded-full bg-rose-600 text-white text-xs font-semibold disabled:opacity-40">{isSubmitting ? 'Apagando…' : 'Apagar dados'}</button>
+                <button type="button" disabled={isSubmitting || cleanupConfirmation.trim().toUpperCase() !== 'APAGAR'} onClick={handleConfirmDataCleanup} className="flex-1 py-2.5 rounded-full bg-rose-600 text-white text-xs font-semibold disabled:opacity-40">{isSubmitting ? 'Apagando…' : 'Apagar dados'}</button>
               </div>
             </div>
           </div>

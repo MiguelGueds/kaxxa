@@ -1,4 +1,6 @@
+import { authedFetch } from './authedFetch';
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
+import { secureDeleteRow } from './secureDelete';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { dbProxyUpsert, dbProxySelect, dbProxyUpdate, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
 
@@ -328,18 +330,8 @@ export const thirdPartiesService = {
     const updatedLocal = currentLocal.filter(item => item.id !== id);
     saveLocalDebts(user.id, updatedLocal);
 
-    try {
-      const client = supabaseAdmin || supabase;
-      const { error } = await client
-        .from('third_party_debts')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', user.id);
-
-      return !error;
-    } catch {
-      return true;
-    }
+    await secureDeleteRow('third_party_debts', id);
+    return true;
   },
 
   getCachedPeople(): ThirdPartyPerson[] {
@@ -376,7 +368,7 @@ export const thirdPartiesService = {
     // 1. No navegador, vai direto ao /api/db (1 única chamada rápida, sempre retorna fotos atualizadas sem bloqueio de RLS)
     if (typeof window !== 'undefined') {
       try {
-        const res = await fetch('/api/db', {
+        const res = await authedFetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'select', table: 'third_parties', filters: { user_id: user.id } }),
@@ -457,7 +449,7 @@ export const thirdPartiesService = {
 
     if (!savedPerson && typeof window !== 'undefined') {
       try {
-        const res = await fetch('/api/db', {
+        const res = await authedFetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'insert', table: 'third_parties', payload }),
@@ -530,7 +522,7 @@ export const thirdPartiesService = {
 
     if (!updatedRemotely && typeof window !== 'undefined') {
       try {
-        await fetch('/api/db', {
+        await authedFetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'update', table: 'third_parties', id, payload }),
@@ -577,20 +569,7 @@ export const thirdPartiesService = {
       localStorage.setItem('kaxxa_third_parties_backup', JSON.stringify(current.filter(p => p.id !== id)));
     }
 
-    try {
-      if (typeof window !== 'undefined') {
-        await fetch('/api/db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'delete', table: 'third_parties', id }),
-        });
-      }
-      const client = supabaseAdmin || supabase;
-      await client
-        .from('third_parties')
-        .delete()
-        .eq('id', id);
-    } catch {}
+    await secureDeleteRow('third_parties', id);
 
     return true;
   }

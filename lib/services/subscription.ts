@@ -1,3 +1,4 @@
+import { authedFetch } from './authedFetch';
 import { supabase, supabaseAdmin, getAuthenticatedUser, isSupabaseConfigured } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { isAdminEmail } from '@/lib/admin';
@@ -137,7 +138,7 @@ export const subscriptionService = {
       // Fallback via /api/db do mesmo domínio (à prova de adblock / restrições cliente)
       if (typeof window !== 'undefined') {
         try {
-          const res = await fetch('/api/db', {
+          const res = await authedFetch('/api/db', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'select', table: 'subscriptions', filters: { user_id: user.id } }),

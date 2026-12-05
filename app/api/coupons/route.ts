@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
+import { getRequestAdmin } from '@/lib/serverAuth';
 import { couponService } from '@/lib/services/coupons';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    if (!(await getRequestAdmin(req))) {
+      return NextResponse.json({ error: 'Acesso restrito a administradores.' }, { status: 403 });
+    }
     const coupons = await couponService.listCoupons();
     return NextResponse.json({ coupons });
   } catch (err: any) {
@@ -14,6 +18,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    if (!(await getRequestAdmin(req))) {
+      return NextResponse.json({ error: 'Acesso restrito a administradores.' }, { status: 403 });
+    }
     const body = await req.json();
     const { code, type, value, discountDurationMonths, maxUses } = body;
 
@@ -33,6 +40,9 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+    if (!(await getRequestAdmin(req))) {
+      return NextResponse.json({ error: 'Acesso restrito a administradores.' }, { status: 403 });
+    }
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
 

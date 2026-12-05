@@ -36,6 +36,10 @@ import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
 import { PortalModal } from '@/app/components/PortalModal';
 import { CategoryPicker } from '@/app/components/CategoryPicker';
+import { SpendingTimeline, Breakdown, BarList, toSlices, type SpendingPoint } from '@/app/dashboard/OverviewCharts';
+
+const CARD_MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const CARD_MONTHS_FULL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
 type CategoryOption = {
   id: string;
@@ -795,6 +799,41 @@ export default function MinhasFaturasPage() {
     const expTotal = cardExpensesSum[card.id] || 0;
     return expTotal > 0 ? expTotal : (card.limitUsed || 0);
   }, [cardExpensesSum]);
+
+  // Gráfico: faturas dos últimos 12 meses + parcelas já lançadas nos próximos 6
+  const invoiceTimeline = useMemo<SpendingPoint[]>(() => {
+    const totals = new Map<string, number>();
+    allExpensesWithProjections.forEach(e => {
+      if (!e.month) return;
+      totals.set(e.month, (totals.get(e.month) || 0) + e.amount);
+    });
+    const now = new Date();
+    const pts: SpendingPoint[] = [];
+    for (let k = -11; k <= 6; k++) {
+      const d = new Date(now.getFullYear(), now.getMonth() + k, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const v = totals.get(key) || 0;
+      pts.push({
+        key,
+        label: CARD_MONTHS_SHORT[d.getMonth()],
+        fullLabel: `Fatura de ${CARD_MONTHS_FULL[d.getMonth()].toLowerCase()} de ${d.getFullYear()}`,
+        realized: k <= 0 ? v : 0,
+        provisioned: k > 0 ? v : 0,
+        offset: k,
+      });
+    }
+    return pts;
+  }, [allExpensesWithProjections]);
+
+  const invoiceCategories = useMemo(
+    () => toSlices(monthExpenses.map(e => ({ name: e.category, amount: e.amount }))),
+    [monthExpenses],
+  );
+
+  const futureCommitted = useMemo(
+    () => invoiceTimeline.filter(p => p.offset > 0).reduce((s, p) => s + p.provisioned, 0),
+    [invoiceTimeline],
+  );
 
   const totalLimitGlobal = useMemo(() => cards.reduce((acc, c) => acc + c.limitTotal, 0), [cards]);
   const totalLimitUsedGlobal = useMemo(() => cards.reduce((acc, c) => acc + getCardLimitUsed(c), 0), [cards, getCardLimitUsed]);
@@ -1693,6 +1732,45 @@ export default function MinhasFaturasPage() {
             </button>
           </div>
         )}
+
+        <div className="kx-analytics">
+          <section className="ov-sec">
+            <header className="ov-head">
+              <h2>Faturas por mês</h2>
+              <span>R$ {isConcealed ? '•••' : futureCommitted.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} já comprometidos em parcelas nos próximos 6 meses</span>
+            </header>
+            <SpendingTimeline points={invoiceTimeline} concealed={isConcealed} />
+            <div className="ov-legend">
+              <span><i className="ov-sw" style={{ background: 'var(--kaxxa-accent)', height: 2 }} />Faturas fechadas e atual</span>
+              <span><i className="ov-sw" style={{ background: 'var(--kx-prov)', height: 2 }} />Parcelas futuras</span>
+            </div>
+          </section>
+          <div>
+            <section className="ov-sec">
+              <header className="ov-head"><h2>Fatura de {currentMonthLabel} por categoria</h2></header>
+              <Breakdown items={invoiceCategories.items} total={invoiceCategories.total} concealed={isConcealed} caption={currentMonthLabel} emptyText={`Nenhuma compra em ${currentMonthLabel}.`} />
+            </section>
+            <section className="ov-sec">
+              <header className="ov-head"><h2>Uso do limite</h2></header>
+              <BarList
+                concealed={isConcealed}
+                emptyText="Nenhum cartão cadastrado."
+                items={cards.map(c => {
+                  const used = getCardLimitUsed(c);
+                  const pct = c.limitTotal > 0 ? (used / c.limitTotal) * 100 : 0;
+                  return {
+                    key: c.id,
+                    label: c.name,
+                    value: used,
+                    max: c.limitTotal || used || 1,
+                    color: pct >= 85 ? 'var(--kx-danger)' : pct >= 60 ? 'var(--kx-warn)' : undefined,
+                    note: c.limitTotal > 0 ? `${pct.toFixed(0)}% de R$ ${isConcealed ? '•••' : c.limitTotal.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}` : undefined,
+                  };
+                })}
+              />
+            </section>
+          </div>
+        </div>
 
         {/* =========================================================================
             2. FAIXA 1 BASE 01 v3: FATURA DO MÊS + RÉGUA INTEGRADA & PROJEÇÃO 6M

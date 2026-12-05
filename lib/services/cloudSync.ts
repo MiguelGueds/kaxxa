@@ -1,3 +1,4 @@
+import { authedFetch } from './authedFetch';
 import { getAuthenticatedUser } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { dbProxyBatchUpsert, dbProxySelect, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
@@ -301,7 +302,7 @@ export function pullAllCloudDataToLocal(force = false): Promise<void> {
       if (!user?.id) return;
       const uid = user.id;
 
-      const res = await fetch('/api/db', {
+      const res = await authedFetch('/api/db', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'select_all', table: 'all', filters: { user_id: uid } }),

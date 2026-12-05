@@ -1,4 +1,6 @@
+import { authedFetch } from './authedFetch';
 import { supabase, getAuthenticatedUser } from '@/lib/supabase';
+import { secureDeleteRow } from './secureDelete';
 
 export interface DbCategory {
   id: string;
@@ -26,7 +28,7 @@ export const categoriesService = {
 
     if (typeof window !== 'undefined') {
       try {
-        const response = await fetch('/api/db', {
+        const response = await authedFetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -79,13 +81,8 @@ export const categoriesService = {
     const user = await getAuthenticatedUser();
     if (!user) return false;
 
-    const { error } = await supabase
-      .from('categories')
-      .delete()
-      .eq('id', id)
-      .eq('user_id', user.id);
-
-    return !error;
+    await secureDeleteRow('categories', id);
+    return true;
   }
 };
 

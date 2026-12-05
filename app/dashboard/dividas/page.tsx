@@ -49,6 +49,7 @@ interface AmortizationRecord {
   date: string;
   type: 'REGULAR' | 'EXTRAORDINARY';
   amountPaid: number;
+  interestPaid: number;
   discountOrSavedInterest: number;
   installmentNumber?: number;
   installmentsCovered?: number;
@@ -129,6 +130,7 @@ function mapDbDebtToItem(d: any): DebtItem {
     date: a.date,
     type: a.type,
     amountPaid: Number(a.amount_paid || 0),
+    interestPaid: Number(a.interest_paid || 0),
     discountOrSavedInterest: Number(a.discount_or_saved_interest || 0),
     installmentNumber: a.installment_number !== undefined ? Number(a.installment_number) : undefined,
     installmentsCovered: a.installments_covered !== undefined ? Number(a.installments_covered) : undefined,
@@ -141,12 +143,9 @@ function mapDbDebtToItem(d: any): DebtItem {
   const originalAmount = Number(d.original_amount || 0);
   const currentBalance = Number(d.current_balance || 0);
   const totalPaid = Math.max(Number(d.total_paid || 0), sumAmortPaid);
-  let totalDiscounts = Math.max(Number(d.total_discounts || 0), sumAmortDiscounts);
+  const totalDiscounts = Math.max(Number(d.total_discounts || 0), sumAmortDiscounts);
 
   // Fallback para contratos quitados cujo valor pago foi menor que o original (desconto de quitação)
-  if (totalDiscounts === 0 && (d.status === 'PAID_OFF' || currentBalance <= 0) && originalAmount > totalPaid && totalPaid > 0) {
-    totalDiscounts = Number((originalAmount - totalPaid).toFixed(2));
-  }
 
   const { cleanNotes, meta } = unpackNotesWithMeta(d.notes);
   const monthlyAdjustmentRate = Number(meta?.monthly_adjustment_rate || 0);
@@ -328,6 +327,7 @@ export default function DividasPage() {
   // Form Pagamento
   const [editingAmortization, setEditingAmortization] = useState<{ debtId: string; amort: AmortizationRecord } | null>(null);
   const [amortizeAmount, setAmortizeAmount] = useState('');
+  const [amortizeInterest, setAmortizeInterest] = useState('');
   const [amortizeDiscount, setAmortizeDiscount] = useState('');
   const [amortizeType, setAmortizeType] = useState<'EXTRAORDINARY' | 'REGULAR'>('EXTRAORDINARY');
   const [amortizeInstallmentsCount, setAmortizeInstallmentsCount] = useState('1');
@@ -362,6 +362,10 @@ export default function DividasPage() {
   const totalMyOwnDebt = Math.max(0, totalActiveBalance - totalThirdPartyDebt);
   const totalPaidSum = useMemo(() => debts.reduce((acc, d) => acc + d.totalPaid, 0), [debts]);
   const totalDiscountsSum = useMemo(() => debts.reduce((acc, d) => acc + d.totalDiscounts, 0), [debts]);
+  const totalInterestPaid = useMemo(
+    () => debts.reduce((sum, debt) => sum + debt.amortizations.reduce((paid, amort) => paid + Number(amort.interestPaid || 0), 0), 0),
+    [debts]
+  );
   const totalMonthlyCommitment = useMemo(
     () => activeDebts.filter(d => !isFutureStartDate(d.startDate)).reduce((acc, d) => acc + d.monthlyPayment, 0),
     [activeDebts]
@@ -782,6 +786,7 @@ export default function DividasPage() {
     setAmortizeInstallmentNumber(String(suggestedNumber));
     setAmortizeInstallmentsCount('1');
     setAmortizeAmount(chosenType === 'REGULAR' && debt.monthlyPayment > 0 ? debt.monthlyPayment.toFixed(2) : '');
+    setAmortizeInterest('');
     setAmortizeDiscount('');
     setAmortizeDate(new Date().toISOString().split('T')[0]);
     setAmortizeNotes('');
@@ -792,6 +797,7 @@ export default function DividasPage() {
     setEditingAmortization({ debtId: debt.id, amort });
     setSelectedDebtForAmortize(debt);
     setAmortizeAmount(String(amort.amountPaid));
+    setAmortizeInterest(amort.interestPaid > 0 ? String(amort.interestPaid) : '');
     setAmortizeDiscount(amort.discountOrSavedInterest > 0 ? String(amort.discountOrSavedInterest) : '');
     setAmortizeType(amort.type);
     setAmortizeInstallmentsCount(String(amort.installmentsCovered ?? 1));
@@ -832,6 +838,7 @@ export default function DividasPage() {
     if (!selectedDebtForAmortize) return;
 
     const paidVal = parseFloat(amortizeAmount.replace(',', '.')) || 0;
+    const interestVal = parseFloat(amortizeInterest.replace(',', '.')) || 0;
     const discVal = parseFloat(amortizeDiscount.replace(',', '.')) || 0;
 
     if (paidVal <= 0) return;
@@ -874,6 +881,7 @@ export default function DividasPage() {
                     date: formattedPaymentDate,
                     type: amortizeType,
                     amountPaid: paidVal,
+                    interestPaid: interestVal,
                     discountOrSavedInterest: discVal,
                     installmentNumber: validInstNum,
                     installmentsCovered: installmentsPaidCount > 0 ? installmentsPaidCount : undefined,
@@ -890,6 +898,7 @@ export default function DividasPage() {
         .updateAmortization(editingAmortization.debtId, oldAmort.id, {
           date: formattedPaymentDate,
           amountPaid: paidVal,
+          interestPaid: interestVal,
           discountOrSavedInterest: discVal,
           type: amortizeType,
           installmentNumber: validInstNum,
@@ -904,6 +913,7 @@ export default function DividasPage() {
       setSelectedDebtForAmortize(null);
       setEditingAmortization(null);
       setAmortizeAmount('');
+      setAmortizeInterest('');
       setAmortizeDiscount('');
       setAmortizeInstallmentsCount('1');
       setAmortizeInstallmentNumber('');
@@ -930,6 +940,7 @@ export default function DividasPage() {
       date: formattedPaymentDate,
       type: amortizeType,
       amountPaid: paidVal,
+      interestPaid: interestVal,
       discountOrSavedInterest: discVal,
       installmentNumber: validInstNum,
       installmentsCovered: installmentsPaidCount > 0 ? installmentsPaidCount : undefined,
@@ -959,6 +970,7 @@ export default function DividasPage() {
       .addAmortization(targetDebtId, {
         date: formattedPaymentDate,
         amountPaid: paidVal,
+        interestPaid: interestVal,
         discountOrSavedInterest: discVal,
         type: amortizeType,
         installmentsPaid: installmentsPaidCount,
@@ -984,6 +996,7 @@ export default function DividasPage() {
     setSelectedDebtForAmortize(null);
     setEditingAmortization(null);
     setAmortizeAmount('');
+    setAmortizeInterest('');
     setAmortizeDiscount('');
     setAmortizeInstallmentsCount('1');
     setAmortizeDate(new Date().toISOString().split('T')[0]);
@@ -1057,7 +1070,7 @@ export default function DividasPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
             <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
               <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Passivo próprio</span>
               <strong className="text-sm font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
@@ -1080,9 +1093,15 @@ export default function DividasPage() {
             </div>
 
             <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
-              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Descontos obtidos</span>
+              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Economia em antecipações</span>
               <strong className="text-sm font-medium text-[#10B981] tabular-nums truncate">
                 R$ {formatCurrency(totalDiscountsSum)}
+              </strong>
+            </div>
+            <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
+              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Juros pagos informados</span>
+              <strong className="text-sm font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
+                R$ {formatCurrency(totalInterestPaid)}
               </strong>
             </div>
           </div>
@@ -2355,6 +2374,24 @@ export default function DividasPage() {
 
             <div>
               <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
+                Juros desta parcela (R$ · opcional)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="Consulte o demonstrativo do credor"
+                value={amortizeInterest}
+                onChange={e => setAmortizeInterest(e.target.value)}
+                className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)] tabular-nums"
+              />
+              <p className="text-[10.5px] text-[var(--kaxxa-muted)] mt-1.5">
+                Informe o valor discriminado no boleto/extrato; o Kaxxa não estima juros pagos.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
                 Desconto / Juros abatidos (R$)
               </label>
               <input
@@ -2444,6 +2481,10 @@ export default function DividasPage() {
           activeHistoryDebt.status === 'PAID_OFF' || activeHistoryDebt.currentBalance <= 0
             ? 100
             : Math.min(100, paidPct + discPct);
+        const recordedInterestPaid = activeHistoryDebt.amortizations.reduce(
+          (sum, amort) => sum + Number(amort.interestPaid || 0),
+          0
+        );
 
         const allNumbers = Array.from({ length: totalInst }, (_, idx) => idx + 1);
         const searchQ = installmentSearch.trim().toLowerCase();
@@ -2579,7 +2620,7 @@ export default function DividasPage() {
               </div>
 
               {/* 4 métricas inline limpas */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-xs tabular-nums">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-1 text-xs tabular-nums">
                 <div>
                   <span className="text-[10.5px] text-[var(--kaxxa-muted)] flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-[#0F6E4A]" /> Já pago
@@ -2590,10 +2631,16 @@ export default function DividasPage() {
                 </div>
                 <div>
                   <span className="text-[10.5px] text-[var(--kaxxa-muted)] flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#34D399]" /> Descontos
+                    <span className="w-2 h-2 rounded-full bg-[#34D399]" /> Economia
                   </span>
                   <span className="font-semibold kaxxa-accent-text block mt-0.5">
                     R$ {formatCurrency(activeHistoryDebt.totalDiscounts)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10.5px] text-[var(--kaxxa-muted)] block">Juros informados</span>
+                  <span className="font-semibold text-[var(--kaxxa-ink)] block mt-0.5">
+                    R$ {formatCurrency(recordedInterestPaid)}
                   </span>
                 </div>
                 <div>
@@ -2611,6 +2658,9 @@ export default function DividasPage() {
                   </span>
                 </div>
               </div>
+              <p className="text-[10.5px] text-[var(--kaxxa-muted)]">
+                Juros mostram apenas valores informados nos pagamentos; registros antigos sem discriminaÃ§Ã£o nÃ£o sÃ£o estimados.
+              </p>
             </div>
 
             {/* Abas Compactas */}
@@ -3011,14 +3061,15 @@ export default function DividasPage() {
                           <th className="py-2 px-2">Mês</th>
                           <th className="py-2 px-2 text-right">Previsto</th>
                           <th className="py-2 px-2 text-right">Pago</th>
-                          <th className="py-2 px-2 text-right">Desconto</th>
+                          <th className="py-2 px-2 text-right">Economia</th>
+                          <th className="py-2 px-2 text-right">Juros</th>
                           <th className="py-2 px-3 text-right">Status</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--kaxxa-border)]">
                         {visibleInstallmentNumbers.length === 0 ? (
                           <tr>
-                            <td colSpan={6} className="py-8 text-center text-xs text-[var(--kaxxa-muted)]">
+                            <td colSpan={7} className="py-8 text-center text-xs text-[var(--kaxxa-muted)]">
                               Nenhuma parcela neste filtro.
                             </td>
                           </tr>
@@ -3028,6 +3079,7 @@ export default function DividasPage() {
                             const isDiscounted = Boolean(rec && rec.discountOrSavedInterest > 0);
                             const unitPaid = rec ? rec.amountPaid / Math.max(1, rec.installmentsCovered || 1) : 0;
                             const unitDisc = rec ? rec.discountOrSavedInterest / Math.max(1, rec.installmentsCovered || 1) : 0;
+                            const unitInterest = rec ? rec.interestPaid / Math.max(1, rec.installmentsCovered || 1) : 0;
                             const pctSaved =
                               unitPaid + unitDisc > 0 && unitDisc > 0
                                 ? Math.round((unitDisc / (unitPaid + unitDisc)) * 100)
@@ -3076,6 +3128,9 @@ export default function DividasPage() {
                                   ) : (
                                     <span className="text-[var(--kaxxa-muted)]">—</span>
                                   )}
+                                </td>
+                                <td className="py-2 px-2 text-right text-[var(--kaxxa-muted)] whitespace-nowrap">
+                                  {unitInterest > 0 ? `R$ ${formatCurrency(unitInterest)}` : '—'}
                                 </td>
                                 <td className="py-2 px-3 text-right whitespace-nowrap">
                                   {isDiscounted ? (
@@ -3152,6 +3207,11 @@ export default function DividasPage() {
                           {am.discountOrSavedInterest > 0 && (
                             <span className="text-[10.5px] font-semibold kaxxa-accent-text block">
                               -R$ {formatCurrency(am.discountOrSavedInterest)} ({pctDisc}%)
+                            </span>
+                          )}
+                          {am.interestPaid > 0 && (
+                            <span className="text-[10.5px] text-[var(--kaxxa-muted)] block">
+                              Juros R$ {formatCurrency(am.interestPaid)}
                             </span>
                           )}
                         </div>

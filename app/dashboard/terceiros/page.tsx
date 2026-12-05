@@ -29,6 +29,7 @@ import {
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
 import { PortalModal } from '@/app/components/PortalModal';
+import { Breakdown, BarList, toSlices } from '@/app/dashboard/OverviewCharts';
 
 export interface ThirdPartyDebt {
   id: string;
@@ -905,6 +906,45 @@ export default function TerceirosPage() {
           </button>
         </div>
       )}
+
+      <div className="kx-analytics">
+        <section className="ov-sec">
+          <header className="ov-head">
+            <h2>A receber por pessoa</h2>
+            <span>
+              {totalSettled + totalReceivable > 0
+                ? `${Math.round((totalSettled / (totalSettled + totalReceivable)) * 100)}% do total emprestado já voltou`
+                : 'Nada emprestado ainda'}
+            </span>
+          </header>
+          <BarList
+            concealed={isConcealed}
+            emptyText="Ninguém deve nada a você agora."
+            items={peopleWithPendingBalance.slice(0, 8).map(p => ({
+              key: p.name,
+              label: p.name,
+              value: p.totalRemaining,
+              max: Math.max(p.totalBorrowed, p.totalRemaining),
+              note: `${p.pendingDebtsCount} ${p.pendingDebtsCount === 1 ? 'pendência' : 'pendências'} · já pagou R$ ${isConcealed ? '•••' : p.totalPaid.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} de R$ ${isConcealed ? '•••' : p.totalBorrowed.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`,
+            }))}
+          />
+        </section>
+        <section className="ov-sec">
+          <header className="ov-head"><h2>De onde vem o que te devem</h2></header>
+          {(() => {
+            const s = toSlices([
+              { name: 'Cartão emprestado', amount: cardReceivable },
+              { name: 'Conta / Pix', amount: accountReceivable },
+              { name: 'Venda de bem', amount: assetSaleReceivable },
+            ]);
+            return <Breakdown items={s.items} total={s.total} concealed={isConcealed} caption="a receber" emptyText="Sem valores a receber." />;
+          })()}
+          <dl className="ov-kv mt-4">
+            <div><dt>Já recebido</dt><dd>R$ {isConcealed ? '•••' : totalSettled.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd></div>
+            <div><dt>Falta receber</dt><dd>R$ {isConcealed ? '•••' : totalReceivable.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</dd></div>
+          </dl>
+        </section>
+      </div>
 
       {/* =========================================================================
           2. FAIXA 1 BASE 01 v3: TOTAL A RECEBER + RÉGUA INTEGRADA & MAIORES SALDOS

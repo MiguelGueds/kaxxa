@@ -1,4 +1,6 @@
+import { authedFetch } from './authedFetch';
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
+import { secureDeleteRow } from './secureDelete';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { transactionsService } from './transactions';
 import { dbProxyUpsert, dbProxyBatchUpsert, dbProxySelect, dbProxyUpdate, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
@@ -244,7 +246,7 @@ export const cardsService = {
 
     if (!insertedData && typeof window !== 'undefined') {
       try {
-        const res = await fetch('/api/db', {
+        const res = await authedFetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'insert', table: 'credit_cards', payload }),
@@ -283,21 +285,7 @@ export const cardsService = {
     const currentLocal = getLocalCards(user.id);
     saveLocalCards(user.id, currentLocal.filter(c => c.id !== id));
 
-    try {
-      if (typeof window !== 'undefined') {
-        await fetch('/api/db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'delete', table: 'credit_cards', id }),
-        });
-      }
-      const client = supabaseAdmin || supabase;
-      await client
-        .from('credit_cards')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', user.id);
-    } catch {}
+    await secureDeleteRow('credit_cards', id);
 
     return true;
   },

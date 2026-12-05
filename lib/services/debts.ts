@@ -1,4 +1,6 @@
+import { authedFetch } from './authedFetch';
 import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
+import { secureDeleteRow } from './secureDelete';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { dbProxyUpsert, dbProxyBatchUpsert, dbProxyUpdate, dbProxyInsert, dbProxySelect, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
 
@@ -8,6 +10,7 @@ export interface DbAmortization {
   user_id: string;
   date: string;
   amount_paid: number;
+  interest_paid?: number;
   discount_or_saved_interest: number;
   type: 'REGULAR' | 'EXTRAORDINARY';
   installment_number?: number;
@@ -24,6 +27,7 @@ function mapAmortizationRow(raw: any): DbAmortization {
     user_id: raw.user_id,
     date: raw.date,
     amount_paid: Number(raw.amount_paid || 0),
+    interest_paid: Number(raw.interest_paid ?? meta.interest_paid ?? 0),
     discount_or_saved_interest: Number(raw.discount_or_saved_interest || 0),
     type: raw.type === 'REGULAR' ? 'REGULAR' : 'EXTRAORDINARY',
     installment_number:
@@ -294,21 +298,7 @@ export const debtsService = {
     const currentLocal = getLocalDebts(user.id);
     saveLocalDebts(user.id, currentLocal.filter(item => item.id !== id));
 
-    try {
-      if (typeof window !== 'undefined') {
-        await fetch('/api/db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'delete', table: 'debts', id }),
-        });
-      }
-      const client = supabaseAdmin || supabase;
-      await client
-        .from('debts')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', user.id);
-    } catch {}
+    await secureDeleteRow('debts', id);
 
     return true;
   },
@@ -316,6 +306,7 @@ export const debtsService = {
   async addAmortization(debtId: string, amortData: {
     date: string;
     amountPaid: number;
+    interestPaid?: number;
     discountOrSavedInterest: number;
     type: 'REGULAR' | 'EXTRAORDINARY';
     installmentsPaid?: number;
@@ -338,6 +329,7 @@ export const debtsService = {
         installment_number: amortData.installmentNumber,
         installments_covered: instIncrement > 0 ? instIncrement : undefined,
         original_installment_value: amortData.originalInstallmentValue,
+        interest_paid: amortData.interestPaid,
       }) || '';
 
     const amortDbPayload = {
@@ -353,6 +345,7 @@ export const debtsService = {
 
     const amortClientObj: DbAmortization = {
       ...amortDbPayload,
+      interest_paid: Number(amortData.interestPaid || 0),
       installment_number: amortData.installmentNumber,
       installments_covered: instIncrement > 0 ? instIncrement : undefined,
       original_installment_value: amortData.originalInstallmentValue,
@@ -424,6 +417,7 @@ export const debtsService = {
     updates: {
       date: string;
       amountPaid: number;
+      interestPaid?: number;
       discountOrSavedInterest: number;
       type: 'REGULAR' | 'EXTRAORDINARY';
       installmentNumber?: number;
@@ -457,6 +451,7 @@ export const debtsService = {
         installment_number: updates.installmentNumber,
         installments_covered: updates.installmentsCovered,
         original_installment_value: updates.originalInstallmentValue,
+        interest_paid: updates.interestPaid,
       }) || '';
 
     const amortDbUpdates = {
@@ -469,6 +464,7 @@ export const debtsService = {
 
     const amortClientUpdates: Partial<DbAmortization> = {
       ...amortDbUpdates,
+      interest_paid: Number(updates.interestPaid || 0),
       installment_number: updates.installmentNumber,
       installments_covered: updates.installmentsCovered,
       original_installment_value: updates.originalInstallmentValue,
@@ -565,7 +561,7 @@ export const debtsService = {
 
     if (typeof window !== 'undefined') {
       await Promise.all([
-        fetch('/api/db', {
+        authedFetch('/api/db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'delete', table: 'amortizations', id: amortId }),

@@ -1,11 +1,11 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
-import { Manrope, JetBrains_Mono } from 'next/font/google';
+import { Albert_Sans, JetBrains_Mono } from 'next/font/google';
 import { ThemeProvider } from './contexts/ThemeContext';
 
-const manrope = Manrope({
+// Fonte única do produto: Albert Sans (variável; nítida em telas comuns e de alta densidade).
+const manrope = Albert_Sans({
   subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700'],
   variable: '--font-sans',
   display: 'swap',
 });

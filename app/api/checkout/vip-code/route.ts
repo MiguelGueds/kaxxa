@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getRequestUser } from '@/lib/serverAuth';
 import { supabase } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,9 @@ const VALID_VIP_CODES: Record<string, number> = {
 
 export async function POST(req: Request) {
   try {
-    const { code, userId, email } = await req.json();
+    const { code } = await req.json();
+    const requester = await getRequestUser(req);
+    const userId = requester?.id;
 
     if (!userId) {
       return NextResponse.json({ error: 'Faça login na sua conta para ativar o acesso de teste.' }, { status: 401 });
