@@ -21,7 +21,7 @@ export async function secureDelete(request: DeleteRequest): Promise<number> {
   });
   const json = await res.json().catch(() => null);
   if (!res.ok || !json?.success) {
-    throw new Error(json?.error || 'Não foi possível excluir. Tente novamente.');
+    throw new Error(json?.error || `Não foi possível excluir (erro ${res.status}). Tente novamente.`);
   }
   return Number(json.deleted || 0);
 }

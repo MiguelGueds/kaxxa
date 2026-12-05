@@ -1478,7 +1478,9 @@ export default function MinhasFaturasPage() {
       if (results.some(result => !result)) throw new Error('Não foi possível excluir todos os lançamentos selecionados.');
     } catch (e) {
       console.error('Erro ao excluir despesa do cartão no Supabase:', e);
-      window.alert('Não foi possível excluir esse lançamento. Ele continua na fatura.');
+      window.alert(`Não foi possível excluir esse lançamento. Ele continua na fatura.
+
+Motivo: ${(e as Error)?.message || 'desconhecido'}`);
       return;
     }
     const idSet = new Set(idsToDelete);
