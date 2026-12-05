@@ -59,7 +59,7 @@ type Requester = { canonicalId: string; ids: string[]; client: any };
  * navegador nunca é confiado.
  */
 async function resolveRequester(req: Request): Promise<Requester | null> {
-  const token = (req.headers.get('authorization') || '').replace(/^Bearers+/i, '').trim();
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return null;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
