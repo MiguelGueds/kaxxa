@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { getAccessToken } from '@/lib/supabase';
 
 /**
  * fetch() que anexa o token da sessão do Supabase (Authorization: Bearer).
@@ -7,11 +7,7 @@ import { supabase } from '@/lib/supabase';
  */
 export async function authedFetch(input: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers || {});
-  try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session?.access_token) headers.set('Authorization', `Bearer ${session.access_token}`);
-  } catch {
-    // Sem sessão: o servidor responde 401 e os serviços seguem com o cache local.
-  }
+  const token = await getAccessToken().catch(() => null);
+  if (token) headers.set('Authorization', `Bearer ${token}`);
   return fetch(input, { ...init, headers });
 }

@@ -143,7 +143,7 @@ export default function PlanosCheckoutPage() {
       }
     }
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session?.user && isMounted) {
         setUser(session.user);
         setUserEmail(session.user.email || '');
@@ -154,10 +154,13 @@ export default function PlanosCheckoutPage() {
           const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
           const isChangeMethod = searchParams?.get('change_method') === 'true' || searchParams?.get('mudar_metodo') === 'true';
           if (!isChangeMethod) {
-            const access = await subscriptionService.isAccessGranted();
-            if (access.granted && isMounted) {
-              router.push('/dashboard');
-            }
+            // Fora do callback: chamar o Supabase aqui dentro trava a sessão (deadlock do auth-js)
+            setTimeout(async () => {
+              const access = await subscriptionService.isAccessGranted();
+              if (access.granted && isMounted) {
+                router.push('/dashboard');
+              }
+            }, 0);
           }
         }
       } else if (event === 'SIGNED_OUT' && isMounted) {

@@ -63,12 +63,61 @@ export function clearUserLocalStorage() {
   keysToRemove.forEach(k => localStorage.removeItem(k));
 }
 
+/** Promessa com prazo: evita que uma trava interna do Supabase congele a tela. */
+export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    promise.then(
+      v => { clearTimeout(timer); resolve(v); },
+      e => { clearTimeout(timer); reject(e); },
+    );
+  });
+}
+
+/** Lê a sessão salva pelo Supabase direto do localStorage (sem passar pela trava do cliente). */
+export function readStoredSession(): { access_token: string; expires_at?: number; user?: any } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !/^sb-.+-auth-token$/.test(k)) continue;
+      const parsed = JSON.parse(localStorage.getItem(k) || 'null');
+      const s = parsed?.currentSession || parsed;
+      if (s?.access_token) return s;
+    }
+  } catch {}
+  return null;
+}
+
+/** Token de acesso válido para chamar as rotas internas; renova a sessão se estiver vencida. */
+export async function getAccessToken(): Promise<string | null> {
+  const stored = readStoredSession();
+  const now = Date.now() / 1000;
+  if (stored?.access_token && (!stored.expires_at || stored.expires_at - 60 > now)) return stored.access_token;
+  try {
+    const { data } = await withTimeout(supabase.auth.getSession(), 5000);
+    const s = data.session;
+    if (s?.access_token && (!s.expires_at || s.expires_at - 60 > now)) return s.access_token;
+  } catch {}
+  try {
+    const { data } = await withTimeout(supabase.auth.refreshSession(), 8000);
+    if (data.session?.access_token) return data.session.access_token;
+  } catch {}
+  return stored?.access_token || null;
+}
+
 export async function getAuthenticatedUser() {
   if (!isSupabaseConfigured()) return getCachedUser() as any;
   try {
-    const { data: { session } } = await supabase.auth.getSession();
+    let session: any = null;
+    try {
+      session = (await withTimeout(supabase.auth.getSession(), 5000)).data.session;
+    } catch {
+      session = readStoredSession();
+    }
     if (session?.user) {
-      const user = session.user;
+      // Cópia: nunca altera o objeto de sessão interno do Supabase
+      const user = { ...session.user };
       
       // Se trocou de usuário no mesmo navegador, limpa o cache anterior para isolamento total
       const prev = getCachedUser();
@@ -84,7 +133,8 @@ export async function getAuthenticatedUser() {
       }
       return user;
     }
-    const { data: { user } } = await supabase.auth.getUser();
+    const fetched = await withTimeout(supabase.auth.getUser(), 6000).catch(() => null);
+    const user = fetched?.data?.user ? { ...fetched.data.user } : null;
     if (user) {
       const prev = getCachedUser();
       if (prev && prev.email && user.email && prev.email.toLowerCase().trim() !== user.email.toLowerCase().trim()) {

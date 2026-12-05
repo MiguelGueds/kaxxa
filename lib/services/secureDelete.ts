@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { getAccessToken } from '@/lib/supabase';
 
 type DeleteRequest = { table: string; id: string } | { scope: string };
 
@@ -10,8 +10,7 @@ type DeleteRequest = { table: string; id: string } | { scope: string };
 export async function secureDelete(request: DeleteRequest): Promise<number> {
   if (typeof window === 'undefined') throw new Error('Exclusão disponível apenas no navegador.');
 
-  const { data: { session } } = await supabase.auth.getSession();
-  const token = session?.access_token;
+  const token = await getAccessToken();
   if (!token) throw new Error('Sua sessão expirou. Entre novamente para excluir.');
 
   const res = await fetch('/api/user/delete', {
