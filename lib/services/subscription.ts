@@ -109,6 +109,22 @@ export const subscriptionService = {
       };
     }
 
+    // 0. Fonte principal: o servidor valida a sessão e lê o maior prazo entre os ids do usuário
+    if (typeof window !== 'undefined') {
+      try {
+        const res = await authedFetch('/api/subscription/status', { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.subscription) {
+            saveSubscriptionLocal(json.subscription as DbSubscription);
+            return json.subscription as DbSubscription;
+          }
+        }
+      } catch (statusErr) {
+        console.warn('Falha ao consultar /api/subscription/status:', statusErr);
+      }
+    }
+
     // 1. Fonte Primária de Verdade: Tabela subscriptions no Supabase
     if (isSupabaseConfigured()) {
       try {
@@ -121,7 +137,7 @@ export const subscriptionService = {
           .from('subscriptions')
           .select('*')
           .in('user_id', userIds)
-          .order('current_period_end', { ascending: false })
+          .order('current_period_end', { ascending: false, nullsFirst: false })
           .order('updated_at', { ascending: false, nullsFirst: false })
           .order('created_at', { ascending: false })
           .limit(1)
