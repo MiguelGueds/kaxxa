@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowUpRight,
@@ -155,174 +155,27 @@ function formatNumberBR(value: number, decimals = 2) {
   });
 }
 
-/**
- * Contador numérico animado com easing cúbico.
- * Suporta iniciar do zero ao entrar na tela (`animateOnMount`) e transitar
- * suavemente sempre que `value` muda.
- */
-function AnimatedNumber({
-  value,
-  prefix = '',
-  suffix = '',
-  decimals = 2,
-  animateOnMount = false,
-}: {
-  value: number;
-  prefix?: string;
-  suffix?: string;
-  decimals?: number;
-  animateOnMount?: boolean;
-}) {
-  const [display, setDisplay] = useState(animateOnMount ? 0 : value);
-  const previousRef = useRef(animateOnMount ? 0 : value);
-
-  useEffect(() => {
-    const startValue = previousRef.current;
-    const diff = value - startValue;
-    if (diff === 0) return;
-
-    let frameId = 0;
-    const duration = 680;
-    const startTime = performance.now();
-
-    const step = (now: number) => {
-      const progress = Math.min((now - startTime) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplay(startValue + diff * eased);
-      if (progress < 1) {
-        frameId = requestAnimationFrame(step);
-      } else {
-        previousRef.current = value;
-      }
-    };
-
-    frameId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frameId);
-  }, [value]);
-
-  return (
-    <span className="font-luxury-num">
-      {prefix}
-      {formatNumberBR(display, decimals)}
-      {suffix}
-    </span>
-  );
+/** Formata valores financeiros sem animação. */
+function MetricNumber({ value, prefix = '', suffix = '', decimals = 2 }: { value: number; prefix?: string; suffix?: string; decimals?: number }) {
+  return <span className="font-luxury-num">{prefix}{formatNumberBR(value, decimals)}{suffix}</span>;
 }
 
-function ScrollReveal({
-  children,
-  className = '',
-  delay = 0,
-  onVisible,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  delay?: number;
-  onVisible?: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setVisible(true);
-          onVisible?.();
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.12 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [onVisible]);
-
-  return (
-    <div
-      ref={ref}
-      style={{ transitionDelay: `${delay}ms` }}
-      className={`kaxxa-scroll-item ${visible ? 'is-visible' : ''} ${className}`}
-    >
-      {children}
-    </div>
-  );
+function ScrollReveal({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return <div className={className}>{children}</div>;
 }
-
 export default function LandingPage() {
   const { toggleTheme } = useTheme();
-  const [introPhase, setIntroPhase] = useState<'draw' | 'exit' | 'done'>('draw');
   const [activeView, setActiveView] = useState<FocusView>('caixa');
-  const [paused, setPaused] = useState(false);
   const [hoveredBar, setHoveredBar] = useState<number | null>(null);
-  const [pillarAlt, setPillarAlt] = useState(false);
-  const [pillarsVisible, setPillarsVisible] = useState(false);
-
-  const [introMounted, setIntroMounted] = useState(false);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setIntroPhase('done');
-      return;
-    }
-    setIntroMounted(true);
-    const exitTimer = setTimeout(() => setIntroPhase('exit'), 1450);
-    const doneTimer = setTimeout(() => setIntroPhase('done'), 2020);
-    return () => {
-      clearTimeout(exitTimer);
-      clearTimeout(doneTimer);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (paused) return;
-    const timer = setInterval(() => {
-      setActiveView((prev) => VIEW_ORDER[(VIEW_ORDER.indexOf(prev) + 1) % VIEW_ORDER.length]);
-    }, 4600);
-    return () => clearInterval(timer);
-  }, [paused]);
-
-  // Alterna suavemente os números dos pilares editoriais para dar vida financeira
-  useEffect(() => {
-    if (!pillarsVisible) return;
-    const timer = setInterval(() => {
-      setPillarAlt((prev) => !prev);
-    }, 4200);
-    return () => clearInterval(timer);
-  }, [pillarsVisible]);
+  const pillarAlt = false;
+  const pillarsVisible = true;
 
   const current = VIEWS[activeView];
   const activeIndex = VIEW_ORDER.indexOf(activeView);
 
   return (
-    <div className="min-h-screen bg-[var(--kaxxa-canvas)] text-[var(--kaxxa-ink)] relative overflow-x-clip selection:bg-[#0F6E4A] selection:text-white">
-      {/* ENTRADA COREOGRAFADA COM ANIMAÇÃO DA LOGO KAXXA (FLUXO S NO XX) */}
-      {introPhase !== 'done' && (
-        <div
-          onClick={() => setIntroPhase('done')}
-          className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[var(--kaxxa-canvas)] transition-all duration-[560ms] ease-[cubic-bezier(0.76,0,0.24,1)] ${
-            introPhase === 'exit' ? '-translate-y-full opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'
-          }`}
-        >
-          <div className="relative flex flex-col items-center gap-5">
-            <KaxxaLogo key={introMounted ? 'kaxxa-intro-play' : 'kaxxa-intro-init'} size={52} animated />
-            <div className="w-32 h-[2px] rounded-full bg-[var(--kaxxa-border)] overflow-hidden">
-              <div
-                key={introMounted ? 'bar-play' : 'bar-init'}
-                className="h-full bg-gradient-to-r from-[#0F6E4A] via-[#10B981] to-[#34D399]"
-                style={{
-                  animation: 'kaxxaTabProgress 1350ms cubic-bezier(0.22, 1, 0.36, 1) forwards',
-                  transformOrigin: 'left center',
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* FUNDO ANIMADO 60FPS (BASE NEUTRA + SILHUETA FINANCEIRA + ONDAS PRATA & ESMERALDA) */}
+    <div className="min-h-screen bg-[var(--kaxxa-canvas)] text-[var(--kaxxa-ink)] relative overflow-x-clip selection:bg-[#5144C4] selection:text-white">
+      {/* Fundo estático em degradê */}
       <KaxxaFlowCanvas />
 
       {/* HEADER TOTALMENTE TRANSPARENTE (SEM FUNDO) */}
@@ -362,7 +215,7 @@ export default function LandingPage() {
               className="p-1.5 inline-flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors"
             >
               <Moon className="w-4 h-4 dark:hidden" />
-              <Sun className="w-4 h-4 hidden dark:block text-[#34D399]" />
+              <Sun className="w-4 h-4 hidden dark:block text-[#B2A7FF]" />
             </button>
 
             <Link
@@ -374,7 +227,7 @@ export default function LandingPage() {
 
             <Link
               href="/planos"
-              className="kaxxa-btn-sheen group inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-semibold bg-gradient-to-r from-[#0F6E4A] to-[#10B981] hover:from-[#0C5A3C] hover:to-[#0F6E4A] dark:from-[#10B981] dark:to-[#22C55E] text-white dark:text-[#05140C] transition-all"
+              className="kaxxa-btn-sheen group inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-semibold bg-gradient-to-r from-[#5144C4] to-[#6D5CE7] hover:from-[#4338A8] hover:to-[#5144C4] dark:from-[#6D5CE7] dark:to-[#8B7CFF] text-white dark:text-[#17172A] transition-all"
             >
               <span>Começar</span>
               <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -409,7 +262,7 @@ export default function LandingPage() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5 kaxxa-stage-in kaxxa-stage-d2">
               <Link
                 href="/planos"
-                className="kaxxa-btn-sheen group inline-flex items-center gap-2 px-7 py-3.5 rounded-full text-[14px] font-semibold bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#05140C] shadow-[0_16px_38px_-12px_rgba(16,185,129,0.55)] transition-all hover:scale-[1.015]"
+                className="kaxxa-btn-sheen group inline-flex items-center gap-2 px-7 py-3.5 rounded-full text-[14px] font-semibold bg-gradient-to-r from-[#17172A] via-[#5144C4] to-[#6D5CE7] dark:from-[#6D5CE7] dark:via-[#8B7CFF] dark:to-[#B2A7FF] text-white dark:text-[#17172A] shadow-[0_16px_38px_-12px_rgba(81,68,196,0.55)] transition-all hover:scale-[1.015]"
               >
                 <span>Começar agora</span>
                 <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -431,7 +284,7 @@ export default function LandingPage() {
           >
             <span>Explorar</span>
             <span className="relative w-[1.5px] h-8 rounded-full bg-[var(--kaxxa-border)] overflow-hidden">
-              <span className="absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-transparent via-[#10B981] to-[#34D399] kaxxa-scroll-drop" />
+              <span className="absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-transparent via-[#6D5CE7] to-[#B2A7FF] kaxxa-scroll-drop" />
             </span>
           </a>
         </section>
@@ -441,18 +294,10 @@ export default function LandingPage() {
         ===================================================================== */}
         <section id="painel" className="pt-8 pb-12 sm:pt-12 sm:pb-16">
           <ScrollReveal>
-            <div onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-              {/* Linha superior animada do ciclo */}
+            <div>
+              {/* Linha estática do ciclo selecionado */}
               <div aria-hidden="true" className="relative h-[1.5px] w-full bg-[var(--kaxxa-border)] overflow-hidden mb-8">
-                {!paused ? (
-                  <div
-                    key={`prog-${activeView}`}
-                    className="h-full w-full bg-gradient-to-r from-[#0F6E4A] via-[#10B981] to-[#34D399] kaxxa-tab-progress"
-                    style={{ animationDuration: '4.6s' }}
-                  />
-                ) : (
-                  <div className="h-full w-1/3 bg-gradient-to-r from-transparent via-[#10B981] to-transparent kaxxa-shimmer-x" />
-                )}
+                <div className="h-full w-full bg-gradient-to-r from-[#5144C4] via-[#6D5CE7] to-[#B2A7FF]" />
               </div>
 
               {/* Cabeçalho limpo + seletor deslizante */}
@@ -462,7 +307,7 @@ export default function LandingPage() {
                     {current.label}
                   </p>
                   <p className="mt-2 text-[36px] sm:text-[44px] font-medium tracking-[-0.04em] text-[var(--kaxxa-ink)] leading-none">
-                    <AnimatedNumber value={current.amount} prefix="R$ " decimals={2} animateOnMount />
+                    <MetricNumber value={current.amount} prefix="R$ " decimals={2} />
                   </p>
                   <p className="mt-2 text-[13px] text-[var(--kaxxa-muted)]">{current.subtitle}</p>
                 </div>
@@ -472,7 +317,7 @@ export default function LandingPage() {
                     <span
                       aria-hidden="true"
                       style={{ transform: `translateX(${activeIndex * 100}%)` }}
-                      className="absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.6px)] rounded-full bg-[#09140F] dark:bg-[#10B981] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                      className="absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.6px)] rounded-full bg-[#17172A] dark:bg-[#6D5CE7] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
                     />
                     {VIEW_ORDER.map((key) => {
                       const active = activeView === key;
@@ -482,12 +327,11 @@ export default function LandingPage() {
                           type="button"
                           onClick={() => {
                             setActiveView(key);
-                            setPaused(true);
                             setHoveredBar(null);
                           }}
                           className={`relative z-10 py-1.5 text-[12px] font-medium text-center transition-colors ${
                             active
-                              ? 'text-[#F3F5F3] dark:text-[#05140C] font-semibold'
+                              ? 'text-[#F3F2FC] dark:text-[#17172A] font-semibold'
                               : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                           }`}
                         >
@@ -503,7 +347,7 @@ export default function LandingPage() {
                         {current.bars[hoveredBar].m} · {current.bars[hoveredBar].v}
                       </span>
                     ) : (
-                      <AnimatedNumber
+                      <MetricNumber
                         value={current.deltaNumber}
                         prefix={current.deltaPrefix}
                         suffix={current.deltaSuffix}
@@ -528,14 +372,12 @@ export default function LandingPage() {
                       <path
                         d={current.curve}
                         fill="none"
-                        stroke="#10B981"
+                        stroke="#6D5CE7"
                         strokeWidth="2.2"
                         strokeLinecap="round"
                         className="kaxxa-curve-draw"
                       />
-                      <circle r="3.5" fill="#22C55E">
-                        <animateMotion dur="3.4s" repeatCount="indefinite" path={current.curve} />
-                      </circle>
+                      <circle cx="180" cy="48" r="3.5" fill="#8B7CFF" />
                     </svg>
 
                     <div className="relative z-10 grid grid-cols-6 gap-3 sm:gap-4 items-end h-[132px] pt-3">
@@ -552,11 +394,11 @@ export default function LandingPage() {
                           >
                             <div className="w-full h-full flex items-end">
                               <div
-                                style={{ height: `${bar.h}%`, animationDelay: `${idx * 55}ms` }}
+                                style={{ height: `${bar.h}%` }}
                                 className={`w-full rounded-t-2xl kaxxa-bar-grow transition-all duration-200 ${
                                   isHovered || (hoveredBar === null && isLast)
-                                    ? 'bg-gradient-to-t from-[#0F6E4A] to-[#22C55E] shadow-[0_8px_22px_-6px_rgba(16,185,129,0.5)]'
-                                    : 'bg-[#0F6E4A]/15 dark:bg-emerald-400/15 group-hover:bg-[#10B981]/40'
+                                    ? 'bg-gradient-to-t from-[#5144C4] to-[#8B7CFF] shadow-[0_8px_22px_-6px_rgba(81,68,196,0.5)]'
+                                    : 'bg-[#5144C4]/15 dark:bg-violet-400/15 group-hover:bg-[#6D5CE7]/40'
                                 }`}
                               />
                             </div>
@@ -576,7 +418,6 @@ export default function LandingPage() {
                     {current.entries.map((item, idx) => (
                       <div
                         key={item.name}
-                        style={{ animationDelay: `${idx * 65}ms` }}
                         className="kaxxa-reveal flex items-center justify-between gap-3 py-3 first:pt-0"
                       >
                         <div className="min-w-0">
@@ -590,7 +431,7 @@ export default function LandingPage() {
                             item.positive ? 'text-[var(--kaxxa-accent)]' : 'text-[var(--kaxxa-ink)]'
                           }`}
                         >
-                          <AnimatedNumber value={item.amount} prefix={item.prefix} decimals={2} animateOnMount />
+                          <MetricNumber value={item.amount} prefix={item.prefix} decimals={2} />
                         </span>
                       </div>
                     ))}
@@ -600,13 +441,13 @@ export default function LandingPage() {
                     <div className="flex items-center justify-between text-[12px] mb-2">
                       <span className="text-[var(--kaxxa-muted)]">{current.allocationLabel}</span>
                       <span className="font-semibold text-[var(--kaxxa-accent)]">
-                        <AnimatedNumber value={current.allocationPct} suffix="%" decimals={0} animateOnMount />
+                        <MetricNumber value={current.allocationPct} suffix="%" decimals={0} />
                       </span>
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-[var(--kaxxa-border)] overflow-hidden">
                       <div
                         style={{ width: `${current.allocationPct}%` }}
-                        className="h-full rounded-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                        className="h-full rounded-full bg-gradient-to-r from-[#5144C4] to-[#8B7CFF] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
                       />
                     </div>
                   </div>
@@ -620,7 +461,7 @@ export default function LandingPage() {
             3. PILARES SEM BORDA E SEM FUNDO + LOGO COMPLETA KAXXA
         ===================================================================== */}
         <section id="recursos" className="py-10 sm:py-14">
-          <ScrollReveal onVisible={() => setPillarsVisible(true)}>
+          <ScrollReveal>
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
               <div>
                 <p className="text-[11.5px] uppercase tracking-[0.16em] text-[var(--kaxxa-accent)] font-semibold">
@@ -645,7 +486,7 @@ export default function LandingPage() {
                     {/* Linha esmeralda animada no hover */}
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -top-[1px] left-0 h-[1.5px] w-0 bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:w-full"
+                      className="pointer-events-none absolute -top-[1px] left-0 h-[1.5px] w-0 bg-gradient-to-r from-[#5144C4] to-[#8B7CFF] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:w-full"
                     />
 
                     <div className="flex items-start justify-between gap-4">
@@ -661,7 +502,7 @@ export default function LandingPage() {
 
                       <div className="text-right shrink-0">
                         <p className="text-[14px] font-semibold text-[var(--kaxxa-accent)]">
-                          <AnimatedNumber
+                          <MetricNumber
                             value={pillarsVisible ? activeMetric.value : 0}
                             prefix={activeMetric.prefix}
                             decimals={activeMetric.decimals}
@@ -717,14 +558,14 @@ export default function LandingPage() {
               <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between gap-4 shrink-0">
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-[42px] font-medium tracking-[-0.04em] text-[var(--kaxxa-ink)] leading-none">
-                    <AnimatedNumber value={39.9} prefix="R$ " decimals={2} animateOnMount />
+                    <MetricNumber value={39.9} prefix="R$ " decimals={2} />
                   </span>
                   <span className="text-[14px] text-[var(--kaxxa-muted)]">/mês</span>
                 </div>
 
                 <Link
                   href="/planos"
-                  className="kaxxa-btn-sheen group inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full text-[14px] font-semibold bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#05140C] shadow-[0_16px_36px_-12px_rgba(16,185,129,0.5)] transition-all hover:scale-[1.015]"
+                  className="kaxxa-btn-sheen group inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full text-[14px] font-semibold bg-gradient-to-r from-[#17172A] via-[#5144C4] to-[#6D5CE7] dark:from-[#6D5CE7] dark:via-[#8B7CFF] dark:to-[#B2A7FF] text-white dark:text-[#17172A] shadow-[0_16px_36px_-12px_rgba(81,68,196,0.5)] transition-all hover:scale-[1.015]"
                 >
                   <span>Ativar meu Kaxxa</span>
                   <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />

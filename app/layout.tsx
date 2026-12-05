@@ -52,7 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="shortcut icon" href="/icon.svg?v=2026" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/icon.svg?v=2026" />
       </head>
-      <body className="bg-[var(--kaxxa-canvas)] text-[var(--kaxxa-ink)] font-sans antialiased selection:bg-[#0F6E4A] selection:text-white">
+      <body className="bg-[var(--kaxxa-canvas)] text-[var(--kaxxa-ink)] font-sans antialiased selection:bg-[#5144C4] selection:text-white">
         <ThemeProvider>{children}</ThemeProvider>
         <div id="kaxxa-portal-root" className="relative z-[999999]" />
       </body>

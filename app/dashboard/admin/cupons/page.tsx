@@ -252,7 +252,7 @@ export default function AdminCouponsPage() {
                 <button
                   type="button"
                   onClick={generateRandomCouponCode}
-                  className="px-3 py-2.5 bg-[#E3F5EC] dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 rounded-xl text-[11px] font-semibold text-[#0F6E4A] dark:text-emerald-300 shrink-0 transition-colors"
+                  className="px-3 py-2.5 bg-[#E3F5EC] dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 rounded-xl text-[11px] font-semibold text-[#5144C4] dark:text-violet-300 shrink-0 transition-colors"
                   title="Gerar código aleatório"
                 >
                   <Sparkles size={13} className="inline mr-1" />
@@ -360,7 +360,7 @@ export default function AdminCouponsPage() {
           )}
 
           {successMsg && (
-            <p className="text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/25 p-3 rounded-xl font-medium">
+            <p className="text-xs text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 border border-violet-200 dark:border-violet-500/25 p-3 rounded-xl font-medium">
               {successMsg}
             </p>
           )}
@@ -444,7 +444,7 @@ export default function AdminCouponsPage() {
                           className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium ${
                             coupon.type === 'TRIAL_DAYS'
                               ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                              : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300'
                           }`}
                         >
                           {benefitLabel}
@@ -456,11 +456,11 @@ export default function AdminCouponsPage() {
                           className={`inline-flex items-center gap-1 font-medium ${
                             isExhausted
                               ? 'text-rose-600 dark:text-rose-400'
-                              : 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-violet-600 dark:text-violet-400'
                           }`}
                         >
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${isExhausted ? 'bg-rose-500' : 'bg-emerald-500'}`}
+                            className={`w-1.5 h-1.5 rounded-full ${isExhausted ? 'bg-rose-500' : 'bg-violet-500'}`}
                           />
                           {isExhausted ? 'Esgotado' : 'Disponível'}
                         </span>
@@ -485,7 +485,7 @@ export default function AdminCouponsPage() {
                     <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-white/[0.06] overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
-                          isExhausted ? 'bg-rose-500' : 'bg-[#0F6E4A] dark:bg-emerald-400'
+                          isExhausted ? 'bg-rose-500' : 'bg-[#5144C4] dark:bg-violet-400'
                         }`}
                         style={{ width: `${usagePct}%` }}
                       />
@@ -500,8 +500,8 @@ export default function AdminCouponsPage() {
                     >
                       {isCodeCopied ? (
                         <>
-                          <Check size={13} className="text-emerald-600 dark:text-emerald-400" />
-                          <span className="text-emerald-600 dark:text-emerald-400">Copiado!</span>
+                          <Check size={13} className="text-violet-600 dark:text-violet-400" />
+                          <span className="text-violet-600 dark:text-violet-400">Copiado!</span>
                         </>
                       ) : (
                         <>
@@ -514,12 +514,12 @@ export default function AdminCouponsPage() {
                     <button
                       type="button"
                       onClick={() => handleCopyCouponLink(coupon.code, coupon.id)}
-                      className="py-2 px-3 bg-[#E3F5EC] dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-[#0F6E4A] dark:text-emerald-300 rounded-xl text-xs font-medium transition-all flex items-center justify-center gap-1.5 active:scale-[0.98]"
+                      className="py-2 px-3 bg-[#E3F5EC] dark:bg-violet-500/15 hover:bg-violet-100 dark:hover:bg-violet-500/25 text-[#5144C4] dark:text-violet-300 rounded-xl text-xs font-medium transition-all flex items-center justify-center gap-1.5 active:scale-[0.98]"
                     >
                       {isLinkCopied ? (
                         <>
-                          <Check size={13} className="text-emerald-600 dark:text-emerald-400" />
-                          <span className="text-emerald-600 dark:text-emerald-400">Link Copiado!</span>
+                          <Check size={13} className="text-violet-600 dark:text-violet-400" />
+                          <span className="text-violet-600 dark:text-violet-400">Link Copiado!</span>
                         </>
                       ) : (
                         <>

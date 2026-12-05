@@ -19,17 +19,17 @@ import {
 
 const COLOR_OPTIONS = [
   {
-    id: 'emerald',
-    name: '1. Esmeralda & Menta Líquida',
-    tag: 'Riqueza & Capital',
-    primary: '#0F6E4A',
-    secondary: '#34D399',
-    primaryHex: '#0F6E4A',
-    secondaryHex: '#34D399',
-    desc: 'A clássica identidade de dinheiro, rentabilidade e solidez patrimonial. Elimina o ar genérico do azul corporativo.',
-    cardBg: 'from-[#0F172A] to-[#042F2E]',
-    badgeBg: 'bg-[#0F6E4A]/10 text-[#0F6E4A] border-[#0F6E4A]/20',
-    btnColor: 'bg-[#0F6E4A] hover:bg-[#0C5A3C]'
+    id: 'violet',
+    name: '1. Índigo & Violeta',
+    tag: 'Gestão & Clareza',
+    primary: '#5144C4',
+    secondary: '#B2A7FF',
+    primaryHex: '#5144C4',
+    secondaryHex: '#B2A7FF',
+    desc: 'Uma identidade contemporânea e serena para acompanhar decisões financeiras com clareza.',
+    cardBg: 'from-[#17172A] to-[#1E1B4B]',
+    badgeBg: 'bg-[#5144C4]/10 text-[#5144C4] border-[#5144C4]/20',
+    btnColor: 'bg-[#5144C4] hover:bg-[#4338A8]'
   },
   {
     id: 'indigo',
@@ -73,7 +73,7 @@ const COLOR_OPTIONS = [
 ];
 
 export default function LogosShowcasePage() {
-  const [selectedPaletteId, setSelectedPaletteId] = useState<string>('emerald');
+  const [selectedPaletteId, setSelectedPaletteId] = useState<string>('violet');
 
   const current = COLOR_OPTIONS.find(c => c.id === selectedPaletteId) || COLOR_OPTIONS[0];
 

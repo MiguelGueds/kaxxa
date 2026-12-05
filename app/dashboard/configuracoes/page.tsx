@@ -603,7 +603,7 @@ function SettingsContent() {
         credit_limit: parsedLimit,
         closing_day: parsedClosing,
         due_day: parsedDue,
-        color: '#0F6E4A',
+        color: '#5144C4',
       });
       if (created) {
         setCards(prev => [
@@ -1042,7 +1042,7 @@ function SettingsContent() {
                       <div className="flex items-center gap-3 min-w-0">
                         <span
                           className={`w-1 h-6 rounded-full shrink-0 ${
-                            isIncome ? 'bg-[#10B981]' : 'bg-rose-500'
+                            isIncome ? 'bg-[#6D5CE7]' : 'bg-rose-500'
                           }`}
                         />
                         <div className="min-w-0">
@@ -1136,7 +1136,7 @@ function SettingsContent() {
                                 <div className="flex items-center gap-2.5 min-w-0 pl-2">
                                   <span
                                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                      isIncome ? 'bg-[#10B981]' : 'bg-rose-400'
+                                      isIncome ? 'bg-[#6D5CE7]' : 'bg-rose-400'
                                     }`}
                                   />
                                   <span className="text-xs font-medium text-[var(--kaxxa-ink)] truncate">
@@ -1287,7 +1287,7 @@ function SettingsContent() {
                     value={personSearch}
                     onChange={e => setPersonSearch(e.target.value)}
                     placeholder="Buscar pessoa por nome ou telefone..."
-                    className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-8 pr-7 py-1.5 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#10B981]"
+                    className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-8 pr-7 py-1.5 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#6D5CE7]"
                   />
                   {personSearch && (
                     <button
@@ -1748,7 +1748,7 @@ function SettingsContent() {
       {deleteTarget && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => setDeleteTarget(null)}
           >
             <div
@@ -1821,7 +1821,7 @@ function KaxxaModal({
   return (
     <PortalModal>
       <div
-        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6"
+        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6"
         onClick={onClose}
       >
         <div

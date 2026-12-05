@@ -797,11 +797,11 @@ export default function InvestimentosPage() {
   // Dados para Gráfico 3: Donut de Composição da Carteira
   const compositionDonut = useMemo(() => {
     const items: { key: 'TESOURO' | 'RENDA_FIXA' | 'FIIS' | 'ACOES' | 'EXTERIOR' | 'CRIPTO'; label: string; value: number; color: string }[] = [
-      { key: 'TESOURO', label: 'Tesouro Direto', value: classTotals.TESOURO, color: '#064E3B' },
-      { key: 'RENDA_FIXA', label: 'Renda Fixa', value: classTotals.RENDA_FIXA, color: '#0F6E4A' },
-      { key: 'FIIS', label: 'FIIs', value: classTotals.FIIS, color: '#10B981' },
-      { key: 'ACOES', label: 'Ações B3', value: classTotals.ACOES, color: '#22C55E' },
-      { key: 'EXTERIOR', label: 'Exterior & ETFs', value: classTotals.EXTERIOR, color: '#6EE7B7' },
+      { key: 'TESOURO', label: 'Tesouro Direto', value: classTotals.TESOURO, color: '#352F80' },
+      { key: 'RENDA_FIXA', label: 'Renda Fixa', value: classTotals.RENDA_FIXA, color: '#5144C4' },
+      { key: 'FIIS', label: 'FIIs', value: classTotals.FIIS, color: '#6D5CE7' },
+      { key: 'ACOES', label: 'Ações B3', value: classTotals.ACOES, color: '#8B7CFF' },
+      { key: 'EXTERIOR', label: 'Exterior & ETFs', value: classTotals.EXTERIOR, color: '#C3BAFF' },
       { key: 'CRIPTO', label: 'Cripto', value: classTotals.CRIPTO, color: '#F59E0B' },
     ];
 
@@ -1546,7 +1546,7 @@ export default function InvestimentosPage() {
       <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#8B7CFF]" />
             Selic <strong className="font-medium text-[var(--kaxxa-ink)]">{market.selic.toFixed(2).replace('.', ',')}%</strong>
           </span>
           <span className="px-2.5 py-1 rounded-[8px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
@@ -1665,7 +1665,7 @@ export default function InvestimentosPage() {
             <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Variação patrimonial</span>
             <strong
               className={`text-sm font-medium tabular-nums truncate ${
-                isPortfolioDown ? 'text-rose-500' : 'text-[#10B981]'
+                isPortfolioDown ? 'text-rose-500' : 'text-[#6D5CE7]'
               }`}
             >
               {capitalGainTotal >= 0 ? '+' : '−'}R$ {formatCurrency(Math.abs(capitalGainTotal))}
@@ -1681,7 +1681,7 @@ export default function InvestimentosPage() {
 
           <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
             <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Renda mensal est.</span>
-            <strong className="text-sm font-medium text-[#10B981] tabular-nums truncate">
+            <strong className="text-sm font-medium text-[#6D5CE7] tabular-nums truncate">
               +R$ {formatCurrency(totalMonthlyEstimatedIncome)}
             </strong>
           </div>
@@ -1778,8 +1778,8 @@ export default function InvestimentosPage() {
                 <svg viewBox={`0 0 ${evolutionSvg.w} ${evolutionSvg.h}`} className="w-full h-40 overflow-visible">
                   <defs>
                     <linearGradient id="kaxxaEquityArea" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={isPortfolioDown ? '#F43F5E' : '#10B981'} stopOpacity="0.22" />
-                      <stop offset="100%" stopColor={isPortfolioDown ? '#F43F5E' : '#10B981'} stopOpacity="0" />
+                      <stop offset="0%" stopColor={isPortfolioDown ? '#F43F5E' : '#6D5CE7'} stopOpacity="0.22" />
+                      <stop offset="100%" stopColor={isPortfolioDown ? '#F43F5E' : '#6D5CE7'} stopOpacity="0" />
                     </linearGradient>
                   </defs>
 
@@ -1823,7 +1823,7 @@ export default function InvestimentosPage() {
                   <path
                     d={evolutionSvg.equityLine}
                     fill="none"
-                    stroke={isPortfolioDown ? '#F43F5E' : '#10B981'}
+                    stroke={isPortfolioDown ? '#F43F5E' : '#6D5CE7'}
                     strokeWidth="2.4"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -1844,7 +1844,7 @@ export default function InvestimentosPage() {
                           cy={pt.yEquity}
                           r={hovered || idx === evolutionSvg.pts.length - 1 ? 4.5 : 2.5}
                           fill="var(--kaxxa-surface)"
-                          stroke={pt.diff < -0.01 ? '#F43F5E' : '#10B981'}
+                          stroke={pt.diff < -0.01 ? '#F43F5E' : '#6D5CE7'}
                           strokeWidth="2"
                         />
                         <text
@@ -1867,7 +1867,7 @@ export default function InvestimentosPage() {
                 <div className="flex items-center gap-4">
                   <span className="inline-flex items-center gap-1.5">
                     <span
-                      className={`w-2.5 h-0.5 rounded-full ${isPortfolioDown ? 'bg-rose-500' : 'bg-[#10B981]'}`}
+                      className={`w-2.5 h-0.5 rounded-full ${isPortfolioDown ? 'bg-rose-500' : 'bg-[#6D5CE7]'}`}
                     />
                     Patrimônio
                   </span>
@@ -2037,8 +2037,8 @@ export default function InvestimentosPage() {
                       className="pointer-events-none absolute inset-x-0 z-10 flex items-center -translate-y-1/2"
                       style={{ bottom: `${annualAportesData.avgLinePct}%` }}
                     >
-                      <div className="w-full border-t border-dashed border-[#10B981]/60" />
-                      <span className="ml-2 px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface)] border border-[#10B981]/40 text-[9.5px] font-semibold kaxxa-accent-text whitespace-nowrap tabular-nums shadow-xs">
+                      <div className="w-full border-t border-dashed border-[#6D5CE7]/60" />
+                      <span className="ml-2 px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface)] border border-[#6D5CE7]/40 text-[9.5px] font-semibold kaxxa-accent-text whitespace-nowrap tabular-nums shadow-xs">
                         Média R$ {formatCurrency(annualAportesData.avgMonthly)}
                       </span>
                     </div>
@@ -2069,10 +2069,10 @@ export default function InvestimentosPage() {
                             className={`relative w-full max-w-[38px] rounded-t-xl rounded-b-md transition-all duration-300 ${
                               m.total > 0
                                 ? m.isBest
-                                  ? 'bg-gradient-to-t from-[#064E3B] via-[#0F6E4A] to-[#34D399] shadow-md ring-2 ring-[#22C55E]/30'
+                                  ? 'bg-gradient-to-t from-[#352F80] via-[#5144C4] to-[#B2A7FF] shadow-md ring-2 ring-[#8B7CFF]/30'
                                   : isHovered
-                                    ? 'bg-gradient-to-t from-[#0F6E4A] to-[#34D399] shadow-sm'
-                                    : 'bg-gradient-to-t from-[#0F6E4A]/90 to-[#22C55E]/90 group-hover:from-[#0F6E4A] group-hover:to-[#34D399]'
+                                    ? 'bg-gradient-to-t from-[#5144C4] to-[#B2A7FF] shadow-sm'
+                                    : 'bg-gradient-to-t from-[#5144C4]/90 to-[#8B7CFF]/90 group-hover:from-[#5144C4] group-hover:to-[#B2A7FF]'
                                 : 'bg-[var(--kaxxa-surface-muted)] border border-dashed border-[var(--kaxxa-border)]'
                             }`}
                             style={{ height: `${heightPct}%` }}
@@ -2123,9 +2123,9 @@ export default function InvestimentosPage() {
                         <span
                           className={`w-1.5 h-1.5 rounded-full mt-1.5 ${
                             m.isCurrentMonth
-                              ? 'bg-[#22C55E]'
+                              ? 'bg-[#8B7CFF]'
                               : m.isBest
-                                ? 'bg-[#0F6E4A] dark:bg-[#34D399]'
+                                ? 'bg-[#5144C4] dark:bg-[#B2A7FF]'
                                 : 'bg-transparent'
                           }`}
                         />
@@ -2164,11 +2164,11 @@ export default function InvestimentosPage() {
                   <>
                     <div className="flex items-center gap-4">
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
+                        <span className="w-2 h-2 rounded-full bg-[#8B7CFF]" />
                         Mês atual
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-t from-[#064E3B] to-[#34D399]" />
+                        <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-t from-[#352F80] to-[#B2A7FF]" />
                         Maior aporte do ano
                       </span>
                     </div>
@@ -2333,7 +2333,7 @@ export default function InvestimentosPage() {
                                       </div>
                                       <div className="w-full h-1 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
                                         <div
-                                          className="h-full rounded-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E]"
+                                          className="h-full rounded-full bg-gradient-to-r from-[#5144C4] to-[#8B7CFF]"
                                           style={{ width: `${goalPct}%` }}
                                         />
                                       </div>
@@ -2544,7 +2544,7 @@ export default function InvestimentosPage() {
 
                     <div className="relative w-full h-2 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] transition-all duration-500"
+                        className="h-full rounded-full bg-gradient-to-r from-[#5144C4] to-[#8B7CFF] transition-all duration-500"
                         style={{ width: `${Math.min(100, row.currentPct)}%` }}
                       />
                       {row.targetPct > 0 && row.targetPct < 100 && (
@@ -2565,7 +2565,7 @@ export default function InvestimentosPage() {
             <div className="kaxxa-hero-card p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-white/65 font-medium">Projeção de renda passiva anual</span>
-                <Sparkles size={15} className="text-[#34D399]" />
+                <Sparkles size={15} className="text-[#B2A7FF]" />
               </div>
               <div className="text-2xl sm:text-3xl font-semibold text-white tabular-nums leading-none">
                 R$ {formatCurrency(totalMonthlyEstimatedIncome * 12)}
@@ -2573,7 +2573,7 @@ export default function InvestimentosPage() {
               <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-3 text-xs tabular-nums">
                 <div>
                   <span className="text-white/55 block text-[11px]">Média mensal est.</span>
-                  <strong className="text-[#34D399]">R$ {formatCurrency(totalMonthlyEstimatedIncome)}</strong>
+                  <strong className="text-[#B2A7FF]">R$ {formatCurrency(totalMonthlyEstimatedIncome)}</strong>
                 </div>
                 <div>
                   <span className="text-white/55 block text-[11px]">Proventos recebidos</span>
@@ -3424,7 +3424,7 @@ export default function InvestimentosPage() {
                             prev.map(p => (p.id === item.id ? { ...p, checked: !p.checked } : p))
                           )
                         }
-                        className="rounded accent-[#0F6E4A] w-4 h-4 shrink-0 cursor-pointer"
+                        className="rounded accent-[#5144C4] w-4 h-4 shrink-0 cursor-pointer"
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -3520,7 +3520,7 @@ export default function InvestimentosPage() {
                       [key]: parseInt(e.target.value, 10) || 0,
                     }))
                   }
-                  className="w-full h-1.5 rounded-lg appearance-none bg-[var(--kaxxa-surface-muted)] cursor-pointer accent-[#0F6E4A]"
+                  className="w-full h-1.5 rounded-lg appearance-none bg-[var(--kaxxa-surface-muted)] cursor-pointer accent-[#5144C4]"
                 />
               </div>
             ))}
@@ -3534,7 +3534,7 @@ export default function InvestimentosPage() {
       {deleteCandidate && (
         <PortalModal>
           <div
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 backdrop-blur-[2px] flex items-center justify-center p-4"
             onClick={() => setDeleteCandidate(null)}
           >
             <div
@@ -3758,7 +3758,7 @@ function InvestModalShell({
   return (
     <PortalModal>
       <div
-        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#09140F]/65 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6"
+        className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#17172A]/65 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6"
         onClick={onClose}
       >
         <div

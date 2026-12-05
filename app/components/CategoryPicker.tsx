@@ -16,7 +16,7 @@ interface CategoryPickerProps {
   value: string;
   onChange: (categoryName: string, option?: CategoryPickerOption) => void;
   placeholder?: string;
-  accent?: 'emerald' | 'rose';
+  accent?: 'violet' | 'rose';
 }
 
 export function CategoryPicker({
@@ -24,7 +24,7 @@ export function CategoryPicker({
   value,
   onChange,
   placeholder = 'Selecionar categoria...',
-  accent = 'emerald',
+  accent = 'violet',
 }: CategoryPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -94,9 +94,9 @@ export function CategoryPicker({
   const activeBadgeClass =
     accent === 'rose'
       ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/30'
-      : 'bg-[#0F6E4A]/12 text-[#0F6E4A] dark:text-[#34D399] border-[#0F6E4A]/30';
+      : 'bg-[#5144C4]/12 text-[#5144C4] dark:text-[#B2A7FF] border-[#5144C4]/30';
 
-  const activeDotClass = accent === 'rose' ? 'bg-rose-500' : 'bg-[#0F6E4A] dark:bg-[#22C55E]';
+  const activeDotClass = accent === 'rose' ? 'bg-rose-500' : 'bg-[#5144C4] dark:bg-[#8B7CFF]';
 
   return (
     <div className="space-y-1.5">
@@ -106,8 +106,8 @@ export function CategoryPicker({
         onClick={() => setOpen(v => !v)}
         className={`w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border px-3 py-2.5 text-left flex items-center justify-between gap-2 transition-all ${
           open
-            ? 'border-[#0F6E4A] ring-2 ring-[#0F6E4A]/15'
-            : 'border-[var(--kaxxa-border)] hover:border-[#0F6E4A]/40'
+            ? 'border-[#5144C4] ring-2 ring-[#5144C4]/15'
+            : 'border-[var(--kaxxa-border)] hover:border-[#5144C4]/40'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -128,7 +128,7 @@ export function CategoryPicker({
         </div>
         <ChevronDown
           size={14}
-          className={`text-[var(--kaxxa-muted)] shrink-0 transition-transform ${open ? 'rotate-180 text-[#0F6E4A]' : ''}`}
+          className={`text-[var(--kaxxa-muted)] shrink-0 transition-transform ${open ? 'rotate-180 text-[#5144C4]' : ''}`}
         />
       </button>
 
@@ -147,7 +147,7 @@ export function CategoryPicker({
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder="Buscar categoria ou subcategoria..."
-                className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] pl-8 pr-7 py-1.5 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#0F6E4A]"
+                className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] pl-8 pr-7 py-1.5 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#5144C4]"
               />
               {query && (
                 <button
@@ -179,12 +179,12 @@ export function CategoryPicker({
                       }}
                       className={`w-full px-2.5 py-1.5 rounded-xl text-left flex items-center justify-between gap-2 text-xs transition-colors ${
                         isParentSelected
-                          ? 'bg-[#0F6E4A] text-white font-semibold'
+                          ? 'bg-[#5144C4] text-white font-semibold'
                           : 'text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] font-semibold'
                       }`}
                     >
                       <span className="flex items-center gap-2 truncate">
-                        <FolderOpen size={12} className={isParentSelected ? 'text-emerald-200' : 'text-[var(--kaxxa-muted)]'} />
+                        <FolderOpen size={12} className={isParentSelected ? 'text-violet-200' : 'text-[var(--kaxxa-muted)]'} />
                         <span className="truncate">{parent.name}</span>
                       </span>
                       {isParentSelected && <Check size={13} className="shrink-0" />}
@@ -205,7 +205,7 @@ export function CategoryPicker({
                               className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] border transition-all ${
                                 isSubSelected
                                   ? `${activeBadgeClass} font-semibold`
-                                  : 'bg-[var(--kaxxa-surface-muted)] border-[var(--kaxxa-border)] text-[var(--kaxxa-ink)] hover:border-[#0F6E4A]/50'
+                                  : 'bg-[var(--kaxxa-surface-muted)] border-[var(--kaxxa-border)] text-[var(--kaxxa-ink)] hover:border-[#5144C4]/50'
                               }`}
                             >
                               <CornerDownRight size={10} className="opacity-60 shrink-0" />

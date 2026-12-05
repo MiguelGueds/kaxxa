@@ -41,7 +41,7 @@ import { userProfileService } from '@/lib/services/userProfile';
 import { pullAllCloudDataToLocal } from '@/lib/services/cloudSync';
 import { isAdminEmail } from '@/lib/admin';
 import { CommandPalette } from '@/app/components/CommandPalette';
-import { playClickSound, playPopSound } from '@/lib/utils/sound';
+import { playPopSound } from '@/lib/utils/sound';
 
 function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -76,42 +76,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const [isQuickCreateOpen, setIsQuickCreateOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
-  // Atalho global Ctrl+K / Cmd+K para busca instantânea
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setIsCommandPaletteOpen(prev => !prev);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  // Som tátil sutil + micro-ondulação esmeralda em cada clique interativo
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const handlePointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target) return;
-      const interactive = target.closest('button, a, [role="button"]');
-      if (!interactive) return;
-
-      playClickSound();
-
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const ripple = document.createElement('span');
-        ripple.className = 'kaxxa-click-ripple';
-        ripple.style.left = `${e.clientX}px`;
-        ripple.style.top = `${e.clientY}px`;
-        document.body.appendChild(ripple);
-        window.setTimeout(() => ripple.remove(), 440);
-      }
-    };
-
-    document.addEventListener('pointerdown', handlePointerDown, { passive: true });
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
-  }, []);
+  // A busca global é acessada pelo botão de lupa; nenhum atalho de teclado é registrado.
 
   const [userInfo, setUserInfo] = useState<{ name: string; email: string; avatar: string | null }>({
     name: 'Minha Conta',
@@ -459,7 +424,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       <div className="fixed inset-0 z-50 bg-luxury-atmosphere flex flex-col items-center justify-center gap-5">
         <KaxxaLogo size={42} animated accentPulse />
         <div className="w-36 h-[2px] rounded-full bg-[var(--kaxxa-border)] overflow-hidden">
-          <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-[#10B981] to-[#34D399] kaxxa-shimmer-x" />
+          <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-[#6D5CE7] to-[#B2A7FF] kaxxa-shimmer-x" />
         </div>
         <span className="text-[11.5px] font-medium text-[var(--kaxxa-muted)]">
           Preparando seu painel...
@@ -488,11 +453,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               title="Kaxxa — Visão Geral"
             >
               {sidebarCollapsed ? (
-                <span className="w-9 h-9 rounded-xl bg-[#E5F5EB] dark:bg-white/[0.06] border border-[#D4EBDD] dark:border-white/10 flex items-center justify-center">
-                  <KaxxaKLogo size={20} fgColor={theme === 'dark' ? '#F2F7F5' : '#14221B'} accentColor={theme === 'dark' ? '#34D399' : '#087C54'} />
+                <span className="w-9 h-9 rounded-xl bg-[#EEECFF] dark:bg-white/[0.06] border border-[#DFDCFF] dark:border-white/10 flex items-center justify-center">
+                  <KaxxaKLogo size={20} fgColor={theme === 'dark' ? '#F2F1FF' : '#1B1B34'} accentColor={theme === 'dark' ? '#B2A7FF' : '#6558D9'} />
                 </span>
               ) : (
-                <KaxxaLogo size={24} textColor={theme === 'dark' ? 'text-[#F2F7F5]' : 'text-[#14221B]'} accentPulse={false} />
+                <KaxxaLogo size={24} textColor={theme === 'dark' ? 'text-[#F2F7F5]' : 'text-[#1B1B34]'} accentPulse={false} />
               )}
             </Link>
 
@@ -500,7 +465,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={toggleSidebar}
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-[#75857B] dark:text-white/45 hover:text-[#087C54] dark:hover:text-white hover:bg-[#EDF7F1] dark:hover:bg-white/10 transition-colors"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-[#82839A] dark:text-white/45 hover:text-[#5144C4] dark:hover:text-white hover:bg-[#F0EEFF] dark:hover:bg-white/10 transition-colors"
                 title="Recolher menu lateral"
               >
                 <PanelLeftClose size={15} />
@@ -512,7 +477,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={toggleSidebar}
-              className="mx-auto w-9 h-7 rounded-lg flex items-center justify-center text-[#75857B] dark:text-white/45 hover:text-[#087C54] dark:hover:text-white hover:bg-[#EDF7F1] dark:hover:bg-white/10 transition-colors"
+              className="mx-auto w-9 h-7 rounded-lg flex items-center justify-center text-[#82839A] dark:text-white/45 hover:text-[#5144C4] dark:hover:text-white hover:bg-[#F0EEFF] dark:hover:bg-white/10 transition-colors"
               title="Expandir menu lateral"
             >
               <PanelLeftOpen size={15} />
@@ -547,7 +512,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           {navGroups.map(group => (
             <div key={group.title} className="space-y-1">
               {!sidebarCollapsed && (
-                <span className="block px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#91A097] dark:text-white/35">
+                <span className="block px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9292A8] dark:text-white/35">
                   {group.title}
                 </span>
               )}
@@ -566,13 +531,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       size={17}
                       strokeWidth={active ? 2.1 : 1.75}
                       className={`shrink-0 transition-colors ${
-                        active ? 'text-[#087C54] dark:text-[#34D399]' : 'text-[#82928A] dark:text-white/55 group-hover:text-[#087C54] dark:group-hover:text-white/90'
+                        active ? 'text-[#6558D9] dark:text-[#B2A7FF]' : 'text-[#85869C] dark:text-white/55 group-hover:text-[#5144C4] dark:group-hover:text-white/90'
                       }`}
                     />
                     {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
 
                     {sidebarCollapsed && (
-                      <span className="pointer-events-none absolute left-[68px] top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg bg-[#0D1713] border border-white/10 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-50">
+                      <span className="pointer-events-none absolute left-[68px] top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg bg-[#24213F] border border-white/10 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-50">
                         {item.label}
                       </span>
                     )}
@@ -585,7 +550,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           {adminNavItems.length > 0 && (
             <div className="space-y-1 pt-2 border-t border-[#E7ECE9] dark:border-white/[0.07]">
               {!sidebarCollapsed && (
-                <span className="block px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#087C54]/80 dark:text-[#34D399]/80">
+                <span className="block px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6558D9]/80 dark:text-[#B2A7FF]/80">
                   Administração
                 </span>
               )}
@@ -602,7 +567,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   >
                     <adm.icon
                       size={16}
-                      className={`shrink-0 ${active ? 'text-[#087C54] dark:text-[#34D399]' : 'text-[#82928A] dark:text-white/55 group-hover:text-[#087C54] dark:group-hover:text-white'}`}
+                      className={`shrink-0 ${active ? 'text-[#6558D9] dark:text-[#B2A7FF]' : 'text-[#85869C] dark:text-white/55 group-hover:text-[#5144C4] dark:group-hover:text-white'}`}
                     />
                     {!sidebarCollapsed && <span className="truncate">{adm.label}</span>}
                   </Link>
@@ -613,15 +578,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         </nav>
 
         {/* RODAPÉ DA SIDEBAR: CONTA DO USUÁRIO */}
-        <div className="p-3 border-t border-[#E7ECE9] dark:border-white/[0.07]">
+        <div className="p-3 border-t border-[#E8E8F1] dark:border-white/[0.07]">
           <Link
             href="/dashboard/minha-conta"
-            className={`flex items-center gap-2.5 p-2 rounded-xl hover:bg-[#EDF7F1] dark:hover:bg-white/[0.06] transition-colors ${
+            className={`flex items-center gap-2.5 p-2 rounded-xl hover:bg-[#F0EEFF] dark:hover:bg-white/[0.06] transition-colors ${
               sidebarCollapsed ? 'justify-center' : ''
             }`}
             title="Minha Conta e Assinatura"
           >
-            <span className="w-8 h-8 rounded-full overflow-hidden bg-gradient-to-br from-[#0F6E4A] to-[#10B981] text-white flex items-center justify-center text-xs font-semibold shrink-0 ring-2 ring-[#E3EEE7] dark:ring-white/10">
+            <span className="w-8 h-8 rounded-full overflow-hidden bg-gradient-to-br from-[#8171FF] to-[#4D6FE8] text-white flex items-center justify-center text-xs font-semibold shrink-0 ring-2 ring-[#E5E2FF] dark:ring-white/10">
               {userInfo.avatar ? (
                 <img src={userInfo.avatar} alt="Avatar" className="w-full h-full object-cover" />
               ) : (
@@ -631,8 +596,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
             {!sidebarCollapsed && (
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-[#14221B] dark:text-white truncate leading-tight">{userInfo.name}</p>
-                <p className="text-[10.5px] text-[#087C54] dark:text-[#34D399] truncate mt-0.5">
+                <p className="text-xs font-semibold text-[#1B1B34] dark:text-white truncate leading-tight">{userInfo.name}</p>
+                <p className="text-[10.5px] text-[#6558D9] dark:text-[#B2A7FF] truncate mt-0.5">
                   {isAdmin
                     ? 'Admin Master'
                     : subInfo.isRecurringPro
@@ -723,27 +688,24 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               <span className="font-semibold text-[var(--kaxxa-ink)] truncate">{currentPageTitle}</span>
             </div>
 
-            <span className="hidden md:inline-flex items-center gap-1.5 ml-2 px-2 py-0.5 rounded-full bg-emerald-500/10 text-[10.5px] font-medium text-emerald-600 dark:text-emerald-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            <span className="hidden md:inline-flex items-center gap-1.5 ml-2 px-2 py-0.5 rounded-full bg-indigo-500/10 text-[10.5px] font-medium text-indigo-600 dark:text-indigo-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
               Sincronizado
             </span>
           </div>
 
-          {/* DIREITA: Busca (Ctrl+K) + Atalhos de Cadastros + Privacidade + Tema + Avatar */}
+          {/* DIREITA: Busca + Atalhos de Cadastros + Privacidade + Tema + Avatar */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setIsCommandPaletteOpen(true)}
               className="hidden sm:flex items-center justify-between gap-3 w-48 md:w-60 h-9 px-3 rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors shadow-2xs"
-              title="Buscar no Kaxxa (Ctrl + K)"
+              title="Buscar no Kaxxa"
             >
               <span className="inline-flex items-center gap-2 truncate">
                 <Search size={13.5} strokeWidth={1.9} />
                 <span>Buscar páginas ou ações…</span>
               </span>
-              <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)]">
-                Ctrl K
-              </kbd>
             </button>
 
             <button
@@ -835,11 +797,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 }}
                 className="w-9 h-9 rounded-full p-[2px] flex items-center justify-center transition-transform active:scale-95"
                 style={{
-                  background: 'conic-gradient(from 210deg, #059669, #10B981, #34D399, #059669)',
+                  background: 'conic-gradient(from 210deg, #6558D9, #6D5CE7, #B2A7FF, #6558D9)',
                 }}
                 title={userInfo.name}
               >
-                <span className="w-full h-full rounded-full overflow-hidden bg-[#0D1713] text-white border-[1.5px] border-[var(--kaxxa-canvas)] flex items-center justify-center text-[11px] font-semibold">
+                <span className="w-full h-full rounded-full overflow-hidden bg-[#17172A] text-white border-[1.5px] border-[var(--kaxxa-canvas)] flex items-center justify-center text-[11px] font-semibold">
                   {userInfo.avatar ? (
                     <img src={userInfo.avatar} alt="Avatar" className="w-full h-full object-cover" />
                   ) : (
@@ -1011,7 +973,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                             onClick={() => setMobileMenuOpen(false)}
                             className={`kaxxa-os-nav-item ${active ? 'kaxxa-os-nav-item-active' : ''}`}
                           >
-                            <item.icon size={16} className={active ? 'text-[#34D399]' : 'text-white/60'} />
+                            <item.icon size={16} className={active ? 'text-[#B2A7FF]' : 'text-white/60'} />
                             <span>{item.label}</span>
                           </Link>
                         );
@@ -1034,7 +996,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                           onClick={() => setMobileMenuOpen(false)}
                           className={`kaxxa-os-nav-item ${active ? 'kaxxa-os-nav-item-active' : ''}`}
                         >
-                          <sub.icon size={16} className={active ? 'text-[#34D399]' : 'text-white/60'} />
+                          <sub.icon size={16} className={active ? 'text-[#B2A7FF]' : 'text-white/60'} />
                           <span>{sub.label}</span>
                         </Link>
                       );
@@ -1044,7 +1006,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
                 {adminNavItems.length > 0 && (
                   <div>
-                    <h4 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#34D399] px-2 mb-1.5">
+                    <h4 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#B2A7FF] px-2 mb-1.5">
                       Administração
                     </h4>
                     <div className="flex flex-col gap-1">
@@ -1089,7 +1051,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Busca Global (Ctrl+K ou Lupa) */}
+      {/* Busca Global (acionada pela lupa) */}
       <CommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}

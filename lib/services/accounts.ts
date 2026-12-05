@@ -83,7 +83,7 @@ async function syncPendingAccountsToRemote(userId: string) {
           ...syncedRow,
           balance: Number(syncedRow.balance ?? syncedRow.initial_balance ?? 0),
           initial_balance: Number(syncedRow.initial_balance ?? 0),
-          color: item.color || '#0F6E4A',
+          color: item.color || '#5144C4',
         } as DbAccount;
         saveLocalAccounts(user.id, [saved, ...currentLocal.filter(a => a.id !== saved.id && a.name.toLowerCase() !== saved.name.toLowerCase())]);
       } else {

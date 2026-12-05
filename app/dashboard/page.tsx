@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -59,7 +59,7 @@ const MONTH_FULL = [
 ];
 
 const CATEGORY_PALETTE = [
-  '#10B981', // Emerald
+  '#6D5CE7', // Indigo
   '#3B82F6', // Sapphire
   '#F59E0B', // Amber
   '#8B5CF6', // Violet
@@ -71,7 +71,7 @@ const CATEGORY_PALETTE = [
 
 const CARD_MATERIALS = [
   { cls: 'kaxxa-card-titanium', dot: '#1A1C1B' },
-  { cls: 'kaxxa-card-emerald', dot: '#0F6E4A' },
+  { cls: 'kaxxa-card-indigo', dot: '#5144C4' },
   { cls: 'kaxxa-card-ceramic', dot: '#DCDFD9' },
 ];
 
@@ -225,7 +225,6 @@ export default function DashboardPage() {
   // Carteira Spatial 3D
   const [cardOrder, setCardOrder] = useState<number[]>([0, 1, 2]);
   const [allCardsMode, setAllCardsMode] = useState(false);
-  const stackRef = useRef<HTMLDivElement>(null);
 
   // Modal exclusão
   const [deleteTxTarget, setDeleteTxTarget] = useState<DbTransaction | null>(null);
@@ -838,7 +837,7 @@ export default function DashboardPage() {
   const smartInsights = useMemo(() => {
     const list: {
       id: string;
-      tone: 'emerald' | 'amber' | 'blue' | 'rose';
+      tone: 'violet' | 'amber' | 'blue' | 'rose';
       title: string;
       body: string;
       ctaLabel: string;
@@ -881,7 +880,7 @@ export default function DashboardPage() {
       const usedPct = Math.round((totalCardUsed / totalCardLimit) * 100);
       list.push({
         id: 'card-health',
-        tone: usedPct > 60 ? 'amber' : 'emerald',
+        tone: usedPct > 60 ? 'amber' : 'violet',
         title: usedPct > 60 ? `Limite de cartão em ${usedPct}%` : `Uso saudável dos cartões (${usedPct}%)`,
         body: `Fatura própria em R$ ${formatCurrency(totalCardTitular, isConcealed)} com R$ ${formatCurrency(remainingCardLimit, isConcealed)} de limite livre consolidado.`,
         ctaLabel: 'Ver faturas',
@@ -890,7 +889,7 @@ export default function DashboardPage() {
     } else {
       list.push({
         id: 'card-setup',
-        tone: 'emerald',
+        tone: 'violet',
         title: 'Controle de faturas futuras',
         body: 'Cadastre seus cartões para separar compras próprias de terceiros e projetar parcelas dos próximos meses.',
         ctaLabel: 'Cadastrar cartão',
@@ -901,7 +900,7 @@ export default function DashboardPage() {
     if (totalDebts > 0 && reconciledAccountsTotal > monthlyDebtInstallments * 2) {
       list.push({
         id: 'debt-action',
-        tone: 'emerald',
+        tone: 'violet',
         title: 'Oportunidade de amortização',
         body: `Você possui R$ ${formatCurrency(totalDebts, isConcealed)} em dívidas ativas e liquidez em conta. Antecipar parcelas com desconto reduz juros imediatamente.`,
         ctaLabel: 'Simular quitação',
@@ -911,7 +910,7 @@ export default function DashboardPage() {
       const suggestedAporte = activePeriodStats.net * 0.6;
       list.push({
         id: 'invest-action',
-        tone: 'emerald',
+        tone: 'violet',
         title: `Potencial de aporte: R$ ${formatCurrency(suggestedAporte, isConcealed)}`,
         body: `Seu resultado positivo de R$ ${formatCurrency(activePeriodStats.net, isConcealed)} permite direcionar 60% para sua Caixinha/CDB rendendo 100% do CDI.`,
         ctaLabel: 'Fazer aporte',
@@ -920,7 +919,7 @@ export default function DashboardPage() {
     } else {
       list.push({
         id: 'runway-action',
-        tone: decisionMetrics.runwayMonths >= 6 ? 'emerald' : 'rose',
+        tone: decisionMetrics.runwayMonths >= 6 ? 'violet' : 'rose',
         title:
           decisionMetrics.runwayMonths >= 6
             ? `Reserva sólida (${decisionMetrics.runwayMonths.toFixed(1)} meses)`
@@ -1026,24 +1025,6 @@ export default function DashboardPage() {
     await habitsService.saveHabits(nextHabits);
   };
 
-  const handleStageMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = stackRef.current;
-    if (!el) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
-    el.style.setProperty('--ty', `${(x * 8).toFixed(1)}deg`);
-    el.style.setProperty('--tx', `${(-y * 6).toFixed(1)}deg`);
-    el.style.setProperty('--mx', `${(30 + x * 80).toFixed(0)}%`);
-  };
-
-  const handleStageMouseLeave = () => {
-    const el = stackRef.current;
-    if (!el) return;
-    el.style.setProperty('--ty', '0deg');
-    el.style.setProperty('--tx', '0deg');
-  };
-
   const stackCards = cardsWithMonthlySplit.slice(0, 3);
   const selectedCardData = stackCards[cardOrder[0]] || cardsWithMonthlySplit[0] || null;
 
@@ -1070,7 +1051,7 @@ export default function DashboardPage() {
       {/* =========================================================================
           BARRA SUPERIOR DE COMANDO TEMPORAL (ANO + MESES ORGANIZADOS)
       ========================================================================= */}
-      <section className="kaxxa-spring-in kaxxa-card p-3 sm:p-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <section className=" kaxxa-card p-3 sm:p-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="flex items-center justify-between sm:justify-start gap-2.5 shrink-0">
           {/* Seletor de Ano */}
           <div className="inline-flex items-center gap-1 h-9 px-1.5 rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border-strong)]">
@@ -1127,9 +1108,9 @@ export default function DashboardPage() {
                 onClick={() => setSelectedMonth(m.monthNum)}
                 className={`relative px-2.5 h-8 rounded-lg text-xs font-medium whitespace-nowrap transition-all shrink-0 ${
                   isSelected
-                    ? 'bg-[#10B981] text-white font-semibold shadow-xs'
+                    ? 'bg-[#6D5CE7] text-white font-semibold shadow-xs'
                     : m.isCurrentRealMonth
-                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold'
+                      ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 font-semibold'
                       : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
                 }`}
               >
@@ -1137,7 +1118,7 @@ export default function DashboardPage() {
                 {hasActivity && !isSelected && (
                   <span
                     className={`block mx-auto mt-0.5 w-1 h-1 rounded-full ${
-                      m.net >= 0 ? 'bg-emerald-500' : 'bg-rose-400'
+                      m.net >= 0 ? 'bg-indigo-500' : 'bg-rose-400'
                     }`}
                   />
                 )}
@@ -1149,8 +1130,8 @@ export default function DashboardPage() {
 
       {loading && (
         <div className="flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)]">
-          <div className="w-6 h-6 rounded-lg bg-[#09140F] flex items-center justify-center shrink-0">
-            <KaxxaKLogo size={14} fgColor="#F3F5F3" accentColor="#22C55E" animated />
+          <div className="w-6 h-6 rounded-lg bg-[#17172A] flex items-center justify-center shrink-0">
+            <KaxxaKLogo size={14} fgColor="#F3F2FC" accentColor="#8B7CFF" animated />
           </div>
           <span className="text-xs text-[var(--kaxxa-muted)]">Sincronizando seus indicadores financeiros…</span>
         </div>
@@ -1161,17 +1142,17 @@ export default function DashboardPage() {
       ========================================================================= */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
         {/* HERO PATRIMONIAL (5 COLUNAS) */}
-        <div className="xl:col-span-5 kaxxa-wealth-hero kaxxa-spring-in kaxxa-delay-1 p-5 sm:p-6 flex flex-col justify-between gap-5">
+        <div className="xl:col-span-5 kaxxa-wealth-hero   p-5 sm:p-6 flex flex-col justify-between gap-5">
           <div className="relative z-10">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 text-xs font-medium text-emerald-100/75">
-                <Layers size={14} className="text-[#34D399]" />
+              <span className="inline-flex items-center gap-2 text-xs font-medium text-indigo-100/75">
+                <Layers size={14} className="text-[#B2A7FF]" />
                 Patrimônio líquido consolidado
               </span>
               <span
                 className={`px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums border ${
                   activePeriodStats.net >= 0
-                    ? 'bg-emerald-400/15 text-[#6EE7B7] border-emerald-400/25'
+                    ? 'bg-indigo-400/15 text-[#C3BAFF] border-indigo-400/25'
                     : 'bg-rose-500/20 text-rose-300 border-rose-400/25'
                 }`}
               >
@@ -1181,18 +1162,18 @@ export default function DashboardPage() {
             </div>
 
             <div className="mt-4 flex items-baseline gap-1 tabular-nums">
-              <span className="text-sm font-medium text-emerald-100/60 mr-1">{netWorthSign}R$</span>
+              <span className="text-sm font-medium text-indigo-100/60 mr-1">{netWorthSign}R$</span>
               <span className="text-4xl sm:text-[42px] font-semibold tracking-[-0.04em] text-white leading-none">
                 {loading ? '...' : nwIntPart}
               </span>
               {!loading && nwCentsPart && (
-                <span className="text-lg font-normal text-emerald-100/55">,{nwCentsPart}</span>
+                <span className="text-lg font-normal text-indigo-100/55">,{nwCentsPart}</span>
               )}
             </div>
 
             {/* Barra proporcional Ativos × Obrigações */}
             <div className="mt-4 space-y-1.5">
-              <div className="flex justify-between text-[11px] text-emerald-100/65 tabular-nums">
+              <div className="flex justify-between text-[11px] text-indigo-100/65 tabular-nums">
                 <span>Ativos: R$ {formatCurrency(grossAssets, isConcealed)}</span>
                 <span>Passivos: R$ {formatCurrency(grossLiabilities, isConcealed)}</span>
               </div>
@@ -1205,7 +1186,7 @@ export default function DashboardPage() {
                   return (
                     <>
                       {accW > 0 && (
-                        <div className="h-full rounded-full bg-[#34D399]" style={{ width: `${accW}%` }} title="Em contas" />
+                        <div className="h-full rounded-full bg-[#B2A7FF]" style={{ width: `${accW}%` }} title="Em contas" />
                       )}
                       {invW > 0 && (
                         <div className="h-full rounded-full bg-[#3B82F6]" style={{ width: `${invW}%` }} title="Investido" />
@@ -1226,7 +1207,7 @@ export default function DashboardPage() {
               href="/dashboard/transacoes"
               className="rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.07] p-2.5 transition-colors min-w-0"
             >
-              <span className="text-[10.5px] text-emerald-100/60 block truncate">Em contas</span>
+              <span className="text-[10.5px] text-indigo-100/60 block truncate">Em contas</span>
               <strong className="text-xs sm:text-[13px] font-semibold text-white tabular-nums block truncate mt-0.5">
                 R$ {formatCompact(reconciledAccountsTotal, isConcealed)}
               </strong>
@@ -1236,8 +1217,8 @@ export default function DashboardPage() {
               href="/dashboard/investimentos"
               className="rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.07] p-2.5 transition-colors min-w-0"
             >
-              <span className="text-[10.5px] text-emerald-100/60 block truncate">Investido</span>
-              <strong className="text-xs sm:text-[13px] font-semibold text-[#6EE7B7] tabular-nums block truncate mt-0.5">
+              <span className="text-[10.5px] text-indigo-100/60 block truncate">Investido</span>
+              <strong className="text-xs sm:text-[13px] font-semibold text-[#C3BAFF] tabular-nums block truncate mt-0.5">
                 R$ {formatCompact(totalInvestments, isConcealed)}
               </strong>
             </Link>
@@ -1246,7 +1227,7 @@ export default function DashboardPage() {
               href="/dashboard/cartoes"
               className="rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.07] p-2.5 transition-colors min-w-0"
             >
-              <span className="text-[10.5px] text-emerald-100/60 block truncate">Fatura própria</span>
+              <span className="text-[10.5px] text-indigo-100/60 block truncate">Fatura própria</span>
               <strong className="text-xs sm:text-[13px] font-semibold text-amber-300 tabular-nums block truncate mt-0.5">
                 R$ {formatCompact(totalCardTitular, isConcealed)}
               </strong>
@@ -1256,7 +1237,7 @@ export default function DashboardPage() {
               href="/dashboard/dividas"
               className="rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.07] p-2.5 transition-colors min-w-0"
             >
-              <span className="text-[10.5px] text-emerald-100/60 block truncate">Dívidas</span>
+              <span className="text-[10.5px] text-indigo-100/60 block truncate">Dívidas</span>
               <strong className="text-xs sm:text-[13px] font-semibold text-rose-300 tabular-nums block truncate mt-0.5">
                 R$ {formatCompact(totalDebts, isConcealed)}
               </strong>
@@ -1265,12 +1246,12 @@ export default function DashboardPage() {
         </div>
 
         {/* 4 INDICATIVOS DE TOMADA DE DECISÃO (7 COLUNAS · GRID 2x2) */}
-        <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5 kaxxa-spring-in kaxxa-delay-2">
+        <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5  ">
           {/* Indicativo 1: Orçamento Diário Livre (Safe-to-Spend) */}
           <div className="kaxxa-card kaxxa-card-interactive p-4 sm:p-5 flex flex-col justify-between gap-3">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <span className="w-8 h-8 rounded-xl bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                   <Gauge size={16} />
                 </span>
                 <div>
@@ -1289,7 +1270,7 @@ export default function DashboardPage() {
               <span
                 className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${
                   decisionMetrics.safePerDay > 30
-                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                    ? 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300'
                     : decisionMetrics.safePerDay >= 0
                       ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
                       : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
@@ -1340,7 +1321,7 @@ export default function DashboardPage() {
               <span
                 className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold tabular-nums ${
                   activePeriodStats.savingsRate >= 20
-                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                    ? 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300'
                     : activePeriodStats.savingsRate >= 0
                       ? 'bg-blue-500/12 text-blue-700 dark:text-blue-300'
                       : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
@@ -1367,7 +1348,7 @@ export default function DashboardPage() {
                 <div
                   className={`h-full rounded-full transition-all duration-500 ${
                     activePeriodStats.savingsRate >= 20
-                      ? 'bg-[#10B981]'
+                      ? 'bg-[#6D5CE7]'
                       : activePeriodStats.savingsRate >= 0
                         ? 'bg-[#3B82F6]'
                         : 'bg-rose-500'
@@ -1393,7 +1374,7 @@ export default function DashboardPage() {
               <span
                 className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${
                   decisionMetrics.commitmentPct <= 55
-                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                    ? 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300'
                     : decisionMetrics.commitmentPct <= 75
                       ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
                       : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
@@ -1420,7 +1401,7 @@ export default function DashboardPage() {
                 <div
                   className={`h-full rounded-full transition-all duration-500 ${
                     decisionMetrics.commitmentPct <= 55
-                      ? 'bg-[#10B981]'
+                      ? 'bg-[#6D5CE7]'
                       : decisionMetrics.commitmentPct <= 75
                         ? 'bg-[#F59E0B]'
                         : 'bg-rose-500'
@@ -1446,7 +1427,7 @@ export default function DashboardPage() {
               <span
                 className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${
                   decisionMetrics.runwayMonths >= 6
-                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                    ? 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300'
                     : decisionMetrics.runwayMonths >= 3
                       ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
                       : 'bg-violet-500/12 text-violet-700 dark:text-violet-300'
@@ -1480,7 +1461,7 @@ export default function DashboardPage() {
       {/* =========================================================================
           FAIXA 2 — GRÁFICOS ANALÍTICOS (MÊS × ANO + GASTOS POR CATEGORIA)
       ========================================================================= */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch kaxxa-spring-in kaxxa-delay-3">
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch  ">
         {/* ESQUERDA (7 COLUNAS): EVOLUÇÃO MENSAL (JAN..DEZ) & COMPARATIVO POR ANO */}
         <div className="xl:col-span-7 kaxxa-card p-5 flex flex-col justify-between gap-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1526,7 +1507,7 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-xs tabular-nums">
             <div className="flex flex-wrap items-center gap-4">
               <span className="inline-flex items-center gap-1.5 text-[var(--kaxxa-muted)]">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#10B981]" />
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#6D5CE7]" />
                 Entradas:{' '}
                 <strong className="font-semibold text-[var(--kaxxa-ink)]">
                   R$ {formatCurrency(activePeriodStats.income, isConcealed)}
@@ -1542,7 +1523,7 @@ export default function DashboardPage() {
             </div>
             <span
               className={`font-semibold ${
-                activePeriodStats.net >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'
+                activePeriodStats.net >= 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-500'
               }`}
             >
               Saldo: {activePeriodStats.net >= 0 ? '+' : '−'}R${' '}
@@ -1569,7 +1550,7 @@ export default function DashboardPage() {
                     }}
                     className={`p-3.5 rounded-2xl border text-left flex flex-col justify-between gap-3 transition-all ${
                       isSelectedYr
-                        ? 'border-[#10B981] bg-emerald-500/[0.06] shadow-xs'
+                        ? 'border-[#6D5CE7] bg-indigo-500/[0.06] shadow-xs'
                         : 'border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] hover:border-[var(--kaxxa-border-strong)]'
                     }`}
                   >
@@ -1578,7 +1559,7 @@ export default function DashboardPage() {
                       <span
                         className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${
                           yr.net >= 0
-                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                            ? 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300'
                             : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
                         }`}
                       >
@@ -1589,7 +1570,7 @@ export default function DashboardPage() {
                     <div className="h-28 flex items-end justify-center gap-3 px-2">
                       <div className="flex-1 h-full flex flex-col justify-end items-center gap-1">
                         <div
-                          className="w-full max-w-[26px] rounded-t-lg bg-[#10B981] transition-all duration-500"
+                          className="w-full max-w-[26px] rounded-t-lg bg-[#6D5CE7] transition-all duration-500"
                           style={{ height: `${incPct}%` }}
                         />
                         <span className="text-[9.5px] text-[var(--kaxxa-muted)]">Ent.</span>
@@ -1638,8 +1619,8 @@ export default function DashboardPage() {
                 return (
                   <div className="relative" onMouseLeave={() => setHoveredMonthBar(null)}>
                     {hoveredData && (
-                      <div className="absolute -top-2 right-2 z-20 px-3 py-2 rounded-xl bg-[#0D1713] text-white text-[11px] shadow-xl border border-white/10 pointer-events-none tabular-nums">
-                        <div className="font-semibold text-[#34D399]">
+                      <div className="absolute -top-2 right-2 z-20 px-3 py-2 rounded-xl bg-[#17172A] text-white text-[11px] shadow-xl border border-white/10 pointer-events-none tabular-nums">
+                        <div className="font-semibold text-[#B2A7FF]">
                           {hoveredData.fullLabel} {selectedYear}
                         </div>
                         <div>
@@ -1706,8 +1687,8 @@ export default function DashboardPage() {
                               width={20}
                               height={barH}
                               rx={5}
-                              fill={m.net >= 0 ? '#10B981' : '#F43F5E'}
-                              className="kaxxa-bar-rise"
+                              fill={m.net >= 0 ? '#6D5CE7' : '#F43F5E'}
+                              className=""
                             />
                             <text
                               x={cx}
@@ -1740,8 +1721,8 @@ export default function DashboardPage() {
               return (
                 <div className="relative" onMouseLeave={() => setHoveredMonthBar(null)}>
                   {hoveredData && (
-                    <div className="absolute -top-2 right-2 z-20 px-3.5 py-2.5 rounded-xl bg-[#0D1713] text-white text-[11px] shadow-xl border border-white/10 pointer-events-none space-y-1 tabular-nums">
-                      <div className="font-semibold text-[#34D399] flex items-center justify-between gap-4">
+                    <div className="absolute -top-2 right-2 z-20 px-3.5 py-2.5 rounded-xl bg-[#17172A] text-white text-[11px] shadow-xl border border-white/10 pointer-events-none space-y-1 tabular-nums">
+                      <div className="font-semibold text-[#B2A7FF] flex items-center justify-between gap-4">
                         <span>
                           {hoveredData.fullLabel} {selectedYear}
                         </span>
@@ -1749,7 +1730,7 @@ export default function DashboardPage() {
                       </div>
                       <div className="flex justify-between gap-4 text-white/80">
                         <span>Entradas:</span>
-                        <strong className="text-[#6EE7B7]">+R$ {formatCurrency(hoveredData.income, isConcealed)}</strong>
+                        <strong className="text-[#C3BAFF]">+R$ {formatCurrency(hoveredData.income, isConcealed)}</strong>
                       </div>
                       <div className="flex justify-between gap-4 text-white/80">
                         <span>Conta / PIX:</span>
@@ -1821,9 +1802,9 @@ export default function DashboardPage() {
                             width={10}
                             height={incH}
                             rx={3.5}
-                            fill="#10B981"
+                            fill="#6D5CE7"
                             opacity={m.income > 0 ? 1 : 0.22}
-                            className="kaxxa-bar-rise"
+                            className=""
                           />
 
                           {/* Barra Saídas (Conta + Cartão) */}
@@ -1835,7 +1816,7 @@ export default function DashboardPage() {
                             rx={3.5}
                             fill="#F43F5E"
                             opacity={m.totalOut > 0 ? 0.88 : 0.22}
-                            className="kaxxa-bar-rise"
+                            className=""
                           />
 
                           <text
@@ -1856,7 +1837,7 @@ export default function DashboardPage() {
                     <path
                       d={trendPath}
                       fill="none"
-                      stroke="#10B981"
+                      stroke="#6D5CE7"
                       strokeOpacity="0.35"
                       strokeWidth="1.6"
                       strokeLinecap="round"
@@ -2009,7 +1990,7 @@ export default function DashboardPage() {
                               className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${
                                 cat.vsAvgPct > 0
                                   ? 'bg-rose-500/10 text-rose-500'
-                                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                  : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
                               }`}
                               title="Comparação com sua média mensal no ano"
                             >
@@ -2045,11 +2026,11 @@ export default function DashboardPage() {
       {/* =========================================================================
           FAIXA 3 — DIAGNÓSTICO INTELIGENTE DE DECISÃO (3 RECOMENDAÇÕES REAIS)
       ========================================================================= */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-3.5 kaxxa-spring-in kaxxa-delay-4">
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-3.5  ">
         {smartInsights.map(insight => {
           const badgeStyle =
-            insight.tone === 'emerald'
-              ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+            insight.tone === 'violet'
+              ? 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-400'
               : insight.tone === 'amber'
                 ? 'bg-amber-500/12 text-amber-600 dark:text-amber-400'
                 : insight.tone === 'rose'
@@ -2120,12 +2101,8 @@ export default function DashboardPage() {
                   </span>
                 </div>
 
-                <div
-                  className="kaxxa-3d-stage relative flex-1 min-h-[178px]"
-                  onMouseMove={handleStageMouseMove}
-                  onMouseLeave={handleStageMouseLeave}
-                >
-                  <div ref={stackRef} className="kaxxa-3d-stack absolute left-1/2 top-[58%] w-0 h-0">
+                <div className="kaxxa-3d-stage relative flex-1 min-h-[178px]">
+                  <div className="kaxxa-3d-stack absolute left-1/2 top-[58%] w-0 h-0">
                     {stackCards.map((item, idx) => {
                       const pos = cardOrder.indexOf(idx);
                       const safePos = pos >= 0 ? pos : idx;
@@ -2334,7 +2311,7 @@ export default function DashboardPage() {
                         </span>
                         <span
                           className={`text-[10px] font-semibold ${
-                            isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                            isPaid ? 'text-indigo-600 dark:text-indigo-400' : 'text-amber-600 dark:text-amber-400'
                           }`}
                         >
                           {isPaid ? '✓ Pago' : 'Pendente'}
@@ -2375,8 +2352,8 @@ export default function DashboardPage() {
                           onClick={() => handleToggleTodayHabit(h.id, 'WON')}
                           className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors ${
                             st === 'WON'
-                              ? 'bg-[#10B981] text-white'
-                              : 'bg-[var(--kaxxa-surface)] text-[var(--kaxxa-muted)] hover:text-emerald-600'
+                              ? 'bg-[#6D5CE7] text-white'
+                              : 'bg-[var(--kaxxa-surface)] text-[var(--kaxxa-muted)] hover:text-indigo-600'
                           }`}
                         >
                           Venci
@@ -2448,7 +2425,7 @@ export default function DashboardPage() {
                       <span
                         className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                           isInc
-                            ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                            ? 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-400'
                             : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)]'
                         }`}
                       >
@@ -2465,7 +2442,7 @@ export default function DashboardPage() {
                     <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
                       <strong
                         className={`font-semibold ${
-                          isInc ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--kaxxa-ink)]'
+                          isInc ? 'text-indigo-600 dark:text-indigo-400' : 'text-[var(--kaxxa-ink)]'
                         }`}
                       >
                         {isInc ? '+' : '−'}R$ {formatCurrency(Math.abs(Number(tx.amount || 0)), isConcealed)}

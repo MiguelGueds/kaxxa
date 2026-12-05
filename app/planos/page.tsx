@@ -480,7 +480,7 @@ export default function PlanosCheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--kaxxa-canvas)] text-[var(--kaxxa-ink)] font-sans relative selection:bg-[#0F6E4A] selection:text-white overflow-x-clip">
+    <div className="min-h-screen bg-[var(--kaxxa-canvas)] text-[var(--kaxxa-ink)] font-sans relative selection:bg-[#5144C4] selection:text-white overflow-x-clip">
       {/* Fundo topográfico 3D unificado com Landing Page e Login */}
       <KaxxaFlowCanvas />
 
@@ -509,7 +509,7 @@ export default function PlanosCheckoutPage() {
             className="p-1.5 inline-flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors"
           >
             <Moon className="w-4 h-4 dark:hidden" />
-            <Sun className="w-4 h-4 hidden dark:block text-[#34D399]" />
+            <Sun className="w-4 h-4 hidden dark:block text-[#B2A7FF]" />
           </button>
 
           {user ? (
@@ -542,7 +542,7 @@ export default function PlanosCheckoutPage() {
         <PortalModal>
           <div className="fixed inset-0 z-[99999] overflow-y-auto bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
             <div className="bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-[28px] p-7 max-w-sm w-full text-center shadow-2xl animate-scale-in-center flex flex-col">
-              <div className="w-14 h-14 bg-emerald-500/15 text-[#10B981] rounded-2xl flex items-center justify-center mx-auto mb-4 border border-emerald-500/25">
+              <div className="w-14 h-14 bg-violet-500/15 text-[#6D5CE7] rounded-2xl flex items-center justify-center mx-auto mb-4 border border-violet-500/25">
                 <CheckCircle2 size={30} />
               </div>
               <h3 className="text-lg font-semibold text-[var(--kaxxa-ink)] mb-1.5">
@@ -554,7 +554,7 @@ export default function PlanosCheckoutPage() {
                   : 'Sua assinatura Kaxxa foi liberada com sucesso. Redirecionando para o painel...'}
               </p>
               <div className="w-full bg-[var(--kaxxa-surface-muted)] h-1.5 rounded-full overflow-hidden">
-                <div className="bg-gradient-to-r from-[#0F6E4A] to-[#22C55E] h-full w-1/2 kaxxa-shimmer-x" />
+                <div className="bg-gradient-to-r from-[#5144C4] to-[#8B7CFF] h-full w-1/2 kaxxa-shimmer-x" />
               </div>
             </div>
           </div>
@@ -636,10 +636,10 @@ export default function PlanosCheckoutPage() {
               </div>
 
               {appliedCoupon && appliedCoupon.type === 'TRIAL_DAYS' ? (
-                <div className="p-5 rounded-[22px] bg-emerald-500/10 border border-emerald-500/30 space-y-4">
+                <div className="p-5 rounded-[22px] bg-violet-500/10 border border-violet-500/30 space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-2xl bg-[#0F6E4A] text-white flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-2xl bg-[#5144C4] text-white flex items-center justify-center shrink-0">
                         <Tag size={17} />
                       </div>
                       <div>
@@ -647,7 +647,7 @@ export default function PlanosCheckoutPage() {
                           <span className="font-semibold text-sm text-[var(--kaxxa-ink)]">
                             Cupom {appliedCoupon.code} ativo
                           </span>
-                          <span className="text-[10px] font-semibold bg-emerald-500/20 text-[var(--kaxxa-accent)] px-2 py-0.5 rounded-full">
+                          <span className="text-[10px] font-semibold bg-violet-500/20 text-[var(--kaxxa-accent)] px-2 py-0.5 rounded-full">
                             100% OFF
                           </span>
                         </div>
@@ -691,7 +691,7 @@ export default function PlanosCheckoutPage() {
                     type="button"
                     onClick={() => handleRedeemTrialCoupon()}
                     disabled={loading}
-                    className="kaxxa-btn-sheen w-full py-3.5 rounded-full bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:to-[#34D399] text-white dark:text-[#05140C] font-semibold text-xs tracking-wide transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="kaxxa-btn-sheen w-full py-3.5 rounded-full bg-gradient-to-r from-[#17172A] via-[#5144C4] to-[#6D5CE7] dark:from-[#6D5CE7] dark:to-[#B2A7FF] text-white dark:text-[#17172A] font-semibold text-xs tracking-wide transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {loading ? (
                       <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -723,7 +723,7 @@ export default function PlanosCheckoutPage() {
                       <div className="flex items-center justify-between mb-3">
                         <div
                           className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                            paymentMethod === 'PIX' ? 'bg-[#0F6E4A] text-white' : 'bg-[var(--kaxxa-surface)] text-[#32BCAD]'
+                            paymentMethod === 'PIX' ? 'bg-[#5144C4] text-white' : 'bg-[var(--kaxxa-surface)] text-[#6558D9]'
                           }`}
                         >
                           <PixIcon size={17} color={paymentMethod === 'PIX' ? '#FFFFFF' : '#32BCAD'} />
@@ -753,7 +753,7 @@ export default function PlanosCheckoutPage() {
                         <div
                           className={`w-9 h-9 rounded-xl flex items-center justify-center ${
                             paymentMethod === 'CARD'
-                              ? 'bg-[#0F6E4A] text-white'
+                              ? 'bg-[#5144C4] text-white'
                               : 'bg-[var(--kaxxa-surface)] text-[var(--kaxxa-ink)]'
                           }`}
                         >
@@ -781,7 +781,7 @@ export default function PlanosCheckoutPage() {
                       <div className="flex items-center gap-3 min-w-0">
                         <div
                           className={`w-10 h-5 flex items-center rounded-full p-0.5 transition-colors shrink-0 ${
-                            cardRecurring ? 'bg-[#0F6E4A] dark:bg-[#10B981]' : 'bg-[var(--kaxxa-border)]'
+                            cardRecurring ? 'bg-[#5144C4] dark:bg-[#6D5CE7]' : 'bg-[var(--kaxxa-border)]'
                           }`}
                         >
                           <div
@@ -848,13 +848,13 @@ export default function PlanosCheckoutPage() {
                               />
                             ) : (
                               <div className="w-40 h-40 bg-slate-50 rounded-lg flex items-center justify-center mx-auto">
-                                <QrCode size={84} className="text-[#09140F]" />
+                                <QrCode size={84} className="text-[#17172A]" />
                               </div>
                             )}
                           </div>
 
                           <div className="flex items-center justify-center gap-2 text-[11px] font-semibold text-[var(--kaxxa-accent)]">
-                            <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
+                            <span className="w-2 h-2 rounded-full bg-[#8B7CFF] animate-pulse" />
                             <span>Aguardando confirmação automática...</span>
                           </div>
 
@@ -885,7 +885,7 @@ export default function PlanosCheckoutPage() {
                               type="button"
                               onClick={handleManualCheckStatus}
                               disabled={loading}
-                              className="w-full py-3 rounded-full bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:to-[#34D399] text-white dark:text-[#05140C] text-xs font-semibold flex items-center justify-center gap-2"
+                              className="w-full py-3 rounded-full bg-gradient-to-r from-[#17172A] via-[#5144C4] to-[#6D5CE7] dark:from-[#6D5CE7] dark:to-[#B2A7FF] text-white dark:text-[#17172A] text-xs font-semibold flex items-center justify-center gap-2"
                             >
                               <CheckCircle2 size={15} />
                               <span>Já paguei no meu banco (Liberar Agora)</span>
@@ -920,7 +920,7 @@ export default function PlanosCheckoutPage() {
                             type="button"
                             onClick={handleGeneratePix}
                             disabled={loading}
-                            className="kaxxa-btn-sheen w-full py-3.5 rounded-full bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#05140C] font-semibold text-sm shadow-[0_14px_34px_-12px_rgba(16,185,129,0.5)] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                            className="kaxxa-btn-sheen w-full py-3.5 rounded-full bg-gradient-to-r from-[#17172A] via-[#5144C4] to-[#6D5CE7] dark:from-[#6D5CE7] dark:via-[#8B7CFF] dark:to-[#B2A7FF] text-white dark:text-[#17172A] font-semibold text-sm shadow-[0_14px_34px_-12px_rgba(81,68,196,0.5)] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                           >
                             {loading ? (
                               <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -958,7 +958,7 @@ export default function PlanosCheckoutPage() {
                         type="button"
                         onClick={handleCardPayment}
                         disabled={loading}
-                        className="kaxxa-btn-sheen w-full py-3.5 rounded-full bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#05140C] font-semibold text-sm shadow-[0_14px_34px_-12px_rgba(16,185,129,0.5)] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                        className="kaxxa-btn-sheen w-full py-3.5 rounded-full bg-gradient-to-r from-[#17172A] via-[#5144C4] to-[#6D5CE7] dark:from-[#6D5CE7] dark:via-[#8B7CFF] dark:to-[#B2A7FF] text-white dark:text-[#17172A] font-semibold text-sm shadow-[0_14px_34px_-12px_rgba(81,68,196,0.5)] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                       >
                         {loading ? (
                           <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -1066,10 +1066,10 @@ export default function PlanosCheckoutPage() {
             <div className="kaxxa-hero-card kaxxa-reveal kaxxa-reveal-2 p-6 text-white space-y-5">
               <div className="flex items-center justify-between pb-3.5 border-b border-white/10">
                 <div className="flex items-center gap-2.5">
-                  <KaxxaKLogo size={20} fgColor="#F3F5F3" accentColor="#22C55E" />
+                  <KaxxaKLogo size={20} fgColor="#F3F2FC" accentColor="#8B7CFF" />
                   <h2 className="text-sm font-semibold text-white">Resumo da Assinatura</h2>
                 </div>
-                <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-[#34D399] font-semibold">
+                <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-violet-500/20 text-[#B2A7FF] font-semibold">
                   Mensal
                 </span>
               </div>
@@ -1092,7 +1092,7 @@ export default function PlanosCheckoutPage() {
                 </div>
 
                 {appliedCoupon && (
-                  <div className="flex justify-between items-center text-[#34D399] text-xs font-semibold bg-emerald-500/15 px-3 py-2 rounded-xl border border-emerald-400/25">
+                  <div className="flex justify-between items-center text-[#B2A7FF] text-xs font-semibold bg-violet-500/15 px-3 py-2 rounded-xl border border-violet-400/25">
                     <span className="flex items-center gap-1.5">
                       <Tag size={12} />
                       Cupom ({appliedCoupon.code})
@@ -1103,7 +1103,7 @@ export default function PlanosCheckoutPage() {
 
                 <div className="flex justify-between items-center text-white/65">
                   <span>Cancelamento</span>
-                  <span className="font-semibold text-[#34D399]">Livre, sem multas</span>
+                  <span className="font-semibold text-[#B2A7FF]">Livre, sem multas</span>
                 </div>
 
                 <div className="pt-3.5 border-t border-white/10 flex justify-between items-baseline">
@@ -1121,7 +1121,7 @@ export default function PlanosCheckoutPage() {
                   'Ativação imediata após confirmação',
                 ].map(feat => (
                   <div key={feat} className="flex items-center gap-2">
-                    <Check size={13} className="text-[#34D399] shrink-0" />
+                    <Check size={13} className="text-[#B2A7FF] shrink-0" />
                     <span>{feat}</span>
                   </div>
                 ))}

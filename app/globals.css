@@ -10,39 +10,39 @@
   /* =========================================================================
      KAXXA HORIZON OS — MODERN FINANCIAL INTELLIGENCE SYSTEM
   ========================================================================= */
-  --kaxxa-canvas: #F1F5F4;
+  --kaxxa-canvas: #F4F5FB;
   --kaxxa-surface: #FFFFFF;
-  --kaxxa-surface-muted: #F7FAF9;
-  --kaxxa-ink: #0D1613;
-  --kaxxa-muted: #62726C;
-  --kaxxa-border: rgba(13, 22, 19, 0.08);
-  --kaxxa-border-strong: rgba(13, 22, 19, 0.14);
-  --kaxxa-dark: #0C1512;
-  --kaxxa-dark-elevated: #14221D;
-  --kaxxa-accent: #059669;
-  --kaxxa-accent-hover: #047857;
-  --kaxxa-accent-bright: #10B981;
-  --kaxxa-accent-soft: rgba(16, 185, 129, 0.11);
-  --luxury-ink: #0D1613;
-  --luxury-muted: #62726C;
-  --luxury-line: rgba(13, 22, 19, 0.08);
-  --luxury-accent: #059669;
+  --kaxxa-surface-muted: #F7F7FC;
+  --kaxxa-ink: #17172A;
+  --kaxxa-muted: #6F7087;
+  --kaxxa-border: rgba(32, 31, 66, 0.08);
+  --kaxxa-border-strong: rgba(32, 31, 66, 0.14);
+  --kaxxa-dark: #111225;
+  --kaxxa-dark-elevated: #1C1D39;
+  --kaxxa-accent: #6558D9;
+  --kaxxa-accent-hover: #5144C4;
+  --kaxxa-accent-bright: #8B7CFF;
+  --kaxxa-accent-soft: rgba(101, 88, 217, 0.11);
+  --luxury-ink: #17172A;
+  --luxury-muted: #6F7087;
+  --luxury-line: rgba(32, 31, 66, 0.08);
+  --luxury-accent: #6558D9;
 }
 
 html.dark {
-  --kaxxa-canvas: #090D0C;
-  --kaxxa-surface: #111816;
-  --kaxxa-surface-muted: #17211E;
-  --kaxxa-ink: #F0F5F3;
-  --kaxxa-muted: #8FA19A;
+  --kaxxa-canvas: #0D1020;
+  --kaxxa-surface: #15182B;
+  --kaxxa-surface-muted: #1B1F35;
+  --kaxxa-ink: #F3F2FC;
+  --kaxxa-muted: #A3A4BC;
   --kaxxa-border: rgba(255, 255, 255, 0.08);
   --kaxxa-border-strong: rgba(255, 255, 255, 0.14);
-  --kaxxa-dark: #0B1210;
-  --kaxxa-dark-elevated: #15211D;
-  --kaxxa-accent: #10B981;
-  --kaxxa-accent-hover: #34D399;
-  --kaxxa-accent-bright: #34D399;
-  --kaxxa-accent-soft: rgba(16, 185, 129, 0.14);
+  --kaxxa-dark: #0C0F1C;
+  --kaxxa-dark-elevated: #1B1F35;
+  --kaxxa-accent: #A99AFF;
+  --kaxxa-accent-hover: #C0B6FF;
+  --kaxxa-accent-bright: #C0B6FF;
+  --kaxxa-accent-soft: rgba(169, 154, 255, 0.16);
 }
 
 html {
@@ -61,10 +61,10 @@ body {
 
 .landing-atmosphere {
   background-image:
-    linear-gradient(rgba(15, 110, 74, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(15, 110, 74, 0.035) 1px, transparent 1px),
-    radial-gradient(circle at 75% 18%, rgba(34, 197, 94, 0.09), transparent 26%),
-    radial-gradient(circle at 18% 12%, rgba(15, 110, 74, 0.07), transparent 24%);
+    linear-gradient(rgba(81, 68, 196, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(81, 68, 196, 0.035) 1px, transparent 1px),
+    radial-gradient(circle at 75% 18%, rgba(139, 124, 255, 0.09), transparent 26%),
+    radial-gradient(circle at 18% 12%, rgba(81, 68, 196, 0.07), transparent 24%);
   background-size: 48px 48px, 48px 48px, auto, auto;
 }
 
@@ -199,7 +199,7 @@ html.dark .hover\:bg-gray-50:hover {
 }
 
 ::selection {
-  background-color: #0F6E4A;
+  background-color: #5144C4;
   color: #FFFFFF;
 }
 
@@ -419,7 +419,7 @@ html, body {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #0F6E4A;
+  background: #5144C4;
 }
 
 /* Tipografia Financeira de Alta Precisão (Swiss Luxury) */
@@ -481,10 +481,10 @@ html, body {
 
 .card-luxury-float:hover {
   transform: translateY(-2px);
-  border-color: rgba(15, 110, 74, 0.2);
+  border-color: rgba(81, 68, 196, 0.2);
   box-shadow:
     0 2px 6px rgba(15, 23, 42, 0.04),
-    0 16px 32px -16px rgba(15, 110, 74, 0.14);
+    0 16px 32px -16px rgba(81, 68, 196, 0.14);
 }
 
 html.dark .card-luxury-float {
@@ -507,11 +507,11 @@ html.dark .card-luxury-float:hover {
 @keyframes navBeaconPulse {
   0%, 100% {
     opacity: 0.8;
-    box-shadow: 0 0 10px rgba(15, 110, 74, 0.6);
+    box-shadow: 0 0 10px rgba(81, 68, 196, 0.6);
   }
   50% {
     opacity: 1;
-    box-shadow: 0 0 16px rgba(15, 110, 74, 0.95);
+    box-shadow: 0 0 16px rgba(81, 68, 196, 0.95);
   }
 }
 
@@ -525,13 +525,13 @@ html.dark .card-luxury-float:hover {
 .bg-luxury-atmosphere {
   background-color: var(--kaxxa-canvas);
   background-image:
-    linear-gradient(135deg, rgba(15, 110, 74, 0.04) 0%, transparent 42%, rgba(16, 185, 129, 0.035) 100%);
+    linear-gradient(135deg, rgba(81, 68, 196, 0.04) 0%, transparent 42%, rgba(109, 92, 231, 0.035) 100%);
 }
 
 html.dark .bg-luxury-atmosphere {
   background-color: var(--kaxxa-canvas);
   background-image:
-    linear-gradient(135deg, rgba(16, 185, 129, 0.06) 0%, transparent 45%, rgba(15, 110, 74, 0.05) 100%);
+    linear-gradient(135deg, rgba(109, 92, 231, 0.06) 0%, transparent 45%, rgba(81, 68, 196, 0.05) 100%);
 }
 
 @keyframes kaxxaSilkSweep {
@@ -575,23 +575,23 @@ html.dark .bg-luxury-atmosphere {
 
 .kaxxa-ambient-grid {
   background-image:
-    linear-gradient(rgba(15, 110, 74, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(15, 110, 74, 0.04) 1px, transparent 1px);
+    linear-gradient(rgba(81, 68, 196, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(81, 68, 196, 0.04) 1px, transparent 1px);
   background-size: 56px 56px;
   contain: strict;
 }
 
 html.dark .kaxxa-ambient-grid {
   background-image:
-    linear-gradient(rgba(52, 211, 153, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(52, 211, 153, 0.04) 1px, transparent 1px);
+    linear-gradient(rgba(178, 167, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(178, 167, 255, 0.04) 1px, transparent 1px);
 }
 
 .kaxxa-silk-band-a {
   background: radial-gradient(
     ellipse 60% 50% at 50% 50%,
-    rgba(16, 185, 129, 0.09) 0%,
-    rgba(15, 110, 74, 0.035) 45%,
+    rgba(109, 92, 231, 0.09) 0%,
+    rgba(81, 68, 196, 0.035) 45%,
     transparent 75%
   );
   animation: kaxxaSilkSweep 26s ease-in-out infinite;
@@ -602,8 +602,8 @@ html.dark .kaxxa-ambient-grid {
 .kaxxa-silk-band-b {
   background: radial-gradient(
     ellipse 55% 50% at 50% 50%,
-    rgba(34, 197, 94, 0.06) 0%,
-    rgba(6, 78, 59, 0.025) 45%,
+    rgba(139, 124, 255, 0.06) 0%,
+    rgba(53, 47, 128, 0.025) 45%,
     transparent 75%
   );
   contain: layout style paint;
@@ -612,8 +612,8 @@ html.dark .kaxxa-ambient-grid {
 html.dark .kaxxa-silk-band-a {
   background: radial-gradient(
     ellipse 60% 50% at 50% 50%,
-    rgba(16, 185, 129, 0.12) 0%,
-    rgba(15, 110, 74, 0.05) 45%,
+    rgba(109, 92, 231, 0.12) 0%,
+    rgba(81, 68, 196, 0.05) 45%,
     transparent 75%
   );
 }
@@ -621,8 +621,8 @@ html.dark .kaxxa-silk-band-a {
 html.dark .kaxxa-silk-band-b {
   background: radial-gradient(
     ellipse 55% 50% at 50% 50%,
-    rgba(16, 185, 129, 0.09) 0%,
-    rgba(52, 211, 153, 0.035) 45%,
+    rgba(109, 92, 231, 0.09) 0%,
+    rgba(178, 167, 255, 0.035) 45%,
     transparent 75%
   );
 }
@@ -670,15 +670,15 @@ html.dark .nav-pill-luxury-active {
 html:not(.dark) .kaxxa-minimal-canvas {
   background-color: var(--kaxxa-canvas);
   background-image:
-    radial-gradient(900px 420px at 82% -10%, rgba(16, 185, 129, 0.085), transparent 68%),
-    radial-gradient(700px 380px at 14% -6%, rgba(5, 150, 105, 0.05), transparent 65%);
+    radial-gradient(900px 420px at 82% -10%, rgba(129, 113, 255, 0.11), transparent 68%),
+    radial-gradient(700px 380px at 14% -6%, rgba(70, 115, 226, 0.065), transparent 65%);
 }
 
 html.dark .kaxxa-minimal-canvas {
   background-color: var(--kaxxa-canvas);
   background-image:
-    radial-gradient(900px 440px at 82% -10%, rgba(16, 185, 129, 0.11), transparent 68%),
-    radial-gradient(640px 360px at 12% 0%, rgba(5, 150, 105, 0.07), transparent 65%);
+    radial-gradient(900px 440px at 82% -10%, rgba(129, 113, 255, 0.15), transparent 68%),
+    radial-gradient(640px 360px at 12% 0%, rgba(70, 115, 226, 0.09), transparent 65%);
 }
 
 /* Cards Horizon OS — 20px, contraste limpo contra o fundo e elevação tátil */
@@ -700,7 +700,7 @@ html.dark .kaxxa-minimal-canvas {
   border-color: var(--kaxxa-border-strong);
   box-shadow:
     0 4px 10px -2px rgba(13, 22, 19, 0.05),
-    0 20px 36px -16px rgba(5, 150, 105, 0.13);
+    0 20px 36px -16px rgba(91, 77, 208, 0.13);
 }
 
 html.dark .kaxxa-card {
@@ -726,10 +726,10 @@ html.dark .kaxxa-card-interactive:hover {
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(560px 260px at 92% -10%, rgba(16, 185, 129, 0.28), transparent 64%),
-    radial-gradient(420px 240px at 8% 110%, rgba(5, 150, 105, 0.18), transparent 65%),
-    linear-gradient(135deg, #0D1915 0%, #09120F 60%, #070E0B 100%);
-  color: #F2F7F5;
+    radial-gradient(560px 260px at 92% -10%, rgba(129, 113, 255, 0.28), transparent 64%),
+    radial-gradient(420px 240px at 8% 110%, rgba(60, 126, 237, 0.19), transparent 65%),
+    linear-gradient(135deg, #17182F 0%, #111326 60%, #0B0D1B 100%);
+  color: #F5F4FF;
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 22px;
   box-shadow:
@@ -764,7 +764,7 @@ html.dark .kaxxa-card-interactive:hover {
 
 html.dark .kaxxa-v3-dock,
 html.dark .kaxxa-liquid-dock {
-  background: rgba(15, 19, 17, 0.84);
+  background: rgba(17, 18, 37, 0.84);
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: 0 22px 46px -14px rgba(0, 0, 0, 0.78);
 }
@@ -777,8 +777,8 @@ html.dark .kaxxa-liquid-dock {
 }
 
 html.dark .kaxxa-dock-active {
-  background: #171C1A !important;
-  color: #F3F5F4 !important;
+  background: #17172A !important;
+  color: #F3F2FC !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 
@@ -856,12 +856,12 @@ html.dark .kaxxa-dock-active {
 }
 
 .kaxxa-card-titanium {
-  color: #E9ECEA;
+  color: #F3F2FC;
   background: radial-gradient(120% 140% at 0% 0%, #3A3D3C 0%, #181A19 45%, #0B0C0C 100%);
 }
-.kaxxa-card-emerald {
-  color: #E8FFF4;
-  background: radial-gradient(120% 120% at 100% 0%, #1FBF86 0%, #0F6E4A 42%, #052A1C 100%);
+.kaxxa-card-indigo {
+  color: #F4F2FF;
+  background: linear-gradient(135deg, #8273FF 0%, #5C50CE 48%, #363173 100%);
 }
 .kaxxa-card-ceramic {
   color: #121413;
@@ -890,26 +890,26 @@ html.dark .kaxxa-dock-active {
 
 /* Brand Accent Utility Classes (Horizon OS) */
 .kaxxa-btn-primary {
-  background: linear-gradient(180deg, #10B981 0%, #059669 100%);
+  background: linear-gradient(135deg, #8171FF 0%, #5B4DD0 52%, #3B4FBB 100%);
   color: #FFFFFF;
   border-radius: 11px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 4px 14px -4px rgba(5, 150, 105, 0.45);
+    0 4px 14px -4px rgba(79, 68, 190, 0.36);
   transition: filter 180ms ease, transform 150ms ease, box-shadow 180ms ease;
 }
 .kaxxa-btn-primary:hover {
   filter: brightness(1.05);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 8px 20px -4px rgba(5, 150, 105, 0.55);
+    0 8px 20px -4px rgba(79, 68, 190, 0.45);
 }
 .kaxxa-btn-primary:active {
   transform: scale(0.98);
 }
 
 html.dark .kaxxa-btn-primary {
-  background: linear-gradient(180deg, #10B981 0%, #059669 100%);
+  background: linear-gradient(135deg, #8171FF 0%, #5B4DD0 52%, #3B4FBB 100%);
   color: #FFFFFF;
 }
 html.dark .kaxxa-btn-primary:hover {
@@ -1344,7 +1344,7 @@ html.dark .dashboard-content textarea:focus {
   transition: opacity 280ms ease;
   background: radial-gradient(
     360px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(16, 185, 129, 0.13),
+    rgba(109, 92, 231, 0.13),
     transparent 65%
   );
 }
@@ -1359,8 +1359,8 @@ html.dark .dashboard-content textarea:focus {
 .kaxxa-fluted-rays {
   background-image: repeating-linear-gradient(
     90deg,
-    rgba(16, 185, 129, 0.055) 0px,
-    rgba(16, 185, 129, 0.055) 1px,
+    rgba(109, 92, 231, 0.055) 0px,
+    rgba(109, 92, 231, 0.055) 1px,
     transparent 1px,
     transparent 9px
   );
@@ -1369,8 +1369,8 @@ html.dark .dashboard-content textarea:focus {
 html.dark .kaxxa-fluted-rays {
   background-image: repeating-linear-gradient(
     90deg,
-    rgba(52, 211, 153, 0.075) 0px,
-    rgba(52, 211, 153, 0.075) 1px,
+    rgba(178, 167, 255, 0.075) 0px,
+    rgba(178, 167, 255, 0.075) 1px,
     transparent 1px,
     transparent 9px
   );
@@ -1455,7 +1455,7 @@ html.dark .kaxxa-fluted-rays {
   animation: kaxxaMiniWave 2.8s ease-in-out infinite;
 }
 
-/* Flowing animated emerald gradient text */
+/* Static violet gradient text */
 @keyframes kaxxaGradientShift {
   0% {
     background-position: 0% 50%;
@@ -1469,7 +1469,7 @@ html.dark .kaxxa-fluted-rays {
 }
 
 .kaxxa-gradient-text {
-  background-image: linear-gradient(95deg, #064E3B 0%, #0F6E4A 32%, #10B981 64%, #059669 100%);
+  background-image: linear-gradient(95deg, #352F80 0%, #5144C4 32%, #6D5CE7 64%, #6558D9 100%);
   background-size: 220% auto;
   -webkit-background-clip: text;
   background-clip: text;
@@ -1478,7 +1478,7 @@ html.dark .kaxxa-fluted-rays {
 }
 
 html.dark .kaxxa-gradient-text {
-  background-image: linear-gradient(95deg, #6EE7B7 0%, #22C55E 35%, #10B981 68%, #A7F3D0 100%);
+  background-image: linear-gradient(95deg, #C3BAFF 0%, #8B7CFF 35%, #6D5CE7 68%, #D6D1FF 100%);
   background-size: 220% auto;
   -webkit-background-clip: text;
   background-clip: text;
@@ -1686,8 +1686,8 @@ html.dark .kaxxa-gradient-text {
   border-radius: 9999px;
   pointer-events: none;
   z-index: 9999;
-  border: 1.5px solid rgba(16, 185, 129, 0.75);
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.22) 0%, transparent 72%);
+  border: 1.5px solid rgba(109, 92, 231, 0.75);
+  background: radial-gradient(circle, rgba(109, 92, 231, 0.22) 0%, transparent 72%);
   animation: kaxxaClickRipple 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -1723,18 +1723,18 @@ html.dark .kaxxa-gradient-text {
    KAXXA HORIZON OS — SIDEBAR EXECUTIVA, TOPBAR & COREOGRAFIA DE GRÁFICOS
 ========================================================================= */
 .kaxxa-os-sidebar {
-  background: rgba(250, 252, 250, .96);
-  color: #14221b;
-  border-right: 1px solid rgba(20, 34, 27, .08);
-  box-shadow: 12px 0 38px -30px rgba(17, 42, 29, .28);
+  background: rgba(250, 250, 255, .97);
+  color: #1B1B34;
+  border-right: 1px solid rgba(32, 31, 66, .09);
+  box-shadow: 12px 0 38px -30px rgba(38, 34, 92, .22);
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
 }
 
 html.dark .kaxxa-os-sidebar {
-  background: rgba(16, 24, 19, .96);
-  color: #edf5ef;
-  border-right: 1px solid rgba(222, 241, 228, .09);
+  background: rgba(16, 18, 34, .97);
+  color: #F3F2FC;
+  border-right: 1px solid rgba(225, 222, 255, .09);
   box-shadow: 12px 0 38px -30px rgba(0, 0, 0, .55);
 }
 
@@ -1748,21 +1748,21 @@ html.dark .kaxxa-os-sidebar {
   border-radius: 11px;
   font-size: 13px;
   font-weight: 500;
-  color: #68796f;
+  color: #6F7087;
   transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
               color 180ms cubic-bezier(0.22, 1, 0.36, 1),
               transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .kaxxa-os-nav-item:hover {
-  color: #087c54;
-  background: #edf7f1;
+  color: #5144C4;
+  background: #F0EEFF;
 }
 
 .kaxxa-os-nav-item-active {
-  color: #086445 !important;
-  background: #e4f5eb !important;
-  box-shadow: inset 0 0 0 1px rgba(8, 124, 84, .09);
+  color: #5144C4 !important;
+  background: linear-gradient(100deg, #ECEAFF 0%, #F5F3FF 100%) !important;
+  box-shadow: inset 0 0 0 1px rgba(101, 88, 217, .11);
 }
 
 .kaxxa-os-nav-item-active::before {
@@ -1773,25 +1773,25 @@ html.dark .kaxxa-os-sidebar {
   bottom: 9px;
   width: 3px;
   border-radius: 0 4px 4px 0;
-  background: #0b9a66;
-  box-shadow: 0 0 10px rgba(11, 154, 102, .28);
+  background: #6558D9;
+  box-shadow: 0 0 10px rgba(101, 88, 217, .26);
 }
 
 html.dark .kaxxa-os-nav-item { color: rgba(226, 238, 232, .68); }
 html.dark .kaxxa-os-nav-item:hover { color: #fff; background: rgba(255, 255, 255, .06); }
 html.dark .kaxxa-os-nav-item-active {
   color: #fff !important;
-  background: linear-gradient(90deg, rgba(16, 185, 129, .2), rgba(16, 185, 129, .06)) !important;
-  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, .24);
+  background: linear-gradient(100deg, rgba(129, 113, 255, .24), rgba(129, 113, 255, .07)) !important;
+  box-shadow: inset 0 0 0 1px rgba(169, 154, 255, .24);
 }
-html.dark .kaxxa-os-nav-item-active::before { background: #34D399; box-shadow: 0 0 10px rgba(52, 211, 153, .7); }
+html.dark .kaxxa-os-nav-item-active::before { background: #A99AFF; box-shadow: 0 0 10px rgba(169, 154, 255, .5); }
 
 .kaxxa-mobile-nav {
   min-height: 66px;
-  background: rgba(250, 252, 250, .96);
-  color: #728178;
-  border: 1px solid rgba(20, 34, 27, .1);
-  box-shadow: 0 18px 48px -18px rgba(17, 42, 29, .3);
+  background: rgba(250, 250, 255, .97);
+  color: #73748A;
+  border: 1px solid rgba(32, 31, 66, .1);
+  box-shadow: 0 18px 48px -18px rgba(38, 34, 92, .28);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
 }
@@ -1802,35 +1802,35 @@ html.dark .kaxxa-os-nav-item-active::before { background: #34D399; box-shadow: 0
   transition: color 160ms ease, transform 160ms ease;
 }
 
-.kaxxa-mobile-nav-active { color: #087c54 !important; }
+.kaxxa-mobile-nav-active { color: #5144C4 !important; }
 .kaxxa-mobile-nav-create {
   color: #fff;
-  background: linear-gradient(145deg, #13a66f, #08734c);
-  box-shadow: 0 8px 20px -7px rgba(8, 124, 84, .72), inset 0 1px 0 rgba(255, 255, 255, .28);
+  background: linear-gradient(135deg, #8171FF 0%, #5B4DD0 100%);
+  box-shadow: 0 8px 20px -7px rgba(91, 77, 208, .62), inset 0 1px 0 rgba(255, 255, 255, .28);
 }
 
 html.dark .kaxxa-mobile-nav {
-  background: rgba(16, 24, 19, .96);
-  color: #a5b2a9;
-  border-color: rgba(222, 241, 228, .1);
+  background: rgba(16, 18, 34, .97);
+  color: #A3A4BC;
+  border-color: rgba(225, 222, 255, .1);
 }
-html.dark .kaxxa-mobile-nav-active { color: #56d69f !important; }
+html.dark .kaxxa-mobile-nav-active { color: #B2A7FF !important; }
 
 .kaxxa-os-drawer {
-  background: linear-gradient(180deg, #0D1713 0%, #09100E 100%);
-  color: #E6EFEA;
+  background: linear-gradient(160deg, #1A1A37 0%, #101225 100%);
+  color: #F2F0FF;
   border-left: 1px solid rgba(255, 255, 255, .07);
 }
 
 .kaxxa-os-topbar {
-  background: rgba(241, 245, 244, 0.84);
+  background: rgba(244, 245, 251, 0.9);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--kaxxa-border);
 }
 
 html.dark .kaxxa-os-topbar {
-  background: rgba(9, 13, 12, 0.82);
+  background: rgba(13, 16, 32, 0.88);
   border-bottom: 1px solid var(--kaxxa-border);
 }
 
@@ -1864,13 +1864,48 @@ html.dark .kaxxa-os-topbar {
 }
 
 .kaxxa-page-intro > a {
-  box-shadow: 0 8px 18px -10px rgba(5, 150, 105, .65);
+  box-shadow: 0 8px 18px -10px rgba(79, 68, 190, .62);
   transition: transform 180ms cubic-bezier(.22, 1, .36, 1), box-shadow 180ms ease, filter 180ms ease;
 }
 
 .kaxxa-page-intro > a:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 22px -10px rgba(5, 150, 105, .72);
+  box-shadow: 0 12px 22px -10px rgba(79, 68, 190, .68);
+}
+
+/* Static dashboard mode: keep the color states, remove movement and animated entry. */
+.kaxxa-minimal-canvas *,
+.kaxxa-minimal-canvas *::before,
+.kaxxa-minimal-canvas *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+.kaxxa-minimal-canvas .kaxxa-card-interactive:hover,
+.kaxxa-minimal-canvas .kaxxa-page-intro > a:hover,
+.kaxxa-minimal-canvas .dashboard-content button:active,
+.kaxxa-minimal-canvas .dashboard-content a:active {
+  transform: none !important;
+  filter: none !important;
+}
+
+.kaxxa-minimal-canvas .kaxxa-3d-stage { perspective: none !important; }
+.kaxxa-minimal-canvas .kaxxa-3d-stack {
+  transform: none !important;
+  transform-style: flat !important;
+}
+.kaxxa-minimal-canvas .kaxxa-3d-card[data-pos="0"] {
+  transform: translate(0, 0) !important;
+  filter: none !important;
+}
+.kaxxa-minimal-canvas .kaxxa-3d-card[data-pos="1"] {
+  transform: translate(8px, -11px) !important;
+  filter: none !important;
+}
+.kaxxa-minimal-canvas .kaxxa-3d-card[data-pos="2"] {
+  transform: translate(16px, -22px) !important;
+  filter: none !important;
 }
 
 @keyframes kaxxaBarRise {
@@ -1905,6 +1940,21 @@ html.dark .kaxxa-os-topbar {
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* Keep the complete product static, including animated logo strokes. */
+html *,
+html *::before,
+html *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+.kaxxa-logo-stroke {
+  stroke-dasharray: none !important;
+  stroke-dashoffset: 0 !important;
+  opacity: 1 !important;
 }
 
 

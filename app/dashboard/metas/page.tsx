@@ -226,7 +226,7 @@ export default function MetasPage() {
       {/* Barra compacta Base 01 v3 */}
       <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-[var(--kaxxa-muted)]">
-          Marque suas vitórias (<strong className="font-medium text-[#10B981]">Venci</strong>) e deslizes (<strong className="font-medium text-rose-500">Perdi</strong>) com anotações diárias
+          Marque suas vitórias (<strong className="font-medium text-[#6D5CE7]">Venci</strong>) e deslizes (<strong className="font-medium text-rose-500">Perdi</strong>) com anotações diárias
         </p>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -274,7 +274,7 @@ export default function MetasPage() {
 
           <div className="bg-[var(--kaxxa-surface-muted)] px-4 py-3 flex flex-col gap-0.5">
             <span className="text-[11px] text-[var(--kaxxa-muted)]">Venci</span>
-            <span className="text-2xl font-light text-[#10B981] tabular-nums">
+            <span className="text-2xl font-light text-[#6D5CE7] tabular-nums">
               {stats.won}
             </span>
             <span className="text-[10.5px] text-[var(--kaxxa-muted)]">Dias cumpridos</span>
@@ -351,8 +351,8 @@ export default function MetasPage() {
                       onClick={() => handleQuickMarkToday(habit, 'WON')}
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
                         todayStatus === 'WON'
-                          ? 'bg-[#0F6E4A] dark:bg-[#10B981] text-white'
-                          : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] hover:text-[#10B981]'
+                          ? 'bg-[#5144C4] dark:bg-[#6D5CE7] text-white'
+                          : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] hover:text-[#6D5CE7]'
                       }`}
                     >
                       <Check size={11} />
@@ -403,7 +403,7 @@ export default function MetasPage() {
                   <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden flex">
                     {wonCount > 0 && (
                       <div
-                        className="h-full bg-[#0F6E4A] dark:bg-[#10B981] transition-all duration-300"
+                        className="h-full bg-[#5144C4] dark:bg-[#6D5CE7] transition-all duration-300"
                         style={{ width: `${winPct}%` }}
                       />
                     )}
@@ -457,7 +457,7 @@ export default function MetasPage() {
                           }
                           className={`relative h-7 rounded-lg text-[10.5px] font-medium tabular-nums flex items-center justify-center transition-colors ${
                             status === 'WON'
-                              ? 'bg-[#0F6E4A] dark:bg-[#10B981] text-white'
+                              ? 'bg-[#5144C4] dark:bg-[#6D5CE7] text-white'
                               : status === 'LOST'
                                 ? 'bg-rose-600 text-white'
                                 : isToday
@@ -489,7 +489,7 @@ export default function MetasPage() {
                           <div className="flex items-center gap-1.5 shrink-0">
                             <span
                               className={`w-1.5 h-1.5 rounded-full ${
-                                c.status === 'LOST' ? 'bg-rose-500' : 'bg-[#10B981]'
+                                c.status === 'LOST' ? 'bg-rose-500' : 'bg-[#6D5CE7]'
                               }`}
                             />
                             <span className="text-[var(--kaxxa-muted)] tabular-nums">
@@ -616,7 +616,7 @@ export default function MetasPage() {
                       onClick={() => setCheckStatus('WON')}
                       className={`py-2.5 px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors ${
                         checkStatus === 'WON'
-                          ? 'bg-[#0F6E4A] dark:bg-[#10B981] border-transparent text-white'
+                          ? 'bg-[#5144C4] dark:bg-[#6D5CE7] border-transparent text-white'
                           : 'bg-[var(--kaxxa-surface-muted)] border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
                       }`}
                     >

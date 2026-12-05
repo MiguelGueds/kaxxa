@@ -124,7 +124,7 @@ export function CommandPalette({ isOpen, onClose, userEmail }: CommandPalettePro
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-[#09140F]/65 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-[#17172A]/65 backdrop-blur-md">
       <div className="fixed inset-0" onClick={onClose} />
 
       <div className="relative w-full max-w-xl rounded-[28px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] shadow-2xl overflow-hidden z-10 flex flex-col max-h-[80vh] kaxxa-reveal">

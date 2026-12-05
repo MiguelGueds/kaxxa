@@ -130,7 +130,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--kaxxa-canvas)] text-[var(--kaxxa-ink)] relative flex flex-col justify-between overflow-hidden selection:bg-[#0F6E4A] selection:text-white">
+    <div className="min-h-screen bg-[var(--kaxxa-canvas)] text-[var(--kaxxa-ink)] relative flex flex-col justify-between overflow-hidden selection:bg-[#5144C4] selection:text-white">
       {/* FUNDO ANIMADO 60FPS EM CANVAS (SEDA ESMERALDA LIMPA NO CLARO E ESCURO) */}
       <KaxxaFlowCanvas />
 
@@ -152,7 +152,7 @@ export default function LoginPage() {
           className="p-1.5 inline-flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] transition-colors"
         >
           <Moon className="w-4 h-4 dark:hidden" />
-          <Sun className="w-4 h-4 hidden dark:block text-[#34D399]" />
+          <Sun className="w-4 h-4 hidden dark:block text-[#B2A7FF]" />
         </button>
       </header>
 
@@ -160,33 +160,33 @@ export default function LoginPage() {
       <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-6 py-8">
         <div className="w-full max-w-[900px] rounded-[28px] overflow-hidden border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] shadow-[0_32px_85px_-28px_rgba(6,15,10,0.42)] dark:shadow-[0_32px_85px_-24px_rgba(0,0,0,0.82)] grid grid-cols-1 lg:grid-cols-12 kaxxa-stage-in">
           {/* ESQUERDA: PAINEL OBSIDIANA ESTRIADO (DESKTOP) */}
-          <div className="hidden lg:flex lg:col-span-5 bg-[#07100B] text-[#F3F5F3] p-9 flex-col justify-between relative overflow-hidden border-r border-white/[0.06]">
+          <div className="hidden lg:flex lg:col-span-5 bg-[#07100B] text-[#F3F2FC] p-9 flex-col justify-between relative overflow-hidden border-r border-white/[0.06]">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 kaxxa-fluted-rays opacity-60" />
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -bottom-24 left-1/2 -translate-x-1/2 w-72 h-52 rounded-full blur-[80px] opacity-40"
-              style={{ background: 'radial-gradient(circle, #22C55E 0%, transparent 72%)' }}
+              style={{ background: 'radial-gradient(circle, #8B7CFF 0%, transparent 72%)' }}
             />
 
             {/* Logo L8 animada no topo */}
             <div className="relative">
-              <KaxxaLogo size={22} textColor="text-[#F3F5F3]" animated accentPulse />
+              <KaxxaLogo size={22} textColor="text-[#F3F2FC]" animated accentPulse />
             </div>
 
             {/* Centro editorial + Ícone BR2 */}
             <div className="relative my-8">
-              <div className="relative w-11 h-11 rounded-xl bg-[#0F2219] border border-emerald-400/25 flex items-center justify-center mb-6">
+              <div className="relative w-11 h-11 rounded-xl bg-[#0F2219] border border-violet-400/25 flex items-center justify-center mb-6">
                 <span
                   aria-hidden="true"
-                  className="absolute inset-0 rounded-xl border border-[#22C55E]/35 kaxxa-pulse-ring"
+                  className="absolute inset-0 rounded-xl border border-[#8B7CFF]/35 kaxxa-pulse-ring"
                 />
-                <KaxxaKLogo size={24} fgColor="#F3F5F3" accentColor="#22C55E" animated />
+                <KaxxaKLogo size={24} fgColor="#F3F2FC" accentColor="#8B7CFF" animated />
               </div>
 
-              <h2 className="text-[27px] font-medium tracking-[-0.035em] leading-[1.12] text-[#F3F5F3]">
+              <h2 className="text-[27px] font-medium tracking-[-0.035em] leading-[1.12] text-[#F3F2FC]">
                 Seu caixa organizado.
                 <br />
-                <span className="text-[#34D399]">Acesso imediato.</span>
+                <span className="text-[#B2A7FF]">Acesso imediato.</span>
               </h2>
               <p className="mt-3 text-[13.5px] leading-relaxed text-[#9BB2A6]">
                 Contas, cartões, investimentos, dívidas e valores de terceiros organizados em um só painel.
@@ -196,7 +196,7 @@ export default function LoginPage() {
             {/* Rodapé do painel obsidiana */}
             <div className="relative rounded-xl bg-[#0D1B14]/90 border border-white/[0.08] p-4 flex items-center justify-between gap-3">
               <div>
-                <p className="text-[11px] uppercase tracking-[0.12em] text-[#34D399] font-semibold">
+                <p className="text-[11px] uppercase tracking-[0.12em] text-[#B2A7FF] font-semibold">
                   Ambiente seguro
                 </p>
                 <p className="text-[12px] text-[#CBE2D5] mt-0.5">Criptografia direta · LGPD</p>
@@ -206,7 +206,7 @@ export default function LoginPage() {
                   <span
                     key={i}
                     style={{ height: `${h}%`, animationDelay: `${i * 75}ms` }}
-                    className="w-1.5 rounded-t-sm bg-gradient-to-t from-[#0F6E4A] to-[#22C55E] kaxxa-bar-grow"
+                    className="w-1.5 rounded-t-sm bg-gradient-to-t from-[#5144C4] to-[#8B7CFF] kaxxa-bar-grow"
                   />
                 ))}
               </div>
@@ -217,8 +217,8 @@ export default function LoginPage() {
           <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-center">
             {/* Cabeçalho mobile */}
             <div className="flex flex-col items-center lg:hidden mb-6">
-              <div className="w-12 h-12 rounded-2xl bg-[#09140F] border border-emerald-400/20 flex items-center justify-center mb-3">
-                <KaxxaKLogo size={26} fgColor="#F3F5F3" accentColor="#22C55E" animated />
+              <div className="w-12 h-12 rounded-2xl bg-[#17172A] border border-violet-400/20 flex items-center justify-center mb-3">
+                <KaxxaKLogo size={26} fgColor="#F3F2FC" accentColor="#8B7CFF" animated />
               </div>
               <KaxxaLogo size={22} animated />
             </div>
@@ -276,7 +276,7 @@ export default function LoginPage() {
             )}
 
             {successMsg && (
-              <div className="mb-5 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[12.5px] text-center font-medium kaxxa-reveal">
+              <div className="mb-5 p-3.5 rounded-2xl bg-violet-500/10 border border-violet-500/25 text-violet-700 dark:text-violet-300 text-[12.5px] text-center font-medium kaxxa-reveal">
                 {successMsg}
               </div>
             )}
@@ -347,7 +347,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="kaxxa-btn-sheen group w-full py-3.5 px-5 rounded-full font-semibold text-[14px] bg-gradient-to-r from-[#09140F] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#05140C] flex items-center justify-center gap-2 disabled:opacity-50 mt-2 shadow-[0_12px_26px_-10px_rgba(16,185,129,0.45)] transition-all"
+                className="kaxxa-btn-sheen group w-full py-3.5 px-5 rounded-full font-semibold text-[14px] bg-gradient-to-r from-[#17172A] via-[#5144C4] to-[#6D5CE7] dark:from-[#6D5CE7] dark:via-[#8B7CFF] dark:to-[#B2A7FF] text-white dark:text-[#17172A] flex items-center justify-center gap-2 disabled:opacity-50 mt-2 shadow-[0_12px_26px_-10px_rgba(81,68,196,0.45)] transition-all"
               >
                 {loading ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
