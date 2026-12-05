@@ -1036,22 +1036,23 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-5 pb-10">
-      <section className="kaxxa-page-intro flex flex-wrap items-end justify-between gap-4 pt-2 pb-1">
+      <section className="kaxxa-page-intro flex flex-wrap items-end justify-between gap-4 pt-3 pb-1">
         <div>
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.16em] kaxxa-accent-text">
-            <Sparkles size={13} /> Inteligência financeira
+          <div className="kaxxa-dashboard-kicker flex items-center gap-2 text-[10px] font-bold uppercase">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            FINANÇAS <span className="opacity-40">/</span> {activePeriodStats.title}
           </div>
-          <h1 className="mt-1.5 text-[30px] sm:text-[36px] leading-tight font-semibold tracking-[-.045em] text-[var(--kaxxa-ink)]">Visão geral</h1>
-          <p className="mt-1 text-sm text-[var(--kaxxa-muted)]">Seu patrimônio, seu mês e as decisões que vêm pela frente.</p>
+          <h1 className="kaxxa-dashboard-title mt-2 text-[var(--kaxxa-ink)]">Seu dinheiro, em perspectiva.</h1>
+          <p className="mt-2 text-[13px] text-[var(--kaxxa-muted)]">Patrimônio, ritmo do mês e escolhas com mais clareza.</p>
         </div>
-        <Link href="/dashboard/transacoes?novo=1" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--kaxxa-accent)] px-4 text-sm font-semibold text-white shadow-sm hover:brightness-105">
+        <Link href="/dashboard/transacoes?novo=1" className="inline-flex h-10 items-center gap-2 rounded-xl kaxxa-sidebar-create px-4 text-sm font-semibold text-white transition-all">
           <Plus size={16} /> Novo lançamento
         </Link>
       </section>
       {/* =========================================================================
           BARRA SUPERIOR DE COMANDO TEMPORAL (ANO + MESES ORGANIZADOS)
       ========================================================================= */}
-      <section className=" kaxxa-card p-3 sm:p-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <section className="kaxxa-period-bar p-3 sm:p-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="flex items-center justify-between sm:justify-start gap-2.5 shrink-0">
           {/* Seletor de Ano */}
           <div className="inline-flex items-center gap-1 h-9 px-1.5 rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border-strong)]">
@@ -1091,7 +1092,7 @@ export default function DashboardPage() {
             onClick={() => setSelectedMonth('ALL')}
             className={`px-3 h-8 rounded-lg text-xs font-semibold whitespace-nowrap transition-all shrink-0 ${
               selectedMonth === 'ALL'
-                ? 'bg-[var(--kaxxa-ink)] text-[var(--kaxxa-canvas)] shadow-xs'
+                ? 'bg-[#0F6E4A] text-white shadow-xs'
                 : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
             }`}
           >
@@ -1108,7 +1109,7 @@ export default function DashboardPage() {
                 onClick={() => setSelectedMonth(m.monthNum)}
                 className={`relative px-2.5 h-8 rounded-lg text-xs font-medium whitespace-nowrap transition-all shrink-0 ${
                   isSelected
-                    ? 'bg-[#10B981] text-white font-semibold shadow-xs'
+                    ? 'bg-[#0F6E4A] text-white font-semibold shadow-xs'
                     : m.isCurrentRealMonth
                       ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold'
                       : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)]'
@@ -1138,11 +1139,11 @@ export default function DashboardPage() {
       )}
 
       {/* =========================================================================
-          FAIXA 1 — PATRIMÔNIO LÍQUIDO HERO + 4 INDICATIVOS DE TOMADA DE DECISÃO
+          FAIXA 1 — HERO PATRIMONIAL + INDICADORES EM LINHA
       ========================================================================= */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
-        {/* HERO PATRIMONIAL (5 COLUNAS) */}
-        <div className="xl:col-span-5 kaxxa-wealth-hero   p-5 sm:p-6 flex flex-col justify-between gap-5">
+      <section className="grid grid-cols-1 gap-4 items-stretch">
+        {/* HERO PATRIMONIAL EM DUAS COLUNAS */}
+        <div className="kaxxa-wealth-hero grid grid-cols-1 xl:grid-cols-2 gap-5 p-5 sm:p-6">
           <div className="relative z-10">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-xs font-medium text-emerald-100/75">
@@ -1245,8 +1246,8 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* 4 INDICATIVOS DE TOMADA DE DECISÃO (7 COLUNAS · GRID 2x2) */}
-        <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5  ">
+        {/* INDICADORES PRINCIPAIS EM UMA LINHA NO DESKTOP */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
           {/* Indicativo 1: Orçamento Diário Livre (Safe-to-Spend) */}
           <div className="kaxxa-card kaxxa-card-interactive p-4 sm:p-5 flex flex-col justify-between gap-3">
             <div className="flex items-start justify-between gap-2">

@@ -262,7 +262,7 @@ export default function LandingPage() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5 kaxxa-stage-in kaxxa-stage-d2">
               <Link
                 href="/planos"
-                className="kaxxa-btn-sheen group inline-flex items-center gap-2 px-7 py-3.5 rounded-full text-[14px] font-semibold bg-gradient-to-r from-[#0D1613] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#0D1613] shadow-[0_16px_38px_-12px_rgba(81,68,196,0.55)] transition-all hover:scale-[1.015]"
+                className="kaxxa-btn-sheen group inline-flex items-center gap-2 px-7 py-3.5 rounded-full text-[14px] font-semibold bg-gradient-to-r from-[#0D1613] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#0D1613] shadow-[0_16px_38px_-12px_rgba(5,80,50,0.38)] transition-all hover:scale-[1.015]"
               >
                 <span>Começar agora</span>
                 <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -397,7 +397,7 @@ export default function LandingPage() {
                                 style={{ height: `${bar.h}%` }}
                                 className={`w-full rounded-t-2xl kaxxa-bar-grow transition-all duration-200 ${
                                   isHovered || (hoveredBar === null && isLast)
-                                    ? 'bg-gradient-to-t from-[#0F6E4A] to-[#22C55E] shadow-[0_8px_22px_-6px_rgba(81,68,196,0.5)]'
+                                    ? 'bg-gradient-to-t from-[#0F6E4A] to-[#22C55E] shadow-[0_8px_22px_-6px_rgba(5,80,50,0.36)]'
                                     : 'bg-[#0F6E4A]/15 dark:bg-emerald-400/15 group-hover:bg-[#10B981]/40'
                                 }`}
                               />
@@ -565,7 +565,7 @@ export default function LandingPage() {
 
                 <Link
                   href="/planos"
-                  className="kaxxa-btn-sheen group inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full text-[14px] font-semibold bg-gradient-to-r from-[#0D1613] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#0D1613] shadow-[0_16px_36px_-12px_rgba(81,68,196,0.5)] transition-all hover:scale-[1.015]"
+                  className="kaxxa-btn-sheen group inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full text-[14px] font-semibold bg-gradient-to-r from-[#0D1613] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#0D1613] shadow-[0_16px_36px_-12px_rgba(5,80,50,0.38)] transition-all hover:scale-[1.015]"
                 >
                   <span>Ativar meu Kaxxa</span>
                   <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />

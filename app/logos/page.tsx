@@ -32,17 +32,17 @@ const COLOR_OPTIONS = [
     btnColor: 'bg-[#0F6E4A] hover:bg-[#047857]'
   },
   {
-    id: 'indigo',
-    name: '2. Electric Indigo & Íris',
+    id: 'ocean',
+    name: '2. Azul Profundo & Gelo',
     tag: 'High-Tech & Elite',
-    primary: '#4F46E5',
-    secondary: '#818CF8',
-    primaryHex: '#4F46E5',
-    secondaryHex: '#818CF8',
+    primary: '#075985',
+    secondary: '#38BDF8',
+    primaryHex: '#075985',
+    secondaryHex: '#38BDF8',
     desc: 'Estilo Silicon Valley (Linear / Stripe). Magnético, moderno e muito mais sofisticado que o azul tradicional.',
-    cardBg: 'from-[#0F172A] to-[#1E1B4B]',
-    badgeBg: 'bg-[#4F46E5]/10 text-[#4F46E5] border-[#4F46E5]/20',
-    btnColor: 'bg-[#4F46E5] hover:bg-[#4338CA]'
+    cardBg: 'from-[#0F172A] to-[#0C304A]',
+    badgeBg: 'bg-[#075985]/10 text-[#075985] border-[#075985]/20',
+    btnColor: 'bg-[#075985] hover:bg-[#0369A1]'
   },
   {
     id: 'gold',

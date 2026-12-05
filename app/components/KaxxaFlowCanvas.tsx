@@ -50,12 +50,12 @@ export function KaxxaFlowCanvas({ className = '' }: { className?: string }) {
       const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
       if (isDark) {
         bgGrad.addColorStop(0, '#090D0C');
-        bgGrad.addColorStop(0.55, '#101326');
+        bgGrad.addColorStop(0.55, '#0D1E13');
         bgGrad.addColorStop(1, '#090D0C');
       } else {
-        bgGrad.addColorStop(0, '#FCFCFF');
-        bgGrad.addColorStop(0.55, '#F1F5F4');
-        bgGrad.addColorStop(1, '#EBEBF6');
+        bgGrad.addColorStop(0, '#F9FBF7');
+        bgGrad.addColorStop(0.55, '#F3F6F2');
+        bgGrad.addColorStop(1, '#EAF0E8');
       }
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
@@ -67,11 +67,11 @@ export function KaxxaFlowCanvas({ className = '' }: { className?: string }) {
       if (isDark) {
         horizonGlow.addColorStop(0, 'rgba(16, 185, 129, 0.16)');
         horizonGlow.addColorStop(0.42, 'rgba(15, 110, 74, 0.06)');
-        horizonGlow.addColorStop(1, 'rgba(13, 16, 32, 0)');
+        horizonGlow.addColorStop(1, 'rgba(9, 13, 12, 0)');
       } else {
         horizonGlow.addColorStop(0, 'rgba(16, 185, 129, 0.10)');
         horizonGlow.addColorStop(0.45, 'rgba(255, 255, 255, 0.45)');
-        horizonGlow.addColorStop(1, 'rgba(244, 245, 251, 0)');
+        horizonGlow.addColorStop(1, 'rgba(243, 246, 242, 0)');
       }
       ctx.fillStyle = horizonGlow;
       ctx.fillRect(0, 0, width, height);
@@ -123,8 +123,8 @@ export function KaxxaFlowCanvas({ className = '' }: { className?: string }) {
           mGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.05)');
           mGrad.addColorStop(1, 'rgba(52, 211, 153, 0.09)');
         } else {
-          mGrad.addColorStop(0, 'rgba(38, 38, 57, 0)');
-          mGrad.addColorStop(0.5, 'rgba(38, 38, 57, 0.045)');
+          mGrad.addColorStop(0, 'rgba(28, 42, 34, 0)');
+          mGrad.addColorStop(0.5, 'rgba(28, 42, 34, 0.045)');
           mGrad.addColorStop(1, 'rgba(15, 110, 74, 0.08)');
         }
         ctx.strokeStyle = mGrad;
@@ -150,7 +150,7 @@ export function KaxxaFlowCanvas({ className = '' }: { className?: string }) {
 
         if (isDark) {
           const alpha = isHighlightRow ? 0.24 + p * 0.24 : 0.06 + p * 0.14;
-          const rgb = isHighlightRow ? '139, 124, 255' : p > 0.55 ? '109, 92, 231' : '226, 232, 240';
+          const rgb = isHighlightRow ? '52, 211, 153' : p > 0.55 ? '16, 185, 129' : '226, 232, 240';
           lineGrad.addColorStop(0, `rgba(${rgb}, 0)`);
           lineGrad.addColorStop(0.18, `rgba(${rgb}, ${alpha * 0.65})`);
           lineGrad.addColorStop(0.5, `rgba(${rgb}, ${alpha})`);
@@ -158,7 +158,7 @@ export function KaxxaFlowCanvas({ className = '' }: { className?: string }) {
           lineGrad.addColorStop(1, `rgba(${rgb}, 0)`);
         } else {
           const alpha = isHighlightRow ? 0.18 + p * 0.20 : 0.055 + p * 0.10;
-          const rgb = isHighlightRow ? '81, 68, 196' : p > 0.55 ? '109, 92, 231' : '38, 38, 57';
+          const rgb = isHighlightRow ? '15, 110, 74' : p > 0.55 ? '16, 185, 129' : '28, 42, 34';
           lineGrad.addColorStop(0, `rgba(${rgb}, 0)`);
           lineGrad.addColorStop(0.18, `rgba(${rgb}, ${alpha * 0.65})`);
           lineGrad.addColorStop(0.5, `rgba(${rgb}, ${alpha})`);

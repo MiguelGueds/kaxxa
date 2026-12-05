@@ -347,7 +347,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="kaxxa-btn-sheen group w-full py-3.5 px-5 rounded-full font-semibold text-[14px] bg-gradient-to-r from-[#0D1613] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#0D1613] flex items-center justify-center gap-2 disabled:opacity-50 mt-2 shadow-[0_12px_26px_-10px_rgba(81,68,196,0.45)] transition-all"
+                className="kaxxa-btn-sheen group w-full py-3.5 px-5 rounded-full font-semibold text-[14px] bg-gradient-to-r from-[#0D1613] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#0D1613] flex items-center justify-center gap-2 disabled:opacity-50 mt-2 shadow-[0_12px_26px_-10px_rgba(5,80,50,0.34)] transition-all"
               >
                 {loading ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

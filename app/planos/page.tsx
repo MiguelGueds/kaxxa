@@ -920,7 +920,7 @@ export default function PlanosCheckoutPage() {
                             type="button"
                             onClick={handleGeneratePix}
                             disabled={loading}
-                            className="kaxxa-btn-sheen w-full py-3.5 rounded-full bg-gradient-to-r from-[#0D1613] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#0D1613] font-semibold text-sm shadow-[0_14px_34px_-12px_rgba(81,68,196,0.5)] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                            className="kaxxa-btn-sheen w-full py-3.5 rounded-full bg-gradient-to-r from-[#0D1613] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#0D1613] font-semibold text-sm shadow-[0_14px_34px_-12px_rgba(5,80,50,0.35)] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                           >
                             {loading ? (
                               <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -958,7 +958,7 @@ export default function PlanosCheckoutPage() {
                         type="button"
                         onClick={handleCardPayment}
                         disabled={loading}
-                        className="kaxxa-btn-sheen w-full py-3.5 rounded-full bg-gradient-to-r from-[#0D1613] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#0D1613] font-semibold text-sm shadow-[0_14px_34px_-12px_rgba(81,68,196,0.5)] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                        className="kaxxa-btn-sheen w-full py-3.5 rounded-full bg-gradient-to-r from-[#0D1613] via-[#0F6E4A] to-[#10B981] dark:from-[#10B981] dark:via-[#22C55E] dark:to-[#34D399] text-white dark:text-[#0D1613] font-semibold text-sm shadow-[0_14px_34px_-12px_rgba(5,80,50,0.35)] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                       >
                         {loading ? (
                           <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />

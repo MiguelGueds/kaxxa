@@ -10,9 +10,9 @@
   /* =========================================================================
      KAXXA HORIZON OS — MODERN FINANCIAL INTELLIGENCE SYSTEM
   ========================================================================= */
-  --kaxxa-canvas: #F1F5F4;
+  --kaxxa-canvas: #F3F6F2;
   --kaxxa-surface: #FFFFFF;
-  --kaxxa-surface-muted: #F7FAF9;
+  --kaxxa-surface-muted: #F7F9F6;
   --kaxxa-ink: #0D1613;
   --kaxxa-muted: #62726C;
   --kaxxa-border: rgba(13, 22, 19, 0.08);
@@ -37,7 +37,7 @@ html.dark {
   --kaxxa-muted: #8FA19A;
   --kaxxa-border: rgba(255, 255, 255, 0.08);
   --kaxxa-border-strong: rgba(255, 255, 255, 0.14);
-  --kaxxa-dark: #0C0F1C;
+  --kaxxa-dark: #0C1512;
   --kaxxa-dark-elevated: #17211E;
   --kaxxa-accent: #10B981;
   --kaxxa-accent-hover: #34D399;
@@ -681,14 +681,14 @@ html.dark .kaxxa-dashboard-shell {
     radial-gradient(640px 360px at 12% 0%, rgba(34, 197, 94, 0.08), transparent 65%);
 }
 
-/* Cards Horizon OS — 20px, contraste limpo contra o fundo e elevação tátil */
+/* Kaxxa cards use compact corners and clear separation for dense financial data. */
 .kaxxa-card {
   background: var(--kaxxa-surface);
   border: 1px solid var(--kaxxa-border);
-  border-radius: 20px;
+  border-radius: 16px;
   box-shadow:
     0 1px 2px rgba(13, 22, 19, 0.03),
-    0 10px 28px -16px rgba(13, 22, 19, 0.09);
+    0 8px 22px -16px rgba(13, 22, 19, 0.12);
   transition:
     border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -700,7 +700,7 @@ html.dark .kaxxa-dashboard-shell {
   border-color: var(--kaxxa-border-strong);
   box-shadow:
     0 4px 10px -2px rgba(13, 22, 19, 0.05),
-    0 20px 36px -16px rgba(91, 77, 208, 0.13);
+    0 18px 32px -16px rgba(5, 77, 48, 0.15);
 }
 
 html.dark .kaxxa-card {
@@ -719,19 +719,19 @@ html.dark .kaxxa-card-interactive:hover {
     0 22px 44px -16px rgba(0, 0, 0, 0.85);
 }
 
-/* Hero Patrimonial Escuro Premium (Mercury / Private Banking) */
+/* Kaxxa forest hero */
 .kaxxa-wealth-hero,
 .kaxxa-hero-card,
 .kaxxa-dark-card {
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(560px 260px at 92% -10%, rgba(16, 185, 129, 0.28), transparent 64%),
-    radial-gradient(420px 240px at 8% 110%, rgba(60, 126, 237, 0.19), transparent 65%),
-    linear-gradient(135deg, #17182F 0%, #111326 60%, #0B0D1B 100%);
-  color: #F5F4FF;
+    radial-gradient(540px 240px at 88% -8%, rgba(110, 231, 183, 0.22), transparent 65%),
+    radial-gradient(420px 240px at 2% 112%, rgba(34, 197, 94, 0.16), transparent 68%),
+    linear-gradient(135deg, #0B3021 0%, #0F5138 56%, #073523 100%);
+  color: #F0F8F3;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 22px;
+  border-radius: 18px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     0 20px 44px -20px rgba(6, 18, 13, 0.55);
@@ -764,7 +764,7 @@ html.dark .kaxxa-card-interactive:hover {
 
 html.dark .kaxxa-v3-dock,
 html.dark .kaxxa-liquid-dock {
-  background: rgba(17, 18, 37, 0.84);
+  background: rgba(17, 24, 22, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: 0 22px 46px -14px rgba(0, 0, 0, 0.78);
 }
@@ -1478,7 +1478,7 @@ html.dark .kaxxa-fluted-rays {
 }
 
 html.dark .kaxxa-gradient-text {
-  background-image: linear-gradient(95deg, #6EE7B7 0%, #22C55E 35%, #10B981 68%, #D6D1FF 100%);
+  background-image: linear-gradient(95deg, #6EE7B7 0%, #22C55E 35%, #10B981 68%, #A9E6C1 100%);
   background-size: 220% auto;
   -webkit-background-clip: text;
   background-clip: text;
@@ -1723,16 +1723,14 @@ html.dark .kaxxa-gradient-text {
    KAXXA HORIZON OS — SIDEBAR EXECUTIVA, TOPBAR & COREOGRAFIA DE GRÁFICOS
 ========================================================================= */
 .kaxxa-os-sidebar {
-  background: linear-gradient(180deg, #073625 0%, #0A3F2D 58%, #062C20 100%);
-  color: #F0F5F3;
-  border-right: 1px solid rgba(255, 255, 255, .08);
-  box-shadow: 16px 0 42px -28px rgba(4, 42, 28, .38);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
+  background: #FBFCFA;
+  color: var(--kaxxa-ink);
+  border-right: 1px solid rgba(13, 42, 28, .08);
+  box-shadow: 10px 0 35px -28px rgba(4, 42, 28, .22);
 }
 
 html.dark .kaxxa-os-sidebar {
-  background: linear-gradient(180deg, #061D15 0%, #082B1E 58%, #04160F 100%);
+  background: linear-gradient(180deg, #0D1914 0%, #101E17 100%);
   color: #F0F5F3;
   border-right: 1px solid rgba(255, 255, 255, .08);
   box-shadow: 12px 0 38px -30px rgba(0, 0, 0, .55);
@@ -1748,21 +1746,21 @@ html.dark .kaxxa-os-sidebar {
   border-radius: 11px;
   font-size: 13px;
   font-weight: 500;
-  color: rgba(235, 246, 239, .70);
+  color: #64736A;
   transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
               color 180ms cubic-bezier(0.22, 1, 0.36, 1),
               transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .kaxxa-os-nav-item:hover {
-  color: #FFFFFF;
-  background: rgba(255, 255, 255, .08);
+  color: #123D2C;
+  background: #F0F5F0;
 }
 
 .kaxxa-os-nav-item-active {
-  color: #FFFFFF !important;
-  background: linear-gradient(105deg, rgba(16, 185, 129, .24), rgba(16, 185, 129, .10)) !important;
-  box-shadow: inset 0 0 0 1px rgba(110, 231, 183, .20), 0 8px 20px -14px rgba(0, 0, 0, .55);
+  color: #0F6E4A !important;
+  background: #E8F3EB !important;
+  box-shadow: inset 0 0 0 1px rgba(15, 110, 74, .08);
 }
 
 .kaxxa-os-nav-item-active::before {
@@ -1773,13 +1771,21 @@ html.dark .kaxxa-os-sidebar {
   bottom: 9px;
   width: 3px;
   border-radius: 0 4px 4px 0;
-  background: #6EE7B7;
-  box-shadow: 0 0 12px rgba(110, 231, 183, .48);
+  background: #0F6E4A;
 }
 
-.kaxxa-os-nav-item-active svg { color: #6EE7B7 !important; }
-html.dark .kaxxa-os-nav-item { color: rgba(235, 246, 239, .70); }
-html.dark .kaxxa-os-nav-item:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+.kaxxa-os-nav-item-active svg { color: #0F6E4A !important; }
+html.dark .kaxxa-os-nav-item { color: #9CAC9F; }
+html.dark .kaxxa-os-nav-item:hover { color: #F4FAF5; background: rgba(255, 255, 255, .06); }
+html.dark .kaxxa-os-nav-item-active { color: #A9E6C1 !important; background: rgba(16, 185, 129, .13) !important; }
+html.dark .kaxxa-os-nav-item-active svg { color: #70D49B !important; }
+
+.kaxxa-sidebar-create {
+  color: #fff;
+  background: linear-gradient(135deg, #0F6E4A 0%, #064E3B 100%);
+  box-shadow: 0 8px 18px -12px rgba(5, 80, 50, .75);
+}
+.kaxxa-sidebar-create:hover { filter: brightness(1.08); }
 
 .kaxxa-mobile-nav {
   min-height: 66px;
@@ -1818,15 +1824,47 @@ html.dark .kaxxa-mobile-nav-active { color: #34D399 !important; }
 }
 
 .kaxxa-os-topbar {
-  background: rgba(247, 250, 248, 0.92);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--kaxxa-border);
+  background: transparent;
+  border-bottom: 0;
 }
 
 html.dark .kaxxa-os-topbar {
-  background: rgba(9, 20, 14, 0.88);
-  border-bottom: 1px solid var(--kaxxa-border);
+  background: transparent;
+}
+
+.kaxxa-topbar-inner {
+  height: 64px;
+  margin: 10px 16px 0;
+  width: auto;
+  max-width: none;
+  padding: 0 18px;
+  border: 1px solid var(--kaxxa-border);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 6px 22px -18px rgba(13, 40, 25, .32);
+}
+html.dark .kaxxa-topbar-inner {
+  background: rgba(17, 24, 22, .94);
+}
+
+.kaxxa-period-bar {
+  background: var(--kaxxa-surface);
+  border: 1px solid var(--kaxxa-border);
+  border-radius: 14px;
+  box-shadow: 0 5px 20px -18px rgba(13, 40, 25, .3);
+}
+
+.kaxxa-dashboard-kicker {
+  color: #0F6E4A;
+  letter-spacing: .13em;
+}
+html.dark .kaxxa-dashboard-kicker { color: #77D69E; }
+
+.kaxxa-dashboard-title {
+  font-size: clamp(2rem, 3vw, 2.75rem);
+  letter-spacing: -.055em;
+  line-height: 1.06;
+  font-weight: 650;
 }
 
 @keyframes kaxxaSpringIn {
