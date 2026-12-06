@@ -40,7 +40,7 @@ import { subscriptionService, getTrialRemainingText } from '@/lib/services/subsc
 import { userProfileService } from '@/lib/services/userProfile';
 import { pullAllCloudDataToLocal } from '@/lib/services/cloudSync';
 import { isAdminEmail } from '@/lib/admin';
-import { playPopSound, playClickSound, playPageSound } from '@/lib/utils/sound';
+import { playPageSound, playUiSound, soundForElement, unlockAudio } from '@/lib/utils/sound';
 
 function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -300,12 +300,23 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
   // Sons: clique em qualquer botão/link e um sopro suave ao trocar de página
   useEffect(() => {
+    const findClickable = (start: HTMLElement | null): Element | null => {
+      if (!start) return null;
+      const direct = start.closest('button, a, [role="button"], [role="tab"], [role="switch"], [role="menuitem"], [role="option"], select, summary, input[type="checkbox"], input[type="radio"], label');
+      if (direct) return direct;
+      // Linhas e cartões clicáveis feitos com <div onClick>: reconhece pelo cursor de mão
+      let el: HTMLElement | null = start;
+      for (let i = 0; el && i < 5; i++, el = el.parentElement) {
+        if (window.getComputedStyle(el).cursor === 'pointer') return el;
+      }
+      return null;
+    };
     const handlePointerDown = (e: PointerEvent) => {
+      unlockAudio();
       if (e.button !== 0) return;
-      const target = e.target as HTMLElement | null;
-      const interactive = target?.closest('button, a, [role="button"], select, input[type="checkbox"], input[type="radio"], label[for]');
-      if (!interactive || (interactive as HTMLButtonElement).disabled) return;
-      playClickSound();
+      const interactive = findClickable(e.target as HTMLElement | null);
+      if (!interactive || (interactive as HTMLButtonElement).disabled || interactive.getAttribute('aria-disabled') === 'true') return;
+      playUiSound(soundForElement(interactive));
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const ripple = document.createElement('span');
         ripple.className = 'kaxxa-click-ripple';
@@ -315,8 +326,20 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         window.setTimeout(() => ripple.remove(), 440);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      unlockAudio();
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const el = document.activeElement as HTMLElement | null;
+      if (el && el.matches('button, a, [role="button"], [role="tab"], select, input[type="checkbox"], input[type="radio"]')) {
+        playUiSound(soundForElement(el));
+      }
+    };
     document.addEventListener('pointerdown', handlePointerDown, { passive: true });
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const lastPathRef = useRef(pathname);
@@ -670,7 +693,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   key={opt.href}
                   type="button"
                   onClick={() => {
-                    playPopSound();
                     setIsQuickCreateOpen(false);
                     const [targetPath] = opt.href.split('?');
                     if (pathname === targetPath) {
@@ -916,7 +938,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={() => {
-            playPopSound();
             setIsQuickCreateOpen(prev => !prev);
           }}
           className="kaxxa-mobile-nav-create w-11 h-11 -mt-5 rounded-2xl flex items-center justify-center"

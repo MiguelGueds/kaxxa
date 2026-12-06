@@ -1,8 +1,15 @@
-// Motor acústico minimalista de alta relojoaria / cerâmica fosca via Web Audio API (0ms latência)
+// Motor de micro-sons do Kaxxa (Web Audio API, sem arquivos, latência ~0).
+// Cada tipo de ação tem um som próprio; tudo passa por um volume geral e um compressor
+// para soar presente sem estourar.
+
+export type UiSound = 'tap' | 'nav' | 'toggle' | 'primary' | 'danger' | 'page' | 'pop' | 'success';
 
 let audioCtx: AudioContext | null = null;
+let master: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
-let lastClickAt = 0;
+let lastPlayAt = 0;
+
+const MASTER_VOLUME = 0.9;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -12,10 +19,15 @@ function getAudioContext(): AudioContext | null {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctx) return null;
-      audioCtx = new Ctx();
-    }
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
+      audioCtx = new Ctx({ latencyHint: 'interactive' });
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-18, audioCtx.currentTime);
+      comp.knee.setValueAtTime(12, audioCtx.currentTime);
+      comp.ratio.setValueAtTime(4, audioCtx.currentTime);
+      master = audioCtx.createGain();
+      master.gain.setValueAtTime(MASTER_VOLUME, audioCtx.currentTime);
+      master.connect(comp);
+      comp.connect(audioCtx.destination);
     }
     return audioCtx;
   } catch {
@@ -23,180 +35,151 @@ function getAudioContext(): AudioContext | null {
   }
 }
 
-function getVelvetNoiseBuffer(ctx: AudioContext): AudioBuffer {
+/** Toca só depois que o áudio estiver liberado (o 1º toque da página não se perde). */
+function withRunningContext(play: (ctx: AudioContext, out: AudioNode) => void) {
+  const ctx = getAudioContext();
+  if (!ctx || !master) return;
+  const out = master;
+  if (ctx.state === 'running') {
+    play(ctx, out);
+  } else {
+    ctx.resume().then(() => play(ctx, out)).catch(() => {});
+  }
+}
+
+/** Libera o áudio no primeiro gesto do usuário (chamar num pointerdown/keydown). */
+export function unlockAudio(): void {
+  const ctx = getAudioContext();
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+}
+
+function getNoise(ctx: AudioContext): AudioBuffer {
   if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) return noiseBuffer;
-  const length = Math.floor(ctx.sampleRate * 0.018); // 18ms micro-impulso
+  const length = Math.floor(ctx.sampleRate * 0.2);
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = buffer.getChannelData(0);
-  for (let i = 0; i < length; i++) {
-    const env = Math.pow(1 - i / length, 2.6);
-    data[i] = (Math.random() * 2 - 1) * env;
-  }
+  for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
   noiseBuffer = buffer;
   return buffer;
 }
 
-/**
- * Toque mecânico suave tipo cerâmica fosca / Apple Force Touch (14ms, grave-médio aveludado, zero "bip" agudo)
- */
-export function playClickSound(): void {
+/** Tom senoidal com envelope rápido e queda de frequência opcional. */
+function tone(ctx: AudioContext, out: AudioNode, opts: { freq: number; to?: number; at?: number; dur: number; vol: number; type?: OscillatorType; lowpass?: number }) {
+  const start = ctx.currentTime + (opts.at || 0);
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = opts.type || 'sine';
+  osc.frequency.setValueAtTime(opts.freq, start);
+  if (opts.to) osc.frequency.exponentialRampToValueAtTime(opts.to, start + opts.dur);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.linearRampToValueAtTime(opts.vol, start + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + opts.dur);
+  let node: AudioNode = osc;
+  if (opts.lowpass) {
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(opts.lowpass, start);
+    osc.connect(f);
+    node = f;
+  }
+  node.connect(gain);
+  gain.connect(out);
+  osc.start(start);
+  osc.stop(start + opts.dur + 0.02);
+}
+
+/** Estalo de ruído filtrado (textura de “clique” físico). */
+function tick(ctx: AudioContext, out: AudioNode, opts: { freq: number; q?: number; dur: number; vol: number; at?: number; sweepTo?: number }) {
+  const start = ctx.currentTime + (opts.at || 0);
+  const src = ctx.createBufferSource();
+  src.buffer = getNoise(ctx);
+  const band = ctx.createBiquadFilter();
+  band.type = 'bandpass';
+  band.Q.setValueAtTime(opts.q ?? 2.2, start);
+  band.frequency.setValueAtTime(opts.freq, start);
+  if (opts.sweepTo) band.frequency.exponentialRampToValueAtTime(opts.sweepTo, start + opts.dur);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.linearRampToValueAtTime(opts.vol, start + Math.min(0.02, opts.dur / 4));
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + opts.dur);
+  src.connect(band);
+  band.connect(gain);
+  gain.connect(out);
+  src.start(start);
+  src.stop(start + opts.dur + 0.02);
+}
+
+const SOUNDS: Record<UiSound, (ctx: AudioContext, out: AudioNode) => void> = {
+  // Botão comum: toque firme e curto
+  tap: (c, o) => {
+    tone(c, o, { freq: 240, to: 120, dur: 0.05, vol: 0.32, lowpass: 900 });
+    tick(c, o, { freq: 2400, dur: 0.018, vol: 0.16 });
+  },
+  // Link / menu de navegação: “tic” leve e mais agudo
+  nav: (c, o) => {
+    tone(c, o, { freq: 720, to: 560, dur: 0.06, vol: 0.16 });
+    tick(c, o, { freq: 3200, dur: 0.014, vol: 0.12 });
+  },
+  // Liga/desliga, abas, filtros, caixas de seleção
+  toggle: (c, o) => {
+    tone(c, o, { freq: 520, dur: 0.045, vol: 0.15 });
+    tone(c, o, { freq: 780, dur: 0.06, vol: 0.13, at: 0.035 });
+  },
+  // Ação principal (salvar, lançar, criar)
+  primary: (c, o) => {
+    tone(c, o, { freq: 392, dur: 0.09, vol: 0.2, lowpass: 2000 });
+    tone(c, o, { freq: 587.3, dur: 0.12, vol: 0.17, at: 0.045, lowpass: 2400 });
+  },
+  // Excluir / sair: grave e seco
+  danger: (c, o) => {
+    tone(c, o, { freq: 180, to: 70, dur: 0.12, vol: 0.34, lowpass: 600 });
+    tick(c, o, { freq: 900, dur: 0.03, vol: 0.1 });
+  },
+  // Troca de página: sopro curto subindo
+  page: (c, o) => {
+    tick(c, o, { freq: 420, q: 1.2, dur: 0.16, vol: 0.22, sweepTo: 1600 });
+    tone(c, o, { freq: 330, dur: 0.1, vol: 0.06, at: 0.05 });
+  },
+  // Abrir menu, modal ou popover
+  pop: (c, o) => {
+    tone(c, o, { freq: 300, to: 520, dur: 0.07, vol: 0.2, lowpass: 1800 });
+  },
+  // Confirmação de algo salvo
+  success: (c, o) => {
+    [523.25, 659.25, 783.99].forEach((f, i) => tone(c, o, { freq: f, dur: 0.16, vol: 0.13, at: i * 0.05, lowpass: 3000 }));
+  },
+};
+
+export function playUiSound(kind: UiSound): void {
   const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  if (nowMs - lastClickAt < 32) return;
-  lastClickAt = nowMs;
-
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
-    const now = ctx.currentTime;
-
-    // Camada 1: corpo grave-quente amortecido (sensação tátil física de titânio/cerâmica)
-    const bodyOsc = ctx.createOscillator();
-    const bodyFilter = ctx.createBiquadFilter();
-    const bodyGain = ctx.createGain();
-
-    bodyOsc.type = 'sine';
-    bodyOsc.frequency.setValueAtTime(175, now);
-    bodyOsc.frequency.exponentialRampToValueAtTime(68, now + 0.016);
-
-    bodyFilter.type = 'lowpass';
-    bodyFilter.frequency.setValueAtTime(480, now);
-
-    bodyGain.gain.setValueAtTime(0.0001, now);
-    bodyGain.gain.linearRampToValueAtTime(0.052, now + 0.0018);
-    bodyGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.018);
-
-    bodyOsc.connect(bodyFilter);
-    bodyFilter.connect(bodyGain);
-    bodyGain.connect(ctx.destination);
-    bodyOsc.start(now);
-    bodyOsc.stop(now + 0.02);
-
-    // Camada 2: micro-textura seca de relojoaria (8ms filtrados, sem tom musical)
-    const noiseSrc = ctx.createBufferSource();
-    noiseSrc.buffer = getVelvetNoiseBuffer(ctx);
-
-    const band = ctx.createBiquadFilter();
-    band.type = 'bandpass';
-    band.frequency.setValueAtTime(1280, now);
-    band.Q.setValueAtTime(2.6, now);
-
-    const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.015, now);
-    noiseGain.gain.exponentialRampToValueAtTime(0.0004, now + 0.009);
-
-    noiseSrc.connect(band);
-    band.connect(noiseGain);
-    noiseGain.connect(ctx.destination);
-    noiseSrc.start(now);
-    noiseSrc.stop(now + 0.012);
-  } catch {}
+  // Evita duplicar o mesmo clique (pointerdown + foco etc.), mas sem engolir cliques rápidos
+  if (kind !== 'page' && nowMs - lastPlayAt < 18) return;
+  lastPlayAt = nowMs;
+  withRunningContext((ctx, out) => {
+    try {
+      SOUNDS[kind](ctx, out);
+    } catch {}
+  });
 }
 
-/**
- * Abertura aveludada discreta (quinta harmônica grave filtrada — abrir menu "+", modais ou alternar visão)
- */
-export function playPopSound(): void {
-  const ctx = getAudioContext();
-  if (!ctx) return;
+export function playClickSound(): void { playUiSound('tap'); }
+export function playPopSound(): void { playUiSound('pop'); }
+export function playSuccessSound(): void { playUiSound('success'); }
+export function playPageSound(): void { playUiSound('page'); }
 
-  try {
-    const now = ctx.currentTime;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(680, now);
-    filter.connect(ctx.destination);
-
-    const freqs = [196.0, 293.66]; // G3 + D4 suave e arquitetônico
-    freqs.forEach((freq, idx) => {
-      const start = now + idx * 0.014;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, start);
-
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(idx === 0 ? 0.036 : 0.028, start + 0.005);
-      gain.gain.exponentialRampToValueAtTime(0.0005, start + 0.055);
-
-      osc.connect(gain);
-      gain.connect(filter);
-      osc.start(start);
-      osc.stop(start + 0.06);
-    });
-  } catch {}
-}
-
-/**
- * Acorde quente minimalista de confirmação (voicing grave-médio amortecido)
- */
-export function playSuccessSound(): void {
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
-    const now = ctx.currentTime;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(820, now);
-    filter.connect(ctx.destination);
-
-    const notes = [220.0, 277.18, 329.63]; // A3 -> C#4 -> E4
-    notes.forEach((freq, idx) => {
-      const start = now + idx * 0.032;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, start);
-
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(0.032, start + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0005, start + 0.13);
-
-      osc.connect(gain);
-      gain.connect(filter);
-      osc.start(start);
-      osc.stop(start + 0.14);
-    });
-  } catch {}
-}
-
-/**
- * Troca de página: um sopro curto e grave (ruído filtrado subindo), mais suave que o clique.
- */
-export function playPageSound(): void {
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
-    const now = ctx.currentTime;
-    const src = ctx.createBufferSource();
-    const length = Math.floor(ctx.sampleRate * 0.12);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) {
-      const t = i / length;
-      data[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * t) * 0.9;
-    }
-    src.buffer = buffer;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.Q.setValueAtTime(1.4, now);
-    filter.frequency.setValueAtTime(380, now);
-    filter.frequency.exponentialRampToValueAtTime(1150, now + 0.11);
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.05, now + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.12);
-
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-    src.start(now);
-    src.stop(now + 0.13);
-  } catch {}
+/** Decide o som certo para o elemento clicado. */
+export function soundForElement(el: Element): UiSound {
+  const text = `${el.getAttribute('title') || ''} ${el.getAttribute('aria-label') || ''} ${(el.textContent || '').slice(0, 40)}`.toLowerCase();
+  const cls = typeof (el as HTMLElement).className === 'string' ? (el as HTMLElement).className : '';
+  if (/excluir|remover|apagar|sair da conta|deletar/.test(text) || /is-danger|text-rose|kx-danger/.test(cls)) return 'danger';
+  if (/kaxxa-btn-primary|kx-btn-primary|kaxxa-sidebar-create/.test(cls)) return 'primary';
+  if (
+    el.hasAttribute('aria-pressed') ||
+    el.getAttribute('role') === 'tab' ||
+    el.getAttribute('role') === 'switch' ||
+    (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) ||
+    el.tagName === 'SELECT'
+  ) return 'toggle';
+  if (el.tagName === 'A') return 'nav';
+  return 'tap';
 }
