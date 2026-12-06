@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { PrivacyProvider, usePrivacy } from '@/app/contexts/PrivacyContext';
@@ -40,7 +40,7 @@ import { subscriptionService, getTrialRemainingText } from '@/lib/services/subsc
 import { userProfileService } from '@/lib/services/userProfile';
 import { pullAllCloudDataToLocal } from '@/lib/services/cloudSync';
 import { isAdminEmail } from '@/lib/admin';
-import { playPopSound } from '@/lib/utils/sound';
+import { playPopSound, playClickSound, playPageSound } from '@/lib/utils/sound';
 
 function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -297,6 +297,35 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       window.removeEventListener('focus', handleFocus);
     };
   }, [accessGranted]);
+
+  // Sons: clique em qualquer botão/link e um sopro suave ao trocar de página
+  useEffect(() => {
+    const handlePointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      const interactive = target?.closest('button, a, [role="button"], select, input[type="checkbox"], input[type="radio"], label[for]');
+      if (!interactive || (interactive as HTMLButtonElement).disabled) return;
+      playClickSound();
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const ripple = document.createElement('span');
+        ripple.className = 'kaxxa-click-ripple';
+        ripple.style.left = `${e.clientX}px`;
+        ripple.style.top = `${e.clientY}px`;
+        document.body.appendChild(ripple);
+        window.setTimeout(() => ripple.remove(), 440);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, []);
+
+  const lastPathRef = useRef(pathname);
+  useEffect(() => {
+    if (lastPathRef.current !== pathname) {
+      lastPathRef.current = pathname;
+      playPageSound();
+    }
+  }, [pathname]);
 
   const isAdmin = isAdminEmail(userInfo.email);
 
