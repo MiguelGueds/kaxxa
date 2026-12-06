@@ -4,6 +4,7 @@ import { secureDeleteRow } from './secureDelete';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { transactionsService } from './transactions';
 import { dbProxyUpsert, dbProxyBatchUpsert, dbProxySelect, dbProxyUpdate, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
+import { applyCardMeta, saveCardMeta, syncCardMetaFromCloud } from './cardMeta';
 
 export interface DbCard {
   id: string;
@@ -96,7 +97,7 @@ export const cardsService = {
     try {
       const rawUser = localStorage.getItem('kaxxa_user_cache');
       const userId = rawUser ? JSON.parse(rawUser)?.id || 'default' : 'default';
-      return getLocalCards(userId);
+      return applyCardMeta(getLocalCards(userId));
     } catch {
       return [];
     }
@@ -147,13 +148,14 @@ export const cardsService = {
       try {
         const proxyRows = await dbProxySelect<any>('credit_cards', user.id);
         if (proxyRows !== null) {
-          const formatted = proxyRows
+          await syncCardMetaFromCloud(user.id);
+          const formatted = applyCardMeta(proxyRows
             .map(c => ({
               ...c,
               credit_limit: Number(c.credit_limit || 0),
               limit_used: Number(c.limit_used || 0),
             }))
-            .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR')) as DbCard[];
+            .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR')) as DbCard[]);
           saveLocalCards(user.id, formatted);
           return formatted;
         }
@@ -171,11 +173,11 @@ export const cardsService = {
         .order('name', { ascending: true });
 
       if (!error && data !== null) {
-        const formatted = data.map(c => ({
+        const formatted = applyCardMeta(data.map(c => ({
           ...c,
           credit_limit: Number(c.credit_limit || 0),
           limit_used: Number(c.limit_used || 0),
-        })) as DbCard[];
+        })) as DbCard[]);
         saveLocalCards(user.id, formatted);
         return formatted;
       }
@@ -183,7 +185,16 @@ export const cardsService = {
       console.warn('Erro ao buscar cartões do Supabase, usando backup local:', err);
     }
 
-    return getLocalCards(user.id);
+    return applyCardMeta(getLocalCards(user.id));
+  },
+
+  /** Atualiza final, banco, bandeira ou cor de um cartão (guardados à parte da tabela). */
+  async updateCardDetails(id: string, details: { last_digits?: string; bank?: string; brand?: string; color?: string }): Promise<void> {
+    const user = await getAuthenticatedUser();
+    if (!user) return;
+    const currentLocal = getLocalCards(user.id);
+    saveLocalCards(user.id, currentLocal.map(c => (c.id === id ? { ...c, ...details } : c)));
+    await saveCardMeta(user.id, id, details);
   },
 
   async createCard(card: {
@@ -261,11 +272,17 @@ export const cardsService = {
     }
 
     if (insertedData) {
+      // A tabela não guarda final/banco/bandeira/cor: mantém o que foi digitado e salva à parte
       const saved = {
         ...insertedData,
+        bank: insertedData.bank || card.bank,
+        brand: insertedData.brand || card.brand,
+        last_digits: insertedData.last_digits && insertedData.last_digits !== '0000' ? insertedData.last_digits : card.last_digits,
+        color: insertedData.color || card.color,
         credit_limit: Number(insertedData.credit_limit || 0),
         limit_used: Number(insertedData.limit_used || 0),
       } as DbCard;
+      await saveCardMeta(user.id, saved.id, { last_digits: card.last_digits, bank: card.bank, brand: card.brand, color: card.color });
 
       const currentLocal = getLocalCards(user.id);
       saveLocalCards(user.id, [saved, ...currentLocal.filter(c => c.id !== saved.id)]);

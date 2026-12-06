@@ -76,7 +76,7 @@ function SettingsContent() {
   const [categoryType, setCategoryType] = useState('EXPENSE');
   const [categoryParentId, setCategoryParentId] = useState<string | null>(null);
   const [categoryParentName, setCategoryParentName] = useState<string>('');
-  const [categoryFilterType, setCategoryFilterType] = useState<'ALL' | 'EXPENSE' | 'INCOME'>('ALL');
+  const [categoryFilterType, setCategoryFilterType] = useState<'ALL' | 'EXPENSE' | 'INCOME'>('EXPENSE');
   const [categorySearch, setCategorySearch] = useState('');
 
   // Contas
@@ -957,315 +957,120 @@ function SettingsContent() {
           })
           .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 
+        const activeType: 'EXPENSE' | 'INCOME' = categoryFilterType === 'INCOME' ? 'INCOME' : 'EXPENSE';
+        const isIncomeView = activeType === 'INCOME';
+        const visibleParents = filteredParents.filter(p => (isIncomeView ? p.type === 'INCOME' : p.type !== 'INCOME'));
+        const typeColor = isIncomeView ? 'var(--kaxxa-accent)' : 'var(--kx-danger)';
+
         return (
-          <section className="space-y-4 kaxxa-reveal">
-            {/* Barra de Filtros + Busca de Categorias */}
-            {parentCategories.length > 0 && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="kaxxa-pill-bar rounded-full p-1 inline-flex items-center gap-0.5 self-start">
-                  {(
-                    [
-                      ['ALL', `Todas (${parentCategories.length})`],
-                      ['EXPENSE', `Despesas (${expenseParentsCount})`],
-                      ['INCOME', `Receitas (${incomeParentsCount})`],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setCategoryFilterType(key)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all ${
-                        categoryFilterType === key
-                          ? 'bg-[var(--kaxxa-dark)] dark:bg-[var(--kaxxa-accent)] text-white font-semibold'
-                          : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-medium'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <span className="hidden md:inline-block text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-                    {totalSubsCount} {totalSubsCount === 1 ? 'subcategoria' : 'subcategorias'}
-                  </span>
-                  <div className="relative flex-1 sm:w-64">
-                    <Search
-                      size={14}
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none"
-                    />
-                    <input
-                      type="text"
-                      value={categorySearch}
-                      onChange={e => setCategorySearch(e.target.value)}
-                      placeholder="Buscar categoria ou subcategoria..."
-                      className="w-full rounded-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] pl-9 pr-8 py-2 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
-                    />
-                    {categorySearch && (
-                      <button
-                        type="button"
-                        onClick={() => setCategorySearch('')}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
-                      >
-                        <X size={13} />
-                      </button>
-                    )}
-                  </div>
-                </div>
+          <section className="kaxxa-reveal">
+            {/* Cabeçalho: tipo + busca + nova categoria */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 pb-4">
+              <div className="ov-seg" role="group" aria-label="Tipo de categoria">
+                <button type="button" aria-pressed={!isIncomeView} onClick={() => setCategoryFilterType('EXPENSE')}>
+                  Despesas <span className="tabular-nums opacity-60">{expenseParentsCount}</span>
+                </button>
+                <button type="button" aria-pressed={isIncomeView} onClick={() => setCategoryFilterType('INCOME')}>
+                  Receitas <span className="tabular-nums opacity-60">{incomeParentsCount}</span>
+                </button>
               </div>
-            )}
-
-            {parentCategories.length === 0 ? (
-              <div className="kaxxa-card p-10 text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
-                  <Tag size={20} />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-[var(--kaxxa-ink)]">Nenhuma categoria cadastrada</p>
-                  <p className="text-xs text-[var(--kaxxa-muted)] mt-1">
-                    Crie categorias personalizadas para classificar seu extrato.
-                  </p>
+              <span className="hidden md:inline text-xs text-[var(--kaxxa-muted)] tabular-nums">
+                {totalSubsCount} {totalSubsCount === 1 ? 'subcategoria' : 'subcategorias'} no total
+              </span>
+              <div className="flex items-center gap-2 sm:ml-auto">
+                <div className="relative flex-1 sm:w-60">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none" />
+                  <input
+                    type="text"
+                    value={categorySearch}
+                    onChange={e => setCategorySearch(e.target.value)}
+                    placeholder="Buscar categoria…"
+                    className="w-full h-8 rounded-lg bg-transparent border border-[var(--kaxxa-border)] pl-8 pr-7 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] outline-none focus:border-[var(--kaxxa-accent)]"
+                  />
+                  {categorySearch && (
+                    <button type="button" onClick={() => setCategorySearch('')} aria-label="Limpar busca" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]">
+                      <X size={13} />
+                    </button>
+                  )}
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleOpenMainCategoryModal()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold kaxxa-btn-primary"
+                  onClick={() => handleOpenMainCategoryModal(activeType)}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium kaxxa-btn-primary whitespace-nowrap"
                 >
                   <Plus size={13} />
-                  <span>Criar categoria</span>
+                  {isIncomeView ? 'Nova receita' : 'Nova despesa'}
                 </button>
               </div>
-            ) : filteredParents.length === 0 ? (
-              <div className="kaxxa-card p-8 text-center text-xs text-[var(--kaxxa-muted)]">
-                Nenhuma categoria encontrada para o filtro atual.
+            </div>
+
+            {visibleParents.length === 0 ? (
+              <div className="border-t border-[var(--kaxxa-border)] py-12 text-center">
+                <Tag size={18} className="mx-auto text-[var(--kaxxa-muted)]" />
+                <p className="mt-3 text-sm text-[var(--kaxxa-ink)]">
+                  {q ? 'Nenhuma categoria encontrada.' : isIncomeView ? 'Nenhuma categoria de receita ainda.' : 'Nenhuma categoria de despesa ainda.'}
+                </p>
+                {!q && (
+                  <button type="button" onClick={() => handleOpenMainCategoryModal(activeType)} className="mt-3 text-xs font-medium kaxxa-accent-text hover:underline">
+                    Criar a primeira
+                  </button>
+                )}
               </div>
-            ) : (() => {
-              const expenseList = filteredParents.filter(p => p.type !== 'INCOME');
-              const incomeList = filteredParents.filter(p => p.type === 'INCOME');
-
-              const renderCategoryCard = (parent: Category) => {
-                const subs = categories
-                  .filter(c => c.parent_id === parent.id)
-                  .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-                const isIncome = parent.type === 'INCOME';
-                const isExpanded = Boolean(q) || Boolean(expandedCategoryIds[parent.id]);
-
-                return (
-                  <div
-                    key={parent.id}
-                    className="kaxxa-card overflow-hidden flex flex-col"
-                  >
-                    {/* Cabeçalho editorial recolhível da categoria principal */}
-                    <div
-                      onClick={() =>
-                        setExpandedCategoryIds(prev => ({ ...prev, [parent.id]: !prev[parent.id] }))
-                      }
-                      className={`px-4 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-[var(--kaxxa-surface-muted)] transition-colors ${
-                        isExpanded ? 'border-b border-[var(--kaxxa-border)]' : ''
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`w-1 h-6 rounded-full shrink-0 ${
-                            isIncome ? 'bg-[#10B981]' : 'bg-rose-500'
-                          }`}
-                        />
+            ) : (
+              <ul className="kx-cat-list">
+                {visibleParents.map(parent => {
+                  const subs = categories
+                    .filter(c => c.parent_id === parent.id)
+                    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+                  return (
+                    <li key={parent.id} className="kx-cat-row">
+                      <div className="kx-cat-main">
+                        <i style={{ background: typeColor }} />
                         <div className="min-w-0">
-                          <h4 className="text-sm font-semibold text-[var(--kaxxa-ink)] truncate">
-                            {parent.name}
-                          </h4>
-                          <span className="text-[11px] text-[var(--kaxxa-muted)] block">
-                            {subs.length === 0
-                              ? 'Sem subcategorias'
-                              : `${subs.length} ${subs.length === 1 ? 'subcategoria' : 'subcategorias'}`}
-                          </span>
+                          <p className="kx-cat-name">{parent.name}</p>
+                          <p className="kx-cat-meta">
+                            {subs.length === 0 ? 'Sem subcategorias' : `${subs.length} ${subs.length === 1 ? 'subcategoria' : 'subcategorias'}`}
+                          </p>
                         </div>
-                      </div>
-
-                      <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenSubCategoryModal(parent)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--kaxxa-surface-muted)] hover:bg-[var(--kaxxa-accent-soft)] text-[var(--kaxxa-ink)] hover:text-[var(--kaxxa-accent)] text-[11px] font-semibold transition-colors"
-                          title="Adicionar subcategoria"
-                        >
-                          <Plus size={11} />
-                          <span className="hidden sm:inline">Sub</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditCategoryModal(parent)}
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
-                          title="Editar categoria"
-                        >
-                          <Pencil size={12.5} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDeleteTarget({
-                              type: 'CATEGORY',
-                              id: parent.id,
-                              name: parent.name,
-                              subWarning:
-                                subs.length > 0
-                                  ? `Esta categoria possui ${subs.length} subcategoria(s) vinculada(s) que também serão removidas.`
-                                  : undefined,
-                            })
-                          }
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                          title="Excluir categoria"
-                        >
-                          <Trash2 size={12.5} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedCategoryIds(prev => ({ ...prev, [parent.id]: !prev[parent.id] }))
-                          }
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
-                          title={isExpanded ? 'Recolher subcategorias' : 'Expandir subcategorias'}
-                        >
-                          <ChevronDown
-                            size={14}
-                            className={`transition-transform duration-150 ${isExpanded ? 'rotate-180' : ''}`}
-                          />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Subcategorias expansíveis (só aparecem ao abrir ou ao buscar) */}
-                    {isExpanded && (
-                      subs.length === 0 ? (
-                        <div className="px-4 py-2.5">
+                        <div className="kx-cat-actions">
+                          <button type="button" onClick={() => handleOpenSubCategoryModal(parent)} title="Adicionar subcategoria"><Plus size={14} /></button>
+                          <button type="button" onClick={() => handleOpenEditCategoryModal(parent)} title="Editar categoria"><Pencil size={13} /></button>
                           <button
                             type="button"
-                            onClick={() => handleOpenSubCategoryModal(parent)}
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-accent)] transition-colors"
+                            className="is-danger"
+                            title="Excluir categoria"
+                            onClick={() =>
+                              setDeleteTarget({
+                                type: 'CATEGORY',
+                                id: parent.id,
+                                name: parent.name,
+                                subWarning: subs.length > 0 ? `Esta categoria possui ${subs.length} subcategoria(s) vinculada(s) que também serão removidas.` : undefined,
+                              })
+                            }
                           >
-                            <Plus size={12} />
-                            <span>Adicionar subcategoria em {parent.name}</span>
+                            <Trash2 size={13} />
                           </button>
                         </div>
-                      ) : (
-                        <div className="divide-y divide-[var(--kaxxa-border)] max-h-60 overflow-y-auto custom-scrollbar">
+                      </div>
+                      {subs.length > 0 && (
+                        <div className="kx-cat-subs">
                           {subs.map(sub => {
-                            const isHighlighted = q && sub.name.toLowerCase().includes(q);
+                            const hit = Boolean(q) && sub.name.toLowerCase().includes(q);
                             return (
-                              <div
-                                key={sub.id}
-                                className={`px-4 py-2 flex items-center justify-between gap-2 transition-colors hover:bg-[var(--kaxxa-surface-muted)] ${
-                                  isHighlighted ? 'bg-[var(--kaxxa-accent-soft)]' : ''
-                                }`}
-                              >
-                                <div className="flex items-center gap-2.5 min-w-0 pl-2">
-                                  <span
-                                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                      isIncome ? 'bg-[#10B981]' : 'bg-rose-400'
-                                    }`}
-                                  />
-                                  <span className="text-xs font-medium text-[var(--kaxxa-ink)] truncate">
-                                    {sub.name}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenEditCategoryModal(sub)}
-                                    className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
-                                    title="Editar subcategoria"
-                                  >
-                                    <Pencil size={12} />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setDeleteTarget({ type: 'CATEGORY', id: sub.id, name: sub.name })}
-                                    className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                                    title="Excluir subcategoria"
-                                  >
-                                    <Trash2 size={12} />
-                                  </button>
-                                </div>
-                              </div>
+                              <span key={sub.id} className={`kx-chip ${hit ? 'is-hit' : ''}`}>
+                                <span className="truncate">{sub.name}</span>
+                                <button type="button" onClick={() => handleOpenEditCategoryModal(sub)} title={`Editar ${sub.name}`}><Pencil size={11} /></button>
+                                <button type="button" className="is-danger" onClick={() => setDeleteTarget({ type: 'CATEGORY', id: sub.id, name: sub.name })} title={`Excluir ${sub.name}`}><X size={12} /></button>
+                              </span>
                             );
                           })}
                         </div>
-                      )
-                    )}
-                  </div>
-                );
-              };
-
-              return (
-                <div className="space-y-6">
-                  {/* SEÇÃO 1: DESPESAS (SAÍDAS) */}
-                  {(categoryFilterType === 'ALL' || categoryFilterType === 'EXPENSE') && expenseList.length > 0 && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--kaxxa-border)]">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                            <ArrowUpRight size={15} />
-                          </div>
-                          <div>
-                            <h3 className="text-sm font-semibold text-[var(--kaxxa-ink)]">
-                              Despesas (Saídas)
-                            </h3>
-                            <p className="text-[11px] text-[var(--kaxxa-muted)]">
-                              {expenseList.length} {expenseList.length === 1 ? 'categoria' : 'categorias'} de gastos e contas
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenMainCategoryModal('EXPENSE')}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/10 hover:bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-semibold transition-colors"
-                        >
-                          <Plus size={12} />
-                          <span>Nova despesa</span>
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
-                        {expenseList.map(renderCategoryCard)}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* SEÇÃO 2: RECEITAS (ENTRADAS) */}
-                  {(categoryFilterType === 'ALL' || categoryFilterType === 'INCOME') && incomeList.length > 0 && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--kaxxa-border)]">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
-                            <ArrowDownLeft size={15} />
-                          </div>
-                          <div>
-                            <h3 className="text-sm font-semibold text-[var(--kaxxa-ink)]">
-                              Receitas (Entradas)
-                            </h3>
-                            <p className="text-[11px] text-[var(--kaxxa-muted)]">
-                              {incomeList.length} {incomeList.length === 1 ? 'categoria' : 'categorias'} de ganhos e rendimentos
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenMainCategoryModal('INCOME')}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full kaxxa-accent-bg-soft hover:opacity-85 text-xs font-semibold transition-opacity"
-                        >
-                          <Plus size={12} />
-                          <span>Nova receita</span>
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
-                        {incomeList.map(renderCategoryCard)}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
         );
       })()}

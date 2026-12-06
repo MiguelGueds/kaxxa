@@ -467,3 +467,20 @@ export function BarList({ items, concealed, emptyText }: {
     </ul>
   );
 }
+
+/** Converte o nome de uma subcategoria no nome da categoria principal (para gráficos consolidados). */
+export function makeParentResolver(cats: { id: string; name: string; parentId?: string | null; parent_id?: string | null }[]) {
+  const byId = new Map(cats.map(c => [c.id, c]));
+  const map = new Map<string, string>();
+  cats.forEach(c => {
+    const pid = c.parentId ?? c.parent_id;
+    const parent = pid ? byId.get(pid) : undefined;
+    map.set(c.name.trim().toLowerCase(), parent ? parent.name : c.name);
+  });
+  return (name?: string | null): string => {
+    const raw = (name || '').trim();
+    if (!raw) return 'Sem categoria';
+    const base = raw.includes('/') ? raw.split('/')[0].trim() || raw : raw;
+    return map.get(raw.toLowerCase()) || map.get(base.toLowerCase()) || base;
+  };
+}

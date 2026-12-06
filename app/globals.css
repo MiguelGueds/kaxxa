@@ -2539,3 +2539,23 @@ html.dark .dashboard-content :is(.kaxxa-hero-card, .rounded-2xl.border.bg-\[var\
   padding-right: 0;
 }
 .dashboard-content .bg-gradient-to-r.from-\[\#0F6E4A\] { background: var(--kaxxa-accent); }
+
+/* Configurações › Categorias: lista enxuta com subcategorias em chips */
+.kx-cat-list { border-top: 1px solid var(--kaxxa-border); }
+.kx-cat-row { padding: 14px 0; border-bottom: 1px solid var(--kaxxa-border); }
+.kx-cat-main { display: flex; align-items: center; gap: 12px; }
+.kx-cat-main > i { width: 3px; height: 26px; border-radius: 3px; flex-shrink: 0; }
+.kx-cat-name { font-size: 14px; font-weight: 500; color: var(--kaxxa-ink); }
+.kx-cat-meta { font-size: 12px; color: var(--kaxxa-muted); }
+.kx-cat-actions { margin-left: auto; display: flex; gap: 2px; opacity: .55; transition: opacity .15s; }
+.kx-cat-row:hover .kx-cat-actions, .kx-cat-actions:focus-within { opacity: 1; }
+.kx-cat-actions button, .kx-chip button { display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; color: var(--kaxxa-muted); transition: color .15s, background .15s; }
+.kx-cat-actions button { width: 30px; height: 30px; }
+.kx-cat-actions button:hover, .kx-chip button:hover { color: var(--kaxxa-ink); background: var(--kaxxa-surface-muted); }
+.kx-cat-actions button.is-danger:hover, .kx-chip button.is-danger:hover { color: var(--kx-danger); }
+.kx-cat-subs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0 15px; }
+.kx-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 220px; height: 26px; padding: 0 3px 0 10px; border-radius: 7px; border: 1px solid var(--kaxxa-border); font-size: 12px; color: var(--kaxxa-ink); }
+.kx-chip.is-hit { border-color: var(--kaxxa-accent); }
+.kx-chip button { width: 20px; height: 20px; opacity: 0; }
+.kx-chip:hover button, .kx-chip:focus-within button { opacity: 1; }
+@media (hover: none) { .kx-chip button, .kx-cat-actions { opacity: 1; } }

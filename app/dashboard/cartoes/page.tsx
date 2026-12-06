@@ -36,7 +36,9 @@ import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
 import { PortalModal } from '@/app/components/PortalModal';
 import { CategoryPicker } from '@/app/components/CategoryPicker';
-import { SpendingTimeline, Breakdown, BarList, toSlices, type SpendingPoint } from '@/app/dashboard/OverviewCharts';
+import { SpendingTimeline, Breakdown, BarList, toSlices, makeParentResolver, type SpendingPoint } from '@/app/dashboard/OverviewCharts';
+
+const hasRealDigits = (digits?: string) => Boolean(digits && /^\d{4}$/.test(digits) && digits !== '0000');
 
 const CARD_MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const CARD_MONTHS_FULL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -826,8 +828,11 @@ export default function MinhasFaturasPage() {
   }, [allExpensesWithProjections]);
 
   const invoiceCategories = useMemo(
-    () => toSlices(monthExpenses.map(e => ({ name: e.category, amount: e.amount }))),
-    [monthExpenses],
+    () => {
+      const toParent = makeParentResolver(categoriesList);
+      return toSlices(monthExpenses.map(e => ({ name: toParent(e.category), amount: e.amount })));
+    },
+    [monthExpenses, categoriesList],
   );
 
   const futureCommitted = useMemo(
@@ -1459,6 +1464,19 @@ export default function MinhasFaturasPage() {
     setCustomPaymentAmount('');
   };
 
+  // Final do cartão: a tabela do banco não guarda, então editamos aqui e salvamos à parte
+  const handleEditCardDigits = async (card: CardItem) => {
+    const typed = window.prompt(`Últimos 4 dígitos do cartão ${card.name}`, hasRealDigits(card.lastDigits) ? card.lastDigits : '');
+    if (typed === null) return;
+    const digits = typed.replace(/\D/g, '').slice(-4);
+    if (digits.length !== 4) {
+      window.alert('Digite os 4 últimos números do cartão.');
+      return;
+    }
+    setCards(prev => prev.map(c => (c.id === card.id ? { ...c, lastDigits: digits } : c)));
+    await cardsService.updateCardDetails(card.id, { last_digits: digits });
+  };
+
   // Excluir Lançamento (individual ou todas as parcelas relacionadas)
   const handleDeleteExpense = async (id: string, deleteAllRelated = false) => {
     const target = expenses.find(e => e.id === id);
@@ -1735,51 +1753,12 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
           </div>
         )}
 
-        <div className="kx-analytics">
-          <section className="ov-sec">
-            <header className="ov-head">
-              <h2>Faturas por mês</h2>
-              <span>R$ {isConcealed ? '•••' : futureCommitted.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} já comprometidos em parcelas nos próximos 6 meses</span>
-            </header>
-            <SpendingTimeline points={invoiceTimeline} concealed={isConcealed} />
-            <div className="ov-legend">
-              <span><i className="ov-sw" style={{ background: 'var(--kaxxa-accent)', height: 2 }} />Faturas fechadas e atual</span>
-              <span><i className="ov-sw" style={{ background: 'var(--kx-prov)', height: 2 }} />Parcelas futuras</span>
-            </div>
-          </section>
-          <div>
-            <section className="ov-sec">
-              <header className="ov-head"><h2>Fatura de {currentMonthLabel} por categoria</h2></header>
-              <Breakdown items={invoiceCategories.items} total={invoiceCategories.total} concealed={isConcealed} caption={currentMonthLabel} emptyText={`Nenhuma compra em ${currentMonthLabel}.`} />
-            </section>
-            <section className="ov-sec">
-              <header className="ov-head"><h2>Uso do limite</h2></header>
-              <BarList
-                concealed={isConcealed}
-                emptyText="Nenhum cartão cadastrado."
-                items={cards.map(c => {
-                  const used = getCardLimitUsed(c);
-                  const pct = c.limitTotal > 0 ? (used / c.limitTotal) * 100 : 0;
-                  return {
-                    key: c.id,
-                    label: c.name,
-                    value: used,
-                    max: c.limitTotal || used || 1,
-                    color: pct >= 85 ? 'var(--kx-danger)' : pct >= 60 ? 'var(--kx-warn)' : undefined,
-                    note: c.limitTotal > 0 ? `${pct.toFixed(0)}% de R$ ${isConcealed ? '•••' : c.limitTotal.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}` : undefined,
-                  };
-                })}
-              />
-            </section>
-          </div>
-        </div>
-
         {/* =========================================================================
             2. FAIXA 1 BASE 01 v3: FATURA DO MÊS + RÉGUA INTEGRADA & PROJEÇÃO 6M
         ========================================================================= */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
           {/* Card Principal v3 (7 cols): Fatura + Régua Integrada (Pago | Falta | Limite Livre) */}
-          <div className="lg:col-span-7 kaxxa-card p-5 flex flex-col justify-between gap-4">
+          <div className="lg:col-span-12 kaxxa-card p-5 flex flex-col justify-between gap-4">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-[var(--kaxxa-muted)]">
@@ -1848,66 +1827,46 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
             </div>
           </div>
 
-          {/* Card Direito v3 (5 cols): PROJEÇÃO INTERATIVA DOS PRÓXIMOS 6 MESES */}
-          <div className="lg:col-span-5 kaxxa-card p-5 flex flex-col justify-between min-h-[168px]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-[var(--kaxxa-muted)] font-medium flex items-center gap-1.5">
-                <Activity size={13} className="kaxxa-accent-text" />
-                <span>Próximos 6 meses</span>
-              </span>
-              <span className="text-xs font-semibold text-[var(--kaxxa-ink)] tabular-nums">
-                {hoveredProjectionMonth !== null && compactProjectionMonths[hoveredProjectionMonth]
-                  ? `${compactProjectionMonths[hoveredProjectionMonth].label} · R$ ${formatCurrency(
-                      compactProjectionMonths[hoveredProjectionMonth].amount
-                    )}`
-                  : `Total R$ ${formatCurrency(nextSixTotal)}`}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-6 gap-2 items-end h-[86px] pt-3">
-              {compactProjectionMonths.map((m, idx) => {
-                const heightPct = m.amount > 0 ? Math.max(16, (m.amount / maxCompactProjection) * 100) : 10;
-                const isHovered = hoveredProjectionMonth === idx;
-                return (
-                  <button
-                    key={m.key}
-                    type="button"
-                    onMouseEnter={() => setHoveredProjectionMonth(idx)}
-                    onMouseLeave={() => setHoveredProjectionMonth(null)}
-                    onClick={() => {
-                      setSelectedYear(m.year);
-                      setSelectedMonthNum(m.month);
-                    }}
-                    className="flex flex-col items-center gap-1.5 h-full justify-end group"
-                    title={`Ir para ${m.fullLabel}: R$ ${formatCurrency(m.amount)}`}
-                  >
-                    <div className="w-full flex-1 flex items-end justify-center">
-                      <div
-                        className={`w-full max-w-[26px] rounded-full transition-all duration-300 ${
-                          m.current
-                            ? 'bg-gradient-to-t from-[#0F6E4A] to-[#22C55E]'
-                            : m.isTodayMonth
-                              ? 'bg-[#10B981]/50 group-hover:bg-[var(--kaxxa-accent)]'
-                              : isHovered
-                                ? 'bg-[var(--kaxxa-accent)]'
-                                : 'bg-[var(--kaxxa-surface-muted)] group-hover:bg-[var(--kaxxa-accent)]'
-                        }`}
-                        style={{ height: `${heightPct}%` }}
-                      />
-                    </div>
-                    <span
-                      className={`text-[10px] font-medium whitespace-nowrap ${
-                        m.current ? 'kaxxa-accent-text font-semibold' : 'text-[var(--kaxxa-muted)]'
-                      }`}
-                    >
-                      {m.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </section>
+
+        <div className="kx-analytics">
+          <section className="ov-sec">
+            <header className="ov-head">
+              <h2>Faturas por mês</h2>
+              <span>R$ {isConcealed ? '•••' : futureCommitted.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} já comprometidos em parcelas nos próximos 6 meses</span>
+            </header>
+            <SpendingTimeline points={invoiceTimeline} concealed={isConcealed} />
+            <div className="ov-legend">
+              <span><i className="ov-sw" style={{ background: 'var(--kaxxa-accent)', height: 2 }} />Faturas fechadas e atual</span>
+              <span><i className="ov-sw" style={{ background: 'var(--kx-prov)', height: 2 }} />Parcelas futuras</span>
+            </div>
+          </section>
+          <div>
+            <section className="ov-sec">
+              <header className="ov-head"><h2>Fatura de {currentMonthLabel} por categoria</h2></header>
+              <Breakdown items={invoiceCategories.items} total={invoiceCategories.total} concealed={isConcealed} caption={currentMonthLabel} emptyText={`Nenhuma compra em ${currentMonthLabel}.`} />
+            </section>
+            <section className="ov-sec">
+              <header className="ov-head"><h2>Uso do limite</h2></header>
+              <BarList
+                concealed={isConcealed}
+                emptyText="Nenhum cartão cadastrado."
+                items={cards.map(c => {
+                  const used = getCardLimitUsed(c);
+                  const pct = c.limitTotal > 0 ? (used / c.limitTotal) * 100 : 0;
+                  return {
+                    key: c.id,
+                    label: c.name,
+                    value: used,
+                    max: c.limitTotal || used || 1,
+                    color: pct >= 85 ? 'var(--kx-danger)' : pct >= 60 ? 'var(--kx-warn)' : undefined,
+                    note: c.limitTotal > 0 ? `${pct.toFixed(0)}% de R$ ${isConcealed ? '•••' : c.limitTotal.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}` : undefined,
+                  };
+                })}
+              />
+            </section>
+          </div>
+        </div>
 
         {/* =========================================================================
             2.2 CONSOLIDADO GERAL DOS CARTÕES (ESTILO PLANILHA: TITULAR vs TERCEIROS · PAGO vs FALTA)
@@ -2032,7 +1991,17 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
                                 {row.card.name}
                               </span>
                               <span className="text-[10.5px] text-[var(--kaxxa-muted)]">
-                                Venc. dia {String(row.card.dueDay).padStart(2, '0')} · •••• {row.card.lastDigits}
+                                Venc. dia {String(row.card.dueDay).padStart(2, '0')} ·{' '}
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  title="Editar o final do cartão"
+                                  onClick={event => { event.stopPropagation(); handleEditCardDigits(row.card); }}
+                                  onKeyDown={event => { if (event.key === 'Enter') { event.stopPropagation(); handleEditCardDigits(row.card); } }}
+                                  className="underline decoration-dotted underline-offset-2 hover:text-[var(--kaxxa-ink)] cursor-pointer"
+                                >
+                                  {hasRealDigits(row.card.lastDigits) ? `•••• ${row.card.lastDigits}` : 'adicionar final'}
+                                </span>
                               </span>
                             </div>
                           </div>
@@ -2112,237 +2081,6 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
             </div>
           </section>
         )}
-
-        {/* =========================================================================
-            2.5 LINHA DO TEMPO: FATURAS PASSADAS, ATUAL E PROJEÇÕES FUTURAS
-        ========================================================================= */}
-        <section className="kaxxa-card p-5 sm:p-6 space-y-5 kaxxa-reveal">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">
-                  Histórico e projeção de faturas
-                </h2>
-                {selectedCardObj && (
-                  <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full kaxxa-accent-bg-soft">
-                    {selectedCardObj.name}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-[var(--kaxxa-muted)] mt-0.5">
-                Acompanhe faturas passadas, o mês atual e o comprometimento projetado nos próximos meses — clique em qualquer mês para abrir.
-              </p>
-            </div>
-
-            <div className="kaxxa-v3-seg self-start lg:self-auto">
-              {(
-                [
-                  ['ALL', 'Passadas + Projeções'],
-                  ['PAST', 'Passadas (12m)'],
-                  ['FUTURE', 'Projeções (12m)'],
-                ] as const
-              ).map(([modeKey, label]) => (
-                <button
-                  key={modeKey}
-                  type="button"
-                  onClick={() => setTimelineMode(modeKey)}
-                  className={`kaxxa-v3-seg-btn ${timelineMode === modeKey ? 'kaxxa-v3-seg-btn-active' : ''}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Mini resumo: Passadas vs Atual vs Projeções */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-3.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
-              <div>
-                <span className="text-[11px] text-[var(--kaxxa-muted)] flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-slate-400" />
-                  Faturas passadas (6m)
-                </span>
-                <span className="text-base font-semibold text-[var(--kaxxa-ink)] tabular-nums block mt-0.5">
-                  R$ {formatCurrency(timelineSummary.past6Total)}
-                </span>
-              </div>
-              <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums text-right">
-                Média/mês<br />
-                <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(timelineSummary.past6Avg)}</strong>
-              </span>
-            </div>
-
-            <div className="p-3.5 rounded-2xl kaxxa-accent-bg-soft border border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
-              <div>
-                <span className="text-[11px] flex items-center gap-1.5 font-medium">
-                  <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
-                  Fatura atual ({MONTH_NAMES.find(m => m.value === todayParts.month)?.label})
-                </span>
-                <span className="text-base font-semibold tabular-nums block mt-0.5">
-                  R$ {formatCurrency(timelineSummary.currentAmount)}
-                </span>
-              </div>
-              {!isSelectedCurrent && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedYear(todayParts.year);
-                    setSelectedMonthNum(todayParts.month);
-                  }}
-                  className="px-2.5 py-1 rounded-full bg-[var(--kaxxa-accent)] text-white text-[10.5px] font-semibold shrink-0"
-                >
-                  Abrir atual
-                </button>
-              )}
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
-              <div>
-                <span className="text-[11px] text-[var(--kaxxa-muted)] flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]/50 border border-[#10B981]" />
-                  Projeção próx. 6 meses
-                </span>
-                <span className="text-base font-semibold text-[var(--kaxxa-ink)] tabular-nums block mt-0.5">
-                  R$ {formatCurrency(timelineSummary.future6Total)}
-                </span>
-              </div>
-              <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums text-right">
-                Em 12 meses<br />
-                <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(timelineSummary.future12Total)}</strong>
-              </span>
-            </div>
-          </div>
-
-          {/* Gráfico de Barras Interativo */}
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--kaxxa-muted)]">
-              <div className="flex items-center gap-4">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-slate-400/55 dark:bg-slate-500/60" />
-                  Passadas
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-t from-[#0F6E4A] to-[#22C55E]" />
-                  Mês atual
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-[#10B981]/25 border border-[#10B981]" />
-                  Projeção futura
-                </span>
-              </div>
-
-              {(() => {
-                const activeItem =
-                  timelineMonths.find(m => m.key === hoveredTimelineKey) ||
-                  timelineMonths.find(m => m.isSelected) ||
-                  timelineMonths.find(m => m.phase === 'CURRENT');
-                if (!activeItem) return null;
-                return (
-                  <div className="inline-flex items-center gap-2 font-medium text-[var(--kaxxa-ink)] tabular-nums">
-                    <span className="text-[var(--kaxxa-muted)]">
-                      {activeItem.phase === 'PAST'
-                        ? 'Passada'
-                        : activeItem.phase === 'FUTURE'
-                          ? 'Projeção'
-                          : 'Atual'}
-                      :
-                    </span>
-                    <span className="font-semibold">{activeItem.fullLabel}</span>
-                    <span>·</span>
-                    <span className="kaxxa-accent-text font-semibold">R$ {formatCurrency(activeItem.amount)}</span>
-                    <span className="text-[var(--kaxxa-muted)]">
-                      ({activeItem.count} {activeItem.count === 1 ? 'item' : 'itens'})
-                    </span>
-                  </div>
-                );
-              })()}
-            </div>
-
-            <div className="overflow-x-auto pb-1">
-              <div
-                className="grid gap-2 items-end h-[142px] pt-5 min-w-[620px]"
-                style={{ gridTemplateColumns: `repeat(${timelineMonths.length}, minmax(0, 1fr))` }}
-              >
-                {timelineMonths.map(m => {
-                  const heightPct = m.amount > 0 ? Math.max(12, (m.amount / maxTimelineAmount) * 100) : 6;
-                  const isHovered = hoveredTimelineKey === m.key;
-                  const barClasses = m.isSelected
-                    ? 'bg-gradient-to-t from-[#0F6E4A] to-[#22C55E] ring-2 ring-[#22C55E]/40'
-                    : m.phase === 'CURRENT'
-                      ? 'bg-gradient-to-t from-[#0F6E4A]/90 to-[#22C55E]/90'
-                      : m.phase === 'FUTURE'
-                        ? isHovered
-                          ? 'bg-[#10B981]/60 border border-[#10B981]'
-                          : 'bg-[#10B981]/20 border border-dashed border-[#10B981]/60'
-                        : isHovered
-                          ? 'bg-slate-400 dark:bg-slate-400'
-                          : 'bg-slate-300/80 dark:bg-slate-600/60';
-
-                  return (
-                    <button
-                      key={m.key}
-                      type="button"
-                      onMouseEnter={() => setHoveredTimelineKey(m.key)}
-                      onMouseLeave={() => setHoveredTimelineKey(null)}
-                      onClick={() => {
-                        setSelectedYear(m.year);
-                        setSelectedMonthNum(m.month);
-                      }}
-                      className="flex flex-col items-center gap-1.5 h-full justify-end group"
-                      title={`${m.fullLabel} (${m.phase === 'PAST' ? 'Passada' : m.phase === 'FUTURE' ? 'Projeção' : 'Atual'}): R$ ${formatCurrency(m.amount)}`}
-                    >
-                      <span
-                        className={`text-[9.5px] tabular-nums transition-opacity truncate max-w-full ${
-                          m.isSelected || isHovered
-                            ? 'opacity-100 font-semibold text-[var(--kaxxa-ink)]'
-                            : m.amount > 0
-                              ? 'opacity-65 text-[var(--kaxxa-muted)]'
-                              : 'opacity-0'
-                        }`}
-                      >
-                        {m.amount >= 1000
-                          ? `${(m.amount / 1000).toFixed(1).replace('.', ',')}k`
-                          : m.amount > 0
-                            ? `${Math.round(m.amount)}`
-                            : ''}
-                      </span>
-
-                      <div className="w-full flex-1 flex items-end justify-center px-0.5">
-                        <div
-                          className={`w-full max-w-[30px] rounded-t-xl rounded-b-md transition-all duration-300 ${barClasses}`}
-                          style={{ height: `${heightPct}%` }}
-                        />
-                      </div>
-
-                      <div className="flex flex-col items-center leading-tight">
-                        <span
-                          className={`text-[10px] whitespace-nowrap ${
-                            m.isSelected
-                              ? 'kaxxa-accent-text font-bold'
-                              : m.phase === 'CURRENT'
-                                ? 'text-[var(--kaxxa-ink)] font-semibold'
-                                : 'text-[var(--kaxxa-muted)] font-medium'
-                          }`}
-                        >
-                          {m.label}
-                        </span>
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
-                            m.phase === 'CURRENT'
-                              ? 'bg-[#22C55E]'
-                              : m.isSelected
-                                ? 'bg-[var(--kaxxa-ink)]'
-                                : 'bg-transparent'
-                          }`}
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </section>
 
         {/* =========================================================================
             3. CARTEIRA DE CARTÕES (INTERATIVA — CLIQUE FILTRA O EXTRATO)
@@ -2468,7 +2206,16 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
                               isSelected ? 'text-white/55' : 'text-[var(--kaxxa-muted)]'
                             }`}
                           >
-                            •••• {card.lastDigits}
+                            <span
+                              role="button"
+                              tabIndex={0}
+                              title="Editar o final do cartão"
+                              onClick={event => { event.stopPropagation(); handleEditCardDigits(card); }}
+                              onKeyDown={event => { if (event.key === 'Enter') { event.stopPropagation(); handleEditCardDigits(card); } }}
+                              className="cursor-pointer hover:underline"
+                            >
+                              {hasRealDigits(card.lastDigits) ? `•••• ${card.lastDigits}` : 'adicionar final'}
+                            </span>
                           </p>
                         </div>
                       </div>

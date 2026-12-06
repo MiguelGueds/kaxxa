@@ -31,7 +31,7 @@ import { categoriesService } from '@/lib/services/categories';
 import { thirdPartiesService } from '@/lib/services/thirdParties';
 import { fixedCostsService, FixedCostItem } from '@/lib/services/fixedCosts';
 import { generateUuid } from '@/lib/utils/uuid';
-import { MonthlyFlow, Breakdown, BarList, toSlices, type FlowPoint } from '@/app/dashboard/OverviewCharts';
+import { MonthlyFlow, Breakdown, BarList, toSlices, makeParentResolver, type FlowPoint } from '@/app/dashboard/OverviewCharts';
 
 const MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MONTHS_FULL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -382,10 +382,11 @@ export default function SaldoExtratoPage() {
   const monthCategories = useMemo(() => {
     const now = new Date();
     const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const toParent = makeParentResolver(expenseCategories);
     return toSlices(transactions
       .filter(t => t.type === 'EXPENSE' && !isTransferTx(t) && (t.rawDate || '').startsWith(key))
-      .map(t => ({ name: t.category, amount: Math.abs(t.amount) })));
-  }, [transactions]);
+      .map(t => ({ name: toParent(t.category), amount: Math.abs(t.amount) })));
+  }, [transactions, expenseCategories]);
 
   const flowAverages = useMemo(() => {
     const withData = flowPoints.filter(p => p.income > 0 || p.expense > 0);

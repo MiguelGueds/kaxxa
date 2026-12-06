@@ -38,7 +38,11 @@ import { habitsService, HabitCheckStatus, HabitGoal } from '@/lib/services/habit
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { KaxxaKLogo } from '@/app/components/KaxxaLogo';
 import { PortalModal } from '@/app/components/PortalModal';
-import { SpendingTimeline, SpendingPoint, DailySpendChart, CategoryPie } from './OverviewCharts';
+import { SpendingTimeline, SpendingPoint, DailySpendChart, CategoryPie, makeParentResolver } from './OverviewCharts';
+import { categoriesService } from '@/lib/services/categories';
+
+// Agrupa subcategorias na categoria principal (definido quando as categorias carregam)
+let parentResolver: ((name?: string | null) => string) | null = null;
 
 type ChartViewMode = 'MONTHLY_FLOW' | 'MONTHLY_NET' | 'YEARLY_COMPARE';
 type CategorySourceFilter = 'ALL' | 'CARDS' | 'ACCOUNTS';
@@ -107,6 +111,7 @@ function isTransferEntry(desc?: string, cat?: string): boolean {
 function normalizeCategoryName(raw?: string | null): string {
   const clean = (raw || '').trim();
   if (!clean) return 'Outros';
+  if (parentResolver) return parentResolver(clean);
   if (clean.includes('/')) {
     return clean.split('/')[0].trim() || clean;
   }
@@ -237,6 +242,15 @@ export default function DashboardPage() {
   const [hoveredCatIdx, setHoveredCatIdx] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [catChart, setCatChart] = useState<'donut' | 'pie'>('donut');
+  const [catVersion, setCatVersion] = useState(0);
+  useEffect(() => {
+    categoriesService.fetchCategories().then(list => {
+      if (list && list.length > 0) {
+        parentResolver = makeParentResolver(list);
+        setCatVersion(v => v + 1);
+      }
+    }).catch(() => {});
+  }, []);
   const [txFilter, setTxFilter] = useState<'ALL' | 'INCOME' | 'EXPENSE'>('ALL');
 
   // Carteira Spatial 3D
@@ -682,7 +696,7 @@ export default function DashboardPage() {
     const map = new Map<string, string>();
     ranked.slice(0, CATEGORY_PALETTE.length).forEach((name, i) => map.set(name, CATEGORY_PALETTE[i]));
     return map;
-  }, [transactions, cardExpenses, selectedYear]);
+  }, [transactions, cardExpenses, selectedYear, catVersion]);
 
   const categoryBreakdown = useMemo(() => {
     const map = new Map<string, { name: string; amount: number; count: number; cardAmt: number; accAmt: number }>();
@@ -782,7 +796,7 @@ export default function DashboardPage() {
         };
       }),
     };
-  }, [transactions, cardExpenses, selectedYear, selectedMonth, categorySource, monthlySeries, categoryColorMap]);
+  }, [transactions, cardExpenses, selectedYear, selectedMonth, categorySource, monthlySeries, categoryColorMap, catVersion]);
 
   // =========================================================================
   // 4 INDICATIVOS ESTRATÉGICOS DE TOMADA DE DECISÃO
