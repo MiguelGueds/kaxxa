@@ -591,8 +591,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             }`}
             title="Minha Conta e Assinatura"
           >
-            <span className="w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-              <UserCircle2 size={18} />
+            <span className="w-8 h-8 rounded-full overflow-hidden bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+              {userInfo.avatar ? (
+                <img src={userInfo.avatar} alt="" className="w-full h-full object-cover" />
+              ) : (
+                <UserCircle2 size={18} />
+              )}
             </span>
 
             {!sidebarCollapsed && (
