@@ -38,7 +38,10 @@ import { habitsService, HabitCheckStatus, HabitGoal } from '@/lib/services/habit
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { KaxxaKLogo } from '@/app/components/KaxxaLogo';
 import { PortalModal } from '@/app/components/PortalModal';
-import { SpendingTimeline, SpendingPoint, DailySpendChart, CategoryPie, makeParentResolver } from './OverviewCharts';
+import { SpendingTimeline, SpendingPoint, DailySpendChart, CategoryPie, ChartSkeleton, makeParentResolver } from './OverviewCharts';
+
+// Já carregou os dados do servidor nesta sessão? (aí os gráficos aparecem na hora ao voltar)
+let overviewFreshLoaded = false;
 import { categoriesService } from '@/lib/services/categories';
 
 // Agrupa subcategorias na categoria principal (definido quando as categorias carregam)
@@ -243,6 +246,7 @@ export default function DashboardPage() {
   const [query, setQuery] = useState('');
   const [catChart, setCatChart] = useState<'donut' | 'pie'>('donut');
   const [catVersion, setCatVersion] = useState(0);
+  const [chartsReady, setChartsReady] = useState(() => overviewFreshLoaded);
   useEffect(() => {
     categoriesService.fetchCategories().then(list => {
       if (list && list.length > 0) {
@@ -368,7 +372,11 @@ export default function DashboardPage() {
           } catch {}
         }
       } finally {
-        if (active) setLoading(false);
+        overviewFreshLoaded = true;
+        if (active) {
+          setLoading(false);
+          setChartsReady(true);
+        }
       }
     };
 
@@ -1303,7 +1311,7 @@ export default function DashboardPage() {
             <h2>Despesas por mês</h2>
             <span>últimos 12 meses · pontilhado = já previsto (contas fixas, faturas e parcelas)</span>
           </header>
-          <SpendingTimeline points={spendingTimeline} concealed={isConcealed} />
+          {chartsReady ? <SpendingTimeline points={spendingTimeline} concealed={isConcealed} /> : <ChartSkeleton height={280} />}
           <div className="ov-legend">
             <span><i className="ov-sw" style={{ background: 'var(--kaxxa-accent)' }} />Gasto realizado</span>
             <span><i className="ov-line" style={{ borderTopStyle: 'dotted', borderColor: 'var(--kx-prov)' }} />Previsto com o que já está comprometido</span>
@@ -1382,14 +1390,14 @@ export default function DashboardPage() {
             <h2>Dia a dia</h2>
             <span>quanto saiu em cada dia de {MONTH_FULL[currentMonthIdx].toLowerCase()} · barras claras = livre por dia</span>
           </header>
-          <DailySpendChart
+          {!chartsReady ? <ChartSkeleton height={200} /> : <DailySpendChart
             days={dailySpend}
             today={nowObj.getDate()}
             freePerDay={freePerDay}
             dueDays={dueThisMonth.filter(d => !d.overdue).map(d => ({ day: d.day, name: d.name, amount: d.amount }))}
             monthLabel={MONTH_FULL[currentMonthIdx].toLowerCase()}
             concealed={isConcealed}
-          />
+          />}
           <div className="ov-legend">
             <span><i className="ov-sw" style={{ background: 'var(--kaxxa-ink)', opacity: 0.78 }} />Gasto do dia</span>
             <span><i className="ov-sw" style={{ background: 'var(--kaxxa-accent)' }} />Hoje</span>
@@ -1406,7 +1414,9 @@ export default function DashboardPage() {
               <button type="button" aria-pressed={catChart === 'pie'} onClick={() => setCatChart('pie')}>Pizza</button>
             </div>
           </header>
-          {categoryBreakdown.items.length === 0 ? (
+          {!chartsReady ? (
+            <ChartSkeleton height={176} />
+          ) : categoryBreakdown.items.length === 0 ? (
             <p className="text-[13px] text-[var(--kaxxa-muted)] py-8">Sem despesas categorizadas em {periodLabel.toLowerCase()}.</p>
           ) : (
             <>

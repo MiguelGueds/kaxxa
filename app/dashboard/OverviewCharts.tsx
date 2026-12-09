@@ -524,3 +524,12 @@ export function makeParentResolver(cats: { id: string; name: string; parentId?: 
     return map.get(raw.toLowerCase()) || map.get(base.toLowerCase()) || base;
   };
 }
+
+/** Espaço reservado enquanto os dados do servidor chegam (evita mostrar valores provisórios). */
+export function ChartSkeleton({ height }: { height: number }) {
+  return (
+    <div className="kx-chart-skel" style={{ height }} aria-busy="true" aria-label="Carregando gráfico">
+      <span />
+    </div>
+  );
+}

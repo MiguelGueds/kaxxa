@@ -36,7 +36,10 @@ import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
 import { PortalModal } from '@/app/components/PortalModal';
 import { CategoryPicker } from '@/app/components/CategoryPicker';
-import { SpendingTimeline, Breakdown, BarList, toSlices, makeParentResolver, type SpendingPoint } from '@/app/dashboard/OverviewCharts';
+import { SpendingTimeline, Breakdown, BarList, ChartSkeleton, toSlices, makeParentResolver, type SpendingPoint } from '@/app/dashboard/OverviewCharts';
+
+// Já carregou os dados do servidor nesta sessão? (aí os gráficos aparecem na hora ao voltar)
+let cardsFreshLoaded = false;
 
 const hasRealDigits = (digits?: string) => Boolean(digits && /^\d{4}$/.test(digits) && digits !== '0000');
 
@@ -203,6 +206,7 @@ export default function MinhasFaturasPage() {
 
   // Cartões Cadastrados
   // Lista de Cartões (inicia com cache local para exibição instantânea a 0ms no F5)
+  const [chartsReady, setChartsReady] = useState(() => cardsFreshLoaded);
   const [cards, setCards] = useState<CardItem[]>(() => {
     if (typeof window === 'undefined') return [];
     const cached = cardsService.getCachedCards();
@@ -428,6 +432,8 @@ export default function MinhasFaturasPage() {
         console.error('Erro ao carregar dados do Supabase:', err);
       } finally {
         setLoading(false);
+        cardsFreshLoaded = true;
+        setChartsReady(true);
       }
     }
     loadData(false);
@@ -1833,9 +1839,11 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
           <section className="ov-sec">
             <header className="ov-head">
               <h2>Faturas por mês</h2>
-              <span>R$ {isConcealed ? '•••' : futureCommitted.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} já comprometidos em parcelas nos próximos 6 meses</span>
+              <span>{chartsReady
+                ? <>R$ {isConcealed ? '•••' : futureCommitted.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} já comprometidos em parcelas nos próximos 6 meses</>
+                : 'Carregando faturas…'}</span>
             </header>
-            <SpendingTimeline points={invoiceTimeline} concealed={isConcealed} />
+            {chartsReady ? <SpendingTimeline points={invoiceTimeline} concealed={isConcealed} /> : <ChartSkeleton height={280} />}
             <div className="ov-legend">
               <span><i className="ov-sw" style={{ background: 'var(--kaxxa-accent)', height: 2 }} />Faturas fechadas e atual</span>
               <span><i className="ov-sw" style={{ background: 'var(--kx-prov)', height: 2 }} />Parcelas futuras</span>
@@ -1844,7 +1852,9 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
           <div>
             <section className="ov-sec">
               <header className="ov-head"><h2>Fatura de {currentMonthLabel} por categoria</h2></header>
-              <Breakdown items={invoiceCategories.items} total={invoiceCategories.total} concealed={isConcealed} caption={currentMonthLabel} emptyText={`Nenhuma compra em ${currentMonthLabel}.`} />
+              {chartsReady
+                ? <Breakdown items={invoiceCategories.items} total={invoiceCategories.total} concealed={isConcealed} caption={currentMonthLabel} emptyText={`Nenhuma compra em ${currentMonthLabel}.`} />
+                : <ChartSkeleton height={176} />}
             </section>
             <section className="ov-sec">
               <header className="ov-head"><h2>Uso do limite</h2></header>

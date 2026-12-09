@@ -2559,3 +2559,9 @@ html.dark .dashboard-content :is(.kaxxa-hero-card, .rounded-2xl.border.bg-\[var\
 .kx-chip button { width: 20px; height: 20px; opacity: 0; }
 .kx-chip:hover button, .kx-chip:focus-within button { opacity: 1; }
 @media (hover: none) { .kx-chip button, .kx-cat-actions { opacity: 1; } }
+
+/* Espaço reservado dos gráficos enquanto carregam */
+.kx-chart-skel { position: relative; overflow: hidden; border-radius: 10px; background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--kx-track) 55%, transparent) 100%); }
+.kx-chart-skel span { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--kaxxa-ink) 6%, transparent), transparent); transform: translateX(-100%); animation: kx-skel 1.1s ease-in-out infinite; }
+@keyframes kx-skel { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .kx-chart-skel span { animation: none; } }
