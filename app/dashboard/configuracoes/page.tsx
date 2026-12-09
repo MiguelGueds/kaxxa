@@ -33,7 +33,7 @@ import { clearFinancialData, DataCleanupScope } from '@/lib/services/dataCleanup
 
 type Category = { id: string; name: string; type: string; parent_id: string | null };
 type Account = { id: string; name: string; type: string; balance: number };
-type Card = { id: string; name: string; limit: number; due_day: number };
+type Card = { id: string; name: string; limit: number; due_day: number; closing_day?: number; last_digits?: string };
 type ThirdParty = { id: string; name: string; type?: string; phone?: string; avatar_url?: string };
 
 function getCachedCategories(): Category[] {
@@ -119,6 +119,9 @@ function SettingsContent() {
   const [cardLimit, setCardLimit] = useState('');
   const [cardDueDay, setCardDueDay] = useState('10');
   const [cardClosingDay, setCardClosingDay] = useState('5');
+  const [cardLastDigits, setCardLastDigits] = useState('');
+  const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
 
   // Terceiros / Pessoas
   const [thirdParties, setThirdParties] = useState<ThirdParty[]>(() => {
@@ -178,6 +181,8 @@ function SettingsContent() {
           name: c.name,
           limit: Number(c.credit_limit ?? 0),
           due_day: c.due_day,
+          closing_day: c.closing_day,
+          last_digits: c.last_digits,
         }))
       );
     }
@@ -287,6 +292,8 @@ function SettingsContent() {
             name: c.name,
             limit: Number(c.credit_limit ?? 0),
             due_day: c.due_day,
+            closing_day: c.closing_day,
+            last_digits: c.last_digits,
           }))
         );
       }
@@ -548,7 +555,17 @@ function SettingsContent() {
   };
 
   // --- CONTAS ---
+  const handleOpenEditAccountModal = (acc: { id: string; name: string; type: string; balance: number }) => {
+    setEditingAccountId(acc.id);
+    setAccountName(acc.name);
+    setAccountType(acc.type === 'POUPANCA' ? 'POUPANCA' : 'CORRENTE');
+    setAccountBalance(String(acc.balance ?? 0));
+    resetMessages();
+    setIsAccountModalOpen(true);
+  };
+
   const handleOpenAccountModal = () => {
+    setEditingAccountId(null);
     setAccountName('');
     setAccountType('CORRENTE');
     setAccountBalance('');
@@ -563,6 +580,15 @@ function SettingsContent() {
     resetMessages();
     try {
       const parsedBalance = parseFloat(accountBalance || '0') || 0;
+      if (editingAccountId) {
+        const ok = await accountsService.updateAccount(editingAccountId, { name: accountName.trim(), type: accountType, balance: parsedBalance });
+        setAccounts(prev => prev.map(a => (a.id === editingAccountId ? { ...a, name: accountName.trim(), type: accountType, balance: parsedBalance } : a)));
+        setSuccessMsg(ok ? 'Conta atualizada!' : 'Conta atualizada neste aparelho. A nuvem sincroniza em seguida.');
+        setIsAccountModalOpen(false);
+        setEditingAccountId(null);
+        notifyDashboardRefresh();
+        return;
+      }
       const created = await accountsService.createAccount({
         name: accountName.trim(),
         type: accountType,
@@ -594,7 +620,20 @@ function SettingsContent() {
   };
 
   // --- CARTÕES ---
+  const handleOpenEditCardModal = (card: Card) => {
+    setEditingCardId(card.id);
+    setCardName(card.name);
+    setCardLimit(String(card.limit ?? ''));
+    setCardClosingDay(String(card.closing_day ?? 5));
+    setCardDueDay(String(card.due_day ?? 10));
+    setCardLastDigits(card.last_digits && card.last_digits !== '0000' ? card.last_digits : '');
+    resetMessages();
+    setIsCardModalOpen(true);
+  };
+
   const handleOpenCardModal = () => {
+    setEditingCardId(null);
+    setCardLastDigits('');
     setCardName('');
     setCardLimit('');
     setCardClosingDay('5');
@@ -612,11 +651,29 @@ function SettingsContent() {
       const parsedLimit = parseFloat(cardLimit || '0') || 0;
       const parsedClosing = parseInt(cardClosingDay, 10) || 5;
       const parsedDue = parseInt(cardDueDay, 10) || 12;
+      const digits = cardLastDigits.replace(/\D/g, '').slice(-4);
+      if (editingCardId) {
+        const ok = await cardsService.updateCard(editingCardId, {
+          name: cardName.trim(),
+          credit_limit: parsedLimit,
+          closing_day: parsedClosing,
+          due_day: parsedDue,
+          ...(digits.length === 4 ? { last_digits: digits } : {}),
+        });
+        setCards(prev => prev.map(c => (c.id === editingCardId
+          ? { ...c, name: cardName.trim(), limit: parsedLimit, closing_day: parsedClosing, due_day: parsedDue, last_digits: digits.length === 4 ? digits : c.last_digits }
+          : c)));
+        setSuccessMsg(ok ? 'Cartão atualizado!' : 'Cartão atualizado neste aparelho. A nuvem sincroniza em seguida.');
+        setIsCardModalOpen(false);
+        setEditingCardId(null);
+        notifyDashboardRefresh();
+        return;
+      }
       const created = await cardsService.createCard({
         name: cardName.trim(),
         bank: '',
         brand: '',
-        last_digits: '0000',
+        last_digits: digits.length === 4 ? digits : '0000',
         credit_limit: parsedLimit,
         closing_day: parsedClosing,
         due_day: parsedDue,
@@ -857,6 +914,14 @@ function SettingsContent() {
 
                     <button
                       type="button"
+                      onClick={() => handleOpenEditAccountModal(acc)}
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                      title="Editar conta"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setDeleteTarget({ type: 'ACCOUNT', id: acc.id, name: acc.name })}
                       className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
                       title="Excluir conta"
@@ -910,10 +975,22 @@ function SettingsContent() {
                         <span className="text-sm font-semibold text-[var(--kaxxa-ink)] block truncate">
                           {card.name}
                         </span>
-                        <span className="text-xs text-[var(--kaxxa-muted)]">Vence dia {card.due_day}</span>
+                        <span className="text-xs text-[var(--kaxxa-muted)]">
+                          Fecha dia {card.closing_day ?? '—'} · vence dia {card.due_day}
+                          {card.last_digits && card.last_digits !== '0000' ? ` · •••• ${card.last_digits}` : ''}
+                        </span>
                       </div>
                     </div>
 
+                    <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEditCardModal(card)}
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
+                      title="Editar cartão"
+                    >
+                      <Pencil size={14} />
+                    </button>
                     <button
                       type="button"
                       onClick={() => setDeleteTarget({ type: 'CARD', id: card.id, name: card.name })}
@@ -922,6 +999,7 @@ function SettingsContent() {
                     >
                       <Trash2 size={14} />
                     </button>
+                    </div>
                   </div>
 
                   <div className="pt-3 border-t border-[var(--kaxxa-border)] flex items-baseline justify-between gap-2">
@@ -1385,8 +1463,8 @@ function SettingsContent() {
       {/* Modal Conta Bancária */}
       {isAccountModalOpen && (
         <KaxxaModal
-          title="Nova conta bancária"
-          subtitle="Cadastre uma conta para consolidar seu saldo"
+          title={editingAccountId ? 'Editar conta bancária' : 'Nova conta bancária'}
+          subtitle={editingAccountId ? 'Altere nome, tipo ou saldo da conta' : 'Cadastre uma conta para consolidar seu saldo'}
           icon={<Landmark size={17} />}
           onClose={() => setIsAccountModalOpen(false)}
         >
@@ -1466,7 +1544,7 @@ function SettingsContent() {
             </div>
 
             <FieldInput
-              label="Saldo inicial (R$)"
+              label={editingAccountId ? 'Saldo (R$)' : 'Saldo inicial (R$)'}
               value={accountBalance}
               onChange={setAccountBalance}
               placeholder="0,00"
@@ -1477,7 +1555,7 @@ function SettingsContent() {
 
             <ModalFooter
               onCancel={() => setIsAccountModalOpen(false)}
-              submitLabel="Salvar conta"
+              submitLabel={editingAccountId ? 'Salvar alterações' : 'Salvar conta'}
               loading={isSubmitting}
             />
           </form>
@@ -1487,8 +1565,8 @@ function SettingsContent() {
       {/* Modal Cartão de Crédito */}
       {isCardModalOpen && (
         <KaxxaModal
-          title="Novo cartão de crédito"
-          subtitle="Configure limite e ciclo da fatura"
+          title={editingCardId ? 'Editar cartão' : 'Novo cartão de crédito'}
+          subtitle={editingCardId ? 'Altere nome, limite, datas ou final do cartão' : 'Configure limite e ciclo da fatura'}
           icon={<CreditCard size={17} />}
           onClose={() => setIsCardModalOpen(false)}
         >
@@ -1499,6 +1577,13 @@ function SettingsContent() {
               value={cardName}
               onChange={setCardName}
               placeholder="Ex: Nubank Ultravioleta, Itaú Black..."
+            />
+            <FieldInput
+              label="Últimos 4 dígitos (opcional)"
+              value={cardLastDigits}
+              onChange={v => setCardLastDigits(v.replace(/\D/g, '').slice(0, 4))}
+              placeholder="Ex: 1234"
+              required={false}
             />
             <FieldInput
               label="Limite total (R$)"
@@ -1530,7 +1615,7 @@ function SettingsContent() {
             </div>
             <ModalFooter
               onCancel={() => setIsCardModalOpen(false)}
-              submitLabel="Salvar cartão"
+              submitLabel={editingCardId ? 'Salvar alterações' : 'Salvar cartão'}
               loading={isSubmitting}
             />
           </form>

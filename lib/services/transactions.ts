@@ -246,13 +246,14 @@ export const transactionsService = {
         });
         const result = await response.json().catch(() => null);
         if (response.ok && Array.isArray(result?.data)) {
-          const formatted = result.data
+          const all = result.data
             .filter((t: any) => t && t.id && !deletedIds.has(String(t.id)))
             .map((t: any) => mapDbTransactionRow(t))
-            .sort((a: DbTransaction, b: DbTransaction) => String(b.date || '').localeCompare(String(a.date || '')))
-            .slice(0, limit);
-          saveLocalTransactions(user.id, formatted);
-          return formatted;
+            .sort((a: DbTransaction, b: DbTransaction) => String(b.date || '').localeCompare(String(a.date || '')));
+          // O cache local guarda TUDO (outras páginas e gráficos de 12 meses dependem dele);
+          // o limite vale só para o retorno desta chamada.
+          saveLocalTransactions(user.id, all);
+          return all.slice(0, limit);
         }
       } catch (err) {
         console.warn('Erro ao buscar transações via /api/db, tentando fallback:', err);

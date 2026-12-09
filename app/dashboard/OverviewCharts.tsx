@@ -19,6 +19,39 @@ function useWidth<T extends HTMLElement>() {
   return [ref, width] as const;
 }
 
+/**
+ * Anima suavemente de um conjunto de valores para o próximo (e cresce do zero na 1ª vez),
+ * para os gráficos não "pularem" quando os dados reais chegam depois do cache.
+ */
+function useTweened(values: number[], ms = 650): number[] {
+  const key = values.map(v => Math.round(v * 100)).join(',');
+  const [current, setCurrent] = useState<number[]>(() => values.map(() => 0));
+  const fromRef = useRef<number[]>(current);
+  useEffect(() => {
+    const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      fromRef.current = values;
+      setCurrent(values);
+      return;
+    }
+    const from = fromRef.current.length === values.length ? fromRef.current : values.map(() => 0);
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms);
+      const e = 1 - Math.pow(1 - k, 3);
+      const next = values.map((v, i) => from[i] + (v - from[i]) * e);
+      fromRef.current = next;
+      setCurrent(next);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, ms]);
+  return current.length === values.length ? current : values;
+}
+
 const fmt = (v: number, concealed: boolean, digits = 0) =>
   concealed ? '•••' : v.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
@@ -62,8 +95,10 @@ export interface SpendingPoint {
   offset: number; // 0 = mês atual, negativo = passado, positivo = futuro
 }
 
-export function SpendingTimeline({ points, concealed }: { points: SpendingPoint[]; concealed: boolean }) {
+export function SpendingTimeline({ points: target, concealed }: { points: SpendingPoint[]; concealed: boolean }) {
   const [ref, W] = useWidth<HTMLDivElement>();
+  const tw = useTweened(target.flatMap(p => [p.realized, p.provisioned]));
+  const points = target.map((p, i) => ({ ...p, realized: tw[2 * i] ?? p.realized, provisioned: tw[2 * i + 1] ?? p.provisioned }));
   const [hover, setHover] = useState<number | null>(null);
   const H = 280;
   const L = 44;
@@ -73,9 +108,9 @@ export function SpendingTimeline({ points, concealed }: { points: SpendingPoint[
   const n = points.length;
   const curIdx = points.findIndex(p => p.offset === 0);
   const total = (p: SpendingPoint) => p.realized + p.provisioned;
-  const past = points.filter(p => p.offset < 0 && p.realized > 0);
+  const past = target.filter(p => p.offset < 0 && p.realized > 0);
   const avg = past.length ? past.reduce((s, p) => s + p.realized, 0) / past.length : 0;
-  const top = niceTop(Math.max(avg, ...points.map(total)) * 1.08);
+  const top = niceTop(Math.max(avg, ...target.map(total)) * 1.08);
   const x = (i: number) => L + (i * (W - L - R)) / Math.max(1, n - 1);
   const y = (v: number) => T + ((top - v) / top) * (H - T - B);
   const ticks = [0, top / 3, (2 * top) / 3, top];
@@ -84,7 +119,7 @@ export function SpendingTimeline({ points, concealed }: { points: SpendingPoint[
   const realPts: [number, number][] = points.slice(0, curIdx + 1).map((p, i) => [x(i), y(p.offset === 0 ? p.realized : p.realized)]);
   const prevIdx = Math.max(0, curIdx - 1);
   const provPts: [number, number][] = [[x(prevIdx), y(points[prevIdx]?.realized || 0)], ...points.slice(curIdx).map((p, i) => [x(curIdx + i), y(total(p))] as [number, number])];
-  const hp = hover !== null ? points[hover] : null;
+  const hp = hover !== null ? target[hover] : null;
 
   return (
     <div ref={ref} className="relative w-full" style={{ height: H }} onMouseLeave={() => setHover(null)}>
@@ -169,7 +204,7 @@ export function SpendingTimeline({ points, concealed }: { points: SpendingPoint[
 /* -------------------------------------------------------------------------- */
 /* 2. Dia a dia: gasto de cada dia e o livre por dia daqui pra frente          */
 /* -------------------------------------------------------------------------- */
-export function DailySpendChart({ days, today, freePerDay, dueDays, monthLabel, concealed }: {
+export function DailySpendChart({ days: targetDays, today, freePerDay, dueDays, monthLabel, concealed }: {
   days: number[];
   today: number;
   freePerDay: number;
@@ -179,12 +214,13 @@ export function DailySpendChart({ days, today, freePerDay, dueDays, monthLabel, 
 }) {
   const [ref, W] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  const days = useTweened(targetDays);
   const H = 200;
   const L = 40;
   const T = 24;
   const B = 22;
   const n = days.length;
-  const top = niceTop(Math.max(freePerDay > 0 ? freePerDay * 1.3 : 0, ...days) || 100);
+  const top = niceTop(Math.max(freePerDay > 0 ? freePerDay * 1.3 : 0, ...targetDays) || 100);
   const slot = (W - L) / Math.max(1, n);
   const bw = Math.min(14, slot * 0.58);
   const x = (d: number) => L + (d - 0.5) * slot;
@@ -240,7 +276,7 @@ export function DailySpendChart({ days, today, freePerDay, dueDays, monthLabel, 
         <div className="ov-tip" style={{ left: Math.min(W - 230, x(hd) + 12), top: 0 }}>
           <p className="ov-tip-h">{hd} de {monthLabel}{hd > today ? ' · à frente' : ''}</p>
           {hd <= today
-            ? <p><span>Gasto no dia</span><b>R$ {fmt(days[hd - 1], concealed, 2)}</b></p>
+            ? <p><span>Gasto no dia</span><b>R$ {fmt(targetDays[hd - 1], concealed, 2)}</b></p>
             : freePerDay > 0 && <p><span>Livre para gastar</span><b>R$ {fmt(freePerDay, concealed, 2)}</b></p>}
           {due(hd).map(b => <p key={b.name}><span><i style={{ background: 'var(--kx-warn)' }} />{b.name}</span><b>−R$ {fmt(b.amount, concealed, 2)}</b></p>)}
         </div>
@@ -279,6 +315,8 @@ export function CategoryPie({ items, total, mode, active, onActive, concealed, c
   concealed: boolean;
   caption: string;
 }) {
+  const amts = useTweened(items.map(it => it.amount));
+  const amtSum = amts.reduce((s, v) => s + v, 0);
   const size = 176;
   const c = size / 2;
   const r1 = c - 8;
@@ -291,7 +329,7 @@ export function CategoryPie({ items, total, mode, active, onActive, concealed, c
       <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} className="overflow-visible">
         {total <= 0 && <circle cx={c} cy={c} r={mode === 'donut' ? (r0 + r1) / 2 : r1} style={{ fill: mode === 'pie' ? 'var(--kx-track)' : 'none', stroke: 'var(--kx-track)', strokeWidth: mode === 'donut' ? 22 : 0 }} />}
         {items.map((it, i) => {
-          const sweep = (it.amount / Math.max(total, 1)) * Math.PI * 2;
+          const sweep = ((amts[i] ?? it.amount) / Math.max(amtSum || total, 1)) * Math.PI * 2;
           const a0 = a;
           const a1 = a + sweep;
           a = a1;
@@ -381,7 +419,7 @@ export function Breakdown({ items, total, concealed, caption, emptyText }: {
 /** Entradas x saídas por mês (barras pareadas) com linha de saldo do mês. */
 export interface FlowPoint { key: string; label: string; fullLabel: string; income: number; expense: number; current?: boolean }
 
-export function MonthlyFlow({ points, concealed, incomeLabel = 'Entradas', expenseLabel = 'Saídas' }: {
+export function MonthlyFlow({ points: target, concealed, incomeLabel = 'Entradas', expenseLabel = 'Saídas' }: {
   points: FlowPoint[];
   concealed: boolean;
   incomeLabel?: string;
@@ -389,15 +427,17 @@ export function MonthlyFlow({ points, concealed, incomeLabel = 'Entradas', expen
 }) {
   const [ref, W] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  const tw = useTweened(target.flatMap(p => [p.income, p.expense]));
+  const points = target.map((p, i) => ({ ...p, income: tw[2 * i] ?? p.income, expense: tw[2 * i + 1] ?? p.expense }));
   const H = 240, L = 44, T = 16, B = 24;
   const n = points.length;
-  const top = niceTop(Math.max(1, ...points.map(p => Math.max(p.income, p.expense))));
+  const top = niceTop(Math.max(1, ...target.map(p => Math.max(p.income, p.expense))));
   const slot = (W - L) / Math.max(1, n);
   const bw = Math.min(12, slot * 0.26);
   const cx = (i: number) => L + (i + 0.5) * slot;
   const y = (v: number) => T + ((top - Math.max(0, Math.min(v, top))) / top) * (H - T - B);
   const net: [number, number][] = points.map((p, i) => [cx(i), y(Math.max(0, p.income - p.expense))]);
-  const hp = hover !== null ? points[hover] : null;
+  const hp = hover !== null ? target[hover] : null;
   return (
     <div ref={ref} className="relative w-full" style={{ height: H }} onMouseLeave={() => setHover(null)}>
       {W > 0 && (

@@ -252,7 +252,7 @@ export default function SaldoExtratoPage() {
       try {
         const [dbAccounts, dbTransactions, dbCategories, dbPeople] = await Promise.all([
           accountsService.fetchAccounts(),
-          transactionsService.fetchTransactions(150),
+          transactionsService.fetchTransactions(5000),
           categoriesService.fetchCategories(),
           thirdPartiesService.fetchPeople(),
         ]);

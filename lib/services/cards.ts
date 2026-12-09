@@ -188,6 +188,31 @@ export const cardsService = {
     return applyCardMeta(getLocalCards(user.id));
   },
 
+  /** Edita nome, limite, fechamento, vencimento e final do cartão. */
+  async updateCard(id: string, updates: { name?: string; credit_limit?: number; closing_day?: number; due_day?: number; last_digits?: string }): Promise<boolean> {
+    const user = await getAuthenticatedUser();
+    if (!user) return false;
+
+    const { last_digits, ...dbFields } = updates;
+    const currentLocal = getLocalCards(user.id);
+    saveLocalCards(user.id, currentLocal.map(c => (c.id === id ? { ...c, ...dbFields, ...(last_digits ? { last_digits } : {}) } : c)));
+
+    if (last_digits) await saveCardMeta(user.id, id, { last_digits });
+    if (Object.keys(dbFields).length === 0 || !isValidUuid(id)) return true;
+
+    try {
+      const res = await authedFetch('/api/db', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update', table: 'credit_cards', id, payload: dbFields }),
+      });
+      return res.ok;
+    } catch (err) {
+      console.warn('Erro ao atualizar cartão na nuvem:', err);
+      return false;
+    }
+  },
+
   /** Atualiza final, banco, bandeira ou cor de um cartão (guardados à parte da tabela). */
   async updateCardDetails(id: string, details: { last_digits?: string; bank?: string; brand?: string; color?: string }): Promise<void> {
     const user = await getAuthenticatedUser();

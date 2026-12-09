@@ -318,7 +318,7 @@ export default function DashboardPage() {
           accountsService.fetchAccounts(),
           debtsService.fetchDebts(),
           investmentsService.fetchInvestments(),
-          transactionsService.fetchTransactions(400),
+          transactionsService.fetchTransactions(5000),
           cardsService.fetchCards(),
           cardsService.fetchCardExpenses(),
           fixedCostsService.getFixedCosts(),
