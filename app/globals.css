@@ -2565,3 +2565,8 @@ html.dark .dashboard-content :is(.kaxxa-hero-card, .rounded-2xl.border.bg-\[var\
 .kx-chart-skel span { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--kaxxa-ink) 6%, transparent), transparent); transform: translateX(-100%); animation: kx-skel 1.1s ease-in-out infinite; }
 @keyframes kx-skel { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .kx-chart-skel span { animation: none; } }
+
+/* Gastos por categoria: barra de participação sob cada linha */
+.ov-cat { row-gap: 5px; }
+.ov-cat-bar { grid-column: 2 / -1; display: block; height: 3px; border-radius: 3px; background: var(--kx-track); overflow: hidden; }
+.ov-cat-bar b { display: block; height: 100%; border-radius: 3px; transition: width .5s cubic-bezier(.2,.7,.2,1); }

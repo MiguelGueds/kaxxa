@@ -29,7 +29,7 @@ import { transactionsService } from '@/lib/services/transactions';
 import { accountsService } from '@/lib/services/accounts';
 import { categoriesService } from '@/lib/services/categories';
 import { thirdPartiesService } from '@/lib/services/thirdParties';
-import { fixedCostsService, FixedCostItem } from '@/lib/services/fixedCosts';
+import { fixedCostsService, FixedCostItem, isFixedActiveIn, shiftMonthKey } from '@/lib/services/fixedCosts';
 import { generateUuid } from '@/lib/utils/uuid';
 import { MonthlyFlow, Breakdown, BarList, toSlices, makeParentResolver, type FlowPoint } from '@/app/dashboard/OverviewCharts';
 
@@ -839,6 +839,52 @@ export default function SaldoExtratoPage() {
     setSelectedTransactionIds(new Set());
   }, [activeTab, selectedBankFilter, searchQuery]);
 
+  // Efetiva um custo fixo do mês atual no extrato (vira lançamento pago e marca o mês como pago).
+  const launchFixedCost = async (item: FixedCostItem, actualAmt: number) => {
+    if (actualAmt <= 0) return;
+    const now = new Date();
+    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const targetBank = banks[0];
+    const todayIso = now.toISOString().split('T')[0];
+    if (targetBank) {
+      const saved = await transactionsService.createTransaction({
+        description: item.name,
+        amount: actualAmt,
+        date: todayIso,
+        type: 'EXPENSE',
+        account_id: targetBank.id,
+        category_name: item.category || expenseCategories[0]?.name || 'Moradia',
+        is_paid: true,
+      });
+      if (saved) {
+        setTransactions(prev => [
+          { id: saved.id, name: item.name, date: 'Hoje', rawDate: todayIso, amount: -actualAmt, bank: targetBank.name, category: item.category || 'Moradia', type: 'EXPENSE' },
+          ...prev,
+        ]);
+        setBanks(prev => prev.map(b => (b.id === targetBank.id ? { ...b, balance: b.balance - actualAmt } : b)));
+      }
+    }
+    const next = fixedCosts.map(fc =>
+      fc.id === item.id ? { ...fc, paidMonths: { ...(fc.paidMonths || {}), [monthKey]: { amount: actualAmt, paidAt: todayIso } } } : fc
+    );
+    setFixedCosts(next);
+    await fixedCostsService.saveFixedCosts(next);
+    window.dispatchEvent(new Event('kaxxa_refresh_data'));
+  };
+
+  // Custos fixos do mês que ainda não viraram lançamento: aparecem no topo do extrato como "previsto".
+  const pendingFixedRows = (() => {
+    const now = new Date();
+    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    if (activeTab === 'INCOME' || activeTab === 'TRANSFERS' || activeTab === 'THIRD_PARTY' || selectedBankFilter) return [];
+    const q = searchQuery.toLowerCase().trim();
+    return fixedCosts
+      .filter(fc => isFixedActiveIn(fc, monthKey) && !fc.paidMonths?.[monthKey])
+      .filter(fc => !q || fc.name.toLowerCase().includes(q))
+      .sort((a, b) => a.dueDay - b.dueDay);
+  })();
+
+
   return (
     <>
       <div className="w-full pb-12 space-y-3.5 font-sans">
@@ -1122,11 +1168,12 @@ export default function SaldoExtratoPage() {
         {(() => {
           const nowObj = new Date();
           const currentMonthKey = `${nowObj.getFullYear()}-${String(nowObj.getMonth() + 1).padStart(2, '0')}`;
-          const totalProvisioned = fixedCosts.reduce((sum, item) => {
+          const activeFixed = fixedCosts.filter(fc => isFixedActiveIn(fc, currentMonthKey));
+          const totalProvisioned = activeFixed.reduce((sum, item) => {
             const paid = item.paidMonths?.[currentMonthKey];
             return sum + Number(paid ? paid.amount : item.estimatedAmount || 0);
           }, 0);
-          const paidCount = fixedCosts.filter(item => Boolean(item.paidMonths?.[currentMonthKey])).length;
+          const paidCount = activeFixed.filter(item => Boolean(item.paidMonths?.[currentMonthKey])).length;
 
           const handleAddFixed = async () => {
             const amt = parseFloat(newFixedAmount.replace(',', '.')) || 0;
@@ -1141,6 +1188,7 @@ export default function SaldoExtratoPage() {
                 dueDay: due,
                 category: 'Moradia',
                 paidMonths: {},
+                startMonth: currentMonthKey,
               },
             ];
             setFixedCosts(next);
@@ -1153,64 +1201,26 @@ export default function SaldoExtratoPage() {
 
           const handleLaunchFixedToStatement = async (item: FixedCostItem) => {
             const actualAmt = parseFloat(confirmFixedActualAmount.replace(',', '.')) || item.estimatedAmount;
-            if (actualAmt <= 0) return;
-            const targetBank = banks[0];
-            const todayIso = new Date().toISOString().split('T')[0];
-
-            if (targetBank) {
-              const saved = await transactionsService.createTransaction({
-                description: item.name,
-                amount: actualAmt,
-                date: todayIso,
-                type: 'EXPENSE',
-                account_id: targetBank.id,
-                category_name: item.category || expenseCategories[0]?.name || 'Moradia',
-                is_paid: true,
-              });
-              if (saved) {
-                setTransactions(prev => [
-                  {
-                    id: saved.id,
-                    name: item.name,
-                    date: 'Hoje',
-                    rawDate: todayIso,
-                    amount: -actualAmt,
-                    bank: targetBank.name,
-                    category: item.category || 'Moradia',
-                    type: 'EXPENSE',
-                  },
-                  ...prev,
-                ]);
-                setBanks(prev =>
-                  prev.map(b => (b.id === targetBank.id ? { ...b, balance: b.balance - actualAmt } : b))
-                );
-              }
-            }
-
-            const next = fixedCosts.map(fc =>
-              fc.id === item.id
-                ? {
-                    ...fc,
-                    paidMonths: {
-                      ...(fc.paidMonths || {}),
-                      [currentMonthKey]: { amount: actualAmt, paidAt: todayIso },
-                    },
-                  }
-                : fc
-            );
-            setFixedCosts(next);
+            await launchFixedCost(item, actualAmt);
             setConfirmingFixedId(null);
             setConfirmFixedActualAmount('');
-            await fixedCostsService.saveFixedCosts(next);
-            window.dispatchEvent(new Event('kaxxa_refresh_data'));
           };
 
+          // Remover encerra o custo a partir do próximo mês: o histórico já lançado continua no extrato.
           const handleDeleteFixed = async (id: string) => {
-            const next = fixedCosts.filter(fc => fc.id !== id);
+            const target = fixedCosts.find(fc => fc.id === id);
+            if (!target) return;
+            const paidThisMonth = Boolean(target.paidMonths?.[currentMonthKey]);
+            const hasHistory = Object.keys(target.paidMonths || {}).length > 0;
+            const endMonth = paidThisMonth ? currentMonthKey : shiftMonthKey(currentMonthKey, -1);
+            const next = hasHistory
+              ? fixedCosts.map(fc => (fc.id === id ? { ...fc, endMonth } : fc))
+              : fixedCosts.filter(fc => fc.id !== id);
             setFixedCosts(next);
             await fixedCostsService.saveFixedCosts(next);
             window.dispatchEvent(new Event('kaxxa_refresh_data'));
           };
+
 
           return (
             <section className="kaxxa-card p-4 sm:p-5 space-y-3">
@@ -1222,7 +1232,7 @@ export default function SaldoExtratoPage() {
                       Custos fixos provisionados
                     </h3>
                     <p className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-                      Previsto no mês: <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(totalProvisioned)}</strong> · {paidCount}/{fixedCosts.length} lançados
+                      Previsto no mês: <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(totalProvisioned)}</strong> · {paidCount}/{activeFixed.length} lançados
                     </p>
                   </div>
                 </div>
@@ -1274,9 +1284,9 @@ export default function SaldoExtratoPage() {
                 </div>
               )}
 
-              {fixedCosts.length > 0 && (
+              {activeFixed.length > 0 && (
                 <div className="divide-y divide-[var(--kaxxa-border)] border-t border-[var(--kaxxa-border)]">
-                  {fixedCosts.map(item => {
+                  {activeFixed.map(item => {
                     const paidInfo = item.paidMonths?.[currentMonthKey];
                     const isConfirming = confirmingFixedId === item.id;
 
@@ -1413,6 +1423,35 @@ export default function SaldoExtratoPage() {
 
           {/* Lista de Lançamentos */}
           <div className="divide-y divide-[var(--kaxxa-border)]">
+            {pendingFixedRows.map(fc => (
+              <div key={`fixed-${fc.id}`} className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 bg-[var(--kaxxa-surface-muted)]/40">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-[13px] shrink-0" />
+                  <div className="w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 border border-dashed border-[var(--kaxxa-border-strong)] text-[var(--kaxxa-muted)]">
+                    <ArrowDown size={15} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-[13px] font-semibold text-[var(--kaxxa-ink)] truncate">{fc.name}</p>
+                    <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5">
+                      Custo fixo previsto · vence dia {fc.dueDay}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className="text-xs sm:text-sm font-semibold tabular-nums whitespace-nowrap text-[var(--kaxxa-muted)]">
+                    - R$ {formatCurrency(fc.estimatedAmount)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => launchFixedCost(fc, fc.estimatedAmount)}
+                    className="px-2.5 py-1 rounded-full text-[11px] font-medium kaxxa-btn-primary"
+                    title="Lançar como pago hoje"
+                  >
+                    Pagar
+                  </button>
+                </div>
+              </div>
+            ))}
             {filteredTransactions.length > 0 ? (
               filteredTransactions.map(tx => {
                 const isIncome = tx.type === 'INCOME';

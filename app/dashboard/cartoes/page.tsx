@@ -40,6 +40,8 @@ import { SpendingTimeline, Breakdown, BarList, ChartSkeleton, toSlices, makePare
 
 // Já carregou os dados do servidor nesta sessão? (aí os gráficos aparecem na hora ao voltar)
 let cardsFreshLoaded = false;
+let cardsFreshUser: string | null = null;
+const cachedUid = () => { try { return JSON.parse(localStorage.getItem('kaxxa_user_cache') || 'null')?.id ?? null; } catch { return null; } };
 
 const hasRealDigits = (digits?: string) => Boolean(digits && /^\d{4}$/.test(digits) && digits !== '0000');
 
@@ -206,7 +208,7 @@ export default function MinhasFaturasPage() {
 
   // Cartões Cadastrados
   // Lista de Cartões (inicia com cache local para exibição instantânea a 0ms no F5)
-  const [chartsReady, setChartsReady] = useState(() => cardsFreshLoaded);
+  const [chartsReady, setChartsReady] = useState(() => cardsFreshLoaded && typeof window !== 'undefined' && cardsFreshUser === cachedUid());
   const [cards, setCards] = useState<CardItem[]>(() => {
     if (typeof window === 'undefined') return [];
     const cached = cardsService.getCachedCards();
@@ -432,7 +434,7 @@ export default function MinhasFaturasPage() {
         console.error('Erro ao carregar dados do Supabase:', err);
       } finally {
         setLoading(false);
-        cardsFreshLoaded = true;
+        cardsFreshLoaded = true; cardsFreshUser = cachedUid();
         setChartsReady(true);
       }
     }
@@ -817,7 +819,7 @@ export default function MinhasFaturasPage() {
     });
     const now = new Date();
     const pts: SpendingPoint[] = [];
-    for (let k = -11; k <= 6; k++) {
+    for (let k = -6; k <= 6; k++) {
       const d = new Date(now.getFullYear(), now.getMonth() + k, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       const v = totals.get(key) || 0;
@@ -1843,10 +1845,10 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
                 ? <>R$ {isConcealed ? '•••' : futureCommitted.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} já comprometidos em parcelas nos próximos 6 meses</>
                 : 'Carregando faturas…'}</span>
             </header>
-            {chartsReady ? <SpendingTimeline points={invoiceTimeline} concealed={isConcealed} /> : <ChartSkeleton height={280} />}
+            {chartsReady ? <SpendingTimeline points={invoiceTimeline} concealed={isConcealed} scheduledLabel="Parcelas futuras" /> : <ChartSkeleton height={280} />}
             <div className="ov-legend">
-              <span><i className="ov-sw" style={{ background: 'var(--kaxxa-accent)', height: 2 }} />Faturas fechadas e atual</span>
-              <span><i className="ov-sw" style={{ background: 'var(--kx-prov)', height: 2 }} />Parcelas futuras</span>
+              <span><i className="ov-sw" style={{ background: 'var(--kaxxa-accent)' }} />Faturas fechadas e atual</span>
+              <span><i className="ov-sw" style={{ background: 'var(--kx-prov)', opacity: 0.55 }} />Parcelas futuras</span>
             </div>
           </section>
           <div>

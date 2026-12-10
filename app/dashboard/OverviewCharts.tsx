@@ -84,53 +84,63 @@ function niceTop(max: number) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 1. Despesas por mês: últimos 12 meses (linha verde) + previsto (pontilhado) */
+/* 1. Despesas por mês: 6 meses realizados + mês atual + 6 meses previstos      */
 /* -------------------------------------------------------------------------- */
+export interface ForecastParts {
+  cards: number;
+  fixed: number;
+  debts: number;
+  scheduled: number;
+}
+
 export interface SpendingPoint {
   key: string;
   label: string;
   fullLabel: string;
   realized: number;
   provisioned: number;
+  parts?: ForecastParts;
   offset: number; // 0 = mês atual, negativo = passado, positivo = futuro
 }
 
-export function SpendingTimeline({ points: target, concealed }: { points: SpendingPoint[]; concealed: boolean }) {
+export const FORECAST_SERIES: { key: keyof ForecastParts; label: string; color: string }[] = [
+  { key: 'cards', label: 'Faturas', color: 'var(--kx-cat-1)' },
+  { key: 'fixed', label: 'Custos fixos', color: 'var(--kx-cat-3)' },
+  { key: 'debts', label: 'Parcelas de dívidas', color: 'var(--kx-cat-2)' },
+  { key: 'scheduled', label: 'Agendados', color: 'var(--kx-prov)' },
+];
+
+export function SpendingTimeline({ points: rawPoints, concealed, scheduledLabel }: { points: SpendingPoint[]; concealed: boolean; scheduledLabel?: string }) {
   const [ref, W] = useWidth<HTMLDivElement>();
-  const tw = useTweened(target.flatMap(p => [p.realized, p.provisioned]));
-  const points = target.map((p, i) => ({ ...p, realized: tw[2 * i] ?? p.realized, provisioned: tw[2 * i + 1] ?? p.provisioned }));
+  const keys = FORECAST_SERIES.map(s => s.key);
+  // Sem detalhamento, todo o previsto entra como uma única parte.
+  const target = rawPoints.map(p => (p.parts ? p : { ...p, parts: { cards: 0, fixed: 0, debts: 0, scheduled: p.provisioned } }));
+  const flat = target.flatMap(p => [p.realized, ...keys.map(k => p.parts?.[k] || 0)]);
+  const tw = useTweened(flat);
+  const stride = keys.length + 1;
   const [hover, setHover] = useState<number | null>(null);
   const H = 280;
   const L = 44;
-  const R = 16;
-  const T = 30;
+  const R = 8;
+  const T = 26;
   const B = 28;
-  const n = points.length;
-  const curIdx = points.findIndex(p => p.offset === 0);
+  const n = target.length;
   const total = (p: SpendingPoint) => p.realized + p.provisioned;
   const past = target.filter(p => p.offset < 0 && p.realized > 0);
   const avg = past.length ? past.reduce((s, p) => s + p.realized, 0) / past.length : 0;
-  const top = niceTop(Math.max(avg, ...target.map(total)) * 1.08);
-  const x = (i: number) => L + (i * (W - L - R)) / Math.max(1, n - 1);
+  const top = niceTop(Math.max(avg, ...target.map(total)) * 1.1);
+  const slot = (W - L - R) / Math.max(1, n);
+  const barW = Math.max(8, Math.min(34, slot * 0.56));
+  const cx = (i: number) => L + slot * i + slot / 2;
   const y = (v: number) => T + ((top - v) / top) * (H - T - B);
   const ticks = [0, top / 3, (2 * top) / 3, top];
-  const labelEvery = W / n < 46 ? 2 : 1;
-
-  const realPts: [number, number][] = points.slice(0, curIdx + 1).map((p, i) => [x(i), y(p.offset === 0 ? p.realized : p.realized)]);
-  const prevIdx = Math.max(0, curIdx - 1);
-  const provPts: [number, number][] = [[x(prevIdx), y(points[prevIdx]?.realized || 0)], ...points.slice(curIdx).map((p, i) => [x(curIdx + i), y(total(p))] as [number, number])];
+  const curIdx = target.findIndex(p => p.offset === 0);
   const hp = hover !== null ? target[hover] : null;
 
   return (
     <div ref={ref} className="relative w-full" style={{ height: H }} onMouseLeave={() => setHover(null)}>
       {W > 0 && (
         <svg width={W} height={H} className="block overflow-visible">
-          <defs>
-            <linearGradient id="ovSpendFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" style={{ stopColor: 'var(--kaxxa-accent)', stopOpacity: 0.22 }} />
-              <stop offset="1" style={{ stopColor: 'var(--kaxxa-accent)', stopOpacity: 0 }} />
-            </linearGradient>
-          </defs>
           {ticks.map(t => (
             <g key={t}>
               <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} style={{ stroke: 'var(--kx-grid)' }} />
@@ -138,62 +148,63 @@ export function SpendingTimeline({ points: target, concealed }: { points: Spendi
             </g>
           ))}
           {curIdx >= 0 && (
-            <rect x={(x(curIdx - 1) + x(curIdx)) / 2} y={T - 18} width={W - R - (x(curIdx - 1) + x(curIdx)) / 2} height={H - B - T + 18} style={{ fill: 'var(--kaxxa-ink)', opacity: 0.025 }} />
+            <rect x={L + slot * (curIdx + 1)} y={T - 18} width={slot * (n - curIdx - 1)} height={H - B - T + 18} style={{ fill: 'var(--kaxxa-ink)', opacity: 0.025 }} />
           )}
-          {avg > 0 && (
-            <g>
-              <line x1={L} x2={W - R} y1={y(avg)} y2={y(avg)} style={{ stroke: 'var(--kaxxa-muted)' }} strokeDasharray="1 4" strokeLinecap="round" />
-              <text x={L + 4} y={y(avg) - 6} className="ov-ax">média {compact(avg, concealed)}</text>
-            </g>
-          )}
-          {/* realizado */}
-          {realPts.length > 1 && (
-            <>
-              <path d={`${smooth(realPts)}L${realPts[realPts.length - 1][0]},${y(0)}L${realPts[0][0]},${y(0)}Z`} fill="url(#ovSpendFill)" />
-              <path d={smooth(realPts)} style={{ fill: 'none', stroke: 'var(--kaxxa-accent)', strokeWidth: 2.25 }} strokeLinecap="round" />
-            </>
-          )}
-          {/* previsto: mês atual completo + meses futuros já comprometidos */}
-          {curIdx >= 0 && (
-            <path d={provPts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('')} style={{ fill: 'none', stroke: 'var(--kx-prov)', strokeWidth: 1.75 }} strokeDasharray="2 5" strokeLinecap="round" />
-          )}
-          {points.map((p, i) => {
-            const future = p.offset > 0;
+          {target.map((p, i) => {
+            const realizedV = tw[i * stride] ?? p.realized;
+            let acc = realizedV;
+            const segs = keys.map((k, j) => {
+              const v = tw[i * stride + 1 + j] ?? (p.parts?.[k] || 0);
+              const seg = { k, from: acc, to: acc + v, color: FORECAST_SERIES[j].color };
+              acc += v;
+              return seg;
+            });
+            const sum = total(p);
             const cur = p.offset === 0;
-            const v = future || cur ? total(p) : p.realized;
-            const showLabel = (i % labelEvery === 0 || cur) && v > 0;
+            const dim = hover !== null && hover !== i;
             return (
-              <g key={p.key}>
-                {cur && p.provisioned > 0 && <circle cx={x(i)} cy={y(p.realized)} r={4} style={{ fill: 'var(--kaxxa-accent)', stroke: 'var(--kaxxa-canvas)', strokeWidth: 2 }} />}
-                <circle cx={x(i)} cy={y(v)} r={cur ? 4.5 : 3.25} style={{ fill: future || (cur && p.provisioned > 0) ? 'var(--kaxxa-canvas)' : 'var(--kaxxa-accent)', stroke: future || (cur && p.provisioned > 0) ? 'var(--kx-prov)' : 'var(--kaxxa-canvas)', strokeWidth: future || cur ? 1.75 : 1.5 }} />
-                {showLabel && (
-                  <text x={x(i)} y={y(v) - 10} textAnchor="middle" className={future || cur ? 'ov-val' : 'ov-ax'}>{compact(v, concealed)}</text>
+              <g key={p.key} style={{ opacity: dim ? 0.45 : 1, transition: 'opacity .15s' }}>
+                {realizedV > 0 && (
+                  <rect x={cx(i) - barW / 2} y={y(realizedV)} width={barW} height={Math.max(0, y(0) - y(realizedV))} rx={3} style={{ fill: 'var(--kaxxa-accent)' }} />
                 )}
-                <text x={x(i)} y={H - 8} textAnchor="middle" className={cur ? 'ov-ax-strong' : 'ov-ax'}>{p.label}</text>
+                {segs.map(s => s.to - s.from > 0.5 && (
+                  <rect key={s.k} x={cx(i) - barW / 2} y={y(s.to)} width={barW} height={Math.max(0, y(s.from) - y(s.to) - 1)} rx={3} style={{ fill: s.color, opacity: 0.55 }} />
+                ))}
+                {sum > 0 && (
+                  <text x={cx(i)} y={y(acc) - 7} textAnchor="middle" className={p.offset >= 0 ? 'ov-val' : 'ov-ax'}>{compact(sum, concealed)}</text>
+                )}
+                <text x={cx(i)} y={H - 8} textAnchor="middle" className={cur ? 'ov-ax-strong' : 'ov-ax'}>{cur ? 'Hoje' : p.label}</text>
               </g>
             );
           })}
-          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T - 14} y2={H - B} style={{ stroke: 'var(--kaxxa-border-strong)' }} />}
+          {avg > 0 && (
+            <g pointerEvents="none">
+              <line x1={L} x2={W - R} y1={y(avg)} y2={y(avg)} style={{ stroke: 'var(--kaxxa-muted)' }} strokeDasharray="1 4" strokeLinecap="round" />
+              <text x={W - R} y={y(avg) - 6} textAnchor="end" className="ov-ax">média {compact(avg, concealed)}</text>
+            </g>
+          )}
           <rect
-            x={L - 20}
+            x={L}
             y={0}
-            width={W - L - R + 40}
+            width={Math.max(0, W - L - R)}
             height={H}
             fill="transparent"
             onMouseMove={e => {
               const box = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-              const i = Math.round((e.clientX - box.left - L) / ((W - L - R) / Math.max(1, n - 1)));
+              const i = Math.floor((e.clientX - box.left - L) / slot);
               setHover(Math.max(0, Math.min(n - 1, i)));
             }}
           />
         </svg>
       )}
       {hp && hover !== null && (
-        <div className="ov-tip" style={{ left: Math.min(W - 230, x(hover) + 14), top: 6 }}>
-          <p className="ov-tip-h">{hp.fullLabel} · {hp.offset < 0 ? 'realizado' : hp.offset === 0 ? 'mês atual' : 'já comprometido'}</p>
-          {hp.offset <= 0 && <p><span><i style={{ background: 'var(--kaxxa-accent)' }} />Gasto</span><b>R$ {fmt(hp.realized, concealed, 2)}</b></p>}
-          {hp.offset >= 0 && <p><span><i style={{ background: 'var(--kx-prov)' }} />Provisionado</span><b>R$ {fmt(hp.provisioned, concealed, 2)}</b></p>}
-          {hp.offset === 0 && <p><span><i style={{ background: 'var(--kaxxa-ink)' }} />Total previsto</span><b>R$ {fmt(total(hp), concealed, 2)}</b></p>}
+        <div className="ov-tip" style={{ left: Math.max(0, Math.min(W - 240, cx(hover) + barW / 2 + 10)), top: 6 }}>
+          <p className="ov-tip-h">{hp.fullLabel} · {hp.offset < 0 ? 'realizado' : hp.offset === 0 ? 'mês atual' : 'previsto'}</p>
+          {hp.realized > 0 && <p><span><i style={{ background: 'var(--kaxxa-accent)' }} />{hp.offset <= 0 ? 'Gasto' : 'Já lançado'}</span><b>R$ {fmt(hp.realized, concealed, 2)}</b></p>}
+          {FORECAST_SERIES.map(s => (hp.parts?.[s.key] || 0) > 0 && (
+            <p key={s.key}><span><i style={{ background: s.color }} />{s.key === "scheduled" && scheduledLabel ? scheduledLabel : s.label}</span><b>R$ {fmt(hp.parts![s.key], concealed, 2)}</b></p>
+          ))}
+          {hp.offset >= 0 && <p><span><i style={{ background: 'var(--kaxxa-ink)' }} />Total do mês</span><b>R$ {fmt(total(hp), concealed, 2)}</b></p>}
           {hp.offset < 0 && avg > 0 && <p><span><i style={{ background: 'var(--kaxxa-muted)' }} />Contra a média</span><b>{hp.realized >= avg ? '+' : '−'}R$ {fmt(Math.abs(hp.realized - avg), concealed)}</b></p>}
         </div>
       )}

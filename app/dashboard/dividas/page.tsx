@@ -370,7 +370,7 @@ export default function DividasPage() {
     () => activeDebts.filter(d => !isFutureStartDate(d.startDate)).reduce((acc, d) => acc + d.monthlyPayment, 0),
     [activeDebts]
   );
-  const overallProgressPct = totalOriginal > 0 ? Math.min(100, (totalPaidSum / totalOriginal) * 100) : 0;
+  const overallProgressPct = totalOriginal > 0 ? Math.min(100, ((totalPaidSum + totalDiscountsSum) / totalOriginal) * 100) : 0;
 
   // Projeção dinâmica real de quitação baseada no saldo e parcela mensal atual
   const projectionInfo = useMemo(() => {
@@ -839,7 +839,15 @@ export default function DividasPage() {
 
     const paidVal = parseFloat(amortizeAmount.replace(',', '.')) || 0;
     const interestVal = parseFloat(amortizeInterest.replace(',', '.')) || 0;
-    const discVal = parseFloat(amortizeDiscount.replace(',', '.')) || 0;
+    const typedDiscount = parseFloat(amortizeDiscount.replace(',', '.')) || 0;
+    // Pagou menos que a(s) parcela(s) cheia(s)? A diferença é desconto/economia e também abate o saldo.
+    const coveredCount = Math.max(0, parseInt(amortizeInstallmentsCount || '0', 10) || 0);
+    const expectedFull = selectedDebtForAmortize.monthlyPayment * coveredCount;
+    const autoDiscount =
+      amortizeDiscount.trim() === '' && coveredCount > 0 && expectedFull > paidVal && paidVal > 0
+        ? Number((expectedFull - paidVal).toFixed(2))
+        : 0;
+    const discVal = typedDiscount || autoDiscount;
 
     if (paidVal <= 0) return;
 
@@ -2410,10 +2418,12 @@ export default function DividasPage() {
               const instCountNum = Math.max(1, parseInt(amortizeInstallmentsCount || '1', 10) || 1);
               const expectedFull = selectedDebtForAmortize.monthlyPayment * instCountNum;
               const suggestedDiscount = expectedFull > paidNum && paidNum > 0 ? Number((expectedFull - paidNum).toFixed(2)) : 0;
-              const economyPct = expectedFull > 0 && discNum > 0 ? (discNum / expectedFull) * 100 : 0;
+              const autoApplied = amortizeDiscount.trim() === "" && suggestedDiscount > 0 && (parseInt(amortizeInstallmentsCount || "0", 10) || 0) > 0;
+              const effDisc = autoApplied ? suggestedDiscount : discNum;
+              const economyPct = expectedFull > 0 && effDisc > 0 ? (effDisc / expectedFull) * 100 : 0;
               return (
                 <div className="space-y-1.5">
-                  {suggestedDiscount > 0 && Math.abs(discNum - suggestedDiscount) > 0.01 && (
+                  {suggestedDiscount > 0 && !autoApplied && Math.abs(discNum - suggestedDiscount) > 0.01 && (
                     <button
                       type="button"
                       onClick={() => setAmortizeDiscount(suggestedDiscount.toFixed(2))}
@@ -2425,14 +2435,14 @@ export default function DividasPage() {
                       <span className="tabular-nums shrink-0">+ R$ {formatCurrency(suggestedDiscount)}</span>
                     </button>
                   )}
-                  {discNum > 0 && paidNum > 0 && (
+                  {effDisc > 0 && paidNum > 0 && (
                     <div className="px-3.5 py-2 rounded-xl bg-[var(--kaxxa-surface-muted)] border border-emerald-500/30 text-[11px] text-[var(--kaxxa-ink)] flex items-center justify-between gap-2">
                       <span>
                         {amortizeInstallmentNumber ? `Parcela #${amortizeInstallmentNumber} · ` : ''}
-                        Abate <strong>R$ {formatCurrency(paidNum + discNum)}</strong> do saldo
+                        Abate <strong>R$ {formatCurrency(paidNum + effDisc)}</strong> do saldo{autoApplied ? " · desconto calculado" : ""}
                       </span>
                       <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
-                        {economyPct > 0 ? `${economyPct.toFixed(1)}% economia` : `Economia R$ ${formatCurrency(discNum)}`}
+                        {economyPct > 0 ? `${economyPct.toFixed(1)}% economia` : `Economia R$ ${formatCurrency(effDisc)}`}
                       </span>
                     </div>
                   )}

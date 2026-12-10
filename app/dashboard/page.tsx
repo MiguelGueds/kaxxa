@@ -33,15 +33,15 @@ import { debtsService, DbDebt } from '@/lib/services/debts';
 import { investmentsService, DbInvestment } from '@/lib/services/investments';
 import { transactionsService, DbTransaction } from '@/lib/services/transactions';
 import { cardsService, DbCard, DbCardExpense } from '@/lib/services/cards';
-import { fixedCostsService, FixedCostItem } from '@/lib/services/fixedCosts';
+import { fixedCostsService, FixedCostItem, isFixedActiveIn } from '@/lib/services/fixedCosts';
 import { habitsService, HabitCheckStatus, HabitGoal } from '@/lib/services/habits';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { KaxxaKLogo } from '@/app/components/KaxxaLogo';
 import { PortalModal } from '@/app/components/PortalModal';
-import { SpendingTimeline, SpendingPoint, DailySpendChart, CategoryPie, ChartSkeleton, makeParentResolver } from './OverviewCharts';
+import { SpendingTimeline, SpendingPoint, FORECAST_SERIES, DailySpendChart, CategoryPie, ChartSkeleton, makeParentResolver } from './OverviewCharts';
 
 // Já carregou os dados do servidor nesta sessão? (aí os gráficos aparecem na hora ao voltar)
-let overviewFreshLoaded = false;
+let overviewFreshLoadedFor: string | null = null;
 import { categoriesService } from '@/lib/services/categories';
 
 // Agrupa subcategorias na categoria principal (definido quando as categorias carregam)
@@ -178,20 +178,35 @@ function getCurrentCachedUserId(): string | null {
   }
 }
 
+// Só devolve o snapshot em memória se ele for do usuário logado agora.
+function ownSnap(): DashboardSnapshot | null {
+  const uid = getCurrentCachedUserId();
+  return memoryDashboardSnapshot && uid && memoryDashboardSnapshot.userId === uid ? memoryDashboardSnapshot : null;
+}
+
+// Datas de dívidas vêm como "dd/mm/aaaa" ou "aaaa-mm-dd": devolve "aaaa-mm".
+function monthKeyOf(date?: string | null): string {
+  if (!date) return '';
+  const br = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(date);
+  return br ? `${br[3]}-${br[2]}` : date.slice(0, 7);
+}
+function debtStartKey(d: DbDebt): string {
+  return monthKeyOf(d.start_date) || '0000-00';
+}
+/** A parcela do mês já foi paga (há um pagamento mensal registrado naquele mês)? */
+function debtPaidIn(d: DbDebt, key: string): boolean {
+  return (d.amortizations || []).some(a => a.type === 'REGULAR' && monthKeyOf(a.date) === key);
+}
+
 function readLiveServiceSnapshot(userId: string): DashboardSnapshot | null {
   if (typeof window === 'undefined') return null;
   try {
     const hasServiceCache = [
       `kaxxa_accounts_backup_${userId}`,
-      'kaxxa_accounts_backup',
       `kaxxa_investments_backup_${userId}`,
-      'kaxxa_investments_backup',
       `kaxxa_debts_backup_${userId}`,
-      'kaxxa_debts_backup',
       `kaxxa_transactions_backup_${userId}`,
-      'kaxxa_transactions_backup',
       `kaxxa_cards_backup_${userId}`,
-      'kaxxa_cards_backup',
     ].some(k => localStorage.getItem(k) !== null);
 
     if (!hasServiceCache) return null;
@@ -213,13 +228,13 @@ function readLiveServiceSnapshot(userId: string): DashboardSnapshot | null {
 
 export default function DashboardPage() {
   const { isConcealed } = usePrivacy();
-  const [accounts, setAccounts] = useState<DbAccount[]>(() => memoryDashboardSnapshot?.accounts || []);
-  const [debts, setDebts] = useState<DbDebt[]>(() => memoryDashboardSnapshot?.debts || []);
-  const [investments, setInvestments] = useState<DbInvestment[]>(() => memoryDashboardSnapshot?.investments || []);
-  const [transactions, setTransactions] = useState<DbTransaction[]>(() => memoryDashboardSnapshot?.transactions || []);
-  const [cards, setCards] = useState<DbCard[]>(() => memoryDashboardSnapshot?.cards || []);
+  const [accounts, setAccounts] = useState<DbAccount[]>(() => ownSnap()?.accounts || []);
+  const [debts, setDebts] = useState<DbDebt[]>(() => ownSnap()?.debts || []);
+  const [investments, setInvestments] = useState<DbInvestment[]>(() => ownSnap()?.investments || []);
+  const [transactions, setTransactions] = useState<DbTransaction[]>(() => ownSnap()?.transactions || []);
+  const [cards, setCards] = useState<DbCard[]>(() => ownSnap()?.cards || []);
   const [cardExpenses, setCardExpenses] = useState<DbCardExpense[]>(
-    () => memoryDashboardSnapshot?.cardExpenses || []
+    () => ownSnap()?.cardExpenses || []
   );
   const [fixedCosts, setFixedCosts] = useState<FixedCostItem[]>(() =>
     typeof window !== 'undefined' ? fixedCostsService.getCachedFixedCosts() : []
@@ -227,7 +242,7 @@ export default function DashboardPage() {
   const [habits, setHabits] = useState<HabitGoal[]>(() =>
     typeof window !== 'undefined' ? habitsService.getCachedHabits() : []
   );
-  const [loading, setLoading] = useState(() => memoryDashboardSnapshot === null);
+  const [loading, setLoading] = useState(() => ownSnap() === null);
 
   // Máquina do Tempo Analítica (Ano + Mês específico ou 'ALL' para Ano Inteiro)
   const nowObj = useMemo(() => new Date(), []);
@@ -244,9 +259,8 @@ export default function DashboardPage() {
   const [hoveredMonthBar, setHoveredMonthBar] = useState<number | null>(null);
   const [hoveredCatIdx, setHoveredCatIdx] = useState<number | null>(null);
   const [query, setQuery] = useState('');
-  const [catChart, setCatChart] = useState<'donut' | 'pie'>('donut');
   const [catVersion, setCatVersion] = useState(0);
-  const [chartsReady, setChartsReady] = useState(() => overviewFreshLoaded);
+  const [chartsReady, setChartsReady] = useState(() => !!overviewFreshLoadedFor && overviewFreshLoadedFor === getCurrentCachedUserId());
   useEffect(() => {
     categoriesService.fetchCategories().then(list => {
       if (list && list.length > 0) {
@@ -372,7 +386,7 @@ export default function DashboardPage() {
           } catch {}
         }
       } finally {
-        overviewFreshLoaded = true;
+        overviewFreshLoadedFor = getCurrentCachedUserId();
         if (active) {
           setLoading(false);
           setChartsReady(true);
@@ -811,11 +825,12 @@ export default function DashboardPage() {
   // =========================================================================
   const decisionMetrics = useMemo(() => {
     // Custos fixos provisionados ainda não pagos no mês foco
-    const unpaidFixedCosts = fixedCosts.reduce((sum, fc) => {
+    const focusFixed = fixedCosts.filter(fc => isFixedActiveIn(fc, activeFocusMonthKey));
+    const unpaidFixedCosts = focusFixed.reduce((sum, fc) => {
       const paid = fc.paidMonths?.[activeFocusMonthKey];
       return paid ? sum : sum + Number(fc.estimatedAmount || 0);
     }, 0);
-    const totalProvisionedFixed = fixedCosts.reduce(
+    const totalProvisionedFixed = focusFixed.reduce(
       (sum, fc) => sum + Number(fc.paidMonths?.[activeFocusMonthKey]?.amount ?? fc.estimatedAmount ?? 0),
       0
     );
@@ -1140,57 +1155,79 @@ export default function DashboardPage() {
   // VISÃO GERAL v4 — despesas dos últimos 12 meses + previsto, dia a dia, contas a pagar
   // =========================================================================
   const spendingTimeline = useMemo<SpendingPoint[]>(() => {
-    const activeDebts = debts.filter(d => d.status !== 'PAID_OFF' && !d.is_third_party_responsibility && Number(d.monthly_payment || 0) > 0);
-    return Array.from({ length: 18 }, (_, i) => {
-      const offset = i - 11;
+    const myDebts = debts.filter(d => !d.is_third_party_responsibility);
+    const activeDebts = myDebts.filter(d => d.status !== 'PAID_OFF' && Number(d.monthly_payment || 0) > 0);
+    // Pagamentos de dívida registrados em Dívidas contam como gasto do mês, a não ser que já existam no extrato.
+    const debtPaymentsByMonth = new Map<string, number>();
+    for (const d of myDebts) {
+      const name = String(d.name || '').toLowerCase().trim();
+      for (const a of d.amortizations || []) {
+        const key = monthKeyOf(a.date);
+        const amt = Number(a.amount_paid || 0);
+        if (!key || amt <= 0) continue;
+        const inStatement = name.length > 2 && transactions.some(tx =>
+          tx.date?.startsWith(key) && tx.type === 'EXPENSE' && String(tx.description || '').toLowerCase().includes(name) && Math.abs(Math.abs(Number(tx.amount || 0)) - amt) < 1
+        );
+        if (!inStatement) debtPaymentsByMonth.set(key, (debtPaymentsByMonth.get(key) || 0) + amt);
+      }
+    }
+    return Array.from({ length: 13 }, (_, i) => {
+      const offset = i - 6;
       const ref = new Date(currentYear, currentMonthIdx + offset, 1);
       const m = ref.getMonth();
       const key = `${ref.getFullYear()}-${String(m + 1).padStart(2, '0')}`;
       let realized = 0;
-      let provisioned = 0;
+      const parts = { cards: 0, fixed: 0, debts: 0, scheduled: 0 };
       for (const tx of transactions) {
         if (!tx.date?.startsWith(key) || !isCountableExpense(tx)) continue;
         const amt = Math.abs(Number(tx.amount || 0));
-        if (tx.date > todayIso || tx.is_paid === false) provisioned += amt;
+        if (tx.date > todayIso || tx.is_paid === false) parts.scheduled += amt;
         else realized += amt;
       }
       for (const exp of cardExpenses) {
         if (cardMonthOf(exp) !== key || exp.third_party_name) continue;
-        const amt = Math.abs(Number(exp.amount || 0));
-        if (offset <= 0) realized += amt;
-        else provisioned += amt;
+        parts.cards += Math.abs(Number(exp.amount || 0));
       }
+      if (offset <= 0) realized += debtPaymentsByMonth.get(key) || 0;
       if (offset >= 0) {
-        for (const fc of fixedCosts) if (!fc.paidMonths?.[key]) provisioned += Number(fc.estimatedAmount || 0);
-      }
-      if (offset >= 1) {
+        for (const fc of fixedCosts) {
+          if (isFixedActiveIn(fc, key) && !fc.paidMonths?.[key]) parts.fixed += Number(fc.estimatedAmount || 0);
+        }
         for (const d of activeDebts) {
+          if (key < debtStartKey(d) || debtPaidIn(d, key)) continue;
           const total = Number(d.total_installments || 0);
           const remaining = total - Number(d.paid_installments || 0);
-          if (total <= 0 || offset <= remaining) provisioned += Number(d.monthly_payment || 0);
+          if (total <= 0 || offset < remaining + (debtPaidIn(d, currentMonthKey) ? 1 : 0)) parts.debts += Number(d.monthly_payment || 0);
         }
       }
-      // No passado, o que estava agendado já virou gasto.
-      if (offset < 0) {
-        realized += provisioned;
-        provisioned = 0;
+      // Fatura de mês passado ou atual já é gasto; nos meses seguintes ainda é compromisso.
+      if (offset <= 0) {
+        realized += parts.cards;
+        parts.cards = 0;
       }
+      if (offset < 0) {
+        realized += parts.scheduled + parts.fixed + parts.debts;
+        parts.scheduled = parts.fixed = parts.debts = 0;
+      }
+      const provisioned = parts.cards + parts.fixed + parts.debts + parts.scheduled;
       return {
         key,
         offset,
         realized,
         provisioned,
+        parts,
         label: m === 0 ? `Jan ${String(ref.getFullYear()).slice(2)}` : MONTH_SHORT[m],
         fullLabel: `${MONTH_FULL[m]} de ${ref.getFullYear()}`,
       };
     });
-  }, [transactions, cardExpenses, fixedCosts, debts, currentYear, currentMonthIdx, todayIso]);
+  }, [transactions, cardExpenses, fixedCosts, debts, currentYear, currentMonthIdx, currentMonthKey, todayIso]);
+
 
   const dueThisMonth = useMemo(() => {
     const today = nowObj.getDate();
     const list: { id: string; day: number; name: string; sub: string; amount: number; overdue: boolean }[] = [];
     fixedCosts.forEach(fc => {
-      if (fc.paidMonths?.[currentMonthKey]) return;
+      if (!isFixedActiveIn(fc, currentMonthKey) || fc.paidMonths?.[currentMonthKey]) return;
       const day = Number(fc.dueDay || 1);
       list.push({ id: `fc-${fc.id}`, day, name: fc.name, sub: 'Conta fixa', amount: Number(fc.estimatedAmount || 0), overdue: day < today });
     });
@@ -1204,7 +1241,8 @@ export default function DashboardPage() {
       }
     });
     debts
-      .filter(d => d.status !== 'PAID_OFF' && !d.is_third_party_responsibility && Number(d.monthly_payment || 0) > 0)
+      .filter(d => d.status !== "PAID_OFF" && !d.is_third_party_responsibility && Number(d.monthly_payment || 0) > 0)
+      .filter(d => debtStartKey(d) <= currentMonthKey && !debtPaidIn(d, currentMonthKey))
       .forEach(d => {
         const day = Number(d.due_day || 0);
         if (day >= today) list.push({ id: `db-${d.id}`, day, name: d.name, sub: 'Parcela de dívida', amount: Number(d.monthly_payment || 0), overdue: false });
@@ -1235,7 +1273,7 @@ export default function DashboardPage() {
   const dueTotal = dueThisMonth.reduce((s, d) => s + d.amount, 0);
   const daysLeft = Math.max(1, daysInCurrentMonth - nowObj.getDate() + 1);
   const freePerDay = Math.max(0, (reconciledAccountsTotal - dueTotal) / daysLeft);
-  const currentPoint = spendingTimeline[11];
+  const currentPoint = spendingTimeline.find(p => p.offset === 0);
   const nextDue = dueThisMonth.find(d => !d.overdue);
   const overdueCount = dueThisMonth.filter(d => d.overdue).length;
 
@@ -1309,14 +1347,17 @@ export default function DashboardPage() {
         <section className="ov-sec">
           <header className="ov-head">
             <h2>Despesas por mês</h2>
-            <span>últimos 12 meses · pontilhado = já previsto (contas fixas, faturas e parcelas)</span>
+            <span>6 meses realizados · próximos 6 com o que já está previsto</span>
           </header>
           {chartsReady ? <SpendingTimeline points={spendingTimeline} concealed={isConcealed} /> : <ChartSkeleton height={280} />}
           <div className="ov-legend">
             <span><i className="ov-sw" style={{ background: 'var(--kaxxa-accent)' }} />Gasto realizado</span>
-            <span><i className="ov-line" style={{ borderTopStyle: 'dotted', borderColor: 'var(--kx-prov)' }} />Previsto com o que já está comprometido</span>
-            <span><i className="ov-line" style={{ borderTopStyle: 'dotted', borderColor: 'var(--kaxxa-muted)' }} />Média dos meses anteriores</span>
+            {FORECAST_SERIES.map(s => (
+              <span key={s.key}><i className="ov-sw" style={{ background: s.color, opacity: 0.55 }} />{s.label}</span>
+            ))}
+            <span><i className="ov-line" style={{ borderTopStyle: 'dotted', borderColor: 'var(--kaxxa-muted)' }} />Média dos últimos meses</span>
           </div>
+
         </section>
 
         <section className="ov-sec">
@@ -1409,10 +1450,6 @@ export default function DashboardPage() {
         <section className="ov-sec">
           <header className="ov-head">
             <h2>Gastos por categoria</h2>
-            <div className="ov-seg ml-auto" role="group" aria-label="Tipo de gráfico">
-              <button type="button" aria-pressed={catChart === 'donut'} onClick={() => setCatChart('donut')}>Rosca</button>
-              <button type="button" aria-pressed={catChart === 'pie'} onClick={() => setCatChart('pie')}>Pizza</button>
-            </div>
           </header>
           {!chartsReady ? (
             <ChartSkeleton height={176} />
@@ -1424,7 +1461,7 @@ export default function DashboardPage() {
                 <CategoryPie
                   items={categoryBreakdown.items}
                   total={categoryBreakdown.total}
-                  mode={catChart}
+                  mode="donut"
                   active={hoveredCatIdx}
                   onActive={setHoveredCatIdx}
                   concealed={isConcealed}
@@ -1441,6 +1478,7 @@ export default function DashboardPage() {
                       <span className="truncate">{item.name}</span>
                       <span className="tabular-nums">{isConcealed ? '•••' : formatCompact(item.amount, false)}</span>
                       <span className="ov-muted tabular-nums">{item.pct.toFixed(0)}%</span>
+                      <span className="ov-cat-bar"><b style={{ width: `${Math.max(2, item.pct)}%`, background: item.color }} /></span>
                     </li>
                   ))}
                 </ul>

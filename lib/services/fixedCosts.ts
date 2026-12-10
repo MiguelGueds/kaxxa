@@ -15,6 +15,23 @@ export interface FixedCostItem {
   dueDay: number;
   category?: string;
   paidMonths: Record<string, { amount: number; paidAt: string }>;
+  /** Primeiro mês (AAAA-MM) em que o custo vale. Sem valor = sempre valeu. */
+  startMonth?: string;
+  /** Último mês (AAAA-MM) em que o custo vale. Sem valor = segue todo mês. */
+  endMonth?: string;
+}
+
+/** O custo fixo vale no mês informado (AAAA-MM)? */
+export function isFixedActiveIn(fc: FixedCostItem, monthKey: string): boolean {
+  if (fc.startMonth && monthKey < fc.startMonth) return false;
+  if (fc.endMonth && monthKey > fc.endMonth) return false;
+  return true;
+}
+
+export function shiftMonthKey(monthKey: string, delta: number): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 function toCanonicalUserId(userId: string): string {

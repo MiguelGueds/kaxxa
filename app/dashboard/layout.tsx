@@ -628,7 +628,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={async () => {
                 await performGlobalSignOut();
-                router.push('/login');
+                window.location.replace('/login');
               }}
               className={`kx-icon-btn hover:!text-[var(--kx-danger)] ${sidebarCollapsed ? '' : 'ml-auto'}`}
               title="Sair da conta"
@@ -876,7 +876,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       onClick={async e => {
                         e.preventDefault();
                         await performGlobalSignOut();
-                        router.push('/login');
+                        window.location.replace('/login');
                       }}
                       className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors w-full text-left font-medium"
                     >
@@ -1066,7 +1066,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 onClick={async e => {
                   e.preventDefault();
                   await performGlobalSignOut();
-                  router.push('/login');
+                  window.location.replace('/login');
                 }}
                 className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-300 text-xs font-semibold hover:bg-rose-500/25 transition-colors"
               >

@@ -4,7 +4,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff, Lock, Mail, Moon, ShieldCheck, Sun, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { supabase, getCachedUser, clearUserLocalStorage } from '@/lib/supabase';
+
+// Se outra conta usou este navegador, apaga os dados locais dela antes de entrar.
+function resetIfOtherUser(email?: string | null) {
+  const prev = getCachedUser();
+  if (prev && (prev.email || '').toLowerCase().trim() !== (email || '').toLowerCase().trim()) clearUserLocalStorage();
+}
 import { KaxxaKLogo, KaxxaLogo } from '@/app/components/KaxxaLogo';
 import { KaxxaFlowCanvas } from '@/app/components/KaxxaFlowCanvas';
 import { useTheme } from '@/app/contexts/ThemeContext';
@@ -75,6 +81,7 @@ export default function LoginPage() {
 
         if (data.session?.user) {
           if (typeof window !== 'undefined') {
+            resetIfOtherUser(data.session.user.email);
             localStorage.setItem(
               'kaxxa_user_cache',
               JSON.stringify({ id: data.session.user.id, email: data.session.user.email })
@@ -100,6 +107,7 @@ export default function LoginPage() {
 
         if (data.session?.user) {
           if (typeof window !== 'undefined') {
+            resetIfOtherUser(data.session.user.email);
             localStorage.setItem(
               'kaxxa_user_cache',
               JSON.stringify({ id: data.session.user.id, email: data.session.user.email })
