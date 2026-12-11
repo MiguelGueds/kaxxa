@@ -2680,3 +2680,40 @@ html.dark .dashboard-content .kaxxa-card:not(.fixed .kaxxa-card) {
 .dashboard-content .kx-analytics { gap: 16px; }
 .dashboard-content .kx-analytics > * { min-width: 0; }
 @media (min-width: 1024px) { .kx-hero-title { display: block; } }
+
+/* Seleção de categoria por toque */
+.kx-catchip { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500;
+  background: var(--kaxxa-surface); border: 1px solid var(--kaxxa-border); color: var(--kaxxa-ink); white-space: nowrap; transition: background .15s, border-color .15s; }
+.kx-catchip:hover { border-color: var(--kaxxa-border-strong); }
+.kx-catchip.is-on { color: #fff; border-color: transparent; font-weight: 600; }
+.kx-cattile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 10px; border-radius: 16px; text-align: left;
+  background: var(--kaxxa-surface-muted); border: 1.5px solid transparent; color: var(--kaxxa-ink); font-size: 13px; font-weight: 500; transition: border-color .15s, transform .1s; }
+.kx-cattile:active { transform: scale(0.97); }
+.kx-cattile.is-open:not(.is-on) { border-color: var(--kaxxa-border-strong); }
+.kx-cattile small { font-size: 10.5px; color: var(--kaxxa-muted); margin-top: -4px; }
+.kx-cattile > span:nth-child(2) { max-width: 100%; }
+.kx-catinitial { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 10px; background: var(--kaxxa-surface); color: var(--kaxxa-muted); font-size: 13px; font-weight: 700; }
+
+/* Popups de lançamento: folha que sobe no celular, cartão central no computador */
+.kx-sheet-backdrop { position: fixed; inset: 0; z-index: 99999; display: flex; align-items: flex-end; justify-content: center; background: rgba(5, 10, 8, .62); backdrop-filter: blur(3px); }
+@media (min-width: 640px) { .kx-sheet-backdrop { align-items: center; padding: 24px; } }
+.kx-sheet { width: 100%; max-width: 560px; max-height: 94dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--kaxxa-surface);
+  border-radius: 28px 28px 0 0; box-shadow: 0 -20px 60px -20px rgba(0,0,0,.5); animation: kxSheetUp .28s cubic-bezier(.22,1,.36,1); }
+@media (min-width: 640px) { .kx-sheet { border-radius: 28px; border: 1px solid var(--kaxxa-border-strong); max-height: 90dvh; animation-name: kxSheetIn; } }
+@keyframes kxSheetUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes kxSheetIn { from { transform: translateY(10px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .kx-sheet { animation: none; } }
+.kx-sheet-grip { width: 40px; height: 4px; border-radius: 4px; background: var(--kaxxa-border-strong); margin: 10px auto 0; }
+@media (min-width: 640px) { .kx-sheet-grip { display: none; } }
+.kx-sheet-body { overflow-y: auto; padding: 4px 20px 16px; display: flex; flex-direction: column; gap: 18px; }
+.kx-sheet-label { font-size: 12.5px; font-weight: 600; color: var(--kaxxa-muted); margin-bottom: 8px; }
+.kx-amount { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
+.kx-amount span { font-size: 22px; font-weight: 600; color: var(--kaxxa-muted); }
+.kx-amount input { width: 100%; max-width: 260px; background: transparent; border: 0; outline: none; text-align: center; font-size: 44px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.kx-amount input::placeholder { color: var(--kaxxa-border-strong); }
+.kx-field { width: 100%; border-radius: 14px; background: var(--kaxxa-surface-muted); border: 1px solid transparent; padding: 12px 14px; font-size: 14px; color: var(--kaxxa-ink); outline: none; }
+.kx-field:focus { border-color: var(--kaxxa-accent); }
+.kx-sheet-foot { padding: 12px 20px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--kaxxa-border); }
+.kx-sheet-save { width: 100%; height: 52px; border-radius: 999px; font-size: 15.5px; font-weight: 700; color: #fff; transition: opacity .15s, transform .1s; }
+.kx-sheet-save:active { transform: scale(0.99); }
+.kx-sheet-save:disabled { opacity: .45; }

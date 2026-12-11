@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pencil, Plus, Repeat, X } from 'lucide-react';
 import { FixedCostItem, isFixedActiveIn, shiftMonthKey, fixedAmountFor } from '@/lib/services/fixedCosts';
 import { generateUuid } from "@/lib/utils/uuid";
-import { CategoryPicker, CategoryPickerOption } from "@/app/components/CategoryPicker";
+import type { CategoryPickerOption } from "@/app/components/CategoryPicker";
+import { CategoryGrid } from "@/app/components/CategoryGrid";
 
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const MONTHS_FULL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -192,8 +193,8 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
             <input className={`${field} col-span-2`} placeholder="Nome (ex.: Aluguel, Energia)" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
             <input className={field} placeholder="Valor (R$)" inputMode="decimal" value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} />
             <input className={field} placeholder="Dia do vencimento" type="number" min={1} max={31} value={draft.dueDay} onChange={e => setDraft({ ...draft, dueDay: e.target.value })} />
-            <div className="col-span-2">
-              <CategoryPicker categories={categories} value={draft.category} accent="rose" onChange={name => setDraft({ ...draft, category: name })} />
+            <div className="col-span-2 sm:col-span-4">
+              <CategoryGrid categories={categories} value={draft.category} onChange={name => setDraft({ ...draft, category: name })} />
             </div>
 
             <label className="flex flex-col gap-1 text-[10.5px] text-[var(--kaxxa-muted)]">

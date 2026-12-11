@@ -1,5 +1,6 @@
 'use client';
 
+import { CategoryGrid } from '@/app/components/CategoryGrid';
 import { PageHero } from '@/app/components/PageHero';
 import FixedCostsPanel from './FixedCostsPanel';
 import { useState, useMemo, useEffect } from 'react';
@@ -26,7 +27,6 @@ import {
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
 import { PortalModal } from '@/app/components/PortalModal';
-import { CategoryPicker } from '@/app/components/CategoryPicker';
 import { transactionsService } from '@/lib/services/transactions';
 import { accountsService } from '@/lib/services/accounts';
 import { categoriesService } from '@/lib/services/categories';
@@ -1429,341 +1429,173 @@ export default function SaldoExtratoPage() {
       {/* =========================================================================
           MODAL 1: NOVO OU EDITAR LANÇAMENTO
       ========================================================================= */}
-      {isModalOpen && (
-        <PortalModal>
-          <div 
-            className="fixed inset-0 w-screen h-screen min-h-dvh z-[99999] overflow-y-auto bg-[#0D1613]/70 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 transition-all duration-200"
-            onClick={() => { setIsModalOpen(false); setEditingTransaction(null); }}
-          >
-            <div 
-              onClick={e => e.stopPropagation()} 
-              className="w-full max-w-md bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-[24px] shadow-2xl flex flex-col max-h-[88dvh] overflow-hidden my-auto kaxxa-reveal shrink-0"
-            >
-            
-            {/* Cabeçalho Executivo Preto + Esmeralda */}
-            <div className="px-5 py-3.5 bg-[#0D1613] text-white flex justify-between items-center gap-3 shrink-0">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-[#0F6E4A] text-[#34D399] flex items-center justify-center shrink-0">
-                  <Wallet size={15} />
+      {isModalOpen && (() => {
+        const isExpense = transactionType === 'EXPENSE';
+        const tone = isExpense ? 'var(--kaxxa-ink)' : 'var(--kx-good)';
+        const cats = isExpense ? expenseCategories : incomeCategories;
+        const close = () => { setIsModalOpen(false); setEditingTransaction(null); };
+        const todayIso = new Date().toISOString().split('T')[0];
+        const yIso = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toISOString().split('T')[0]; })();
+        const amountNum = parseFloat(String(amount).replace(',', '.')) || 0;
+        const canSave = amountNum > 0 && (isExpense && isThirdParty ? true : Boolean(selectedCategory));
+        return (
+          <PortalModal>
+            <div className="kx-sheet-backdrop" onClick={close}>
+              <div className="kx-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={editingTransaction ? 'Editar lançamento' : 'Novo lançamento'}>
+                <div className="kx-sheet-grip" />
+                <div className="flex items-center justify-between px-5 pt-3 pb-2">
+                  <h2 className="text-[17px] font-semibold text-[var(--kaxxa-ink)]">{editingTransaction ? 'Editar lançamento' : 'Novo lançamento'}</h2>
+                  <button type="button" onClick={close} aria-label="Fechar" className="kx-icon-btn"><X size={18} /></button>
                 </div>
-                <div className="min-w-0">
-                  <h2 className="text-sm font-semibold tracking-tight truncate">
-                    {editingTransaction ? 'Editar lançamento' : 'Novo lançamento no saldo'}
-                  </h2>
-                  <p className="text-[11px] text-white/60 truncate">Preenchimento rápido em conta</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => { setIsModalOpen(false); setEditingTransaction(null); }}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-white/65 hover:text-white hover:bg-white/10 transition-colors"
-              >
-                <X size={15} />
-              </button>
-            </div>
 
-            <div className="p-4 space-y-3 overflow-y-auto flex-1 custom-scrollbar">
-              
-              {/* Tipo de Transação */}
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
-                <button 
-                  type="button"
-                  onClick={() => {
-                    setTransactionType('EXPENSE');
-                    selectCategory(expenseCategories[0]?.name || '', expenseCategories);
-                  }}
-                  className={`py-1.5 px-3 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                    transactionType === 'EXPENSE' 
-                      ? 'bg-[#111827] dark:bg-rose-600 text-white shadow-xs' 
-                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
-                  }`}
-                >
-                  <ArrowDown size={13} className={transactionType === 'EXPENSE' ? 'text-rose-400 dark:text-white' : ''} />
-                  Saída / Despesa
-                </button>
-
-                <button 
-                  type="button"
-                  onClick={() => {
-                    setTransactionType('INCOME');
-                    selectCategory(incomeCategories[0]?.name || '', incomeCategories);
-                    setIsThirdParty(false);
-                  }}
-                  className={`py-1.5 px-3 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                    transactionType === 'INCOME' 
-                      ? 'bg-[#0F6E4A] text-white shadow-xs'
-                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
-                  }`}
-                >
-                  <ArrowUp size={13} className={transactionType === 'INCOME' ? 'text-emerald-200' : ''} />
-                  Entrada / Receita
-                </button>
-              </div>
-
-              {/* Valor e Data lado a lado */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] text-[var(--kaxxa-muted)] mb-1 font-semibold">Valor (R$)</label>
-                  <input 
-                    type="number" 
-                    step="0.01"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder="0,00"
-                    className="w-full bg-[var(--kaxxa-surface-muted)] border border-[#0F6E4A]/50 rounded-xl py-2 px-3 text-sm text-[var(--kaxxa-ink)] font-bold tabular-nums placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#0F6E4A]"
-                  />
-                  <div className="flex flex-wrap gap-1 mt-1">
-                    {[50, 100, 200, 500].map(val => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setAmount(val.toString())}
-                        className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] border border-[var(--kaxxa-border)] font-semibold transition-all tabular-nums"
-                      >
-                        {val}
-                      </button>
-                    ))}
+                <div className="kx-sheet-body">
+                  {/* Tipo */}
+                  <div className="ov-seg mx-auto !rounded-full !p-1" role="group" aria-label="Tipo">
+                    <button type="button" className="!h-9 !px-5 !rounded-full !text-[13.5px]" aria-pressed={isExpense} onClick={() => { setTransactionType('EXPENSE'); selectCategory(expenseCategories[0]?.name || '', expenseCategories); }}>
+                      <ArrowDown size={14} className="inline -mt-0.5 mr-1" />Despesa
+                    </button>
+                    <button type="button" className="!h-9 !px-5 !rounded-full !text-[13.5px]" aria-pressed={!isExpense} onClick={() => { setTransactionType('INCOME'); selectCategory(incomeCategories[0]?.name || '', incomeCategories); setIsThirdParty(false); }}>
+                      <ArrowUp size={14} className="inline -mt-0.5 mr-1" />Receita
+                    </button>
                   </div>
-                </div>
 
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="block text-[11px] text-[var(--kaxxa-muted)] font-semibold">Data</label>
-                    <div className="flex gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setDate(new Date().toISOString().split('T')[0])}
-                        className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-[#0F6E4A]/12 text-[#0F6E4A] dark:text-[#34D399] font-semibold"
-                      >
-                        Hoje
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const d = new Date();
-                          d.setDate(d.getDate() - 1);
-                          setDate(d.toISOString().split('T')[0]);
-                        }}
-                        className="text-[9.5px] px-1.5 py-0.5 rounded-md bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-semibold"
-                      >
-                        Ontem
-                      </button>
+                  {/* Valor em destaque */}
+                  <div>
+                    <label className="kx-amount" style={{ color: tone }}>
+                      <span>R$</span>
+                      <input type="number" inputMode="decimal" step="0.01" autoFocus value={amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" aria-label="Valor" />
+                    </label>
+                    <div className="mt-2 flex justify-center gap-1.5">
+                      {[20, 50, 100, 200, 500].map(v => (
+                        <button key={v} type="button" onClick={() => setAmount(String(v))} className="kx-catchip !h-7 !px-2.5 !text-[12px]">{v}</button>
+                      ))}
                     </div>
                   </div>
-                  <input 
-                    type="date" 
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="w-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] rounded-xl py-2 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium"
-                  />
-                </div>
-              </div>
 
-              {/* Descrição */}
-              <div>
-                <label className="block text-[11px] text-[var(--kaxxa-muted)] mb-1 font-semibold">Descrição</label>
-                <input 
-                  type="text" 
-                  value={description}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setDescription(val);
-                    const detected = autoDetectTransactionCategory(val, transactionType);
-                    const availableCategories = transactionType === 'EXPENSE' ? expenseCategories : incomeCategories;
-                    if (detected && availableCategories.some(category => category.name === detected)) {
-                      selectCategory(detected, availableCategories);
-                    }
-                  }}
-                  placeholder="Ex: Supermercado, Uber, iFood, Salário..."
-                  className="w-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] rounded-xl py-2 px-3 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#0F6E4A] font-medium"
-                />
-              </div>
-
-              {/* Categoria e Subcategoria com busca rápida */}
-              {transactionType === 'EXPENSE' && isThirdParty ? (
-                <div className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-[var(--kaxxa-muted)] font-semibold">Categoria</span>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold kaxxa-accent-bg-soft">
-                    Terceiros (automático)
-                  </span>
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-[11px] text-[var(--kaxxa-muted)] mb-1 font-semibold">
-                    Categoria e subcategoria
-                  </label>
-                  <CategoryPicker
-                    categories={transactionType === 'EXPENSE' ? expenseCategories : incomeCategories}
-                    value={selectedCategory}
-                    accent={transactionType === 'EXPENSE' ? 'rose' : 'green'}
-                    onChange={(catName) => {
-                      const availableCategories = transactionType === 'EXPENSE' ? expenseCategories : incomeCategories;
-                      selectCategory(catName, availableCategories);
-                    }}
-                  />
-                </div>
-              )}
-
-              {/* Conta Bancária (obrigatória + criação rápida no próprio popup) */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="block text-[11px] text-[var(--kaxxa-muted)] font-semibold">
-                    Conta Bancária <span className="text-rose-500">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setIsQuickAccountOpen(v => !v)}
-                    className="text-[10.5px] font-semibold text-[#0F6E4A] dark:text-[#34D399] hover:underline flex items-center gap-1"
-                  >
-                    <Plus size={11} />
-                    {isQuickAccountOpen ? 'Fechar' : 'Nova conta'}
-                  </button>
-                </div>
-
-                {banks.length > 0 ? (
-                  <select
-                    value={selectedBank}
-                    onChange={(e) => {
-                      setSelectedBank(e.target.value);
-                      if (e.target.value) setAccountError('');
-                    }}
-                    className={`w-full bg-[var(--kaxxa-surface-muted)] border rounded-xl py-2 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] cursor-pointer font-medium ${
-                      accountError ? 'border-rose-500 ring-1 ring-rose-500/30' : 'border-[var(--kaxxa-border)]'
-                    }`}
-                  >
-                    <option value="">Selecione a conta bancária...</option>
-                    {banks.map(b => (
-                      <option key={b.id} value={b.name}>{b.name}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-2.5 text-[11px] text-amber-800 dark:text-amber-300 font-medium">
-                    Crie uma conta bancária abaixo para registrar este lançamento.
-                  </div>
-                )}
-
-                {accountError && (
-                  <p className="text-[11px] font-semibold text-rose-500">{accountError}</p>
-                )}
-
-                {isQuickAccountOpen && (
-                  <div className="rounded-xl border border-[#0F6E4A]/30 bg-[var(--kaxxa-surface-muted)] p-2.5 space-y-2">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        value={quickAccountName}
-                        onChange={(e) => setQuickAccountName(e.target.value)}
-                        placeholder="Nome (ex: Itaú, Inter...)"
-                        className="w-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-xl py-1.5 px-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
-                      />
-                      <select
-                        value={quickAccountType}
-                        onChange={(e) => setQuickAccountType(e.target.value)}
-                        className="w-full bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-xl py-1.5 px-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
-                      >
-                        <option value="CHECKING">Conta Corrente</option>
-                        <option value="SAVINGS">Poupança</option>
-                        <option value="INVESTMENT">Corretora</option>
-                        <option value="WALLET">Carteira / Dinheiro</option>
-                      </select>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={quickAccountBalance}
-                        onChange={(e) => setQuickAccountBalance(e.target.value)}
-                        placeholder="Saldo inicial (R$)"
-                        className="flex-1 bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] rounded-xl py-1.5 px-2.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
-                      />
-                      <button
-                        type="button"
-                        disabled={creatingQuickAccount || !quickAccountName.trim()}
-                        onClick={handleQuickCreateAccount}
-                        className="px-3 py-1.5 rounded-xl bg-[#0F6E4A] hover:bg-[#047857] disabled:opacity-50 text-white text-xs font-semibold shrink-0"
-                      >
-                        {creatingQuickAccount ? '...' : 'Salvar'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Toggle de Terceiros (apenas se for despesa) */}
-              {transactionType === 'EXPENSE' && (
-                <div className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] p-3 space-y-2">
-                  <label className="flex items-center justify-between gap-2 cursor-pointer">
-                    <div>
-                      <span className="text-xs font-semibold text-[var(--kaxxa-ink)] block">Despesa de Terceiros</span>
-                      <span className="text-[10.5px] text-[var(--kaxxa-muted)]">Define categoria automática e registra a receber</span>
-                    </div>
-                    <input 
-                      type="checkbox" 
-                      checked={isThirdParty}
-                      onChange={(e) => setIsThirdParty(e.target.checked)}
-                      className="rounded accent-[#0F6E4A] w-4 h-4 cursor-pointer shrink-0"
+                  {/* Descrição */}
+                  <div>
+                    <p className="kx-sheet-label">Descrição</p>
+                    <input
+                      type="text"
+                      className="kx-field"
+                      value={description}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setDescription(val);
+                        const detected = autoDetectTransactionCategory(val, transactionType);
+                        if (detected && cats.some(c => c.name === detected)) selectCategory(detected, cats);
+                      }}
+                      placeholder={isExpense ? 'Ex.: Mercado, Uber, iFood' : 'Ex.: Salário, Pix recebido'}
                     />
-                  </label>
+                  </div>
 
-                  {isThirdParty && (
-                    <div className="space-y-1.5 pt-1">
-                      {registeredThirdParties.length > 0 ? (
-                        <select
-                          value={thirdPartyName}
-                          onChange={(e) => setThirdPartyName(e.target.value)}
-                          className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] py-2 px-3 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] font-medium"
-                        >
-                          <option value="">Selecione a pessoa...</option>
-                          {registeredThirdParties.map(r => (
-                            <option key={r} value={r}>{r}</option>
-                          ))}
+                  {/* Categoria */}
+                  <div>
+                    <p className="kx-sheet-label">Categoria</p>
+                    {isExpense && isThirdParty ? (
+                      <p className="rounded-2xl bg-[var(--kaxxa-surface-muted)] px-4 py-3 text-[13px] text-[var(--kaxxa-muted)]">Despesa de terceiros: a categoria é definida automaticamente.</p>
+                    ) : (
+                      <CategoryGrid categories={cats} value={selectedCategory} tone={isExpense ? 'expense' : 'income'} onChange={name => selectCategory(name, cats)} />
+                    )}
+                  </div>
+
+                  {/* Data */}
+                  <div>
+                    <p className="kx-sheet-label">Data</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button type="button" onClick={() => setDate(todayIso)} className={`kx-catchip ${date === todayIso ? 'is-on' : ''}`} style={date === todayIso ? { background: 'var(--kaxxa-accent)' } : undefined}>Hoje</button>
+                      <button type="button" onClick={() => setDate(yIso)} className={`kx-catchip ${date === yIso ? 'is-on' : ''}`} style={date === yIso ? { background: 'var(--kaxxa-accent)' } : undefined}>Ontem</button>
+                      <input type="date" value={date} onChange={e => setDate(e.target.value)} aria-label="Outra data" className={`kx-catchip ${date !== todayIso && date !== yIso ? '!border-[var(--kaxxa-accent)]' : ''}`} />
+                    </div>
+                  </div>
+
+                  {/* Conta */}
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <p className="kx-sheet-label">Conta</p>
+                      <button type="button" onClick={() => setIsQuickAccountOpen(v => !v)} className="mb-2 text-[12.5px] font-semibold text-[var(--kaxxa-accent)]">
+                        {isQuickAccountOpen ? 'Fechar' : '+ Nova conta'}
+                      </button>
+                    </div>
+                    {banks.length > 0 ? (
+                      <div className="flex gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: 'none' }}>
+                        {banks.map(b => (
+                          <button
+                            key={b.id}
+                            type="button"
+                            onClick={() => { setSelectedBank(b.name); setAccountError(''); }}
+                            className={`kx-catchip shrink-0 !h-10 !pl-1.5 !pr-3.5 ${selectedBank === b.name ? 'is-on' : ''}`}
+                            style={selectedBank === b.name ? { background: 'var(--kaxxa-accent)' } : undefined}
+                          >
+                            <BankLogo name={b.name} size="xs" className="w-[26px] h-[26px] text-[9px]" />
+                            {b.name}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="rounded-2xl bg-amber-500/10 px-4 py-3 text-[12.5px] text-amber-700 dark:text-amber-300">Crie uma conta para registrar este lançamento.</p>
+                    )}
+                    {accountError && <p className="mt-1.5 text-[12px] font-semibold text-rose-500">{accountError}</p>}
+                    {isQuickAccountOpen && (
+                      <div className="mt-2 grid grid-cols-2 gap-2 rounded-2xl bg-[var(--kaxxa-surface-muted)] p-2.5">
+                        <input type="text" value={quickAccountName} onChange={e => setQuickAccountName(e.target.value)} placeholder="Nome (ex.: Itaú)" className="kx-field !bg-[var(--kaxxa-surface)] col-span-2 sm:col-span-1" />
+                        <select value={quickAccountType} onChange={e => setQuickAccountType(e.target.value)} className="kx-field !bg-[var(--kaxxa-surface)] col-span-2 sm:col-span-1">
+                          <option value="CHECKING">Conta corrente</option>
+                          <option value="SAVINGS">Poupança</option>
+                          <option value="INVESTMENT">Corretora</option>
+                          <option value="WALLET">Carteira / dinheiro</option>
                         </select>
-                      ) : (
-                        <div className="space-y-1">
-                          <input
-                            type="text"
-                            value={thirdPartyName}
-                            onChange={(e) => setThirdPartyName(e.target.value)}
-                            placeholder="Nome da pessoa..."
-                            className="w-full rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] py-2 px-3 text-xs text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#0F6E4A] font-medium"
-                          />
-                          <p className="text-[10.5px] text-[var(--kaxxa-muted)]">
-                            Cadastre em{' '}
-                            <Link href="/dashboard/configuracoes?tab=terceiros" className="kaxxa-accent-text font-semibold hover:underline">
-                              Ajustes → Pessoas
-                            </Link>
-                          </p>
+                        <input type="number" step="0.01" value={quickAccountBalance} onChange={e => setQuickAccountBalance(e.target.value)} placeholder="Saldo inicial" className="kx-field !bg-[var(--kaxxa-surface)]" />
+                        <button type="button" disabled={creatingQuickAccount || !quickAccountName.trim()} onClick={handleQuickCreateAccount} className="rounded-[14px] kaxxa-btn-primary text-[13.5px] font-semibold disabled:opacity-50">
+                          {creatingQuickAccount ? 'Salvando…' : 'Criar conta'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Terceiros */}
+                  {isExpense && (
+                    <div className="rounded-2xl bg-[var(--kaxxa-surface-muted)] p-3.5">
+                      <label className="flex cursor-pointer items-center justify-between gap-3">
+                        <span>
+                          <span className="block text-[13.5px] font-semibold text-[var(--kaxxa-ink)]">Foi para outra pessoa?</span>
+                          <span className="text-[12px] text-[var(--kaxxa-muted)]">Fica registrado como valor a receber</span>
+                        </span>
+                        <input type="checkbox" checked={isThirdParty} onChange={e => setIsThirdParty(e.target.checked)} className="h-5 w-5 shrink-0 accent-[var(--kaxxa-accent)]" />
+                      </label>
+                      {isThirdParty && (
+                        <div className="mt-3">
+                          {registeredThirdParties.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {registeredThirdParties.map(r => (
+                                <button key={r} type="button" onClick={() => setThirdPartyName(r)} className={`kx-catchip ${thirdPartyName === r ? 'is-on' : ''}`} style={thirdPartyName === r ? { background: 'var(--kaxxa-accent)' } : undefined}>{r}</button>
+                              ))}
+                            </div>
+                          ) : (
+                            <>
+                              <input type="text" value={thirdPartyName} onChange={e => setThirdPartyName(e.target.value)} placeholder="Nome da pessoa" className="kx-field !bg-[var(--kaxxa-surface)]" />
+                              <p className="mt-1.5 text-[12px] text-[var(--kaxxa-muted)]">
+                                Cadastre pessoas em <Link href="/dashboard/configuracoes?tab=terceiros" className="font-semibold text-[var(--kaxxa-accent)]">Ajustes → Pessoas</Link>
+                              </p>
+                            </>
+                          )}
                         </div>
                       )}
                     </div>
                   )}
                 </div>
-              )}
 
+                <div className="kx-sheet-foot">
+                  <button type="button" onClick={handleSaveTransaction} disabled={!canSave} className="kx-sheet-save" style={{ background: isExpense ? 'var(--kaxxa-ink)' : 'var(--kx-good)', color: isExpense ? 'var(--kaxxa-canvas)' : '#fff' }}>
+                    {editingTransaction ? 'Salvar alterações' : isExpense ? 'Lançar despesa' : 'Lançar receita'}
+                    {amountNum > 0 && !isConcealed ? ` · R$ ${formatCurrency(amountNum)}` : ''}
+                  </button>
+                </div>
+              </div>
             </div>
-
-            <div className="px-4 py-3 border-t border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] flex gap-2 shrink-0">
-              <button 
-                type="button" 
-                onClick={() => setIsModalOpen(false)}
-                className="flex-1 px-3 py-2 rounded-full border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] font-semibold text-xs transition-all"
-              >
-                Cancelar
-              </button>
-              <button 
-                type="button" 
-                onClick={handleSaveTransaction}
-                disabled={!(transactionType === 'EXPENSE' && isThirdParty) && !selectedCategory}
-                className="flex-1 px-3 py-2 rounded-full bg-[#0F6E4A] hover:bg-[#047857] text-white font-semibold text-xs transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Salvar lançamento
-              </button>
-            </div>
-
-          </div>
-        </div>
-        </PortalModal>
-      )}
+          </PortalModal>
+        );
+      })()}
 
       {/* =========================================================================
           MODAL 2: TRANSFERIR ENTRE CONTAS
