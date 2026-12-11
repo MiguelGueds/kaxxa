@@ -1,3 +1,4 @@
+import { serverNow } from '@/lib/utils/serverClock';
 import { createClient } from '@supabase/supabase-js';
 import { clearMemorySubscriptions } from '@/lib/services/subscriptionMemory';
 
@@ -89,16 +90,35 @@ export function readStoredSession(): { access_token: string; expires_at?: number
   return null;
 }
 
-/** Token de acesso válido para chamar as rotas internas; renova a sessão se estiver vencida. */
-export async function getAccessToken(): Promise<string | null> {
-  const stored = readStoredSession();
-  const now = Date.now() / 1000;
-  if (stored?.access_token && (!stored.expires_at || stored.expires_at - 60 > now)) return stored.access_token;
+/** Validade (exp, em segundos) gravada no próprio token pelo servidor. */
+function jwtExp(token: string): number | null {
   try {
-    const { data } = await withTimeout(supabase.auth.getSession(), 5000);
-    const s = data.session;
-    if (s?.access_token && (!s.expires_at || s.expires_at - 60 > now)) return s.access_token;
-  } catch {}
+    const part = token.split('.')[1];
+    const json = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof json.exp === 'number' ? json.exp : null;
+  } catch {
+    return null;
+  }
+}
+
+/** O token ainda vale pela hora do servidor (não pelo relógio do computador)? */
+function tokenStillValid(token?: string | null): boolean {
+  if (!token) return false;
+  const exp = jwtExp(token);
+  return exp === null || exp - 60 > serverNow() / 1000;
+}
+
+/** Token de acesso válido para chamar as rotas internas; renova a sessão se estiver vencida. */
+export async function getAccessToken(forceRefresh = false): Promise<string | null> {
+  const stored = readStoredSession();
+  if (!forceRefresh && tokenStillValid(stored?.access_token)) return stored!.access_token;
+  if (!forceRefresh) {
+    try {
+      const { data } = await withTimeout(supabase.auth.getSession(), 5000);
+      const s = data.session;
+      if (tokenStillValid(s?.access_token)) return s!.access_token;
+    } catch {}
+  }
   try {
     const { data } = await withTimeout(supabase.auth.refreshSession(), 8000);
     if (data.session?.access_token) return data.session.access_token;

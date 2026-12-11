@@ -100,6 +100,10 @@ export interface SpendingPoint {
   realized: number;
   provisioned: number;
   parts?: ForecastParts;
+  /** Origem do que já foi gasto: lançamentos do extrato e faturas de cartão. */
+  realizedParts?: { statement: number; cards: number };
+  /** Mês escolhido no seletor do topo. */
+  selected?: boolean;
   offset: number; // 0 = mês atual, negativo = passado, positivo = futuro
 }
 
@@ -173,7 +177,8 @@ export function SpendingTimeline({ points: rawPoints, concealed, scheduledLabel 
                 {sum > 0 && (
                   <text x={cx(i)} y={y(acc) - 7} textAnchor="middle" className={p.offset >= 0 ? 'ov-val' : 'ov-ax'}>{compact(sum, concealed)}</text>
                 )}
-                <text x={cx(i)} y={H - 8} textAnchor="middle" className={cur ? 'ov-ax-strong' : 'ov-ax'}>{cur ? 'Hoje' : p.label}</text>
+                <text x={cx(i)} y={H - 8} textAnchor="middle" className={cur || p.selected ? "ov-ax-strong" : "ov-ax"}>{cur ? "Hoje" : p.label}</text>
+                {p.selected && !cur && <line x1={cx(i) - barW / 2} x2={cx(i) + barW / 2} y1={H - 3} y2={H - 3} style={{ stroke: "var(--kaxxa-ink)", strokeWidth: 1.5 }} />}
               </g>
             );
           })}
@@ -200,7 +205,12 @@ export function SpendingTimeline({ points: rawPoints, concealed, scheduledLabel 
       {hp && hover !== null && (
         <div className="ov-tip" style={{ left: Math.max(0, Math.min(W - 240, cx(hover) + barW / 2 + 10)), top: 6 }}>
           <p className="ov-tip-h">{hp.fullLabel} · {hp.offset < 0 ? 'realizado' : hp.offset === 0 ? 'mês atual' : 'previsto'}</p>
-          {hp.realized > 0 && <p><span><i style={{ background: 'var(--kaxxa-accent)' }} />{hp.offset <= 0 ? 'Gasto' : 'Já lançado'}</span><b>R$ {fmt(hp.realized, concealed, 2)}</b></p>}
+          {hp.realizedParts ? (
+            <>
+              {hp.realizedParts.statement > 0 && <p><span><i style={{ background: "var(--kaxxa-accent)" }} />Extrato</span><b>R$ {fmt(hp.realizedParts.statement, concealed, 2)}</b></p>}
+              {hp.realizedParts.cards > 0 && <p><span><i style={{ background: "var(--kaxxa-accent)", opacity: 0.6 }} />Faturas de cartão</span><b>R$ {fmt(hp.realizedParts.cards, concealed, 2)}</b></p>}
+            </>
+          ) : hp.realized > 0 && <p><span><i style={{ background: 'var(--kaxxa-accent)' }} />{hp.offset <= 0 ? 'Gasto' : 'Já lançado'}</span><b>R$ {fmt(hp.realized, concealed, 2)}</b></p>}
           {FORECAST_SERIES.map(s => (hp.parts?.[s.key] || 0) > 0 && (
             <p key={s.key}><span><i style={{ background: s.color }} />{s.key === "scheduled" && scheduledLabel ? scheduledLabel : s.label}</span><b>R$ {fmt(hp.parts![s.key], concealed, 2)}</b></p>
           ))}

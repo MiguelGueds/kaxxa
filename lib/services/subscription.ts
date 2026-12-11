@@ -1,3 +1,4 @@
+import { serverNow, syncServerClock } from '@/lib/utils/serverClock';
 import { authedFetch } from './authedFetch';
 import { supabase, supabaseAdmin, getAuthenticatedUser, isSupabaseConfigured } from '@/lib/supabase';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
@@ -30,7 +31,7 @@ export function parseExpirationTime(dateStr?: string): number {
 export function getTrialRemainingText(endDateStr?: string): { text: string; hoursRemaining: number; isExpiringSoon: boolean } {
   if (!endDateStr) return { text: '0h restantes', hoursRemaining: 0, isExpiringSoon: true };
   const end = parseExpirationTime(endDateStr);
-  const now = Date.now();
+  const now = serverNow();
   const diffMs = end - now;
 
   if (diffMs <= 0) return { text: 'Expirado', hoursRemaining: 0, isExpiringSoon: true };
@@ -70,7 +71,7 @@ export function saveSubscriptionLocal(sub: DbSubscription) {
   if (typeof window !== 'undefined') {
     try {
       if (sub.status === 'TRIAL' || sub.status === 'ACTIVE') {
-        const isExpired = parseExpirationTime(sub.current_period_end) < Date.now();
+        const isExpired = parseExpirationTime(sub.current_period_end) < serverNow();
         if (!isExpired) {
           localStorage.setItem('kaxxa_trial_active', JSON.stringify({
             id: sub.id,
@@ -104,7 +105,7 @@ export const subscriptionService = {
         plan_type: 'ANUAL',
         payment_method: 'CREDIT_CARD',
         amount: 0,
-        current_period_end: new Date(Date.now() + 100 * 365 * 24 * 60 * 60 * 1000).toISOString(),
+        current_period_end: new Date(serverNow() + 100 * 365 * 24 * 60 * 60 * 1000).toISOString(),
         created_at: new Date().toISOString(),
       };
     }
@@ -188,10 +189,10 @@ export const subscriptionService = {
             );
 
             if (usage) {
-              const usedAt = usage.used_at ? parseExpirationTime(usage.used_at) : Date.now();
+              const usedAt = usage.used_at ? parseExpirationTime(usage.used_at) : serverNow();
               const days = c.type === 'TRIAL_DAYS' ? (c.value ?? 1) : 30;
-              const periodEnd = new Date((usedAt > 0 ? usedAt : Date.now()) + days * 24 * 60 * 60 * 1000).toISOString();
-              const isExpired = parseExpirationTime(periodEnd) <= Date.now();
+              const periodEnd = new Date((usedAt > 0 ? usedAt : serverNow()) + days * 24 * 60 * 60 * 1000).toISOString();
+              const isExpired = parseExpirationTime(periodEnd) <= serverNow();
 
               if (!isExpired) {
                 bestActiveSub = {
@@ -250,7 +251,7 @@ export const subscriptionService = {
           const parsed = JSON.parse(localTrial);
           const endsAt = parsed.endsAt || parsed.subscription?.current_period_end;
           if (endsAt && (parsed.userId === user.id || !parsed.userId)) {
-            const isExpired = parseExpirationTime(endsAt) < Date.now();
+            const isExpired = parseExpirationTime(endsAt) < serverNow();
             if (!isExpired) {
               return {
                 id: parsed.id || 'trial-local',
@@ -294,7 +295,7 @@ export const subscriptionService = {
         plan_type: 'ANUAL',
         payment_method: 'CREDIT_CARD',
         amount: 0,
-        current_period_end: new Date(Date.now() + 100 * 365 * 24 * 60 * 60 * 1000).toISOString(),
+        current_period_end: new Date(serverNow() + 100 * 365 * 24 * 60 * 60 * 1000).toISOString(),
         created_at: new Date().toISOString(),
       };
       return { granted: true, subscription: adminSub, expiredReason: null };
@@ -304,7 +305,7 @@ export const subscriptionService = {
 
     if (sub && (sub.status === 'ACTIVE' || sub.status === 'TRIAL')) {
       if (sub.current_period_end) {
-        const isExpired = parseExpirationTime(sub.current_period_end) < Date.now();
+        const isExpired = parseExpirationTime(sub.current_period_end) < serverNow();
         if (isExpired) {
           const reason = sub.status === 'TRIAL' || (sub.amount === 0) ? 'TRIAL_EXPIRED' : 'SUBSCRIPTION_EXPIRED';
           return { granted: false, subscription: sub, expiredReason: reason };
@@ -333,7 +334,7 @@ export const subscriptionService = {
     const planType = params.planType || 'MENSAL';
     const amount = params.amount ?? 39.90;
     const days = params.durationDays || (planType === 'ANUAL' ? 365 : 30);
-    const periodEnd = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+    const periodEnd = new Date(serverNow() + days * 24 * 60 * 60 * 1000).toISOString();
     const status = params.status || 'ACTIVE';
 
     const subData: DbSubscription = {

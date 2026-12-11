@@ -1,5 +1,6 @@
 'use client';
 
+import { serverNow } from '@/lib/utils/serverClock';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -567,7 +568,7 @@ export default function AdminDashboardPage() {
                     const daysLeft =
                       typeof user.daysRemaining === 'number'
                         ? user.daysRemaining
-                        : Math.ceil((new Date(user.currentPeriodEnd).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+                        : Math.ceil((new Date(user.currentPeriodEnd).getTime() - serverNow()) / (1000 * 60 * 60 * 24));
                     const expiryFormatted = new Date(user.currentPeriodEnd).toLocaleDateString('pt-BR', {
                       day: '2-digit',
                       month: '2-digit',

@@ -1155,40 +1155,28 @@ export default function DashboardPage() {
   // VISÃO GERAL v4 — despesas dos últimos 12 meses + previsto, dia a dia, contas a pagar
   // =========================================================================
   const spendingTimeline = useMemo<SpendingPoint[]>(() => {
-    const myDebts = debts.filter(d => !d.is_third_party_responsibility);
-    const activeDebts = myDebts.filter(d => d.status !== 'PAID_OFF' && Number(d.monthly_payment || 0) > 0);
-    // Pagamentos de dívida registrados em Dívidas contam como gasto do mês, a não ser que já existam no extrato.
-    const debtPaymentsByMonth = new Map<string, number>();
-    for (const d of myDebts) {
-      const name = String(d.name || '').toLowerCase().trim();
-      for (const a of d.amortizations || []) {
-        const key = monthKeyOf(a.date);
-        const amt = Number(a.amount_paid || 0);
-        if (!key || amt <= 0) continue;
-        const inStatement = name.length > 2 && transactions.some(tx =>
-          tx.date?.startsWith(key) && tx.type === 'EXPENSE' && String(tx.description || '').toLowerCase().includes(name) && Math.abs(Math.abs(Number(tx.amount || 0)) - amt) < 1
-        );
-        if (!inStatement) debtPaymentsByMonth.set(key, (debtPaymentsByMonth.get(key) || 0) + amt);
-      }
-    }
+    const activeDebts = debts.filter(d => !d.is_third_party_responsibility && d.status !== 'PAID_OFF' && Number(d.monthly_payment || 0) > 0);
+    // O gráfico acompanha o mês escolhido no topo (em "ano todo", dezembro do ano ou o mês atual).
+    const anchorMonthIdx =
+      selectedMonth === 'ALL' ? (selectedYear === currentYear ? currentMonthIdx : 11) : selectedMonth - 1;
+    const anchorKey = `${selectedYear}-${String(anchorMonthIdx + 1).padStart(2, '0')}`;
     return Array.from({ length: 13 }, (_, i) => {
-      const offset = i - 6;
-      const ref = new Date(currentYear, currentMonthIdx + offset, 1);
+      const ref = new Date(selectedYear, anchorMonthIdx + i - 6, 1);
       const m = ref.getMonth();
       const key = `${ref.getFullYear()}-${String(m + 1).padStart(2, '0')}`;
-      let realized = 0;
+      const offset = (ref.getFullYear() - currentYear) * 12 + (m - currentMonthIdx);
+      let statement = 0;
       const parts = { cards: 0, fixed: 0, debts: 0, scheduled: 0 };
       for (const tx of transactions) {
         if (!tx.date?.startsWith(key) || !isCountableExpense(tx)) continue;
         const amt = Math.abs(Number(tx.amount || 0));
         if (tx.date > todayIso || tx.is_paid === false) parts.scheduled += amt;
-        else realized += amt;
+        else statement += amt;
       }
       for (const exp of cardExpenses) {
         if (cardMonthOf(exp) !== key || exp.third_party_name) continue;
         parts.cards += Math.abs(Number(exp.amount || 0));
       }
-      if (offset <= 0) realized += debtPaymentsByMonth.get(key) || 0;
       if (offset >= 0) {
         for (const fc of fixedCosts) {
           if (isFixedActiveIn(fc, key) && !fc.paidMonths?.[key]) parts.fixed += Number(fc.estimatedAmount || 0);
@@ -1201,26 +1189,30 @@ export default function DashboardPage() {
         }
       }
       // Fatura de mês passado ou atual já é gasto; nos meses seguintes ainda é compromisso.
+      let cardsSpent = 0;
       if (offset <= 0) {
-        realized += parts.cards;
+        cardsSpent = parts.cards;
         parts.cards = 0;
       }
       if (offset < 0) {
-        realized += parts.scheduled + parts.fixed + parts.debts;
+        statement += parts.scheduled;
         parts.scheduled = parts.fixed = parts.debts = 0;
       }
       const provisioned = parts.cards + parts.fixed + parts.debts + parts.scheduled;
       return {
         key,
         offset,
-        realized,
+        realized: statement + cardsSpent,
+        realizedParts: { statement, cards: cardsSpent },
         provisioned,
         parts,
+        selected: key === anchorKey,
         label: m === 0 ? `Jan ${String(ref.getFullYear()).slice(2)}` : MONTH_SHORT[m],
         fullLabel: `${MONTH_FULL[m]} de ${ref.getFullYear()}`,
       };
     });
-  }, [transactions, cardExpenses, fixedCosts, debts, currentYear, currentMonthIdx, currentMonthKey, todayIso]);
+  }, [transactions, cardExpenses, fixedCosts, debts, currentYear, currentMonthIdx, currentMonthKey, todayIso, selectedYear, selectedMonth]);
+
 
 
   const dueThisMonth = useMemo(() => {
@@ -1257,23 +1249,32 @@ export default function DashboardPage() {
   }, [fixedCosts, cards, cardExpenses, debts, transactions, currentMonthKey, todayIso, nowObj]);
 
   const daysInCurrentMonth = new Date(currentYear, currentMonthIdx + 1, 0).getDate();
+  // Dia a dia acompanha o mês escolhido no topo ("ano todo" usa o mês atual).
+  const dayMonthIdx = selectedMonth === 'ALL' ? currentMonthIdx : selectedMonth - 1;
+  const dayYear = selectedMonth === 'ALL' ? currentYear : selectedYear;
+  const dayMonthKey = `${dayYear}-${String(dayMonthIdx + 1).padStart(2, '0')}`;
+  const dayIsCurrent = dayMonthKey === currentMonthKey;
+  const daysInDayMonth = new Date(dayYear, dayMonthIdx + 1, 0).getDate();
+  // Mês passado: todos os dias já aconteceram; mês futuro: nenhum.
+  const dayToday = dayIsCurrent ? nowObj.getDate() : dayMonthKey < currentMonthKey ? daysInDayMonth + 1 : 0;
   const dailySpend = useMemo(() => {
-    const arr = Array.from({ length: daysInCurrentMonth }, () => 0);
+    const arr = Array.from({ length: daysInDayMonth }, () => 0);
     for (const tx of transactions) {
-      if (!tx.date?.startsWith(currentMonthKey) || tx.date > todayIso || tx.is_paid === false || !isCountableExpense(tx)) continue;
+      if (!tx.date?.startsWith(dayMonthKey) || tx.date > todayIso || tx.is_paid === false || !isCountableExpense(tx)) continue;
       arr[Number(tx.date.slice(8, 10)) - 1] += Math.abs(Number(tx.amount || 0));
     }
     for (const exp of cardExpenses) {
-      if (!exp.date?.startsWith(currentMonthKey) || exp.third_party_name || exp.date > todayIso) continue;
+      if (!exp.date?.startsWith(dayMonthKey) || exp.third_party_name || exp.date > todayIso) continue;
       arr[Number(exp.date.slice(8, 10)) - 1] += Math.abs(Number(exp.amount || 0));
     }
     return arr;
-  }, [transactions, cardExpenses, currentMonthKey, todayIso, daysInCurrentMonth]);
+  }, [transactions, cardExpenses, dayMonthKey, todayIso, daysInDayMonth]);
+
 
   const dueTotal = dueThisMonth.reduce((s, d) => s + d.amount, 0);
   const daysLeft = Math.max(1, daysInCurrentMonth - nowObj.getDate() + 1);
   const freePerDay = Math.max(0, (reconciledAccountsTotal - dueTotal) / daysLeft);
-  const currentPoint = spendingTimeline.find(p => p.offset === 0);
+  const currentPoint = spendingTimeline.find(p => p.selected) || spendingTimeline.find(p => p.offset === 0);
   const nextDue = dueThisMonth.find(d => !d.overdue);
   const overdueCount = dueThisMonth.filter(d => d.overdue).length;
 
@@ -1322,9 +1323,9 @@ export default function DashboardPage() {
           <p>em {accounts.length} {accounts.length === 1 ? 'conta' : 'contas'}</p>
         </div>
         <div>
-          <dt>Gasto em {MONTH_FULL[currentMonthIdx].toLowerCase()}</dt>
+          <dt>Gasto em {(currentPoint?.fullLabel || MONTH_FULL[currentMonthIdx]).toLowerCase()}</dt>
           <dd>{moneyParts(currentPoint?.realized || 0)}</dd>
-          <p>de {money((currentPoint?.realized || 0) + (currentPoint?.provisioned || 0))} previstos no mês</p>
+          <p>de {money((currentPoint?.realized || 0) + (currentPoint?.provisioned || 0))} {(currentPoint?.offset ?? 0) < 0 ? "no total" : "previstos no mês"}</p>
         </div>
         <div>
           <dt>A pagar até o fim do mês</dt>
@@ -1429,14 +1430,14 @@ export default function DashboardPage() {
         <section className="ov-sec">
           <header className="ov-head">
             <h2>Dia a dia</h2>
-            <span>quanto saiu em cada dia de {MONTH_FULL[currentMonthIdx].toLowerCase()} · barras claras = livre por dia</span>
+            <span>quanto saiu em cada dia de {MONTH_FULL[dayMonthIdx].toLowerCase()}{dayIsCurrent ? " · barras claras = livre por dia" : ""}</span>
           </header>
           {!chartsReady ? <ChartSkeleton height={200} /> : <DailySpendChart
             days={dailySpend}
-            today={nowObj.getDate()}
-            freePerDay={freePerDay}
-            dueDays={dueThisMonth.filter(d => !d.overdue).map(d => ({ day: d.day, name: d.name, amount: d.amount }))}
-            monthLabel={MONTH_FULL[currentMonthIdx].toLowerCase()}
+            today={dayToday}
+            freePerDay={dayIsCurrent ? freePerDay : 0}
+            dueDays={!dayIsCurrent ? [] : dueThisMonth.filter(d => !d.overdue).map(d => ({ day: d.day, name: d.name, amount: d.amount }))}
+            monthLabel={MONTH_FULL[dayMonthIdx].toLowerCase()}
             concealed={isConcealed}
           />}
           <div className="ov-legend">

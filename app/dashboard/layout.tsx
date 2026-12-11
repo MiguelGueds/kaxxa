@@ -1,5 +1,6 @@
 'use client';
 
+import { serverNow } from '@/lib/utils/serverClock';
 import { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -219,7 +220,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           let remaining = 0;
           if (subscription.current_period_end) {
             const end = new Date(subscription.current_period_end).getTime();
-            remaining = Math.max(0, Math.ceil((end - Date.now()) / (1000 * 60 * 60 * 24)));
+            remaining = Math.max(0, Math.ceil((end - serverNow()) / (1000 * 60 * 60 * 24)));
           }
           if (isMounted) {
             const nextSub = {
