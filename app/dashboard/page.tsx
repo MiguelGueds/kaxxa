@@ -33,7 +33,7 @@ import { debtsService, DbDebt } from '@/lib/services/debts';
 import { investmentsService, DbInvestment } from '@/lib/services/investments';
 import { transactionsService, DbTransaction } from '@/lib/services/transactions';
 import { cardsService, DbCard, DbCardExpense } from '@/lib/services/cards';
-import { fixedCostsService, FixedCostItem, isFixedActiveIn } from '@/lib/services/fixedCosts';
+import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor } from '@/lib/services/fixedCosts';
 import { habitsService, HabitCheckStatus, HabitGoal } from '@/lib/services/habits';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { KaxxaKLogo } from '@/app/components/KaxxaLogo';
@@ -828,10 +828,10 @@ export default function DashboardPage() {
     const focusFixed = fixedCosts.filter(fc => isFixedActiveIn(fc, activeFocusMonthKey));
     const unpaidFixedCosts = focusFixed.reduce((sum, fc) => {
       const paid = fc.paidMonths?.[activeFocusMonthKey];
-      return paid ? sum : sum + Number(fc.estimatedAmount || 0);
+      return paid ? sum : sum + fixedAmountFor(fc, activeFocusMonthKey);
     }, 0);
     const totalProvisionedFixed = focusFixed.reduce(
-      (sum, fc) => sum + Number(fc.paidMonths?.[activeFocusMonthKey]?.amount ?? fc.estimatedAmount ?? 0),
+      (sum, fc) => sum + Number(fc.paidMonths?.[activeFocusMonthKey]?.amount ?? fixedAmountFor(fc, activeFocusMonthKey)),
       0
     );
 
@@ -1179,7 +1179,7 @@ export default function DashboardPage() {
       }
       if (offset >= 0) {
         for (const fc of fixedCosts) {
-          if (isFixedActiveIn(fc, key) && !fc.paidMonths?.[key]) parts.fixed += Number(fc.estimatedAmount || 0);
+          if (isFixedActiveIn(fc, key) && !fc.paidMonths?.[key]) parts.fixed += fixedAmountFor(fc, key);
         }
         for (const d of activeDebts) {
           if (key < debtStartKey(d) || debtPaidIn(d, key)) continue;
@@ -1221,7 +1221,7 @@ export default function DashboardPage() {
     fixedCosts.forEach(fc => {
       if (!isFixedActiveIn(fc, currentMonthKey) || fc.paidMonths?.[currentMonthKey]) return;
       const day = Number(fc.dueDay || 1);
-      list.push({ id: `fc-${fc.id}`, day, name: fc.name, sub: 'Conta fixa', amount: Number(fc.estimatedAmount || 0), overdue: day < today });
+      list.push({ id: `fc-${fc.id}`, day, name: fc.name, sub: 'Conta fixa', amount: fixedAmountFor(fc, currentMonthKey), overdue: day < today });
     });
     cards.forEach(card => {
       const amount = cardExpenses

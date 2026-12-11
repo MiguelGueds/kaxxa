@@ -2570,3 +2570,8 @@ html.dark .dashboard-content :is(.kaxxa-hero-card, .rounded-2xl.border.bg-\[var\
 .ov-cat { row-gap: 5px; }
 .ov-cat-bar { grid-column: 2 / -1; display: block; height: 3px; border-radius: 3px; background: var(--kx-track); overflow: hidden; }
 .ov-cat-bar b { display: block; height: 100%; border-radius: 3px; transition: width .5s cubic-bezier(.2,.7,.2,1); }
+
+/* Chips clicáveis (escolher "só este mês / em diante / todos") */
+button.kx-chip { height: 26px; padding: 0 10px; font-weight: 500; background: var(--kaxxa-surface-muted); color: var(--kaxxa-ink); cursor: pointer; transition: background .15s, color .15s; }
+button.kx-chip:hover { background: var(--kaxxa-border); }
+button.kx-chip.is-on { background: var(--kaxxa-ink); color: var(--kaxxa-canvas); }

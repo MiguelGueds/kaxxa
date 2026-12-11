@@ -30,7 +30,7 @@ import { transactionsService } from '@/lib/services/transactions';
 import { accountsService } from '@/lib/services/accounts';
 import { categoriesService } from '@/lib/services/categories';
 import { thirdPartiesService } from '@/lib/services/thirdParties';
-import { fixedCostsService, FixedCostItem, isFixedActiveIn } from '@/lib/services/fixedCosts';
+import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor } from '@/lib/services/fixedCosts';
 import { generateUuid } from '@/lib/utils/uuid';
 import { MonthlyFlow, Breakdown, BarList, toSlices, makeParentResolver, type FlowPoint } from '@/app/dashboard/OverviewCharts';
 
@@ -868,6 +868,7 @@ export default function SaldoExtratoPage() {
   };
 
 
+  const currentMonthKeyNow = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
   // Custos fixos do mês que ainda não viraram lançamento: aparecem no topo do extrato como "previsto".
   const pendingFixedRows = (() => {
     const now = new Date();
@@ -1254,11 +1255,11 @@ export default function SaldoExtratoPage() {
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <span className="text-xs sm:text-sm font-semibold tabular-nums whitespace-nowrap text-[var(--kaxxa-muted)]">
-                    - R$ {formatCurrency(fc.estimatedAmount)}
+                    - R$ {formatCurrency(fixedAmountFor(fc, currentMonthKeyNow))}
                   </span>
                   <button
                     type="button"
-                    onClick={() => launchFixedCost(fc, fc.estimatedAmount)}
+                    onClick={() => launchFixedCost(fc, fixedAmountFor(fc, currentMonthKeyNow))}
                     className="px-2.5 py-1 rounded-full text-[11px] font-medium kaxxa-btn-primary"
                     title="Lançar como pago hoje"
                   >

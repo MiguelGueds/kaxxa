@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pencil, Plus, Repeat, X } from 'lucide-react';
-import { FixedCostItem, isFixedActiveIn, shiftMonthKey } from '@/lib/services/fixedCosts';
+import { FixedCostItem, isFixedActiveIn, shiftMonthKey, fixedAmountFor } from '@/lib/services/fixedCosts';
 import { generateUuid } from '@/lib/utils/uuid';
 
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -30,7 +30,8 @@ interface Props {
   onPay: (item: FixedCostItem, amount: number, monthKey: string, dateIso: string, accountId: string | null) => Promise<void>;
 }
 
-type Draft = { id?: string; name: string; amount: string; dueDay: string; category: string; startMonth: string; endMonth: string; recurring: boolean };
+type Scope = "one" | "forward" | "all";
+type Draft = { scope: Scope; id?: string; name: string; amount: string; dueDay: string; category: string; startMonth: string; endMonth: string; recurring: boolean };
 
 export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave, onPay }: Props) {
   const now = new Date();
@@ -39,6 +40,7 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
   const [year, setYear] = useState(now.getFullYear());
   const [selKey, setSelKey] = useState(todayKey);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [paying, setPaying] = useState<{ id: string; amount: string; date: string; accountId: string } | null>(null);
 
   const monthTotals = useMemo(
@@ -50,7 +52,7 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
         for (const fc of fixedCosts) {
           if (!isFixedActiveIn(fc, key)) continue;
           const paid = fc.paidMonths?.[key];
-          total += paid ? paid.amount : fc.estimatedAmount;
+          total += paid ? paid.amount : fixedAmountFor(fc, key);
           if (!paid) pending += 1;
         }
         return { key, total, pending };
@@ -59,17 +61,18 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
   );
 
   const rows = fixedCosts.filter(fc => isFixedActiveIn(fc, selKey)).sort((a, b) => a.dueDay - b.dueDay);
-  const selTotal = rows.reduce((s, fc) => s + (fc.paidMonths?.[selKey]?.amount ?? fc.estimatedAmount), 0);
+  const selTotal = rows.reduce((s, fc) => s + (fc.paidMonths?.[selKey]?.amount ?? fixedAmountFor(fc, selKey)), 0);
   const paidCount = rows.filter(fc => fc.paidMonths?.[selKey]).length;
   const ended = fixedCosts.filter(fc => fc.endMonth && fc.endMonth < selKey);
 
   const openNew = () =>
-    setDraft({ name: '', amount: '', dueDay: '10', category: categories[0]?.name || 'Moradia', startMonth: selKey, endMonth: '', recurring: true });
+    setDraft({ scope: "all", name: "", amount: "", dueDay: "10", category: categories[0]?.name || 'Moradia', startMonth: selKey, endMonth: '', recurring: true });
   const openEdit = (fc: FixedCostItem) =>
     setDraft({
+      scope: "one",
       id: fc.id,
       name: fc.name,
-      amount: fc.estimatedAmount.toFixed(2),
+      amount: fixedAmountFor(fc, selKey).toFixed(2),
       dueDay: String(fc.dueDay),
       category: fc.category || '',
       startMonth: fc.startMonth || '',
@@ -83,27 +86,48 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
     if (!draft.name.trim() || amount <= 0) return;
     const fields = {
       name: draft.name.trim(),
-      estimatedAmount: amount,
       dueDay: Math.min(31, Math.max(1, parseInt(draft.dueDay, 10) || 10)),
       category: draft.category || 'Moradia',
       startMonth: draft.startMonth || undefined,
       endMonth: draft.recurring || !draft.endMonth ? undefined : draft.endMonth,
     };
-    const next = draft.id
-      ? fixedCosts.map(fc => (fc.id === draft.id ? { ...fc, ...fields } : fc))
-      : [...fixedCosts, { id: generateUuid(), paidMonths: {}, ...fields }];
+    let next: FixedCostItem[];
+    if (!draft.id) {
+      next = [...fixedCosts, { id: generateUuid(), paidMonths: {}, estimatedAmount: amount, ...fields }];
+    } else {
+      next = fixedCosts.map(fc => {
+        if (fc.id !== draft.id) return fc;
+        const base = { ...fc, ...fields };
+        if (Math.abs(amount - fixedAmountFor(fc, selKey)) < 0.005) return base;
+        if (draft.scope === 'one') {
+          return { ...base, monthAmounts: { ...(fc.monthAmounts || {}), [selKey]: amount } };
+        }
+        if (draft.scope === 'forward') {
+          const changes = Object.fromEntries(Object.entries(fc.amountChanges || {}).filter(([k]) => k < selKey));
+          const singles = Object.fromEntries(Object.entries(fc.monthAmounts || {}).filter(([k]) => k < selKey));
+          return { ...base, amountChanges: { ...changes, [selKey]: amount }, monthAmounts: singles };
+        }
+        return { ...base, estimatedAmount: amount, amountChanges: {}, monthAmounts: {} };
+      });
+    }
     setDraft(null);
     await onSave(next);
   };
 
-  // Encerrar: deixa de valer a partir do mês escolhido; o que já foi pago continua no histórico.
-  const endCost = async (fc: FixedCostItem) => {
-    const hasHistory = Object.keys(fc.paidMonths || {}).length > 0;
-    const next = hasHistory
-      ? fixedCosts.map(x => (x.id === fc.id ? { ...x, endMonth: shiftMonthKey(selKey, -1) } : x))
-      : fixedCosts.filter(x => x.id !== fc.id);
+  // Excluir como nas faturas: só este mês, deste mês em diante ou o custo inteiro.
+  const removeCost = async (fc: FixedCostItem, scope: Scope) => {
+    setRemoving(null);
+    let next: FixedCostItem[];
+    if (scope === 'one') {
+      next = fixedCosts.map(x => (x.id === fc.id ? { ...x, skipMonths: Array.from(new Set([...(x.skipMonths || []), selKey])) } : x));
+    } else if (scope === 'forward' && (!fc.startMonth || fc.startMonth < selKey)) {
+      next = fixedCosts.map(x => (x.id === fc.id ? { ...x, endMonth: shiftMonthKey(selKey, -1) } : x));
+    } else {
+      next = fixedCosts.filter(x => x.id !== fc.id);
+    }
     await onSave(next);
   };
+
 
   const undoPaid = async (fc: FixedCostItem) => {
     const paidMonths = { ...(fc.paidMonths || {}) };
@@ -183,6 +207,18 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
               <input className={field} type="month" disabled={draft.recurring} value={draft.recurring ? '' : draft.endMonth} onChange={e => setDraft({ ...draft, endMonth: e.target.value })} />
             </label>
           </div>
+          {draft.id && (
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Aplicar novo valor em">
+              <span className="text-[11px] text-[var(--kaxxa-muted)] mr-1">Novo valor vale para:</span>
+              {([
+                ['one', `Só ${MONTHS[Number(selKey.slice(5)) - 1].toLowerCase()}`],
+                ['forward', 'Deste mês em diante'],
+                ['all', 'Todos os meses'],
+              ] as [Scope, string][]).map(([s, label]) => (
+                <button key={s} type="button" aria-pressed={draft.scope === s} onClick={() => setDraft({ ...draft, scope: s })} className={`kx-chip ${draft.scope === s ? 'is-on' : ''}`}>{label}</button>
+              ))}
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="inline-flex items-center gap-2 text-xs text-[var(--kaxxa-ink)] cursor-pointer">
               <input type="checkbox" className="accent-emerald-600" checked={draft.recurring} onChange={e => setDraft({ ...draft, recurring: e.target.checked })} />
@@ -235,10 +271,10 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
                   ) : (
                     <>
                       <span className={`text-[11px] ${overdue ? 'text-[var(--kx-warn)]' : 'text-[var(--kaxxa-muted)]'}`}>{overdue ? 'Atrasado' : 'Previsto'}</span>
-                      <b className="font-semibold text-[var(--kaxxa-ink)]">R$ {brl(fc.estimatedAmount)}</b>
+                      <b className="font-semibold text-[var(--kaxxa-ink)]">R$ {brl(fixedAmountFor(fc, selKey))}</b>
                       <button
                         type="button"
-                        onClick={() => setPaying({ id: fc.id, amount: fc.estimatedAmount.toFixed(2), date: selKey === todayKey ? todayIso : dueDateIso(selKey, fc.dueDay), accountId: banks[0]?.id || '' })}
+                        onClick={() => setPaying({ id: fc.id, amount: fixedAmountFor(fc, selKey).toFixed(2), date: selKey === todayKey ? todayIso : dueDateIso(selKey, fc.dueDay), accountId: banks[0]?.id || '' })}
                         className="px-2.5 py-1 rounded-full text-[11px] font-medium kaxxa-btn-primary"
                       >
                         Pagar
@@ -248,10 +284,19 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
                   {!isPaying && (
                     <>
                       <button type="button" onClick={() => openEdit(fc)} className="p-1 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]" title="Editar"><Pencil size={12} /></button>
-                      <button type="button" onClick={() => endCost(fc)} className="p-1 text-[var(--kaxxa-muted)] hover:text-rose-500" title={`Encerrar a partir de ${monthName(selKey)}`}><X size={13} /></button>
+                      <button type="button" onClick={() => setRemoving(removing === fc.id ? null : fc.id)} className="p-1 text-[var(--kaxxa-muted)] hover:text-rose-500" title="Excluir"><X size={13} /></button>
                     </>
                   )}
                 </div>
+                {removing === fc.id && (
+                  <div className="w-full flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[11px] text-[var(--kaxxa-muted)] mr-1">Excluir {fc.name}:</span>
+                    <button type="button" onClick={() => removeCost(fc, 'one')} className="kx-chip">Só {MONTHS[Number(selKey.slice(5)) - 1].toLowerCase()}</button>
+                    <button type="button" onClick={() => removeCost(fc, 'forward')} className="kx-chip">Deste mês em diante</button>
+                    <button type="button" onClick={() => removeCost(fc, 'all')} className="kx-chip !text-rose-500">Todos os meses</button>
+                    <button type="button" onClick={() => setRemoving(null)} className="text-[11px] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] ml-1">cancelar</button>
+                  </div>
+                )}
               </li>
             );
           })}

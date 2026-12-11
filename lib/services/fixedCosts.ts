@@ -19,14 +19,33 @@ export interface FixedCostItem {
   startMonth?: string;
   /** Último mês (AAAA-MM) em que o custo vale. Sem valor = segue todo mês. */
   endMonth?: string;
+  /** Meses em que o custo foi excluído só naquele mês. */
+  skipMonths?: string[];
+  /** Valor diferente só naquele mês. */
+  monthAmounts?: Record<string, number>;
+  /** Novo valor a partir de um mês (vale até a próxima mudança). */
+  amountChanges?: Record<string, number>;
 }
 
 /** O custo fixo vale no mês informado (AAAA-MM)? */
 export function isFixedActiveIn(fc: FixedCostItem, monthKey: string): boolean {
   if (fc.startMonth && monthKey < fc.startMonth) return false;
   if (fc.endMonth && monthKey > fc.endMonth) return false;
+  if (fc.skipMonths?.includes(monthKey)) return false;
   return true;
 }
+
+/** Valor previsto do custo naquele mês, considerando ajustes do mês e mudanças de valor. */
+export function fixedAmountFor(fc: FixedCostItem, monthKey: string): number {
+  const single = fc.monthAmounts?.[monthKey];
+  if (single !== undefined) return Number(single);
+  const from = Object.keys(fc.amountChanges || {})
+    .filter(k => k <= monthKey)
+    .sort()
+    .pop();
+  return Number(from ? fc.amountChanges![from] : fc.estimatedAmount || 0);
+}
+
 
 export function shiftMonthKey(monthKey: string, delta: number): string {
   const [y, m] = monthKey.split('-').map(Number);
