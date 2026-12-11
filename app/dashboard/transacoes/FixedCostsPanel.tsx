@@ -31,12 +31,18 @@ interface Props {
   onSave: (next: FixedCostItem[]) => Promise<void>;
   onPay: (item: FixedCostItem, amount: number, monthKey: string, dateIso: string, accountId: string | null) => Promise<void>;
   onUnpay: (item: FixedCostItem, monthKey: string) => Promise<void>;
+  /** Painel de receitas previstas (salário etc.) em vez de custos fixos. */
+  income?: boolean;
 }
 
 type Scope = "one" | "forward" | "all";
 type Draft = { scope: Scope; id?: string; name: string; amount: string; dueDay: string; category: string; startMonth: string; endMonth: string; recurring: boolean };
 
-export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave, onPay, onUnpay }: Props) {
+export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave, onPay, onUnpay, income = false }: Props) {
+  const T = income
+    ? { title: 'Receitas previstas', add: 'Nova receita prevista', done: 'recebidas', doneOne: '✓ Recebido', act: 'Receber', empty: 'Nenhuma receita prevista em', name: 'Nome (ex.: Salário, Freela)', day: 'Dia do recebimento', valueLbl: 'Valor recebido', dateLbl: 'Data do recebimento', late: 'Atrasada', fix: 'Corrigir valor, data ou conta do recebimento' }
+    : { title: 'Custos fixos', add: 'Novo custo fixo', done: 'pagos', doneOne: '✓ Pago', act: 'Pagar', empty: 'Nenhum custo fixo em', name: 'Nome (ex.: Aluguel, Energia)', day: 'Dia do vencimento', valueLbl: 'Valor pago', dateLbl: 'Data do pagamento', late: 'Atrasado', fix: 'Corrigir valor, data ou conta do pagamento' };
+  const defaultCat = categories[0]?.name || (income ? 'Salário' : 'Moradia');
   const now = new Date();
   const todayKey = keyOf(now.getFullYear(), now.getMonth());
   const todayIso = now.toISOString().slice(0, 10);
@@ -69,7 +75,7 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
   const ended = fixedCosts.filter(fc => fc.endMonth && fc.endMonth < selKey);
 
   const openNew = () =>
-    setDraft({ scope: "all", name: "", amount: "", dueDay: "10", category: categories[0]?.name || 'Moradia', startMonth: selKey, endMonth: '', recurring: true });
+    setDraft({ scope: "all", name: "", amount: "", dueDay: "10", category: defaultCat, startMonth: selKey, endMonth: '', recurring: true });
   const openEdit = (fc: FixedCostItem) =>
     setDraft({
       scope: "one",
@@ -90,13 +96,13 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
     const fields = {
       name: draft.name.trim(),
       dueDay: Math.min(31, Math.max(1, parseInt(draft.dueDay, 10) || 10)),
-      category: draft.category || 'Moradia',
+      category: draft.category || defaultCat,
       startMonth: draft.startMonth || undefined,
       endMonth: draft.recurring || !draft.endMonth ? undefined : draft.endMonth,
     };
     let next: FixedCostItem[];
     if (!draft.id) {
-      next = [...fixedCosts, { id: generateUuid(), paidMonths: {}, estimatedAmount: amount, ...fields }];
+      next = [...fixedCosts, { id: generateUuid(), paidMonths: {}, estimatedAmount: amount, ...fields, ...(income ? { kind: 'income' as const } : {}) }];
     } else {
       next = fixedCosts.map(fc => {
         if (fc.id !== draft.id) return fc;
@@ -148,13 +154,13 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
     <section className="kaxxa-card p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-medium text-[var(--kaxxa-ink)]">Custos fixos</h3>
+          <h3 className="text-sm font-medium text-[var(--kaxxa-ink)]">{T.title}</h3>
           <p className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-            {monthName(selKey)}: <strong className="text-[var(--kaxxa-ink)]">R$ {brl(selTotal)}</strong> · {paidCount}/{rows.length} pagos
+            {monthName(selKey)}: <strong className="text-[var(--kaxxa-ink)]">R$ {brl(selTotal)}</strong> · {paidCount}/{rows.length} {T.done}
           </p>
         </div>
         <button type="button" onClick={openNew} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full kaxxa-btn-primary text-[11px] font-medium">
-          <Plus size={12} /> Novo custo fixo
+          <Plus size={12} /> {T.add}
         </button>
       </div>
 
@@ -190,9 +196,9 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
       {draft && (
         <div className="rounded-2xl border border-[var(--kaxxa-border)] p-3 space-y-2">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <input className={`${field} col-span-2`} placeholder="Nome (ex.: Aluguel, Energia)" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
+            <input className={`${field} col-span-2`} placeholder={T.name} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
             <input className={field} placeholder="Valor (R$)" inputMode="decimal" value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} />
-            <input className={field} placeholder="Dia do vencimento" type="number" min={1} max={31} value={draft.dueDay} onChange={e => setDraft({ ...draft, dueDay: e.target.value })} />
+            <input className={field} placeholder={T.day} type="number" min={1} max={31} value={draft.dueDay} onChange={e => setDraft({ ...draft, dueDay: e.target.value })} />
             <div className="col-span-2 sm:col-span-4">
               <CategoryGrid categories={categories} value={draft.category} onChange={name => setDraft({ ...draft, category: name })} />
             </div>
@@ -232,7 +238,7 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
       )}
 
       {rows.length === 0 ? (
-        <p className="text-xs text-[var(--kaxxa-muted)] py-3">Nenhum custo fixo em {monthName(selKey)}.</p>
+        <p className="text-xs text-[var(--kaxxa-muted)] py-3">{T.empty} {monthName(selKey)}.</p>
       ) : (
         <ul className="divide-y divide-[var(--kaxxa-border)]">
           {rows.map(fc => {
@@ -254,8 +260,8 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
                 <div className="flex items-center gap-2 shrink-0 tabular-nums">
                   {isPaying ? (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <input className={`${field} w-24 py-1`} inputMode="decimal" value={paying.amount} onChange={e => setPaying({ ...paying, amount: e.target.value })} aria-label="Valor pago" />
-                      <input className={`${field} py-1`} type="date" value={paying.date} onChange={e => setPaying({ ...paying, date: e.target.value })} aria-label="Data do pagamento" />
+                      <input className={`${field} w-24 py-1`} inputMode="decimal" value={paying.amount} onChange={e => setPaying({ ...paying, amount: e.target.value })} aria-label={T.valueLbl} />
+                      <input className={`${field} py-1`} type="date" value={paying.date} onChange={e => setPaying({ ...paying, date: e.target.value })} aria-label={T.dateLbl} />
                       <select className={`${field} py-1 max-w-[140px]`} value={paying.accountId} onChange={e => setPaying({ ...paying, accountId: e.target.value })} aria-label="Conta">
                         {banks.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                       </select>
@@ -268,23 +274,23 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
                         type="button"
                         onClick={() => setPaying({ id: fc.id, amount: paid.amount.toFixed(2), date: paid.paidAt || todayIso, accountId: banks[0]?.id || '' })}
                         className="px-2.5 py-1 rounded-full text-[10.5px] font-medium kaxxa-accent-bg-soft hover:opacity-80"
-                        title="Corrigir valor, data ou conta do pagamento"
+                        title={T.fix}
                       >
-                        ✓ Pago · R$ {brl(paid.amount)} <Pencil size={10} className="inline -mt-0.5 ml-0.5" />
+                        {T.doneOne} · R$ {brl(paid.amount)} <Pencil size={10} className="inline -mt-0.5 ml-0.5" />
                       </button>
                       <button type="button" onClick={() => undoPaid(fc)} className="text-[10.5px] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]" title="Apaga o lançamento do extrato e volta a ficar previsto">desfazer</button>
                     </>
 
                   ) : (
                     <>
-                      <span className={`text-[11px] ${overdue ? 'text-[var(--kx-warn)]' : 'text-[var(--kaxxa-muted)]'}`}>{overdue ? 'Atrasado' : 'Previsto'}</span>
+                      <span className={`text-[11px] ${overdue ? 'text-[var(--kx-warn)]' : 'text-[var(--kaxxa-muted)]'}`}>{overdue ? T.late : 'Previsto'}</span>
                       <b className="font-semibold text-[var(--kaxxa-ink)]">R$ {brl(fixedAmountFor(fc, selKey))}</b>
                       <button
                         type="button"
                         onClick={() => setPaying({ id: fc.id, amount: fixedAmountFor(fc, selKey).toFixed(2), date: selKey === todayKey ? todayIso : dueDateIso(selKey, fc.dueDay), accountId: banks[0]?.id || '' })}
                         className="px-2.5 py-1 rounded-full text-[11px] font-medium kaxxa-btn-primary"
                       >
-                        Pagar
+                        {T.act}
                       </button>
                     </>
                   )}

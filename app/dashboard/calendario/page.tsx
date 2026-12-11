@@ -31,7 +31,7 @@ import {
   parseDay,
   toDayKey,
 } from '@/lib/services/calendarEvents';
-import { fixedCostsService, isFixedActiveIn, fixedAmountFor } from "@/lib/services/fixedCosts";
+import { fixedCostsService, isFixedActiveIn, fixedAmountFor, isFixedIncome } from "@/lib/services/fixedCosts";
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 
 const TYPES: Record<CalendarEventType, { label: string; icon: LucideIcon; color: string; recurrence: CalendarRecurrence; multiDay?: boolean }> = {
@@ -150,7 +150,7 @@ export default function CalendarioPage() {
     const lastDay = new Date(y, m + 1, 0).getDate();
     const monthKey = `${y}-${String(m + 1).padStart(2, "0")}`;
     fixedCosts.forEach(cost => {
-      if (!isFixedActiveIn(cost, monthKey)) return;
+      if (isFixedIncome(cost) || !isFixedActiveIn(cost, monthKey)) return;
       const key = toDayKey(new Date(y, m, Math.min(cost.dueDay || 1, lastDay)));
       if (!map.has(key)) map.set(key, []);
       map.get(key)!.push({ name: cost.name, amount: fixedAmountFor(cost, monthKey) });

@@ -31,7 +31,7 @@ import { transactionsService } from '@/lib/services/transactions';
 import { accountsService } from '@/lib/services/accounts';
 import { categoriesService } from '@/lib/services/categories';
 import { thirdPartiesService } from '@/lib/services/thirdParties';
-import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor, pruneOrphanFixedPayments } from '@/lib/services/fixedCosts';
+import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor, pruneOrphanFixedPayments, isFixedIncome } from '@/lib/services/fixedCosts';
 import { generateUuid } from '@/lib/utils/uuid';
 import { MonthlyFlow, Breakdown, BarList, toSlices, makeParentResolver, type FlowPoint } from '@/app/dashboard/OverviewCharts';
 
@@ -862,7 +862,7 @@ export default function SaldoExtratoPage() {
     const old = transactions.find(t => String(t.id) === txId);
     await transactionsService.deleteTransaction(txId);
     setTransactions(prev => prev.filter(t => String(t.id) !== txId));
-    if (old) setBanks(prev => prev.map(b => (b.name === old.bank ? { ...b, balance: b.balance + Math.abs(old.amount) } : b)));
+    if (old) setBanks(prev => prev.map(b => (b.name === old.bank ? { ...b, balance: b.balance + (old.type === 'INCOME' ? -1 : 1) * Math.abs(old.amount) } : b)));
   };
 
   // Paga (ou corrige o pagamento de) um custo fixo num mês: vira lançamento pago no extrato.
@@ -875,23 +875,26 @@ export default function SaldoExtratoPage() {
     // Corrigindo um pagamento já feito: troca o lançamento antigo pelo novo.
     if (item.paidMonths?.[key]) await removeLinkedFixedTx(item, key);
     let txId: string | undefined;
+    const isIncomeItem = isFixedIncome(item);
+    const txType = isIncomeItem ? 'INCOME' : 'EXPENSE';
+    const catName = item.category || (isIncomeItem ? incomeCategories[0]?.name || 'Salário' : expenseCategories[0]?.name || 'Moradia');
     if (targetBank) {
       const saved = await transactionsService.createTransaction({
         description: item.name,
         amount: actualAmt,
         date: payDate,
-        type: 'EXPENSE',
+        type: txType,
         account_id: targetBank.id,
-        category_name: item.category || expenseCategories[0]?.name || 'Moradia',
+        category_name: catName,
         is_paid: true,
       });
       if (saved) {
         txId = String(saved.id);
         setTransactions(prev => [
-          { id: saved.id, name: item.name, date: new Date(`${payDate}T12:00:00`).toLocaleDateString('pt-BR'), rawDate: payDate, amount: -actualAmt, bank: targetBank.name, category: item.category || 'Moradia', type: 'EXPENSE' },
+          { id: saved.id, name: item.name, date: new Date(`${payDate}T12:00:00`).toLocaleDateString('pt-BR'), rawDate: payDate, amount: isIncomeItem ? actualAmt : -actualAmt, bank: targetBank.name, category: catName, type: txType },
           ...prev,
         ]);
-        setBanks(prev => prev.map(b => (b.id === targetBank.id ? { ...b, balance: b.balance - actualAmt } : b)));
+        setBanks(prev => prev.map(b => (b.id === targetBank.id ? { ...b, balance: b.balance + (isIncomeItem ? actualAmt : -actualAmt) } : b)));
       }
     }
     const next = fixedCosts.map(fc =>
@@ -924,7 +927,7 @@ export default function SaldoExtratoPage() {
     if (activeTab === 'INCOME' || activeTab === 'TRANSFERS' || activeTab === 'THIRD_PARTY' || selectedBankFilter) return [];
     const q = searchQuery.toLowerCase().trim();
     return fixedCosts
-      .filter(fc => isFixedActiveIn(fc, monthKey) && !fc.paidMonths?.[monthKey])
+      .filter(fc => !isFixedIncome(fc) && isFixedActiveIn(fc, monthKey) && !fc.paidMonths?.[monthKey])
       .filter(fc => !q || fc.name.toLowerCase().includes(q))
       .sort((a, b) => a.dueDay - b.dueDay);
   })();
@@ -936,7 +939,11 @@ export default function SaldoExtratoPage() {
         {(() => {
           const mk = new Date().toISOString().slice(0, 7);
           const monthIn = transactions.filter(t => t.type === 'INCOME' && String(t.rawDate || '').startsWith(mk)).reduce((s, t) => s + Math.abs(t.amount), 0);
-          const monthOut = transactions.filter(t => t.type === 'EXPENSE' && String(t.rawDate || '').startsWith(mk)).reduce((s, t) => s + Math.abs(t.amount), 0);
+          // Só os gastos do titular: o que foi para terceiros não abate da sua receita.
+          const monthOut = transactions.filter(t => t.type === 'EXPENSE' && !t.isThirdParty && String(t.rawDate || '').startsWith(mk)).reduce((s, t) => s + Math.abs(t.amount), 0);
+          const toReceive = fixedCosts.filter(fc => isFixedIncome(fc) && isFixedActiveIn(fc, currentMonthKeyNow) && !fc.paidMonths?.[currentMonthKeyNow]).reduce((s, fc) => s + fixedAmountFor(fc, currentMonthKeyNow), 0);
+          const fixedDue = fixedCosts.filter(fc => !isFixedIncome(fc) && isFixedActiveIn(fc, currentMonthKeyNow) && !fc.paidMonths?.[currentMonthKeyNow]).reduce((s, fc) => s + fixedAmountFor(fc, currentMonthKeyNow), 0);
+          const projected = monthIn + toReceive - monthOut - fixedDue;
           const brl = (v: number) => (isConcealed ? 'R$ •••' : `R$ ${formatCurrency(v)}`);
           return (
             <PageHero
@@ -952,9 +959,9 @@ export default function SaldoExtratoPage() {
               ]}
               stats={[
                 { label: 'Entrou este mês', value: brl(monthIn), tone: 'good' },
-                { label: 'Saiu este mês', value: brl(monthOut) },
-                { label: 'Sobra do mês', value: brl(monthIn - monthOut), tone: monthIn - monthOut >= 0 ? 'good' : 'warn' },
-                { label: 'Contas fixas previstas', value: brl(pendingFixedRows.reduce((s, fc) => s + fixedAmountFor(fc, currentMonthKeyNow), 0)) },
+                { label: 'Saiu este mês (seu)', value: brl(monthOut) },
+                { label: 'A receber · a pagar', value: `${brl(toReceive)} · ${brl(fixedDue)}` },
+                { label: 'Sobra prevista no mês', value: brl(projected), tone: projected >= 0 ? 'good' : 'warn' },
               ]}
             />
           );
@@ -1188,10 +1195,26 @@ export default function SaldoExtratoPage() {
             1B. CUSTOS FIXOS POR MÊS (ALUGUEL, ENERGIA, ÁGUA...)
         ========================================================================= */}
         <FixedCostsPanel
-          fixedCosts={fixedCosts}
+          income
+          fixedCosts={fixedCosts.filter(isFixedIncome)}
+          banks={banks}
+          categories={incomeCategories}
+          onSave={async sub => {
+            const next = [...fixedCosts.filter(fc => !isFixedIncome(fc)), ...sub];
+            setFixedCosts(next);
+            await fixedCostsService.saveFixedCosts(next);
+            window.dispatchEvent(new Event('kaxxa_refresh_data'));
+          }}
+          onPay={launchFixedCost}
+          onUnpay={unpayFixedCost}
+        />
+
+        <FixedCostsPanel
+          fixedCosts={fixedCosts.filter(fc => !isFixedIncome(fc))}
           banks={banks}
           categories={expenseCategories}
-          onSave={async next => {
+          onSave={async sub => {
+            const next = [...sub, ...fixedCosts.filter(isFixedIncome)];
             setFixedCosts(next);
             await fixedCostsService.saveFixedCosts(next);
             window.dispatchEvent(new Event('kaxxa_refresh_data'));

@@ -8,7 +8,7 @@ import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { cardsService, DbCard, DbCardExpense } from '@/lib/services/cards';
 import { debtsService, DbDebt } from '@/lib/services/debts';
 import { transactionsService, DbTransaction } from '@/lib/services/transactions';
-import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor, pruneOrphanFixedPayments } from '@/lib/services/fixedCosts';
+import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor, pruneOrphanFixedPayments, isFixedIncome } from '@/lib/services/fixedCosts';
 import { ChartSkeleton } from '../OverviewCharts';
 
 /* Consolidado: tudo o que sai no mês, por origem (faturas, contas do extrato e dívidas). */
@@ -141,7 +141,7 @@ export default function ConsolidadoPage() {
 
       // Contas do extrato: custos fixos do mês + lançamentos agendados da conta corrente.
       for (const fc of fixedCosts) {
-        if (!isFixedActiveIn(fc, key)) continue;
+        if (isFixedIncome(fc) || !isFixedActiveIn(fc, key)) continue;
         const paid = fc.paidMonths?.[key];
         bills.push({ id: `fc-${fc.id}`, source: 'statement', day: fc.dueDay, name: fc.name, sub: fc.endMonth ? `custo fixo até ${MONTHS[Number(fc.endMonth.slice(5)) - 1].toLowerCase()}/${fc.endMonth.slice(2, 4)}` : 'custo fixo recorrente', amount: paid ? paid.amount : fixedAmountFor(fc, key), paid: Boolean(paid) });
       }
@@ -199,6 +199,11 @@ export default function ConsolidadoPage() {
   // Renda de referência: a do mês, ou a média dos 3 meses anteriores com renda.
   const incomeRef = (key: string) => {
     const own = incomeOf.get(key) || 0;
+    // Receitas previstas (salário etc.) ainda não recebidas no mês somam à renda já recebida.
+    const toReceive = fixedCosts
+      .filter(fc => isFixedIncome(fc) && isFixedActiveIn(fc, key) && !fc.paidMonths?.[key])
+      .reduce((s, fc) => s + fixedAmountFor(fc, key), 0);
+    if (toReceive > 0) return { value: own + toReceive, label: 'renda prevista' };
     if (own > 0 && key <= todayKey) return { value: own, label: 'renda do mês' };
     const prev = [1, 2, 3, 4, 5, 6].map(i => incomeOf.get(shiftKey(key > todayKey ? todayKey : key, -i)) || 0).filter(v => v > 0).slice(0, 3);
     const avg = prev.length ? prev.reduce((s, v) => s + v, 0) / prev.length : 0;
@@ -255,7 +260,7 @@ export default function ConsolidadoPage() {
           { label: 'Já pago', value: ready ? `${money(paidTotal, 0)} · ${total > 0 ? Math.round((paidTotal / total) * 100) : 0}%` : '—', tone: 'good' },
           { label: 'Falta pagar', value: ready ? money(total - paidTotal, 0) : '—' },
           { label: overdue.length > 0 ? `${overdue.length} atrasada${overdue.length > 1 ? 's' : ''}` : 'Próximo vencimento', value: overdue.length > 0 ? money(overdue.reduce((s, b) => s + b.amount, 0), 0) : nextBill ? `dia ${nextBill.day}` : '—', tone: overdue.length > 0 ? 'warn' : undefined },
-          { label: 'Peso na renda', value: incomePct === null ? '—' : isConcealed ? '•••' : `${incomePct.toFixed(0)}%`, tone: incomePct !== null && incomePct > 70 ? 'warn' : undefined },
+          { label: incomePct === null ? 'Sobra após as contas' : `Sobra após as contas · ${incomePct.toFixed(0)}% da ${income.label}`, value: incomePct === null ? '—' : money(income.value - total, 0), tone: incomePct === null ? undefined : income.value - total >= 0 ? 'good' : 'warn' },
         ]}
       />
 

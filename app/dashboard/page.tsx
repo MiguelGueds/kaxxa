@@ -33,7 +33,7 @@ import { debtsService, DbDebt } from '@/lib/services/debts';
 import { investmentsService, DbInvestment } from '@/lib/services/investments';
 import { transactionsService, DbTransaction } from '@/lib/services/transactions';
 import { cardsService, DbCard, DbCardExpense } from '@/lib/services/cards';
-import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor } from '@/lib/services/fixedCosts';
+import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor, isFixedIncome } from '@/lib/services/fixedCosts';
 import { habitsService, HabitCheckStatus, HabitGoal } from '@/lib/services/habits';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { KaxxaKLogo } from '@/app/components/KaxxaLogo';
@@ -121,11 +121,12 @@ function normalizeCategoryName(raw?: string | null): string {
   return clean;
 }
 
-// Despesa que conta no orçamento: sai da conta, não é transferência nem pagamento de fatura (o cartão entra pelas compras).
+// Despesa que conta no orçamento: sai da conta, é sua (não de terceiros), não é transferência nem pagamento de fatura (o cartão entra pelas compras).
 function isCountableExpense(tx: DbTransaction): boolean {
   return (
     tx.type === 'EXPENSE' &&
     !tx.credit_card_id &&
+    !tx.third_party_name &&
     !isTransferEntry(tx.description, tx.category_name) &&
     !isInternalInvoicePayment(tx.description, tx.category_name)
   );
@@ -584,8 +585,9 @@ export default function DashboardPage() {
         if (tx.type === 'INCOME') {
           income += amt;
         } else {
-          // Evita contar duas vezes pagamento de fatura se já somamos os gastos do cartão na competência
-          if (!isInternalInvoicePayment(tx.description, tx.category_name)) {
+          // Evita contar duas vezes pagamento de fatura se já somamos os gastos do cartão na competência.
+          // Gasto feito para terceiros não abate da sua receita.
+          if (!isInternalInvoicePayment(tx.description, tx.category_name) && !tx.third_party_name) {
             accountOut += amt;
           }
         }
@@ -825,7 +827,11 @@ export default function DashboardPage() {
   // =========================================================================
   const decisionMetrics = useMemo(() => {
     // Custos fixos provisionados ainda não pagos no mês foco
-    const focusFixed = fixedCosts.filter(fc => isFixedActiveIn(fc, activeFocusMonthKey));
+    const focusFixed = fixedCosts.filter(fc => !isFixedIncome(fc) && isFixedActiveIn(fc, activeFocusMonthKey));
+    // Receitas previstas do mês foco que ainda não caíram na conta.
+    const pendingIncome = fixedCosts
+      .filter(fc => isFixedIncome(fc) && isFixedActiveIn(fc, activeFocusMonthKey) && !fc.paidMonths?.[activeFocusMonthKey])
+      .reduce((sum, fc) => sum + fixedAmountFor(fc, activeFocusMonthKey), 0);
     const unpaidFixedCosts = focusFixed.reduce((sum, fc) => {
       const paid = fc.paidMonths?.[activeFocusMonthKey];
       return paid ? sum : sum + fixedAmountFor(fc, activeFocusMonthKey);
@@ -859,7 +865,9 @@ export default function DashboardPage() {
     const referenceIncome =
       selectedMonth === 'ALL'
         ? activePeriodStats.income
-        : Math.max(activePeriodStats.income, avgMonthlyIncome);
+        : pendingIncome > 0
+          ? activePeriodStats.income + pendingIncome
+          : Math.max(activePeriodStats.income, avgMonthlyIncome);
 
     const committedRemaining =
       selectedMonth === 'ALL'
@@ -1179,7 +1187,7 @@ export default function DashboardPage() {
       }
       if (offset >= 0) {
         for (const fc of fixedCosts) {
-          if (isFixedActiveIn(fc, key) && !fc.paidMonths?.[key]) parts.fixed += fixedAmountFor(fc, key);
+          if (!isFixedIncome(fc) && isFixedActiveIn(fc, key) && !fc.paidMonths?.[key]) parts.fixed += fixedAmountFor(fc, key);
         }
         for (const d of activeDebts) {
           if (key < debtStartKey(d) || debtPaidIn(d, key)) continue;
@@ -1219,7 +1227,7 @@ export default function DashboardPage() {
     const today = nowObj.getDate();
     const list: { id: string; day: number; name: string; sub: string; amount: number; overdue: boolean }[] = [];
     fixedCosts.forEach(fc => {
-      if (!isFixedActiveIn(fc, currentMonthKey) || fc.paidMonths?.[currentMonthKey]) return;
+      if (isFixedIncome(fc) || !isFixedActiveIn(fc, currentMonthKey) || fc.paidMonths?.[currentMonthKey]) return;
       const day = Number(fc.dueDay || 1);
       list.push({ id: `fc-${fc.id}`, day, name: fc.name, sub: 'Conta fixa', amount: fixedAmountFor(fc, currentMonthKey), overdue: day < today });
     });
@@ -1275,6 +1283,16 @@ export default function DashboardPage() {
   const daysLeft = Math.max(1, daysInCurrentMonth - nowObj.getDate() + 1);
   const freePerDay = Math.max(0, (reconciledAccountsTotal - dueTotal) / daysLeft);
   const currentPoint = spendingTimeline.find(p => p.selected) || spendingTimeline.find(p => p.offset === 0);
+  // Previsão do mês: receita (recebida + prevista) menos seus gastos (feitos + a pagar). Terceiros ficam de fora.
+  const forecastKey = currentPoint?.key || currentMonthKey;
+  const incomeReceived = transactions
+    .filter(tx => tx.type === 'INCOME' && tx.date?.startsWith(forecastKey) && !tx.third_party_name && !isTransferEntry(tx.description, tx.category_name))
+    .reduce((s, tx) => s + Math.abs(Number(tx.amount || 0)), 0);
+  const incomePending = fixedCosts
+    .filter(fc => isFixedIncome(fc) && isFixedActiveIn(fc, forecastKey) && !fc.paidMonths?.[forecastKey])
+    .reduce((s, fc) => s + fixedAmountFor(fc, forecastKey), 0);
+  const monthSpendTotal = (currentPoint?.realized || 0) + (currentPoint?.provisioned || 0);
+  const monthLeftover = incomeReceived + incomePending - monthSpendTotal;
   const nextDue = dueThisMonth.find(d => !d.overdue);
   const overdueCount = dueThisMonth.filter(d => d.overdue).length;
 
@@ -1347,11 +1365,14 @@ export default function DashboardPage() {
         </Link>
 
         <section className="kxm-card kxm-a-month">
-          <h3>{MONTH_FULL[currentMonthIdx]}</h3>
+          <h3>{currentPoint?.fullLabel || MONTH_FULL[currentMonthIdx]}</h3>
           <dl className="kxm-stats">
+            <div><dt>Receitas{incomePending > 0 ? ' (com previstas)' : ''}</dt><dd>{isConcealed ? '•••' : money(incomeReceived + incomePending)}</dd></div>
+            <div><dt>Seus gastos no mês</dt><dd>{isConcealed ? '•••' : money(monthSpendTotal)}</dd></div>
             <div><dt>Gasto até agora</dt><dd>{isConcealed ? '•••' : money(currentPoint?.realized || 0)}</dd></div>
-            <div><dt>Previsto no mês</dt><dd>{isConcealed ? '•••' : money((currentPoint?.realized || 0) + (currentPoint?.provisioned || 0))}</dd></div>
+            <div><dt>Sobra prevista</dt><dd style={{ color: monthLeftover >= 0 ? 'var(--kx-good)' : 'var(--kx-warn)' }}>{isConcealed ? '•••' : money(monthLeftover)}</dd></div>
           </dl>
+          {incomePending > 0 && <p className="mt-2 text-[12px] text-[var(--kaxxa-muted)]">Inclui {isConcealed ? '•••' : money(incomePending)} a receber. Gastos de terceiros não entram.</p>}
         </section>
 
         {dueThisMonth.length > 0 && (

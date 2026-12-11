@@ -25,6 +25,13 @@ export interface FixedCostItem {
   monthAmounts?: Record<string, number>;
   /** Novo valor a partir de um mês (vale até a próxima mudança). */
   amountChanges?: Record<string, number>;
+  /** 'income' = receita prevista (salário etc.). Sem valor = custo fixo. */
+  kind?: 'income';
+}
+
+/** É uma receita prevista (salário, aluguel recebido...) e não um custo fixo? */
+export function isFixedIncome(fc: FixedCostItem): boolean {
+  return fc.kind === 'income';
 }
 
 /** O custo fixo vale no mês informado (AAAA-MM)? */
