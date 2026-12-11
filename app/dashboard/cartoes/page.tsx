@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHero } from '@/app/components/PageHero';
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
@@ -1644,6 +1645,19 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
   return (
     <>
       <div className="w-full pb-12 space-y-3.5 font-sans">
+        <PageHero
+          title="Cartões e faturas"
+          label={`Fatura de ${currentMonthLabel.toLowerCase()} ${selectedYear}`}
+          value={isConcealed ? 'R$ •••' : `R$ ${totalInvoiceMonth.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+          sub={`${cards.length} ${cards.length === 1 ? 'cartão' : 'cartões'} · ${monthExpenses.length} lançamentos no mês`}
+          stats={[
+            { label: 'Já pago', value: isConcealed ? '•••' : `R$ ${totalPaidMonth.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`, tone: 'good' },
+            { label: 'Falta pagar', value: isConcealed ? '•••' : `R$ ${totalRemainingMonth.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}` },
+            { label: 'Limite disponível', value: isConcealed ? '•••' : `R$ ${totalLimitAvailable.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}` },
+            { label: 'Limite usado', value: totalLimitGlobal > 0 ? `${Math.round((totalLimitUsedGlobal / totalLimitGlobal) * 100)}%` : '—', tone: totalLimitGlobal > 0 && totalLimitUsedGlobal / totalLimitGlobal > 0.8 ? 'warn' : undefined },
+          ]}
+        />
+
         {/* =========================================================================
             1. BARRA DE AÇÕES COMPACTA BASE 01 v3 + SELETOR DE MÊS
         ========================================================================= */}

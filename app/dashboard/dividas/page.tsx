@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHero } from '@/app/components/PageHero';
 import { useState, useMemo, useEffect, ReactNode } from 'react';
 import { PortalModal } from '@/app/components/PortalModal';
 import {
@@ -1023,6 +1024,20 @@ export default function DividasPage() {
   return (
     <>
       <div className="w-full pb-12 space-y-3.5">
+        <PageHero
+          title="Dívidas"
+          label="Saldo devedor"
+          value={`R$ ${formatCurrency(totalActiveBalance)}`}
+          sub={`${activeDebts.length} ${activeDebts.length === 1 ? 'dívida ativa' : 'dívidas ativas'} · ${overallProgressPct.toFixed(0)}% quitado no total`}
+          actions={[{ label: 'Nova dívida', icon: Plus, onClick: handleOpenNewDebt }]}
+          stats={[
+            { label: 'Parcelas por mês', value: `R$ ${formatCurrency(totalMonthlyCommitment)}` },
+            { label: 'No meu nome, pago por outros', value: `R$ ${formatCurrency(totalThirdPartyDebt)}` },
+            { label: 'Já pago', value: `R$ ${formatCurrency(totalPaidSum)}`, tone: 'good' },
+            { label: 'Economia com descontos', value: `R$ ${formatCurrency(totalDiscountsSum)}`, tone: 'good' },
+          ]}
+        />
+
         {/* =========================================================================
             1. BARRA COMPACTA BASE 01 v3
         ========================================================================= */}

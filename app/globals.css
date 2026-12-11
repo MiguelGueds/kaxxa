@@ -2648,3 +2648,35 @@ button.kx-chip.is-on { background: var(--kaxxa-ink); color: var(--kaxxa-canvas);
   .kxm-hero b { font-size: 32px; }
   .kxm-pill:hover { background: color-mix(in srgb, var(--kaxxa-accent) 24%, transparent); }
 }
+
+/* =========================================================================
+   Páginas internas no modelo do app: topo com número grande + seções em cartões
+   ========================================================================= */
+.kx-hero { display: grid; gap: 18px; margin-bottom: 20px; }
+@media (min-width: 1024px) { .kx-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 520px); align-items: end; gap: 40px; } }
+.kx-hero-title { display: none; font-size: 15px; font-weight: 600; color: var(--kaxxa-muted); margin-bottom: 12px; }
+.kx-hero-main small { display: block; font-size: 14px; color: var(--kaxxa-muted); }
+.kx-hero-main b { display: block; font-size: 34px; font-weight: 600; letter-spacing: -0.03em; color: var(--kaxxa-ink); font-variant-numeric: tabular-nums; line-height: 1.15; margin-top: 2px; }
+@media (min-width: 1024px) { .kx-hero-main b { font-size: 44px; } }
+.kx-hero-main p { font-size: 13px; color: var(--kaxxa-muted); margin-top: 4px; }
+.kx-hero-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.kx-hero-stats > div { border-radius: 18px; background: var(--kaxxa-surface); border: 1px solid var(--kaxxa-border); padding: 14px 16px; }
+.kx-hero-stats dt { font-size: 12.5px; color: var(--kaxxa-muted); }
+.kx-hero-stats dd { font-size: 19px; font-weight: 600; color: var(--kaxxa-ink); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; margin-top: 2px; }
+
+/* Seções viram cartões arredondados (substitui o visual "solto" da v4) */
+.dashboard-content .kaxxa-card:not(.fixed .kaxxa-card),
+html.dark .dashboard-content .kaxxa-card:not(.fixed .kaxxa-card) {
+  background: var(--kaxxa-surface);
+  border: 1px solid var(--kaxxa-border);
+  border-radius: 20px;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+.dashboard-content .ov-sec { background: var(--kaxxa-surface); border: 1px solid var(--kaxxa-border); border-radius: 20px; padding: 18px 20px 16px; margin-bottom: 16px; }
+.dashboard-content .ov-row { gap: 16px; border-top: 0; margin-bottom: 0; }
+.dashboard-content .ov-row > .ov-sec { border-top: 1px solid var(--kaxxa-border); }
+.dashboard-content .ov-sum { background: var(--kaxxa-surface); border: 1px solid var(--kaxxa-border); border-radius: 20px; padding: 16px 20px 0; margin-bottom: 16px; }
+.dashboard-content .kx-analytics { gap: 16px; }
+.dashboard-content .kx-analytics > * { min-width: 0; }
+@media (min-width: 1024px) { .kx-hero-title { display: block; } }

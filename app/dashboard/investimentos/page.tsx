@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHero } from '@/app/components/PageHero';
 import { useState, useMemo, useEffect, useRef, ReactNode } from 'react';
 import { PortalModal } from '@/app/components/PortalModal';
 import { investmentsService } from '@/lib/services/investments';
@@ -1662,6 +1663,20 @@ export default function InvestimentosPage() {
 
   return (
     <div className="w-full pb-12 space-y-3.5 font-sans">
+      <PageHero
+        title="Investimentos"
+        label="Patrimônio investido hoje"
+        value={`R$ ${formatCurrency(currentBalanceGlobal)}`}
+        sub={`${enrichedInvestments.length} ${enrichedInvestments.length === 1 ? 'aplicação' : 'aplicações'}`}
+        actions={[{ label: 'Investir', icon: Plus, onClick: () => handleOpenNewInvestment() }]}
+        stats={[
+          { label: 'Total aplicado', value: `R$ ${formatCurrency(totalInvestedGlobal)}` },
+          { label: 'Rendimento', value: `R$ ${formatCurrency(currentBalanceGlobal - totalInvestedGlobal)}`, tone: currentBalanceGlobal >= totalInvestedGlobal ? 'good' : 'warn' },
+          { label: 'Renda estimada por mês', value: `R$ ${formatCurrency(totalMonthlyEstimatedIncome)}`, tone: 'good' },
+          { label: 'Imposto estimado', value: `R$ ${formatCurrency(totalEstimatedTax)}` },
+        ]}
+      />
+
       {/* =========================================================================
           1. BARRA COMPACTA BASE 01 v3 + TAXAS OFICIAIS DO BANCO CENTRAL
       ========================================================================= */}

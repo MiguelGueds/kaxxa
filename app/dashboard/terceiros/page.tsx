@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHero } from '@/app/components/PageHero';
 import { useState, useMemo, useEffect, ReactNode } from 'react';
 import { thirdPartiesService, ThirdPartyPerson, compressAvatarImage } from '@/lib/services/thirdParties';
 import { accountsService } from '@/lib/services/accounts';
@@ -851,6 +852,20 @@ export default function TerceirosPage() {
 
   return (
     <div className="w-full pb-14 space-y-3.5">
+      <PageHero
+        title="Terceiros"
+        label="A receber"
+        value={`R$ ${formatCurrency(totalReceivable)}`}
+        sub={`${peopleWithPendingBalance.length} ${peopleWithPendingBalance.length === 1 ? 'pessoa com saldo em aberto' : 'pessoas com saldo em aberto'}`}
+        actions={[{ label: 'Novo registro', icon: Plus, onClick: handleOpenNewModal }]}
+        stats={[
+          { label: 'Já recebido', value: `R$ ${formatCurrency(totalSettled)}`, tone: 'good' },
+          { label: 'De compras no cartão', value: `R$ ${formatCurrency(cardReceivable)}` },
+          { label: 'De lançamentos em conta', value: `R$ ${formatCurrency(accountReceivable)}` },
+          { label: 'De vendas de bens', value: `R$ ${formatCurrency(assetSaleReceivable)}` },
+        ]}
+      />
+
       {/* =========================================================================
           1. BARRA COMPACTA BASE 01 v3
       ========================================================================= */}

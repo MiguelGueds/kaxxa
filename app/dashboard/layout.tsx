@@ -881,7 +881,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           key={pathname}
           className="dashboard-content w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 lg:pt-8"
         >
-          {!['/dashboard', '/dashboard/calendario', '/dashboard/compras'].includes(pathname) && !pathname.startsWith('/dashboard/admin') && (
+          {!['/dashboard', '/dashboard/calendario', '/dashboard/compras', '/dashboard/transacoes', '/dashboard/cartoes', '/dashboard/dividas', '/dashboard/investimentos', '/dashboard/terceiros', '/dashboard/consolidado'].includes(pathname) && !pathname.startsWith('/dashboard/admin') && (
             <h1 className="kx-page-title hidden lg:block">{currentPageTitle}</h1>
           )}
           {children}

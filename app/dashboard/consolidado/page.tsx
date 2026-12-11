@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHero } from '@/app/components/PageHero';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -237,52 +238,27 @@ export default function ConsolidadoPage() {
 
   return (
     <div className="w-full pb-12">
-      {/* Navegação de mês */}
-      <div className="flex flex-wrap items-center gap-2 pb-4">
-        <div className="inline-flex items-center gap-1">
-          <button type="button" aria-label="Mês anterior" onClick={() => setSelKey(k => shiftKey(k, -1))} className="kx-icon-btn"><ChevronLeft size={15} /></button>
-          <span className="min-w-[150px] text-center text-[15px] font-medium capitalize text-[var(--kaxxa-ink)]">{selLabel}</span>
-          <button type="button" aria-label="Próximo mês" onClick={() => setSelKey(k => shiftKey(k, 1))} className="kx-icon-btn"><ChevronRight size={15} /></button>
-        </div>
-        {selKey !== todayKey && <button type="button" className="ov-btn" onClick={() => setSelKey(todayKey)}>Hoje</button>}
-        <span className="ml-auto text-[12px] text-[var(--kaxxa-muted)]">Faturas, contas do extrato e parcelas de dívidas no mesmo lugar</span>
-      </div>
+      <PageHero
+        title="Contas do mês"
+        label={`Compromissos de ${selLabel}`}
+        value={ready ? money(total) : '—'}
+        sub={delta === null ? `${bills.length} contas` : <><span style={{ color: delta > 0 ? 'var(--kx-warn)' : 'var(--kx-good)' }}>{delta > 0 ? '▲' : '▼'} {Math.abs(delta).toFixed(0)}%</span> vs mês anterior · {bills.length} contas</>}
+        extra={
+          <div className="mt-3 inline-flex items-center gap-1 rounded-full border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] p-1">
+            <button type="button" aria-label="Mês anterior" onClick={() => setSelKey(k => shiftKey(k, -1))} className="kx-icon-btn"><ChevronLeft size={15} /></button>
+            <span className="min-w-[140px] text-center text-[13.5px] font-medium capitalize text-[var(--kaxxa-ink)]">{selLabel}</span>
+            <button type="button" aria-label="Próximo mês" onClick={() => setSelKey(k => shiftKey(k, 1))} className="kx-icon-btn"><ChevronRight size={15} /></button>
+            {selKey !== todayKey && <button type="button" className="px-3 text-[12.5px] font-medium text-[var(--kaxxa-accent)]" onClick={() => setSelKey(todayKey)}>Hoje</button>}
+          </div>
+        }
+        stats={[
+          { label: 'Já pago', value: ready ? `${money(paidTotal, 0)} · ${total > 0 ? Math.round((paidTotal / total) * 100) : 0}%` : '—', tone: 'good' },
+          { label: 'Falta pagar', value: ready ? money(total - paidTotal, 0) : '—' },
+          { label: overdue.length > 0 ? `${overdue.length} atrasada${overdue.length > 1 ? 's' : ''}` : 'Próximo vencimento', value: overdue.length > 0 ? money(overdue.reduce((s, b) => s + b.amount, 0), 0) : nextBill ? `dia ${nextBill.day}` : '—', tone: overdue.length > 0 ? 'warn' : undefined },
+          { label: 'Peso na renda', value: incomePct === null ? '—' : isConcealed ? '•••' : `${incomePct.toFixed(0)}%`, tone: incomePct !== null && incomePct > 70 ? 'warn' : undefined },
+        ]}
+      />
 
-      {/* Indicadores */}
-      <dl className="ov-sum">
-        <div>
-          <dt>Compromissos do mês</dt>
-          <dd>{ready ? money(total) : '—'}</dd>
-          <p>
-            {delta === null ? `${bills.length} contas` : (
-              <><span style={{ color: delta > 0 ? 'var(--kx-warn)' : 'var(--kx-good)' }}>{delta > 0 ? '▲' : '▼'} {Math.abs(delta).toFixed(0)}%</span> vs {MONTHS[(sm + 10) % 12].toLowerCase()} · {bills.length} contas</>
-            )}
-          </p>
-        </div>
-        <div>
-          <dt>Já pago</dt>
-          <dd className="ov-pos">{ready ? money(paidTotal) : '—'}</dd>
-          <div className="ov-bar mt-1.5 max-w-[220px]"><i style={{ width: `${total ? (paidTotal / total) * 100 : 0}%`, background: 'var(--kx-good)' }} /></div>
-          <p className="mt-1">{total > 0 ? `${Math.round((paidTotal / total) * 100)}% quitado` : 'nada no mês'}</p>
-        </div>
-        <div>
-          <dt>Falta pagar</dt>
-          <dd>{ready ? money(total - paidTotal) : '—'}</dd>
-          <p>
-            {overdue.length > 0
-              ? <span style={{ color: 'var(--kx-warn)' }}>⚠ {overdue.length} atrasada{overdue.length > 1 ? 's' : ''} · {money(overdue.reduce((s, b) => s + b.amount, 0), 0)}</span>
-              : nextBill ? `próximo: dia ${nextBill.day} · ${nextBill.name}` : 'nada em aberto'}
-          </p>
-        </div>
-        <div>
-          <dt>Peso na renda</dt>
-          <dd>{incomePct === null ? '—' : isConcealed ? '•••' : `${incomePct.toFixed(0)}%`}</dd>
-          {incomePct !== null && (
-            <div className="ov-bar mt-1.5 max-w-[220px]"><i style={{ width: `${Math.min(100, incomePct)}%`, background: incomePct > 70 ? 'var(--kx-warn)' : 'var(--kaxxa-ink)' }} /></div>
-          )}
-          <p className="mt-1">{incomePct === null ? 'sem receitas lançadas' : `da ${income.label} (${money(income.value, 0)})`}</p>
-        </div>
-      </dl>
 
       {/* Evolução: 6 meses antes, o mês e 6 depois */}
       <section className="ov-sec">

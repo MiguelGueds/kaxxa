@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHero } from '@/app/components/PageHero';
 import FixedCostsPanel from './FixedCostsPanel';
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
@@ -932,56 +933,33 @@ export default function SaldoExtratoPage() {
   return (
     <>
       <div className="w-full pb-12 space-y-3.5 font-sans">
-        {/* BARRA DE AÇÕES COMPACTA BASE 01 v3 */}
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <p className="text-xs text-[var(--kaxxa-muted)] tabular-nums">
-            <strong className="font-medium text-[var(--kaxxa-ink)]">{banks.length}</strong>{' '}
-            {banks.length === 1 ? 'conta ativa' : 'contas ativas'} ·{' '}
-            <strong className="font-medium text-[var(--kaxxa-ink)]">{transactions.length}</strong>{' '}
-            {transactions.length === 1 ? 'lançamento no extrato' : 'lançamentos no extrato'}
-          </p>
+        {(() => {
+          const mk = new Date().toISOString().slice(0, 7);
+          const monthIn = transactions.filter(t => t.type === 'INCOME' && String(t.rawDate || '').startsWith(mk)).reduce((s, t) => s + Math.abs(t.amount), 0);
+          const monthOut = transactions.filter(t => t.type === 'EXPENSE' && String(t.rawDate || '').startsWith(mk)).reduce((s, t) => s + Math.abs(t.amount), 0);
+          const brl = (v: number) => (isConcealed ? 'R$ •••' : `R$ ${formatCurrency(v)}`);
+          return (
+            <PageHero
+              title="Extrato e contas"
+              label="Saldo em contas"
+              value={brl(totalBalance)}
+              sub={`${banks.length} ${banks.length === 1 ? 'conta' : 'contas'} · ${transactions.length} lançamentos`}
+              actions={[
+                { label: 'Lançar', icon: Plus, onClick: handleOpenNewTransaction },
+                { label: 'Transferir', icon: ArrowRightLeft, onClick: () => setIsTransferModalOpen(true) },
+                { label: 'Pagar fatura', icon: CreditCard, onClick: () => setIsPayInvoiceModalOpen(true) },
+                { label: 'Importar', icon: Upload, onClick: () => { setIsImportModalOpen(true); setImportStep(1); } },
+              ]}
+              stats={[
+                { label: 'Entrou este mês', value: brl(monthIn), tone: 'good' },
+                { label: 'Saiu este mês', value: brl(monthOut) },
+                { label: 'Sobra do mês', value: brl(monthIn - monthOut), tone: monthIn - monthOut >= 0 ? 'good' : 'warn' },
+                { label: 'Contas fixas previstas', value: brl(pendingFixedRows.reduce((s, fc) => s + fixedAmountFor(fc, currentMonthKeyNow), 0)) },
+              ]}
+            />
+          );
+        })()}
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setIsTransferModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs font-medium text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
-            >
-              <ArrowRightLeft size={13} className="kaxxa-accent-text" />
-              <span>Transferir</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsPayInvoiceModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs font-medium text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
-            >
-              <CreditCard size={13} className="kaxxa-accent-text" />
-              <span>Pagar fatura</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsImportModalOpen(true);
-                setImportStep(1);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 h-[32px] rounded-[10px] bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border-strong)] text-xs font-medium text-[var(--kaxxa-ink)] hover:border-[var(--kaxxa-accent)] transition-colors"
-            >
-              <Upload size={13} className="text-[var(--kaxxa-muted)]" />
-              <span>Importar</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleOpenNewTransaction}
-              className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-[10px] kaxxa-btn-primary text-xs font-medium"
-            >
-              <Plus size={13} strokeWidth={2.2} />
-              <span>Novo lançamento</span>
-            </button>
-          </div>
-        </header>
 
         <div className="kx-analytics">
           <section className="ov-sec">
