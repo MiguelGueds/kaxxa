@@ -834,13 +834,34 @@ export default function SaldoExtratoPage() {
     setSelectedTransactionIds(new Set());
   }, [activeTab, selectedBankFilter, searchQuery]);
 
-  // Paga um custo fixo de um mês: vira lançamento pago no extrato e o mês fica marcado como pago.
+  // Lançamento do extrato que corresponde ao pagamento de um custo fixo num mês.
+  const linkedFixedTxId = (item: FixedCostItem, key: string): string | null => {
+    const paid = item.paidMonths?.[key];
+    if (!paid) return null;
+    if (paid.txId) return paid.txId;
+    const found = transactions.find(t => t.name === item.name && t.rawDate === paid.paidAt && Math.abs(Math.abs(t.amount) - paid.amount) < 0.01);
+    return found ? String(found.id) : null;
+  };
+
+  const removeLinkedFixedTx = async (item: FixedCostItem, key: string) => {
+    const txId = linkedFixedTxId(item, key);
+    if (!txId) return;
+    const old = transactions.find(t => String(t.id) === txId);
+    await transactionsService.deleteTransaction(txId);
+    setTransactions(prev => prev.filter(t => String(t.id) !== txId));
+    if (old) setBanks(prev => prev.map(b => (b.name === old.bank ? { ...b, balance: b.balance + Math.abs(old.amount) } : b)));
+  };
+
+  // Paga (ou corrige o pagamento de) um custo fixo num mês: vira lançamento pago no extrato.
   const launchFixedCost = async (item: FixedCostItem, actualAmt: number, monthKey?: string, dateIso?: string, accountId?: string | null) => {
     if (actualAmt <= 0) return;
     const now = new Date();
     const key = monthKey || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const payDate = dateIso || now.toISOString().split('T')[0];
     const targetBank = banks.find(b => b.id === accountId) || banks[0];
+    // Corrigindo um pagamento já feito: troca o lançamento antigo pelo novo.
+    if (item.paidMonths?.[key]) await removeLinkedFixedTx(item, key);
+    let txId: string | undefined;
     if (targetBank) {
       const saved = await transactionsService.createTransaction({
         description: item.name,
@@ -852,6 +873,7 @@ export default function SaldoExtratoPage() {
         is_paid: true,
       });
       if (saved) {
+        txId = String(saved.id);
         setTransactions(prev => [
           { id: saved.id, name: item.name, date: new Date(`${payDate}T12:00:00`).toLocaleDateString('pt-BR'), rawDate: payDate, amount: -actualAmt, bank: targetBank.name, category: item.category || 'Moradia', type: 'EXPENSE' },
           ...prev,
@@ -860,14 +882,27 @@ export default function SaldoExtratoPage() {
       }
     }
     const next = fixedCosts.map(fc =>
-      fc.id === item.id ? { ...fc, paidMonths: { ...(fc.paidMonths || {}), [key]: { amount: actualAmt, paidAt: payDate } } } : fc
+      fc.id === item.id ? { ...fc, paidMonths: { ...(fc.paidMonths || {}), [key]: { amount: actualAmt, paidAt: payDate, txId } } } : fc
     );
     setFixedCosts(next);
     await fixedCostsService.saveFixedCosts(next);
     window.dispatchEvent(new Event('kaxxa_refresh_data'));
   };
 
+  // Desfaz o pagamento: apaga o lançamento do extrato e o mês volta a ficar previsto.
+  const unpayFixedCost = async (item: FixedCostItem, key: string) => {
+    await removeLinkedFixedTx(item, key);
+    const paidMonths = { ...(item.paidMonths || {}) };
+    delete paidMonths[key];
+    const next = fixedCosts.map(fc => (fc.id === item.id ? { ...fc, paidMonths } : fc));
+    setFixedCosts(next);
+    await fixedCostsService.saveFixedCosts(next);
+    window.dispatchEvent(new Event('kaxxa_refresh_data'));
+  };
 
+
+
+  const [topPay, setTopPay] = useState<{ id: string; amount: string; date: string; accountId: string } | null>(null);
   const currentMonthKeyNow = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
   // Custos fixos do mês que ainda não viraram lançamento: aparecem no topo do extrato como "previsto".
   const pendingFixedRows = (() => {
@@ -1172,6 +1207,7 @@ export default function SaldoExtratoPage() {
             window.dispatchEvent(new Event('kaxxa_refresh_data'));
           }}
           onPay={launchFixedCost}
+          onUnpay={unpayFixedCost}
         />
 
         {/* =========================================================================
@@ -1240,7 +1276,7 @@ export default function SaldoExtratoPage() {
           {/* Lista de Lançamentos */}
           <div className="divide-y divide-[var(--kaxxa-border)]">
             {pendingFixedRows.map(fc => (
-              <div key={`fixed-${fc.id}`} className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 bg-[var(--kaxxa-surface-muted)]/40">
+              <div key={`fixed-${fc.id}`} className="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 bg-[var(--kaxxa-surface-muted)]/40">
                 <div className="flex items-center gap-3 min-w-0">
                   <span className="w-[13px] shrink-0" />
                   <div className="w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 border border-dashed border-[var(--kaxxa-border-strong)] text-[var(--kaxxa-muted)]">
@@ -1253,19 +1289,45 @@ export default function SaldoExtratoPage() {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="text-xs sm:text-sm font-semibold tabular-nums whitespace-nowrap text-[var(--kaxxa-muted)]">
-                    - R$ {formatCurrency(fixedAmountFor(fc, currentMonthKeyNow))}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => launchFixedCost(fc, fixedAmountFor(fc, currentMonthKeyNow))}
-                    className="px-2.5 py-1 rounded-full text-[11px] font-medium kaxxa-btn-primary"
-                    title="Lançar como pago hoje"
-                  >
-                    Pagar
-                  </button>
+                <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+                  {topPay?.id === fc.id ? (
+                    <>
+                      <input inputMode="decimal" aria-label="Valor pago" value={topPay.amount} onChange={e => setTopPay({ ...topPay, amount: e.target.value })} className="w-24 rounded-lg bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-2 py-1 text-xs text-[var(--kaxxa-ink)]" />
+                      <input type="date" aria-label="Data do pagamento" value={topPay.date} onChange={e => setTopPay({ ...topPay, date: e.target.value })} className="rounded-lg bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-2 py-1 text-xs text-[var(--kaxxa-ink)]" />
+                      <select aria-label="Conta" value={topPay.accountId} onChange={e => setTopPay({ ...topPay, accountId: e.target.value })} className="max-w-[140px] rounded-lg bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-2 py-1 text-xs text-[var(--kaxxa-ink)]">
+                        {banks.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const amt = parseFloat(topPay.amount.replace(',', '.')) || 0;
+                          if (amt <= 0) return;
+                          const p = topPay;
+                          setTopPay(null);
+                          await launchFixedCost(fc, amt, currentMonthKeyNow, p.date, p.accountId);
+                        }}
+                        className="px-2.5 py-1 rounded-full text-[11px] font-medium kaxxa-btn-primary"
+                      >
+                        Confirmar
+                      </button>
+                      <button type="button" aria-label="Cancelar" onClick={() => setTopPay(null)} className="text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"><X size={13} /></button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-xs sm:text-sm font-semibold tabular-nums whitespace-nowrap text-[var(--kaxxa-muted)]">
+                        - R$ {formatCurrency(fixedAmountFor(fc, currentMonthKeyNow))}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setTopPay({ id: fc.id, amount: fixedAmountFor(fc, currentMonthKeyNow).toFixed(2), date: new Date().toISOString().slice(0, 10), accountId: banks[0]?.id || '' })}
+                        className="px-2.5 py-1 rounded-full text-[11px] font-medium kaxxa-btn-primary"
+                      >
+                        Pagar
+                      </button>
+                    </>
+                  )}
                 </div>
+
               </div>
             ))}
             {filteredTransactions.length > 0 ? (

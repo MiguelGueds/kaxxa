@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pencil, Plus, Repeat, X } from 'lucide-react';
 import { FixedCostItem, isFixedActiveIn, shiftMonthKey, fixedAmountFor } from '@/lib/services/fixedCosts';
-import { generateUuid } from '@/lib/utils/uuid';
+import { generateUuid } from "@/lib/utils/uuid";
+import { CategoryPicker, CategoryPickerOption } from "@/app/components/CategoryPicker";
 
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const MONTHS_FULL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -25,15 +26,16 @@ function dueDateIso(key: string, day: number) {
 interface Props {
   fixedCosts: FixedCostItem[];
   banks: { id: string; name: string }[];
-  categories: { name: string }[];
+  categories: CategoryPickerOption[];
   onSave: (next: FixedCostItem[]) => Promise<void>;
   onPay: (item: FixedCostItem, amount: number, monthKey: string, dateIso: string, accountId: string | null) => Promise<void>;
+  onUnpay: (item: FixedCostItem, monthKey: string) => Promise<void>;
 }
 
 type Scope = "one" | "forward" | "all";
 type Draft = { scope: Scope; id?: string; name: string; amount: string; dueDay: string; category: string; startMonth: string; endMonth: string; recurring: boolean };
 
-export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave, onPay }: Props) {
+export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave, onPay, onUnpay }: Props) {
   const now = new Date();
   const todayKey = keyOf(now.getFullYear(), now.getMonth());
   const todayIso = now.toISOString().slice(0, 10);
@@ -129,11 +131,7 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
   };
 
 
-  const undoPaid = async (fc: FixedCostItem) => {
-    const paidMonths = { ...(fc.paidMonths || {}) };
-    delete paidMonths[selKey];
-    await onSave(fixedCosts.map(x => (x.id === fc.id ? { ...x, paidMonths } : x)));
-  };
+  const undoPaid = (fc: FixedCostItem) => onUnpay(fc, selKey);
 
   const confirmPay = async (fc: FixedCostItem) => {
     if (!paying) return;
@@ -194,10 +192,10 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
             <input className={`${field} col-span-2`} placeholder="Nome (ex.: Aluguel, Energia)" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
             <input className={field} placeholder="Valor (R$)" inputMode="decimal" value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} />
             <input className={field} placeholder="Dia do vencimento" type="number" min={1} max={31} value={draft.dueDay} onChange={e => setDraft({ ...draft, dueDay: e.target.value })} />
-            <select className={`${field} col-span-2`} value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value })}>
-              {draft.category && !categories.some(c => c.name === draft.category) && <option value={draft.category}>{draft.category}</option>}
-              {categories.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
-            </select>
+            <div className="col-span-2">
+              <CategoryPicker categories={categories} value={draft.category} accent="rose" onChange={name => setDraft({ ...draft, category: name })} />
+            </div>
+
             <label className="flex flex-col gap-1 text-[10.5px] text-[var(--kaxxa-muted)]">
               Começa em
               <input className={field} type="month" value={draft.startMonth} onChange={e => setDraft({ ...draft, startMonth: e.target.value })} />
@@ -265,9 +263,17 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
                     </div>
                   ) : paid ? (
                     <>
-                      <span className="px-2.5 py-1 rounded-full text-[10.5px] font-medium kaxxa-accent-bg-soft">✓ Pago · R$ {brl(paid.amount)}</span>
-                      <button type="button" onClick={() => undoPaid(fc)} className="text-[10.5px] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]" title="Volta a ficar previsto (o lançamento no extrato continua)">desmarcar</button>
+                      <button
+                        type="button"
+                        onClick={() => setPaying({ id: fc.id, amount: paid.amount.toFixed(2), date: paid.paidAt || todayIso, accountId: banks[0]?.id || '' })}
+                        className="px-2.5 py-1 rounded-full text-[10.5px] font-medium kaxxa-accent-bg-soft hover:opacity-80"
+                        title="Corrigir valor, data ou conta do pagamento"
+                      >
+                        ✓ Pago · R$ {brl(paid.amount)} <Pencil size={10} className="inline -mt-0.5 ml-0.5" />
+                      </button>
+                      <button type="button" onClick={() => undoPaid(fc)} className="text-[10.5px] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]" title="Apaga o lançamento do extrato e volta a ficar previsto">desfazer</button>
                     </>
+
                   ) : (
                     <>
                       <span className={`text-[11px] ${overdue ? 'text-[var(--kx-warn)]' : 'text-[var(--kaxxa-muted)]'}`}>{overdue ? 'Atrasado' : 'Previsto'}</span>

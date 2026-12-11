@@ -14,7 +14,7 @@ export interface FixedCostItem {
   estimatedAmount: number;
   dueDay: number;
   category?: string;
-  paidMonths: Record<string, { amount: number; paidAt: string }>;
+  paidMonths: Record<string, { amount: number; paidAt: string; txId?: string }>;
   /** Primeiro mês (AAAA-MM) em que o custo vale. Sem valor = sempre valeu. */
   startMonth?: string;
   /** Último mês (AAAA-MM) em que o custo vale. Sem valor = segue todo mês. */
