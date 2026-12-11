@@ -1,0 +1,265 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Repeat, X } from 'lucide-react';
+import { FixedCostItem, isFixedActiveIn, shiftMonthKey } from '@/lib/services/fixedCosts';
+import { generateUuid } from '@/lib/utils/uuid';
+
+const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const MONTHS_FULL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+const brl = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const keyOf = (y: number, m: number) => `${y}-${String(m + 1).padStart(2, '0')}`;
+const monthName = (key: string) => {
+  const [y, m] = key.split('-').map(Number);
+  return `${MONTHS_FULL[m - 1]} de ${y}`;
+};
+
+/** Data do vencimento dentro do mês (ajusta o dia 31 em meses curtos). */
+function dueDateIso(key: string, day: number) {
+  const [y, m] = key.split('-').map(Number);
+  const last = new Date(y, m, 0).getDate();
+  return `${key}-${String(Math.min(Math.max(1, day), last)).padStart(2, '0')}`;
+}
+
+interface Props {
+  fixedCosts: FixedCostItem[];
+  banks: { id: string; name: string }[];
+  categories: { name: string }[];
+  onSave: (next: FixedCostItem[]) => Promise<void>;
+  onPay: (item: FixedCostItem, amount: number, monthKey: string, dateIso: string, accountId: string | null) => Promise<void>;
+}
+
+type Draft = { id?: string; name: string; amount: string; dueDay: string; category: string; startMonth: string; endMonth: string; recurring: boolean };
+
+export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave, onPay }: Props) {
+  const now = new Date();
+  const todayKey = keyOf(now.getFullYear(), now.getMonth());
+  const todayIso = now.toISOString().slice(0, 10);
+  const [year, setYear] = useState(now.getFullYear());
+  const [selKey, setSelKey] = useState(todayKey);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [paying, setPaying] = useState<{ id: string; amount: string; date: string; accountId: string } | null>(null);
+
+  const monthTotals = useMemo(
+    () =>
+      MONTHS.map((_, m) => {
+        const key = keyOf(year, m);
+        let total = 0;
+        let pending = 0;
+        for (const fc of fixedCosts) {
+          if (!isFixedActiveIn(fc, key)) continue;
+          const paid = fc.paidMonths?.[key];
+          total += paid ? paid.amount : fc.estimatedAmount;
+          if (!paid) pending += 1;
+        }
+        return { key, total, pending };
+      }),
+    [fixedCosts, year]
+  );
+
+  const rows = fixedCosts.filter(fc => isFixedActiveIn(fc, selKey)).sort((a, b) => a.dueDay - b.dueDay);
+  const selTotal = rows.reduce((s, fc) => s + (fc.paidMonths?.[selKey]?.amount ?? fc.estimatedAmount), 0);
+  const paidCount = rows.filter(fc => fc.paidMonths?.[selKey]).length;
+  const ended = fixedCosts.filter(fc => fc.endMonth && fc.endMonth < selKey);
+
+  const openNew = () =>
+    setDraft({ name: '', amount: '', dueDay: '10', category: categories[0]?.name || 'Moradia', startMonth: selKey, endMonth: '', recurring: true });
+  const openEdit = (fc: FixedCostItem) =>
+    setDraft({
+      id: fc.id,
+      name: fc.name,
+      amount: fc.estimatedAmount.toFixed(2),
+      dueDay: String(fc.dueDay),
+      category: fc.category || '',
+      startMonth: fc.startMonth || '',
+      endMonth: fc.endMonth || '',
+      recurring: !fc.endMonth,
+    });
+
+  const saveDraft = async () => {
+    if (!draft) return;
+    const amount = parseFloat(draft.amount.replace(',', '.')) || 0;
+    if (!draft.name.trim() || amount <= 0) return;
+    const fields = {
+      name: draft.name.trim(),
+      estimatedAmount: amount,
+      dueDay: Math.min(31, Math.max(1, parseInt(draft.dueDay, 10) || 10)),
+      category: draft.category || 'Moradia',
+      startMonth: draft.startMonth || undefined,
+      endMonth: draft.recurring || !draft.endMonth ? undefined : draft.endMonth,
+    };
+    const next = draft.id
+      ? fixedCosts.map(fc => (fc.id === draft.id ? { ...fc, ...fields } : fc))
+      : [...fixedCosts, { id: generateUuid(), paidMonths: {}, ...fields }];
+    setDraft(null);
+    await onSave(next);
+  };
+
+  // Encerrar: deixa de valer a partir do mês escolhido; o que já foi pago continua no histórico.
+  const endCost = async (fc: FixedCostItem) => {
+    const hasHistory = Object.keys(fc.paidMonths || {}).length > 0;
+    const next = hasHistory
+      ? fixedCosts.map(x => (x.id === fc.id ? { ...x, endMonth: shiftMonthKey(selKey, -1) } : x))
+      : fixedCosts.filter(x => x.id !== fc.id);
+    await onSave(next);
+  };
+
+  const undoPaid = async (fc: FixedCostItem) => {
+    const paidMonths = { ...(fc.paidMonths || {}) };
+    delete paidMonths[selKey];
+    await onSave(fixedCosts.map(x => (x.id === fc.id ? { ...x, paidMonths } : x)));
+  };
+
+  const confirmPay = async (fc: FixedCostItem) => {
+    if (!paying) return;
+    const amount = parseFloat(paying.amount.replace(',', '.')) || 0;
+    if (amount <= 0) return;
+    setPaying(null);
+    await onPay(fc, amount, selKey, paying.date || todayIso, paying.accountId || null);
+  };
+
+  const field = 'rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]';
+
+  return (
+    <section className="kaxxa-card p-4 sm:p-5 space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-medium text-[var(--kaxxa-ink)]">Custos fixos</h3>
+          <p className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
+            {monthName(selKey)}: <strong className="text-[var(--kaxxa-ink)]">R$ {brl(selTotal)}</strong> · {paidCount}/{rows.length} pagos
+          </p>
+        </div>
+        <button type="button" onClick={openNew} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full kaxxa-btn-primary text-[11px] font-medium">
+          <Plus size={12} /> Novo custo fixo
+        </button>
+      </div>
+
+      {/* Meses do ano, como nas faturas */}
+      <div className="flex items-center gap-1.5">
+        <button type="button" aria-label="Ano anterior" onClick={() => setYear(y => y - 1)} className="kx-icon-btn shrink-0"><ChevronLeft size={14} /></button>
+        <div className="grid grid-cols-6 sm:grid-cols-12 gap-1 flex-1">
+          {monthTotals.map((mt, m) => {
+            const on = mt.key === selKey;
+            const past = mt.key < todayKey;
+            return (
+              <button
+                key={mt.key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setSelKey(mt.key)}
+                className={`rounded-xl px-1 py-1.5 text-center transition-colors ${on ? 'bg-[var(--kaxxa-ink)] text-[var(--kaxxa-canvas)]' : 'hover:bg-[var(--kaxxa-surface-muted)]'}`}
+              >
+                <span className={`block text-[11px] font-medium ${on ? '' : mt.key === todayKey ? 'text-[var(--kaxxa-accent)]' : 'text-[var(--kaxxa-ink)]'}`}>
+                  {MONTHS[m]}{m === 0 ? ` ${String(year).slice(2)}` : ''}
+                </span>
+                <span className={`block text-[10px] tabular-nums ${on ? 'opacity-80' : 'text-[var(--kaxxa-muted)]'}`}>
+                  {mt.total > 0 ? `${(mt.total / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}k` : '—'}
+                </span>
+                {past && mt.pending > 0 && !on && <span className="block mx-auto mt-0.5 w-1 h-1 rounded-full" style={{ background: 'var(--kx-warn)' }} />}
+              </button>
+            );
+          })}
+        </div>
+        <button type="button" aria-label="Próximo ano" onClick={() => setYear(y => y + 1)} className="kx-icon-btn shrink-0"><ChevronRight size={14} /></button>
+      </div>
+
+      {draft && (
+        <div className="rounded-2xl border border-[var(--kaxxa-border)] p-3 space-y-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <input className={`${field} col-span-2`} placeholder="Nome (ex.: Aluguel, Energia)" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
+            <input className={field} placeholder="Valor (R$)" inputMode="decimal" value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} />
+            <input className={field} placeholder="Dia do vencimento" type="number" min={1} max={31} value={draft.dueDay} onChange={e => setDraft({ ...draft, dueDay: e.target.value })} />
+            <select className={`${field} col-span-2`} value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value })}>
+              {draft.category && !categories.some(c => c.name === draft.category) && <option value={draft.category}>{draft.category}</option>}
+              {categories.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+            </select>
+            <label className="flex flex-col gap-1 text-[10.5px] text-[var(--kaxxa-muted)]">
+              Começa em
+              <input className={field} type="month" value={draft.startMonth} onChange={e => setDraft({ ...draft, startMonth: e.target.value })} />
+            </label>
+            <label className="flex flex-col gap-1 text-[10.5px] text-[var(--kaxxa-muted)]">
+              Termina em
+              <input className={field} type="month" disabled={draft.recurring} value={draft.recurring ? '' : draft.endMonth} onChange={e => setDraft({ ...draft, endMonth: e.target.value })} />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 text-xs text-[var(--kaxxa-ink)] cursor-pointer">
+              <input type="checkbox" className="accent-emerald-600" checked={draft.recurring} onChange={e => setDraft({ ...draft, recurring: e.target.checked })} />
+              Recorrente, sem data para acabar
+            </label>
+            <div className="flex gap-1.5">
+              <button type="button" onClick={() => setDraft(null)} className="px-3 py-1.5 rounded-full text-[11px] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]">Cancelar</button>
+              <button type="button" onClick={saveDraft} className="px-3 py-1.5 rounded-full text-[11px] font-medium kaxxa-btn-primary">{draft.id ? 'Salvar' : 'Adicionar'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {rows.length === 0 ? (
+        <p className="text-xs text-[var(--kaxxa-muted)] py-3">Nenhum custo fixo em {monthName(selKey)}.</p>
+      ) : (
+        <ul className="divide-y divide-[var(--kaxxa-border)]">
+          {rows.map(fc => {
+            const paid = fc.paidMonths?.[selKey];
+            const overdue = !paid && (selKey < todayKey || (selKey === todayKey && fc.dueDay < now.getDate()));
+            const isPaying = paying?.id === fc.id;
+            return (
+              <li key={fc.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <p className="font-medium text-[var(--kaxxa-ink)] truncate flex items-center gap-1.5">
+                    {fc.name}
+                    {!fc.endMonth && <Repeat size={11} className="text-[var(--kaxxa-muted)]" aria-label="Recorrente" />}
+                  </p>
+                  <p className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
+                    Dia {fc.dueDay} · {fc.category || 'Sem categoria'}
+                    {fc.endMonth ? ` · até ${MONTHS[Number(fc.endMonth.slice(5)) - 1].toLowerCase()}/${fc.endMonth.slice(2, 4)}` : ' · todo mês'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                  {isPaying ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <input className={`${field} w-24 py-1`} inputMode="decimal" value={paying.amount} onChange={e => setPaying({ ...paying, amount: e.target.value })} aria-label="Valor pago" />
+                      <input className={`${field} py-1`} type="date" value={paying.date} onChange={e => setPaying({ ...paying, date: e.target.value })} aria-label="Data do pagamento" />
+                      <select className={`${field} py-1 max-w-[140px]`} value={paying.accountId} onChange={e => setPaying({ ...paying, accountId: e.target.value })} aria-label="Conta">
+                        {banks.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                      </select>
+                      <button type="button" onClick={() => confirmPay(fc)} className="px-2.5 py-1 rounded-full text-[11px] font-medium kaxxa-btn-primary">Confirmar</button>
+                      <button type="button" aria-label="Cancelar" onClick={() => setPaying(null)} className="text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"><X size={12} /></button>
+                    </div>
+                  ) : paid ? (
+                    <>
+                      <span className="px-2.5 py-1 rounded-full text-[10.5px] font-medium kaxxa-accent-bg-soft">✓ Pago · R$ {brl(paid.amount)}</span>
+                      <button type="button" onClick={() => undoPaid(fc)} className="text-[10.5px] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]" title="Volta a ficar previsto (o lançamento no extrato continua)">desmarcar</button>
+                    </>
+                  ) : (
+                    <>
+                      <span className={`text-[11px] ${overdue ? 'text-[var(--kx-warn)]' : 'text-[var(--kaxxa-muted)]'}`}>{overdue ? 'Atrasado' : 'Previsto'}</span>
+                      <b className="font-semibold text-[var(--kaxxa-ink)]">R$ {brl(fc.estimatedAmount)}</b>
+                      <button
+                        type="button"
+                        onClick={() => setPaying({ id: fc.id, amount: fc.estimatedAmount.toFixed(2), date: selKey === todayKey ? todayIso : dueDateIso(selKey, fc.dueDay), accountId: banks[0]?.id || '' })}
+                        className="px-2.5 py-1 rounded-full text-[11px] font-medium kaxxa-btn-primary"
+                      >
+                        Pagar
+                      </button>
+                    </>
+                  )}
+                  {!isPaying && (
+                    <>
+                      <button type="button" onClick={() => openEdit(fc)} className="p-1 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]" title="Editar"><Pencil size={12} /></button>
+                      <button type="button" onClick={() => endCost(fc)} className="p-1 text-[var(--kaxxa-muted)] hover:text-rose-500" title={`Encerrar a partir de ${monthName(selKey)}`}><X size={13} /></button>
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {ended.length > 0 && (
+        <p className="text-[11px] text-[var(--kaxxa-muted)]">Encerrados antes deste mês: {ended.map(fc => fc.name).join(', ')}</p>
+      )}
+    </section>
+  );
+}
