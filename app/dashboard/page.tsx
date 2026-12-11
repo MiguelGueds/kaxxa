@@ -191,6 +191,8 @@ function monthKeyOf(date?: string | null): string {
   const br = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(date);
   return br ? `${br[3]}-${br[2]}` : date.slice(0, 7);
 }
+const monthsDiff = (a: string, b: string) => { const [ya, ma] = a.split('-').map(Number); const [yb, mb] = b.split('-').map(Number); return (yb - ya) * 12 + (mb - ma); };
+
 function debtStartKey(d: DbDebt): string {
   return monthKeyOf(d.start_date) || '0000-00';
 }
@@ -1193,7 +1195,11 @@ export default function DashboardPage() {
           if (key < debtStartKey(d) || debtPaidIn(d, key)) continue;
           const total = Number(d.total_installments || 0);
           const remaining = total - Number(d.paid_installments || 0);
-          if (total <= 0 || offset < remaining + (debtPaidIn(d, currentMonthKey) ? 1 : 0)) parts.debts += Number(d.monthly_payment || 0);
+          // Contrato que só começa no futuro (ex.: financiamento após as chaves): conta a partir do início.
+          const start = debtStartKey(d);
+          const anchor = start && start > currentMonthKey ? start : currentMonthKey;
+          const rel = monthsDiff(anchor, key);
+          if (total <= 0 || rel < remaining + (anchor === currentMonthKey && debtPaidIn(d, currentMonthKey) ? 1 : 0)) parts.debts += Number(d.monthly_payment || 0);
         }
       }
       // Fatura de mês passado ou atual já é gasto; nos meses seguintes ainda é compromisso.

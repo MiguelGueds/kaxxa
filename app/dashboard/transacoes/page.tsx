@@ -127,6 +127,9 @@ export default function SaldoExtratoPage() {
   const [selectedImportBank, setSelectedImportBank] = useState('Mercado Pago');
   const [deleteCandidate, setDeleteCandidate] = useState<TransactionItem | null>(null);
   const [selectedTransactionIds, setSelectedTransactionIds] = useState<Set<string>>(() => new Set());
+  // A seleção de vários lançamentos só aparece quando o usuário pede.
+  const [selectMode, setSelectMode] = useState(false);
+  const [fixedTab, setFixedTab] = useState<'costs' | 'income'>('costs');
 
   // Filtros
   const [activeTab, setActiveTab] = useState<'ALL' | 'INCOME' | 'EXPENSE' | 'THIRD_PARTY' | 'TRANSFERS'>('ALL');
@@ -933,6 +936,17 @@ export default function SaldoExtratoPage() {
   })();
 
 
+  // Abas do painel único: contas fixas (saem) e receitas previstas (entram).
+  const fixedSwitcher = (
+    <div className="ov-seg w-full sm:w-auto" role="tablist" aria-label="Contas fixas ou receitas previstas">
+      {([['costs', 'Contas fixas'], ['income', 'Receitas previstas']] as const).map(([k, label]) => (
+        <button key={k} type="button" role="tab" aria-selected={fixedTab === k} aria-pressed={fixedTab === k} onClick={() => setFixedTab(k)} className="flex-1 sm:flex-none !h-9 !px-4 !text-[13.5px]">
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <>
       <div className="w-full pb-12 space-y-3.5 font-sans">
@@ -959,9 +973,10 @@ export default function SaldoExtratoPage() {
               ]}
               stats={[
                 { label: 'Entrou este mês', value: brl(monthIn), tone: 'good' },
-                { label: 'Saiu este mês (seu)', value: brl(monthOut) },
-                { label: 'A receber · a pagar', value: `${brl(toReceive)} · ${brl(fixedDue)}` },
-                { label: 'Sobra prevista no mês', value: brl(projected), tone: projected >= 0 ? 'good' : 'warn' },
+                { label: 'Saiu este mês', value: brl(monthOut) },
+                { label: 'A receber', value: brl(toReceive) },
+                { label: 'Contas fixas a pagar', value: brl(fixedDue) },
+                { label: 'Sobra prevista no mês', value: brl(projected), tone: projected >= 0 ? 'good' : 'warn', wide: true, hint: 'Entrou + a receber − saiu − contas fixas. Gastos de terceiros não entram.' },
               ]}
             />
           );
@@ -1194,8 +1209,11 @@ export default function SaldoExtratoPage() {
         {/* =========================================================================
             1B. CUSTOS FIXOS POR MÊS (ALUGUEL, ENERGIA, ÁGUA...)
         ========================================================================= */}
+        {fixedTab === 'income' ? (
         <FixedCostsPanel
+          key="income"
           income
+          switcher={fixedSwitcher}
           fixedCosts={fixedCosts.filter(isFixedIncome)}
           banks={banks}
           categories={incomeCategories}
@@ -1208,8 +1226,10 @@ export default function SaldoExtratoPage() {
           onPay={launchFixedCost}
           onUnpay={unpayFixedCost}
         />
-
+        ) : (
         <FixedCostsPanel
+          key="costs"
+          switcher={fixedSwitcher}
           fixedCosts={fixedCosts.filter(fc => !isFixedIncome(fc))}
           banks={banks}
           categories={expenseCategories}
@@ -1222,6 +1242,7 @@ export default function SaldoExtratoPage() {
           onPay={launchFixedCost}
           onUnpay={unpayFixedCost}
         />
+        )}
 
         {/* =========================================================================
             2. EXTRATO DE ENTRADAS & SAÍDAS (ALTO CONTRASTE CLARO + ESCURO)
@@ -1274,17 +1295,26 @@ export default function SaldoExtratoPage() {
             </div>
           </div>
 
-          <div className="px-4 py-2 border-b border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] cursor-pointer">
+          {!selectMode ? (
+            <div className="px-4 py-1.5 border-b border-[var(--kaxxa-border)] flex justify-end">
+              <button type="button" onClick={() => setSelectMode(true)} className="text-[12.5px] font-medium text-[var(--kaxxa-accent)] py-1">Selecionar vários</button>
+            </div>
+          ) : (
+          <div className="px-4 py-2 border-b border-[var(--kaxxa-border)] flex flex-wrap items-center justify-between gap-3 bg-[var(--kaxxa-surface-muted)]/60">
+            <label className="flex items-center gap-2 text-[13px] text-[var(--kaxxa-ink)] cursor-pointer">
               <input type="checkbox" aria-label="Selecionar todos os lançamentos visíveis" checked={filteredTransactions.length > 0 && filteredTransactions.every(tx => selectedTransactionIds.has(String(tx.id)))} onChange={e => setSelectedTransactionIds(e.target.checked ? new Set(filteredTransactions.map(tx => String(tx.id))) : new Set())} className="accent-emerald-600" />
-              Selecionar lançamentos visíveis
+              {selectedTransactionIds.size > 0 ? `${selectedTransactionIds.size} selecionado(s)` : 'Selecionar todos'}
             </label>
-            {selectedTransactionIds.size > 0 && (
-              <button type="button" onClick={handleDeleteSelectedTransactions} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/15">
-                <Trash2 size={13} /> Excluir {selectedTransactionIds.size} selecionado(s)
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {selectedTransactionIds.size > 0 && (
+                <button type="button" onClick={handleDeleteSelectedTransactions} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[12.5px] font-semibold hover:bg-rose-500/15">
+                  <Trash2 size={13} /> Excluir
+                </button>
+              )}
+              <button type="button" onClick={() => { setSelectMode(false); setSelectedTransactionIds(new Set()); }} className="px-3 py-1.5 rounded-full text-[12.5px] font-medium text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]">Cancelar</button>
+            </div>
           </div>
+          )}
 
           {/* Lista de Lançamentos */}
           <div className="divide-y divide-[var(--kaxxa-border)]">
@@ -1356,7 +1386,7 @@ export default function SaldoExtratoPage() {
                     className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-[var(--kaxxa-surface-muted)]/75 transition-colors group"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <input type="checkbox" aria-label={`Selecionar ${tx.name}`} checked={selectedTransactionIds.has(String(tx.id))} onChange={e => setSelectedTransactionIds(prev => { const next = new Set(prev); e.target.checked ? next.add(String(tx.id)) : next.delete(String(tx.id)); return next; })} className="accent-emerald-600 shrink-0" />
+                      {selectMode && <input type="checkbox" aria-label={`Selecionar ${tx.name}`} checked={selectedTransactionIds.has(String(tx.id))} onChange={e => setSelectedTransactionIds(prev => { const next = new Set(prev); e.target.checked ? next.add(String(tx.id)) : next.delete(String(tx.id)); return next; })} className="h-[18px] w-[18px] accent-[var(--kaxxa-accent)] shrink-0" />}
                       {/* Ícone circular com contraste adaptado ao modo claro e escuro */}
                       <div
                         className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 ${

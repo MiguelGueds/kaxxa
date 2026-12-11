@@ -109,44 +109,57 @@ function tick(ctx: AudioContext, out: AudioNode, opts: { freq: number; q?: numbe
   src.stop(start + opts.dur + 0.02);
 }
 
+/** Sino metálico curto (parciais inarmônicas, como moeda ou campainha de caixa). */
+function bell(ctx: AudioContext, out: AudioNode, opts: { freq: number; at?: number; dur: number; vol: number }) {
+  // Razões de uma moeda/sino pequeno: fundamental + parciais que somem mais rápido.
+  const partials: [number, number, number][] = [[1, 1, 1], [2.76, 0.42, 0.55], [5.4, 0.18, 0.32], [8.93, 0.07, 0.2]];
+  partials.forEach(([ratio, vol, durK]) =>
+    tone(ctx, out, { freq: opts.freq * ratio, at: opts.at, dur: opts.dur * durK, vol: opts.vol * vol, lowpass: 9000 })
+  );
+}
+
+// Paleta “banco”: sons discretos, quentes e curtos — teclado de caixa eletrônico, moeda, papel.
 const SOUNDS: Record<UiSound, (ctx: AudioContext, out: AudioNode) => void> = {
-  // Botão comum: toque firme e curto
+  // Botão comum: tecla macia de terminal/caixa eletrônico
   tap: (c, o) => {
-    tone(c, o, { freq: 240, to: 120, dur: 0.05, vol: 0.32, lowpass: 900 });
-    tick(c, o, { freq: 2400, dur: 0.018, vol: 0.16 });
+    tone(c, o, { freq: 1180, to: 980, dur: 0.035, vol: 0.09, lowpass: 2600 });
+    tick(c, o, { freq: 1800, q: 3, dur: 0.012, vol: 0.06 });
   },
-  // Link / menu de navegação: “tic” leve e mais agudo
+  // Navegação: toque de vidro bem leve
   nav: (c, o) => {
-    tone(c, o, { freq: 720, to: 560, dur: 0.06, vol: 0.16 });
-    tick(c, o, { freq: 3200, dur: 0.014, vol: 0.12 });
+    tone(c, o, { freq: 1568, dur: 0.07, vol: 0.06, lowpass: 5000 });
+    tone(c, o, { freq: 2093, dur: 0.05, vol: 0.03, at: 0.012, lowpass: 5000 });
   },
-  // Liga/desliga, abas, filtros, caixas de seleção
+  // Liga/desliga, abas, filtros: “trava” de duas etapas, como uma chave
   toggle: (c, o) => {
-    tone(c, o, { freq: 520, dur: 0.045, vol: 0.15 });
-    tone(c, o, { freq: 780, dur: 0.06, vol: 0.13, at: 0.035 });
+    tick(c, o, { freq: 2600, q: 4, dur: 0.012, vol: 0.08 });
+    tone(c, o, { freq: 880, dur: 0.04, vol: 0.07, at: 0.028, lowpass: 3000 });
   },
-  // Ação principal (salvar, lançar, criar)
+  // Ação principal (lançar, salvar, pagar): confirmação tipo Pix, dois tons quentes
   primary: (c, o) => {
-    tone(c, o, { freq: 392, dur: 0.09, vol: 0.2, lowpass: 2000 });
-    tone(c, o, { freq: 587.3, dur: 0.12, vol: 0.17, at: 0.045, lowpass: 2400 });
+    tone(c, o, { freq: 659.25, dur: 0.14, vol: 0.12, lowpass: 3200 });
+    tone(c, o, { freq: 987.77, dur: 0.22, vol: 0.1, at: 0.07, lowpass: 3600 });
+    tone(c, o, { freq: 1975.5, dur: 0.12, vol: 0.025, at: 0.07, lowpass: 6000 });
   },
-  // Excluir / sair: grave e seco
+  // Excluir / sair: carimbo grave e abafado
   danger: (c, o) => {
-    tone(c, o, { freq: 180, to: 70, dur: 0.12, vol: 0.34, lowpass: 600 });
-    tick(c, o, { freq: 900, dur: 0.03, vol: 0.1 });
+    tone(c, o, { freq: 220, to: 110, dur: 0.14, vol: 0.2, lowpass: 700 });
+    tick(c, o, { freq: 500, q: 1.4, dur: 0.05, vol: 0.08 });
   },
-  // Troca de página: sopro curto subindo
+  // Troca de página: nota de papel deslizando
   page: (c, o) => {
-    tick(c, o, { freq: 420, q: 1.2, dur: 0.16, vol: 0.22, sweepTo: 1600 });
-    tone(c, o, { freq: 330, dur: 0.1, vol: 0.06, at: 0.05 });
+    tick(c, o, { freq: 3200, q: 0.9, dur: 0.12, vol: 0.07, sweepTo: 5200 });
+    tick(c, o, { freq: 1400, q: 1.1, dur: 0.08, vol: 0.04, at: 0.03 });
   },
-  // Abrir menu, modal ou popover
+  // Abrir painel/popup: “clack” suave de gaveta de caixa
   pop: (c, o) => {
-    tone(c, o, { freq: 300, to: 520, dur: 0.07, vol: 0.2, lowpass: 1800 });
+    tone(c, o, { freq: 420, to: 640, dur: 0.06, vol: 0.1, lowpass: 2200 });
+    tick(c, o, { freq: 2200, q: 2.5, dur: 0.015, vol: 0.05, at: 0.02 });
   },
-  // Confirmação de algo salvo
+  // Algo salvo/pago: moedinha (cha-ching discreto)
   success: (c, o) => {
-    [523.25, 659.25, 783.99].forEach((f, i) => tone(c, o, { freq: f, dur: 0.16, vol: 0.13, at: i * 0.05, lowpass: 3000 }));
+    bell(c, o, { freq: 1318.5, dur: 0.32, vol: 0.09 });
+    bell(c, o, { freq: 1975.5, dur: 0.42, vol: 0.08, at: 0.075 });
   },
 };
 
@@ -172,7 +185,10 @@ export function soundForElement(el: Element): UiSound {
   const text = `${el.getAttribute('title') || ''} ${el.getAttribute('aria-label') || ''} ${(el.textContent || '').slice(0, 40)}`.toLowerCase();
   const cls = typeof (el as HTMLElement).className === 'string' ? (el as HTMLElement).className : '';
   if (/excluir|remover|apagar|sair da conta|deletar/.test(text) || /is-danger|text-rose|kx-danger/.test(cls)) return 'danger';
-  if (/kaxxa-btn-primary|kx-btn-primary|kaxxa-sidebar-create/.test(cls)) return 'primary';
+  if (/kaxxa-btn-primary|kx-btn-primary|kaxxa-sidebar-create|kx-sheet-save/.test(cls)) {
+    // Dinheiro entrando ou conta paga: moedinha. Demais ações principais: confirmação.
+    return /pagar|receber|confirmar|quitar|lançar receita/.test(text) ? 'success' : 'primary';
+  }
   if (
     el.hasAttribute('aria-pressed') ||
     el.getAttribute('role') === 'tab' ||

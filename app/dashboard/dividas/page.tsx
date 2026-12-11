@@ -22,12 +22,14 @@ import {
   Pencil,
   Users,
   TrendingDown,
+  Building2,
 } from 'lucide-react';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
 import { debtsService } from '@/lib/services/debts';
 import { thirdPartiesService, ThirdPartyPerson, compressAvatarImage } from '@/lib/services/thirdParties';
 import { packNotesWithMeta, unpackNotesWithMeta } from '@/lib/services/dbSyncHelper';
+import ContractPlanSheet, { type ContractPlan } from './ContractPlanSheet';
 
 interface DebtBalloon {
   id: string;
@@ -82,6 +84,11 @@ export interface DebtItem {
   monthlyAdjustmentRate?: number;
   balloons?: DebtBalloon[];
   constructionFees?: ConstructionFee[];
+  /** Contrato com etapas (imóvel na planta): etapas do mesmo contrato compartilham o id. */
+  contractId?: string;
+  contractName?: string;
+  contractPhase?: 'before' | 'after';
+  contractDelivery?: string;
   rawNotes?: string;
   amortizations: AmortizationRecord[];
 }
@@ -117,6 +124,40 @@ function getInstallmentMonthLabel(startDate: string | undefined, installmentNumb
   if (!y || !m) return '';
   const d = new Date(y, m - 1 + Math.max(0, installmentNumber - 1), 1);
   return `${SHORT_MONTHS[d.getMonth()]}/${String(d.getFullYear()).slice(-2)}`;
+}
+
+/** Valor real de cada parcela mensal já paga sem desconto (o boleto, que já vem corrigido). */
+function paidInstallmentValues(debt: DebtItem): { num: number; value: number }[] {
+  const out: { num: number; value: number }[] = [];
+  for (const a of debt.amortizations || []) {
+    if (a.type !== 'REGULAR' || Number(a.discountOrSavedInterest || 0) > 0 || !a.installmentNumber) continue;
+    const n = Math.max(1, a.installmentsCovered || 1);
+    out.push({ num: a.installmentNumber + n - 1, value: Number(a.amountPaid || 0) / n });
+  }
+  return out.filter(v => v.value > 0).sort((x, y) => x.num - y.num);
+}
+
+/** Reajuste mensal (fração): o informado no cadastro ou, sem ele, o observado entre os boletos pagos. */
+function adjustmentRateOf(debt: DebtItem): number {
+  const typed = Number(debt.monthlyAdjustmentRate || 0);
+  if (typed > 0) return typed / 100;
+  const v = paidInstallmentValues(debt);
+  if (v.length < 2) return 0;
+  const a = v[0];
+  const b = v[v.length - 1];
+  if (b.num <= a.num || b.value <= a.value) return 0;
+  return Math.pow(b.value / a.value, 1 / (b.num - a.num)) - 1;
+}
+
+/**
+ * Valor esperado da parcela N. Parte do último boleto real pago antes dela (INCC/IPCA já aplicados)
+ * e projeta o reajuste dali em diante; sem boleto pago, parte do valor inicial.
+ */
+function expectedInstallmentValue(debt: DebtItem, num: number): number {
+  const rate = adjustmentRateOf(debt);
+  const anchor = [...paidInstallmentValues(debt)].reverse().find(v => v.num <= num);
+  if (anchor) return anchor.value * Math.pow(1 + rate, num - anchor.num);
+  return rate > 0 ? debt.monthlyPayment * Math.pow(1 + rate, Math.max(0, num - 1)) : debt.monthlyPayment;
 }
 
 function notifyDashboardRefresh() {
@@ -177,6 +218,10 @@ function mapDbDebtToItem(d: any): DebtItem {
     monthlyAdjustmentRate,
     balloons,
     constructionFees,
+    contractId: meta?.contract_id,
+    contractName: meta?.contract_name,
+    contractPhase: meta?.contract_phase,
+    contractDelivery: meta?.contract_delivery,
     rawNotes: cleanNotes,
     amortizations,
   };
@@ -296,6 +341,7 @@ export default function DividasPage() {
 
   // Modais
   const [isNewDebtModalOpen, setIsNewDebtModalOpen] = useState(false);
+  const [isContractOpen, setIsContractOpen] = useState(false);
   const [editingDebt, setEditingDebt] = useState<DebtItem | null>(null);
   const [isAmortizeModalOpen, setIsAmortizeModalOpen] = useState(false);
   const [selectedDebtForAmortize, setSelectedDebtForAmortize] = useState<DebtItem | null>(null);
@@ -431,6 +477,8 @@ export default function DividasPage() {
 
   const filteredDebts = useMemo(() => {
     return debts.filter(d => {
+      // Etapas de contrato aparecem no cartão do contrato (voltam na lista ao buscar).
+      if (d.contractId && !searchQuery.trim()) return false;
       if (filterStatus === 'ACTIVE' && d.status !== 'ACTIVE') return false;
       if (filterStatus === 'PAID_OFF' && d.status !== 'PAID_OFF') return false;
       if (filterStatus === 'THIRD_PARTY' && !d.isThirdPartyResponsibility) return false;
@@ -450,6 +498,71 @@ export default function DividasPage() {
       return aPaid - bPaid;
     });
   }, [debts, filterStatus, searchQuery]);
+
+// Contrato com etapas: cada etapa vira uma dívida ligada ao mesmo contrato.
+  const handleSaveContract = async (plan: ContractPlan) => {
+    const parse = (v: string) => {
+      const s = String(v || '').trim();
+      return parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) || 0;
+    };
+    const afterKeysDefault = (() => {
+      if (!/^\d{4}-\d{2}$/.test(plan.delivery)) return new Date().toISOString().slice(0, 7) + '-10';
+      const [y, m] = plan.delivery.split('-').map(Number);
+      const d = new Date(y, m, 10);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-10`;
+    })();
+    const created: DebtItem[] = [];
+    for (const s of plan.stages) {
+      const count = Math.max(0, parseInt(s.count, 10) || 0);
+      const amount = parse(s.amount);
+      if (count <= 0 || amount <= 0) continue;
+      const paid = Math.min(count, Math.max(0, parseInt(s.paid, 10) || 0));
+      const rate = s.adjust ? parse(s.rate) : 0;
+      const first = s.firstDate || (s.phase === 'after' ? afterKeysDefault : new Date().toISOString().slice(0, 10));
+      const [fy, fm, fd] = first.split('-').map(Number);
+      const end = new Date(fy, fm - 1 + Math.max(0, count - 1), Math.min(28, fd || 10)).toISOString().slice(0, 10);
+      const isBank = /financiamento|banco/i.test(s.label);
+      const bank = isBank ? 'Banco (financiamento)' : plan.builder.trim() || 'Construtora';
+      const notes = packNotesWithMeta('', {
+        monthly_adjustment_rate: rate > 0 ? rate : undefined,
+        contract_id: plan.id,
+        contract_name: plan.name.trim(),
+        contract_phase: s.phase,
+        contract_delivery: plan.delivery || undefined,
+      });
+      const row = {
+        name: `${plan.name.trim()} · ${s.label.trim() || 'Etapa'}`,
+        bank,
+        creditor_type: 'BANK' as const,
+        category: 'IMOBILIARIO',
+        original_amount: Number((count * amount).toFixed(2)),
+        current_balance: Number(((count - paid) * amount).toFixed(2)),
+        monthly_payment: amount,
+        total_paid: Number((paid * amount).toFixed(2)),
+        total_discounts: 0,
+        total_installments: count,
+        paid_installments: paid,
+        interest_rate: rate > 0 ? `Reajuste ~${String(rate).replace('.', ',')}% a.m.` : 'Conforme contrato',
+        interest_numeric: 0,
+        due_day: fd || 10,
+        start_date: first,
+        estimated_end_date: end,
+        status: (paid >= count ? 'PAID_OFF' : 'ACTIVE') as 'ACTIVE' | 'PAID_OFF',
+        is_third_party_responsibility: false,
+        notes: notes || '',
+      };
+      let saved: any = null;
+      try {
+        saved = await debtsService.createDebt(row);
+      } catch (err) {
+        console.warn('Erro ao salvar etapa do contrato:', err);
+      }
+      created.push(mapDbDebtToItem({ ...row, id: saved?.id || 'local-' + Date.now() + Math.random(), amortizations: [] }));
+    }
+    setDebts(prev => [...created, ...prev]);
+    setIsContractOpen(false);
+    notifyDashboardRefresh();
+  };
 
   const handleOpenNewDebt = () => {
     setEditingDebt(null);
@@ -541,6 +654,10 @@ export default function DividasPage() {
       monthly_adjustment_rate: nextRate > 0 ? nextRate : undefined,
       balloons: nextBalloons.length > 0 ? nextBalloons : undefined,
       construction_fees: nextFees.length > 0 ? nextFees : undefined,
+      contract_id: debt.contractId,
+      contract_name: debt.contractName,
+      contract_phase: debt.contractPhase,
+      contract_delivery: debt.contractDelivery,
     });
 
     setDebts(prev =>
@@ -644,6 +761,10 @@ export default function DividasPage() {
       monthly_adjustment_rate: monthlyAdjRate > 0 ? monthlyAdjRate : undefined,
       balloons: formBalloons.length > 0 ? formBalloons : undefined,
       construction_fees: existingFees.length > 0 ? existingFees : undefined,
+      contract_id: editingDebt?.contractId,
+      contract_name: editingDebt?.contractName,
+      contract_phase: editingDebt?.contractPhase,
+      contract_delivery: editingDebt?.contractDelivery,
     });
 
     if (editingDebt) {
@@ -786,7 +907,7 @@ export default function DividasPage() {
     setAmortizeType(chosenType);
     setAmortizeInstallmentNumber(String(suggestedNumber));
     setAmortizeInstallmentsCount('1');
-    setAmortizeAmount(chosenType === 'REGULAR' && debt.monthlyPayment > 0 ? debt.monthlyPayment.toFixed(2) : '');
+    setAmortizeAmount(chosenType === 'REGULAR' && debt.monthlyPayment > 0 ? expectedInstallmentValue(debt, suggestedNumber).toFixed(2) : '');
     setAmortizeInterest('');
     setAmortizeDiscount('');
     setAmortizeDate(new Date().toISOString().split('T')[0]);
@@ -843,7 +964,9 @@ export default function DividasPage() {
     const typedDiscount = parseFloat(amortizeDiscount.replace(',', '.')) || 0;
     // Pagou menos que a(s) parcela(s) cheia(s)? A diferença é desconto/economia e também abate o saldo.
     const coveredCount = Math.max(0, parseInt(amortizeInstallmentsCount || '0', 10) || 0);
-    const expectedFull = selectedDebtForAmortize.monthlyPayment * coveredCount;
+    // Valor cheio já com o reajuste (INCC/IPCA) das parcelas cobertas.
+    const firstNum = parseInt(amortizeInstallmentNumber || '', 10) || selectedDebtForAmortize.paidInstallments + 1;
+    const expectedFull = Array.from({ length: coveredCount }, (_, i) => expectedInstallmentValue(selectedDebtForAmortize, firstNum + i)).reduce((s, v) => s + v, 0);
     const autoDiscount =
       amortizeDiscount.trim() === '' && coveredCount > 0 && expectedFull > paidVal && paidVal > 0
         ? Number((expectedFull - paidVal).toFixed(2))
@@ -975,6 +1098,14 @@ export default function DividasPage() {
       })
     );
 
+    // Parcela corrigida (INCC/IPCA): o boleto pago vira o novo valor da parcela para as previsões.
+    const unitPaid = paidVal / Math.max(1, installmentsPaidCount || 1);
+    if (amortizeType === 'REGULAR' && discVal === 0 && unitPaid > selectedDebtForAmortize.monthlyPayment + 0.004) {
+      const newMonthly = Number(unitPaid.toFixed(2));
+      setDebts(prev => prev.map(d => (d.id === targetDebtId ? { ...d, monthlyPayment: newMonthly } : d)));
+      debtsService.updateDebt(targetDebtId, { monthly_payment: newMonthly }).catch(() => {});
+    }
+
     debtsService
       .addAmortization(targetDebtId, {
         date: formattedPaymentDate,
@@ -1029,7 +1160,10 @@ export default function DividasPage() {
           label="Saldo devedor"
           value={`R$ ${formatCurrency(totalActiveBalance)}`}
           sub={`${activeDebts.length} ${activeDebts.length === 1 ? 'dívida ativa' : 'dívidas ativas'} · ${overallProgressPct.toFixed(0)}% quitado no total`}
-          actions={[{ label: 'Nova dívida', icon: Plus, onClick: handleOpenNewDebt }]}
+          actions={[
+            { label: 'Nova dívida', icon: Plus, onClick: handleOpenNewDebt },
+            { label: 'Imóvel na planta', icon: Building2, onClick: () => setIsContractOpen(true) },
+          ]}
           stats={[
             { label: 'Parcelas por mês', value: `R$ ${formatCurrency(totalMonthlyCommitment)}` },
             { label: 'No meu nome, pago por outros', value: `R$ ${formatCurrency(totalThirdPartyDebt)}` },
@@ -1333,10 +1467,84 @@ export default function DividasPage() {
           </div>
         </section>
 
+        {/* Contratos com etapas (imóvel na planta): visão do contrato inteiro, etapa por etapa */}
+        {(() => {
+          const groups = new Map<string, DebtItem[]>();
+          debts.forEach(d => {
+            if (!d.contractId) return;
+            groups.set(d.contractId, [...(groups.get(d.contractId) || []), d]);
+          });
+          if (groups.size === 0) return null;
+          const nowKey = new Date().toISOString().slice(0, 7);
+          const nextOf = (d: DebtItem) => {
+            if (!d.startDate || d.paidInstallments >= d.totalInstallments) return null;
+            const [y, m] = d.startDate.split('-').map(Number);
+            const dt = new Date(y, m - 1 + d.paidInstallments, 1);
+            return { key: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`, label: `${SHORT_MONTHS[dt.getMonth()]}/${String(dt.getFullYear()).slice(2)}`, value: expectedInstallmentValue(d, d.paidInstallments + 1) };
+          };
+          return Array.from(groups.entries()).map(([id, list]) => {
+            const stages = [...list].sort((a, b) => (a.contractPhase === b.contractPhase ? (a.startDate || '').localeCompare(b.startDate || '') : a.contractPhase === 'before' ? -1 : 1));
+            const total = stages.reduce((s, d) => s + d.originalAmount, 0);
+            const left = stages.reduce((s, d) => s + d.currentBalance, 0);
+            const pct = total > 0 ? Math.round(((total - left) / total) * 100) : 0;
+            const upcoming = stages.map(d => ({ d, n: nextOf(d) })).filter(x => x.n).sort((a, b) => a.n!.key.localeCompare(b.n!.key));
+            const thisMonth = upcoming.filter(x => x.n!.key <= nowKey).reduce((s, x) => s + x.n!.value, 0);
+            const delivery = stages[0].contractDelivery;
+            return (
+              <section key={id} className="kaxxa-card p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[12.5px] text-[var(--kaxxa-muted)] flex items-center gap-1.5"><Building2 size={14} /> Contrato com etapas{delivery ? ` · chaves em ${SHORT_MONTHS[Number(delivery.slice(5)) - 1]}/${delivery.slice(2, 4)}` : ''}</p>
+                    <h3 className="text-[18px] font-semibold text-[var(--kaxxa-ink)] truncate">{stages[0].contractName}</h3>
+                  </div>
+                  <div className="text-right tabular-nums">
+                    <p className="text-[12px] text-[var(--kaxxa-muted)]">Falta pagar</p>
+                    <p className="text-[20px] font-bold text-[var(--kaxxa-ink)]">{isConcealed ? 'R$ •••' : `R$ ${formatCurrency(left)}`}</p>
+                  </div>
+                </div>
+                <div>
+                  <div className="h-2 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--kx-good)' }} /></div>
+                  <p className="mt-1.5 text-[12.5px] text-[var(--kaxxa-muted)] tabular-nums">{pct}% pago de {isConcealed ? 'R$ •••' : `R$ ${formatCurrency(total)}`}{thisMonth > 0 ? ` · este mês: R$ ${formatCurrency(thisMonth)}` : upcoming[0] ? ` · próxima em ${upcoming[0].n!.label}` : ''}</p>
+                </div>
+                <ul className="divide-y divide-[var(--kaxxa-border)] rounded-2xl border border-[var(--kaxxa-border)]">
+                  {stages.map(d => {
+                    const n = nextOf(d);
+                    const done = d.paidInstallments >= d.totalInstallments || d.status === 'PAID_OFF';
+                    const future = Boolean(n && n.key > nowKey && d.paidInstallments === 0);
+                    return (
+                      <li key={d.id}>
+                        <button type="button" onClick={() => setViewingHistoryDebt(d)} className="w-full text-left px-3.5 py-3 flex items-center justify-between gap-3 hover:bg-[var(--kaxxa-surface-muted)]/70">
+                          <span className="min-w-0">
+                            <span className="block text-[14.5px] font-medium text-[var(--kaxxa-ink)] truncate">{d.name.split(' · ').slice(1).join(' · ') || d.name}</span>
+                            <span className="block text-[12.5px] text-[var(--kaxxa-muted)] truncate">
+                              {d.contractPhase === 'after' ? 'Depois das chaves' : 'Antes das chaves'} · {d.paidInstallments}/{d.totalInstallments} pagas
+                              {(d.monthlyAdjustmentRate || 0) > 0 || adjustmentRateOf(d) > 0 ? ' · com reajuste' : ''}
+                            </span>
+                          </span>
+                          <span className="text-right shrink-0 tabular-nums">
+                            {done ? (
+                              <span className="text-[12.5px] font-semibold" style={{ color: 'var(--kx-good)' }}>✓ Quitada</span>
+                            ) : (
+                              <>
+                                <span className="block text-[14.5px] font-semibold text-[var(--kaxxa-ink)]">{isConcealed ? '•••' : `${(d.monthlyAdjustmentRate || 0) > 0 ? '~' : ''}R$ ${formatCurrency(n?.value || d.monthlyPayment)}`}</span>
+                                <span className="block text-[12px] text-[var(--kaxxa-muted)]">{future ? `começa ${n!.label}` : n ? `próxima ${n.label}` : ''}</span>
+                              </>
+                            )}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          });
+        })()}
+
         {/* =========================================================================
             5. LISTAGEM DE DÍVIDAS (CARDS OU TABELA KAXXA)
         ========================================================================= */}
-        {filteredDebts.length === 0 ? (
+        {filteredDebts.length === 0 && debts.some(d => d.contractId) ? null : filteredDebts.length === 0 ? (
           <div className="kaxxa-card p-10 sm:p-12 text-center space-y-3">
             <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
               <CheckCircle2 size={22} />
@@ -1427,7 +1635,7 @@ export default function DividasPage() {
                           </h3>
                           <p className="text-[11px] text-[var(--kaxxa-muted)] truncate">
                             {debt.bank} · {isFlexible ? 'Livre' : `${debt.paidInstallments}/${debt.totalInstallments}x`}
-                            {!isFlexible && ` · R$ ${formatCurrency(debt.monthlyPayment)}`}
+                            {!isFlexible && ` · R$ ${formatCurrency(debt.paidInstallments < debt.totalInstallments ? expectedInstallmentValue(debt, debt.paidInstallments + 1) : debt.monthlyPayment)}`}
                           </p>
                         </div>
                       </div>
@@ -1716,6 +1924,8 @@ export default function DividasPage() {
       {/* =========================================================================
           MODAL 1: CADASTRAR OU EDITAR DÍVIDA (PADRÃO KAXXA)
       ========================================================================= */}
+      {isContractOpen && <ContractPlanSheet onClose={() => setIsContractOpen(false)} onSave={handleSaveContract} />}
+
       {isNewDebtModalOpen && (
         <DebtModalShell
           title={editingDebt ? 'Editar contrato' : 'Nova dívida ou empréstimo'}
@@ -2380,6 +2590,11 @@ export default function DividasPage() {
                   onChange={e => setAmortizeAmount(e.target.value)}
                   className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-4 py-2.5 text-sm font-semibold kaxxa-accent-text focus:outline-none"
                 />
+                {amortizeType === 'REGULAR' && adjustmentRateOf(selectedDebtForAmortize) > 0 && (
+                  <p className="mt-1.5 text-[12px] leading-snug text-[var(--kaxxa-muted)]">
+                    Parcela com reajuste (~{(adjustmentRateOf(selectedDebtForAmortize) * 100).toFixed(2).replace('.', ',')}% ao mês). Digite o valor do boleto: ele passa a ser a base das próximas parcelas.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -3109,11 +3324,8 @@ export default function DividasPage() {
                               unitPaid + unitDisc > 0 && unitDisc > 0
                                 ? Math.round((unitDisc / (unitPaid + unitDisc)) * 100)
                                 : 0;
-                            const adj = Number(activeHistoryDebt.monthlyAdjustmentRate || 0);
-                            const expectedVal =
-                              adj > 0
-                                ? activeHistoryDebt.monthlyPayment * Math.pow(1 + adj / 100, Math.max(0, num - 1))
-                                : activeHistoryDebt.monthlyPayment;
+                            const adj = adjustmentRateOf(activeHistoryDebt);
+                            const expectedVal = expectedInstallmentValue(activeHistoryDebt, num);
 
                             return (
                               <tr

@@ -167,7 +167,12 @@ export default function ConsolidadoPage() {
           const total = Number(d.total_installments || 0);
           const remaining = total - Number(d.paid_installments || 0);
           const curPaid = (d.amortizations || []).some(a => a.type === 'REGULAR' && monthKeyOf(a.date) === todayKey);
-          due = total <= 0 || offset < remaining + (curPaid ? 1 : 0);
+          // Contrato que só começa no futuro (ex.: financiamento após as chaves): conta a partir do início.
+          const anchor = start && start > todayKey ? start : todayKey;
+          const [ay, am] = anchor.split('-').map(Number);
+          const [ky, km] = key.split('-').map(Number);
+          const rel = (ky - ay) * 12 + (km - am);
+          due = total <= 0 || rel < remaining + (anchor === todayKey && curPaid ? 1 : 0);
         }
         if (!due) continue;
         const inst = Number(d.total_installments || 0);
@@ -176,7 +181,7 @@ export default function ConsolidadoPage() {
           source: 'debts',
           day: Number(d.due_day || 1),
           name: d.name,
-          sub: inst > 0 ? `${d.bank || 'parcela'} · ${Math.min(inst, Number(d.paid_installments || 0) + (paidRegular ? 0 : Math.max(0, offset) + 1))}/${inst}` : d.bank || 'parcela',
+          sub: inst > 0 ? `${d.bank || 'parcela'} · ${Math.min(inst, Number(d.paid_installments || 0) + (paidRegular ? 0 : Math.max(0, start && start > todayKey ? (Number(key.slice(0, 4)) - Number(start.slice(0, 4))) * 12 + Number(key.slice(5)) - Number(start.slice(5)) : offset) + 1))}/${inst}` : d.bank || 'parcela',
           amount: paidRegular && paidAmount > 0 ? paidAmount : Number(d.monthly_payment || 0),
           paid: paidRegular,
         });

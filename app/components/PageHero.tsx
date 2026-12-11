@@ -14,7 +14,7 @@ export type HeroAction = {
   onClick?: () => void;
 };
 
-export type HeroStat = { label: string; value: ReactNode; tone?: 'good' | 'warn' };
+export type HeroStat = { label: string; value: ReactNode; tone?: 'good' | 'warn'; wide?: boolean; hint?: string };
 
 export function PageHero({ title, label, value, sub, actions = [], stats = [], extra }: {
   title: string;
@@ -54,9 +54,10 @@ export function PageHero({ title, label, value, sub, actions = [], stats = [], e
       {stats.length > 0 && (
         <dl className="kx-hero-stats">
           {stats.map(s => (
-            <div key={s.label}>
+            <div key={s.label} className={s.wide ? 'is-wide' : undefined}>
               <dt>{s.label}</dt>
               <dd style={s.tone ? { color: s.tone === 'good' ? 'var(--kx-good)' : 'var(--kx-warn)' } : undefined}>{s.value}</dd>
+              {s.hint && <p className="kx-hero-hint">{s.hint}</p>}
             </div>
           ))}
         </dl>
