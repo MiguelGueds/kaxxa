@@ -163,3 +163,45 @@ export const fixedCostsService = {
     }
   },
 };
+
+type TxLike = { id: string | number; description?: string; name?: string; date?: string; rawDate?: string; amount: number };
+
+/** O pagamento registrado no custo fixo é este lançamento? (pelo id ou, nos antigos, por nome, data e valor) */
+export function isFixedPaymentTx(fc: FixedCostItem, paid: { amount: number; paidAt: string; txId?: string }, tx: TxLike): boolean {
+  if (paid.txId) return String(tx.id) === String(paid.txId);
+  const name = (tx.description ?? tx.name ?? '').trim().toLowerCase();
+  const date = (tx.rawDate ?? tx.date ?? '').slice(0, 10);
+  return name === fc.name.trim().toLowerCase() && date === paid.paidAt && Math.abs(Math.abs(Number(tx.amount)) - paid.amount) < 0.01;
+}
+
+/**
+ * Tira dos custos fixos os pagamentos cujo lançamento não existe mais no extrato.
+ * Devolve null se nada mudou.
+ */
+export function pruneOrphanFixedPayments(items: FixedCostItem[], txs: TxLike[]): FixedCostItem[] | null {
+  let changed = false;
+  // Só confere pagamentos dentro do período dos lançamentos carregados.
+  const oldest = txs.reduce((m, tx) => { const d = (tx.rawDate ?? tx.date ?? "").slice(0, 10); return d && d < m ? d : m; }, "9999-99-99");
+  const next = items.map(fc => {
+    const entries = Object.entries(fc.paidMonths || {});
+    const kept = entries.filter(([, paid]) => paid.paidAt < oldest || txs.some(tx => isFixedPaymentTx(fc, paid, tx)));
+    if (kept.length === entries.length) return fc;
+    changed = true;
+    return { ...fc, paidMonths: Object.fromEntries(kept) };
+  });
+  return changed ? next : null;
+}
+
+/** Ao apagar um lançamento do extrato, o mês do custo fixo que ele pagava volta a ficar previsto. */
+export async function unlinkFixedPayment(tx: TxLike): Promise<void> {
+  const items = fixedCostsService.getCachedFixedCosts();
+  let changed = false;
+  const next = items.map(fc => {
+    const entries = Object.entries(fc.paidMonths || {});
+    const kept = entries.filter(([, paid]) => !isFixedPaymentTx(fc, paid, tx));
+    if (kept.length === entries.length) return fc;
+    changed = true;
+    return { ...fc, paidMonths: Object.fromEntries(kept) };
+  });
+  if (changed) await fixedCostsService.saveFixedCosts(next);
+}

@@ -30,7 +30,7 @@ import { transactionsService } from '@/lib/services/transactions';
 import { accountsService } from '@/lib/services/accounts';
 import { categoriesService } from '@/lib/services/categories';
 import { thirdPartiesService } from '@/lib/services/thirdParties';
-import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor } from '@/lib/services/fixedCosts';
+import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor, pruneOrphanFixedPayments } from '@/lib/services/fixedCosts';
 import { generateUuid } from '@/lib/utils/uuid';
 import { MonthlyFlow, Breakdown, BarList, toSlices, makeParentResolver, type FlowPoint } from '@/app/dashboard/OverviewCharts';
 
@@ -296,6 +296,16 @@ export default function SaldoExtratoPage() {
         }
 
         if (dbTransactions !== null) {
+          // Pagamento de custo fixo cujo lançamento foi apagado volta a ficar previsto.
+          if (dbTransactions.length > 0) {
+            fixedCostsService.getFixedCosts().then(list => {
+              const pruned = pruneOrphanFixedPayments(list, dbTransactions);
+              if (pruned) {
+                setFixedCosts(pruned);
+                fixedCostsService.saveFixedCosts(pruned).catch(() => {});
+              }
+            }).catch(() => {});
+          }
           const accountNames = new Map((dbAccounts || []).map(account => [account.id, account.name]));
           setTransactions(
             dbTransactions
@@ -787,6 +797,8 @@ export default function SaldoExtratoPage() {
     try {
       const deleted = await transactionsService.deleteTransaction(id.toString());
       if (!deleted) throw new Error('Não foi possível excluir o lançamento. Entre novamente na sua conta.');
+      // Se era o pagamento de um custo fixo, o serviço já voltou o mês para previsto: atualiza o painel.
+      setFixedCosts(fixedCostsService.getCachedFixedCosts());
       window.dispatchEvent(new CustomEvent('kaxxa_refresh_data'));
       return true;
     } catch (err) {

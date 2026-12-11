@@ -7,7 +7,7 @@ import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { cardsService, DbCard, DbCardExpense } from '@/lib/services/cards';
 import { debtsService, DbDebt } from '@/lib/services/debts';
 import { transactionsService, DbTransaction } from '@/lib/services/transactions';
-import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor } from '@/lib/services/fixedCosts';
+import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor, pruneOrphanFixedPayments } from '@/lib/services/fixedCosts';
 import { ChartSkeleton } from '../OverviewCharts';
 
 /* Consolidado: tudo o que sai no mês, por origem (faturas, contas do extrato e dívidas). */
@@ -108,7 +108,9 @@ export default function ConsolidadoPage() {
         setExpenses(e ?? []);
         setDebts(d ?? []);
         setTransactions(t ?? []);
-        setFixedCosts(f ?? []);
+        const pruned = t && t.length ? pruneOrphanFixedPayments(f ?? [], t) : null;
+        if (pruned) fixedCostsService.saveFixedCosts(pruned).catch(() => {});
+        setFixedCosts(pruned ?? f ?? []);
       } finally {
         if (active) setReady(true);
       }

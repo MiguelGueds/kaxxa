@@ -3,6 +3,7 @@ import { supabase, supabaseAdmin, getAuthenticatedUser } from '@/lib/supabase';
 import { secureDeleteRow } from './secureDelete';
 import { generateUuid, isValidUuid } from '@/lib/utils/uuid';
 import { accountsService } from './accounts';
+import { unlinkFixedPayment } from './fixedCosts';
 import { dbProxyUpsert, dbProxyBatchUpsert, dbProxyUpdate, packNotesWithMeta, unpackNotesWithMeta } from './dbSyncHelper';
 
 function mapDbTransactionRow(t: any): DbTransaction {
@@ -471,6 +472,11 @@ export const transactionsService = {
       const revertDelta = localTx.type === 'INCOME' ? -Number(localTx.amount) : Number(localTx.amount);
       await accountsService.updateBalance(localTx.account_id, revertDelta);
     }
+
+    // Se o lançamento era o pagamento de um custo fixo, o mês volta a ficar previsto.
+    try {
+      await unlinkFixedPayment(localTx ? { ...localTx, id } : { id, amount: 0 });
+    } catch {}
 
     return true;
   }
