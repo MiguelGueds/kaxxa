@@ -8,6 +8,7 @@ import { PrivacyProvider, usePrivacy } from '@/app/contexts/PrivacyContext';
 import { supabase, performGlobalSignOut } from '@/lib/supabase';
 import {
   ChevronRight,
+  Home,
   Layers,
   Menu,
   LayoutDashboard,
@@ -488,7 +489,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       ========================================================================= */}
       <aside
         aria-label="Navegação principal"
-        className={`hidden lg:flex fixed inset-y-0 left-0 z-40 flex-col justify-between kaxxa-os-sidebar transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`hidden fixed inset-y-0 left-0 z-40 flex-col justify-between kaxxa-os-sidebar transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           sidebarCollapsed ? 'w-[64px]' : 'w-[212px]'
         }`}
       >
@@ -729,66 +730,41 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           2. TOPBAR DE COMANDO FIXA (STICKY GLASS)
       ========================================================================= */}
       <header
-        className={`lg:hidden sticky top-0 z-30 w-full kaxxa-os-topbar transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${sidebarCollapsed ? 'lg:pl-[64px]' : 'lg:pl-[212px]'}`}
+        className="sticky top-0 z-30 w-full kaxxa-os-topbar"
       >
         <div className="kaxxa-topbar-inner flex items-center justify-between gap-3">
           {/* ESQUERDA: logo + navegação principal (no celular, a navegação fica na barra inferior) */}
           <div className="flex items-center gap-5 min-w-0 flex-1">
-            <Link href="/dashboard" className="flex items-center shrink-0 lg:hidden" title="Kaxxa — Visão geral">
-              <KaxxaLogo size={21} accentPulse={false} />
+            <Link href="/dashboard/minha-conta" className="shrink-0 w-10 h-10 rounded-full overflow-hidden bg-[var(--kaxxa-accent)] text-white dark:text-[#06140E] flex items-center justify-center text-[13px] font-semibold" title="Minha conta">
+              {userInfo.avatar ? <img src={userInfo.avatar} alt="" className="w-full h-full object-cover" /> : <span>{userInfo.name.slice(0, 2).toUpperCase()}</span>}
             </Link>
-            <nav aria-label="Navegação principal" className="kx-topnav hidden">
-              {navGroups.map(group => {
-                const active = group.items.some(i => isItemActive(i.href));
-                const multi = group.items.length > 1;
-                if (multi && active) {
-                  return (
-                    <div key={group.title} className="kx-navgroup is-open" role="group" aria-label={group.title}>
-                      <group.icon size={14} strokeWidth={2} />
-                      <span className="kx-navgroup-title">{group.title}</span>
-                      <span className="kx-navgroup-tabs">
-                        {group.items.map(item => (
-                          <Link key={item.href} href={item.href} aria-current={isItemActive(item.href) ? "page" : undefined}>
-                            {("short" in item && item.short) || item.label}
-                          </Link>
-                        ))}
-                      </span>
-                    </div>
-                  );
-                }
-                return (
-                  <div key={group.title} className="kx-navgroup">
-                    <Link href={group.items[0].href} aria-current={active ? "page" : undefined}>
-                      <group.icon size={14} strokeWidth={active ? 2 : 1.7} />
-                      <span>{group.title}</span>
-                    </Link>
-                    {multi && (
-                      <div className="kx-navmenu">
-                        {group.items.map(item => (
-                          <Link key={item.href} href={item.href}>
-                            <item.icon size={14} strokeWidth={1.7} />
-                            <span>{item.label}</span>
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              {adminNavItems.length > 0 && (
-                <Link href={adminNavItems[0].href} aria-current={pathname.startsWith('/dashboard/admin') ? 'page' : undefined} title="Administração">
-                  <ShieldCheck size={14} strokeWidth={1.7} />
-                  <span>Admin</span>
+            <span className="hidden lg:inline-flex shrink-0"><KaxxaLogo size={20} accentPulse={false} /></span>
+
+            <nav aria-label="Navegação principal" className="kx-apptabs hidden lg:flex">
+              {[
+                { href: '/dashboard', label: 'Início' },
+                { href: '/dashboard/transacoes', label: 'Extrato' },
+                { href: '/dashboard/consolidado', label: 'Contas do mês' },
+                { href: '/dashboard/cartoes', label: 'Cartões' },
+                { href: '/dashboard/dividas', label: 'Dívidas' },
+                { href: '/dashboard/investimentos', label: 'Investimentos' },
+              ].map(t => (
+                <Link key={t.href} href={t.href} aria-current={(t.href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(t.href)) ? 'page' : undefined}>
+                  {t.label}
                 </Link>
-              )}
+              ))}
+              <button type="button" onClick={() => setMobileMenuOpen(true)} aria-current={mobileMenuOpen ? 'page' : undefined}>
+                Todos <ChevronRight size={13} className="rotate-90" />
+              </button>
             </nav>
-            <h1 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--kaxxa-ink)] truncate">
-              {currentPageTitle}
+
+            <h1 className="lg:hidden text-[15px] font-semibold tracking-[-0.01em] text-[var(--kaxxa-ink)] truncate">
+              {pathname === "/dashboard" ? "" : currentPageTitle}
             </h1>
           </div>
 
           {/* DIREITA: Cadastros + Privacidade + Tema + Avatar */}
-          <div className="flex items-center gap-1 shrink-0 lg:hidden">
+          <div className="flex items-center gap-1 shrink-0">
             {/* Ocultar valores */}
             <button
               type="button"
@@ -819,7 +795,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
 
             {/* Menu Usuário */}
-            <div className="relative">
+            <div className="relative hidden">
               <button
                 type="button"
                 onClick={() => {
@@ -899,11 +875,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           3. CONTEÚDO PRINCIPAL ALINHADO À SIDEBAR
       ========================================================================= */}
       <main
-        className={`relative z-10 flex-1 w-full pb-24 lg:pb-10 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${sidebarCollapsed ? 'lg:pl-[64px]' : 'lg:pl-[212px]'}`}
+        className="relative z-10 flex-1 w-full pb-24 lg:pb-10"
       >
         <div
           key={pathname}
-          className="dashboard-content w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 lg:pt-8"
+          className="dashboard-content w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 lg:pt-8"
         >
           {!['/dashboard', '/dashboard/calendario', '/dashboard/compras'].includes(pathname) && !pathname.startsWith('/dashboard/admin') && (
             <h1 className="kx-page-title hidden lg:block">{currentPageTitle}</h1>
@@ -915,66 +891,30 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       {/* =========================================================================
           4. BARRA INFERIOR MOBILE ESTILO APP NATIVO (< 1024px)
       ========================================================================= */}
-      <nav
-        aria-label="Navegação mobile"
-        className="kaxxa-mobile-nav lg:hidden fixed bottom-3 inset-x-3 z-40 rounded-2xl px-2 py-1.5 flex items-center justify-around"
-      >
-        <Link
-          href="/dashboard"
-          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium ${
-            pathname === '/dashboard' ? 'kaxxa-mobile-nav-active' : ''
-          }`}
-        >
-          <LayoutDashboard size={17} />
-          <span>Visão</span>
-        </Link>
-
-        <Link
-          href="/dashboard/transacoes"
-          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium ${
-            pathname === '/dashboard/transacoes' ? 'kaxxa-mobile-nav-active' : ''
-          }`}
-        >
-          <Wallet size={17} />
-          <span>Extrato</span>
-        </Link>
-
-        <button
-          type="button"
-          onClick={() => {
-            setIsQuickCreateOpen(prev => !prev);
-          }}
-          className="kaxxa-mobile-nav-create w-11 h-11 -mt-5 rounded-2xl flex items-center justify-center"
-          aria-label="Novo lançamento"
-        >
-          <Plus size={20} strokeWidth={2.5} />
-        </button>
-
-        <Link
-          href="/dashboard/cartoes"
-          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium ${
-            pathname === '/dashboard/cartoes' ? 'kaxxa-mobile-nav-active' : ''
-          }`}
-        >
-          <CreditCard size={17} />
-          <span>Faturas</span>
-        </Link>
-
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(true)}
-          className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-medium text-[var(--kaxxa-muted)]"
-        >
-          <Menu size={17} />
-          <span>Menu</span>
+      <nav aria-label="Navegação mobile" className="kxm-tabbar">
+        {[
+          { href: '/dashboard', icon: Home, label: 'Início' },
+          { href: '/dashboard/transacoes', icon: Wallet, label: 'Extrato' },
+          { href: '/dashboard/consolidado', icon: Layers, label: 'Contas' },
+          { href: '/dashboard/cartoes', icon: CreditCard, label: 'Cartões' },
+        ].map(t => (
+          <Link key={t.href} href={t.href} aria-current={(t.href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(t.href)) ? 'page' : undefined}>
+            <t.icon size={22} strokeWidth={1.8} />
+            <span>{t.label}</span>
+          </Link>
+        ))}
+        <button type="button" onClick={() => setMobileMenuOpen(true)} aria-current={mobileMenuOpen ? 'page' : undefined}>
+          <Menu size={22} strokeWidth={1.8} />
+          <span>Todos</span>
         </button>
       </nav>
 
+
       {/* DRAWER COMPLETO MOBILE */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onClick={() => setMobileMenuOpen(false)} />
-          <div className="absolute inset-y-0 right-0 max-w-[300px] w-full kaxxa-os-sidebar kaxxa-os-drawer shadow-2xl p-5 flex flex-col justify-between z-10 overflow-y-auto">
+          <div className="absolute inset-0 w-full kaxxa-os-sidebar kaxxa-os-drawer p-5 pb-24 flex flex-col justify-between z-10 overflow-y-auto lg:inset-auto lg:top-[72px] lg:right-8 lg:w-[560px] lg:max-h-[calc(100vh-96px)] lg:rounded-3xl lg:pb-5 lg:border lg:border-[var(--kaxxa-border-strong)] lg:shadow-2xl">
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-[var(--kaxxa-border)] mb-4">
                 <KaxxaLogo size={22} textColor="text-[var(--kaxxa-ink)]" accentPulse={false} />
@@ -994,7 +934,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     <h4 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--kaxxa-muted)] px-2 mb-1.5">
                       {group.title}
                     </h4>
-                    <div className="flex flex-col gap-1">
+                    <div className="kxm-all">
                       {group.items.map(item => {
                         const active = isItemActive(item.href);
                         return (
@@ -1002,9 +942,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                             key={item.href}
                             href={item.href}
                             onClick={() => setMobileMenuOpen(false)}
-                            className={`kaxxa-os-nav-item ${active ? 'kaxxa-os-nav-item-active' : ''}`}
+                            aria-current={active ? "page" : undefined}
                           >
-                            <item.icon size={16} className={active ? 'text-[var(--kaxxa-accent)]' : 'text-[var(--kaxxa-muted)]'} />
+                            <item.icon size={20} strokeWidth={1.7} className={active ? "text-[var(--kaxxa-accent)]" : "text-[var(--kaxxa-ink)]"} />
                             <span>{item.label}</span>
                           </Link>
                         );

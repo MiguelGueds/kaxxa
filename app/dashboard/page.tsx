@@ -1302,8 +1302,81 @@ export default function DashboardPage() {
 
   return (
     <div className="ov pb-16">
+      {/* CELULAR: tela inicial simples — saldo, ações, atalhos, destaque do mês */}
+      <div className="kxm-home mb-6">
+        <Link href="/dashboard/transacoes" className="kxm-balance kxm-a-bal">
+          <span className="min-w-0">
+            <small>Saldo em contas</small>
+            <b>{isConcealed ? 'R$ •••••' : money(reconciledAccountsTotal)}</b>
+            <p>{accounts.length} {accounts.length === 1 ? 'conta' : 'contas'} · livre por dia {isConcealed ? '•••' : money(freePerDay)}</p>
+          </span>
+          <ChevronRight size={22} className="shrink-0 text-[var(--kaxxa-muted)]" />
+        </Link>
+
+        <div className="kxm-actions kxm-a-act">
+          <Link href="/dashboard/transacoes?novo=1" className="kxm-pill"><Plus size={17} strokeWidth={2.4} />Lançar</Link>
+          <Link href="/dashboard/consolidado" className="kxm-pill">Pagar</Link>
+          <Link href="/dashboard/cartoes" className="kxm-pill">Cartões</Link>
+        </div>
+
+        <nav className="kxm-tiles kxm-a-til" aria-label="Atalhos">
+          {[
+            { href: '/dashboard/consolidado', icon: Layers, label: 'Contas do mês' },
+            { href: '/dashboard/dividas', icon: Landmark, label: 'Dívidas' },
+            { href: '/dashboard/investimentos', icon: TrendingUp, label: 'Investi­mentos' },
+            { href: '/dashboard/terceiros', icon: Wallet, label: 'Terceiros' },
+            { href: '/dashboard/calendario', icon: Calendar, label: 'Calendário' },
+            { href: '/dashboard/metas', icon: Target, label: 'Hábitos' },
+          ].map(t => (
+            <Link key={t.href} href={t.href} className="kxm-tile">
+              <t.icon size={24} strokeWidth={1.7} />
+              <span>{t.label}</span>
+            </Link>
+          ))}
+        </nav>
+
+        <Link href="/dashboard/consolidado" className="kxm-hero kxm-a-hero">
+          <small>A pagar até o fim do mês</small>
+          <b>{isConcealed ? 'R$ •••' : money(dueTotal)}</b>
+          <p>
+            {dueThisMonth.length === 0
+              ? 'Nada pendente este mês'
+              : `${dueThisMonth.length} ${dueThisMonth.length === 1 ? 'conta' : 'contas'}${nextDue ? ` · próxima ${dayWord(nextDue.day)}` : ''}${overdueCount > 0 ? ` · ${overdueCount} atrasada${overdueCount > 1 ? 's' : ''}` : ''}`}
+          </p>
+          <span className="kxm-cta">Ver contas do mês <ArrowRight size={16} /></span>
+        </Link>
+
+        <section className="kxm-card kxm-a-month">
+          <h3>{MONTH_FULL[currentMonthIdx]}</h3>
+          <dl className="kxm-stats">
+            <div><dt>Gasto até agora</dt><dd>{isConcealed ? '•••' : money(currentPoint?.realized || 0)}</dd></div>
+            <div><dt>Previsto no mês</dt><dd>{isConcealed ? '•••' : money((currentPoint?.realized || 0) + (currentPoint?.provisioned || 0))}</dd></div>
+          </dl>
+        </section>
+
+        {dueThisMonth.length > 0 && (
+          <section className="kxm-card kxm-a-due">
+            <h3>Próximos vencimentos</h3>
+            <ul className="kxm-due">
+              {dueThisMonth.filter(d => !d.overdue).slice(0, 4).map(item => (
+                <li key={item.id}>
+                  <span className="d">{item.day}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[var(--kaxxa-ink)]">{item.name}</span>
+                    <small className="block truncate text-[12px] text-[var(--kaxxa-muted)]">{item.sub}</small>
+                  </span>
+                  <b className="font-semibold tabular-nums text-[var(--kaxxa-ink)]">{isConcealed ? '•••' : money(item.amount)}</b>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <h2 className="kxm-a-ana text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--kaxxa-muted)] pt-2">Análises</h2>
+      </div>
+
       <div className="flex flex-wrap items-center gap-2 pt-1 mb-6">
-        <h1 className="hidden lg:block text-[20px] font-semibold tracking-[-0.02em] text-[var(--kaxxa-ink)] mr-auto">Visão geral</h1>
+
         <div className="ov-month">
           <button type="button" onClick={goPrevPeriod} aria-label="Mês anterior"><ChevronLeft size={15} /></button>
           <span>{periodLabel}</span>
@@ -1312,11 +1385,11 @@ export default function DashboardPage() {
         {!isOnCurrentMonth && (
           <button type="button" className="ov-btn" onClick={() => { setSelectedYear(currentYear); setSelectedMonth(currentMonthIdx + 1); }}>Hoje</button>
         )}
-        <Link href="/dashboard/transacoes?novo=1" className="ov-primary"><Plus size={15} />Lançar</Link>
+        <Link href="/dashboard/transacoes?novo=1" className="ov-primary hidden"><Plus size={15} />Lançar</Link>
       </div>
 
       {/* RESUMO */}
-      <dl className="ov-sum">
+      <dl className="ov-sum hidden">
         <div>
           <dt>Disponível hoje</dt>
           <dd>{moneyParts(reconciledAccountsTotal)}</dd>
