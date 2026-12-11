@@ -8,6 +8,7 @@ import { PrivacyProvider, usePrivacy } from '@/app/contexts/PrivacyContext';
 import { supabase, performGlobalSignOut } from '@/lib/supabase';
 import {
   ChevronRight,
+  Layers,
   Menu,
   LayoutDashboard,
   Wallet,
@@ -358,6 +359,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       { href: "/dashboard", icon: LayoutDashboard, label: "Visão geral" },
     ] },
     { title: "Contas", icon: Wallet, items: [
+      { href: "/dashboard/consolidado", icon: Layers, label: "Consolidado do mês", short: "Consolidado" },
       { href: "/dashboard/transacoes", icon: Wallet, label: "Extrato e contas", short: "Extrato" },
       { href: "/dashboard/cartoes", icon: CreditCard, label: "Cartões e faturas", short: "Cartões" },
     ] },
@@ -450,6 +452,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
   const currentPageTitle = (() => {
     if (pathname === '/dashboard') return 'Visão geral';
+    if (pathname === "/dashboard/consolidado") return "Consolidado do mês";
     if (pathname === '/dashboard/transacoes') return 'Extrato e contas';
     if (pathname === '/dashboard/cartoes') return 'Cartões e faturas';
     if (pathname === '/dashboard/investimentos') return 'Investimentos';
