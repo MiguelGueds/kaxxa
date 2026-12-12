@@ -1105,8 +1105,8 @@ export default function DividasPage() {
         {/* Panorama: quanto você paga por mês em cada dívida e quando fica livre (só as suas) */}
         {debts.length > 0 && (
           <section className="ov-sec">
-            <header className="ov-head"><h2>Suas dívidas nos próximos meses</h2><span>só as suas · passe o mouse ou toque nas barras</span></header>
-            <DebtOutlook debts={debts} concealed={isConcealed} />
+            <header className="ov-head"><h2>Quando cada dívida acaba</h2><span>só as suas · toque numa dívida para abrir</span></header>
+            <DebtOutlook debts={debts} concealed={isConcealed} onOpen={d => setViewingHistoryDebt(d)} />
           </section>
         )}
 

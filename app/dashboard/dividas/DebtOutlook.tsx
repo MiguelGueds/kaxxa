@@ -1,12 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { SERIES_PALETTE } from '../OverviewCharts';
+import { useMemo } from 'react';
 
 /*
-  Panorama das dívidas para os próximos meses, só as suas (sem as pagas por terceiros):
-  - Parcelas por mês: barras empilhadas por dívida, mostrando quando cada uma acaba.
-  - Saldo devedor: quanto ainda falta pagar no fim de cada mês, até zerar.
+  Linha do tempo das dívidas (só as suas): uma barra por dívida, do mês da 1ª parcela até o da última.
+  O pedaço já pago fica em verde, uma linha marca "hoje" e cada barra diz quando a dívida acaba.
 */
 
 export type OutlookDebt = {
@@ -21,181 +19,101 @@ export type OutlookDebt = {
   isThirdPartyResponsibility?: boolean;
 };
 
-const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MONTHS_FULL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const label = (idx: number) => `${MONTHS[idx % 12]}/${String(Math.floor(idx / 12)).slice(2)}`;
+const brl = (v: number, concealed: boolean) =>
+  concealed ? '•••' : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function useWidth(): [React.RefObject<HTMLDivElement>, number] {
-  const ref = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(0);
-  useEffect(() => {
-    if (!ref.current) return;
-    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
-    ro.observe(ref.current);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w];
-}
-
-const niceTop = (v: number) => {
-  if (v <= 0) return 100;
-  const p = Math.pow(10, Math.floor(Math.log10(v)));
-  return Math.ceil(v / p / 0.5) * 0.5 * p;
-};
-const brl = (v: number, concealed: boolean, d = 2) =>
-  concealed ? '•••' : v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
-const compact = (v: number, concealed: boolean) =>
-  concealed ? '•••' : v >= 1000 ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}k` : v.toFixed(0);
-
-export default function DebtOutlook({ debts, concealed }: { debts: OutlookDebt[]; concealed: boolean }) {
-  const [view, setView] = useState<'monthly' | 'balance'>('monthly');
-  const [hover, setHover] = useState<number | null>(null);
-  const [ref, W] = useWidth();
-
+export default function DebtOutlook<D extends OutlookDebt>({ debts, concealed, onOpen }: { debts: D[]; concealed: boolean; onOpen?: (d: D) => void }) {
   const data = useMemo(() => {
     const now = new Date();
-    const curIdx = now.getFullYear() * 12 + now.getMonth();
-    const own = debts.filter(d => d.status === 'ACTIVE' && !d.isThirdPartyResponsibility && d.monthlyPayment > 0 && d.totalInstallments > 0 && d.totalInstallments > d.paidInstallments);
-    const plans = own.map(d => {
-      const [sy, sm] = (d.startDate || '').split('-').map(Number);
-      const startIdx = sy && sm ? sy * 12 + sm - 1 : curIdx;
-      const from = Math.max(0, startIdx - curIdx);
-      const remaining = d.totalInstallments - d.paidInstallments;
-      return { d, from, to: from + remaining - 1 };
-    });
-    const lastMonth = plans.reduce((m, p) => Math.max(m, p.to), 0);
-    const n = Math.max(12, Math.min(48, lastMonth + 2));
-    // As 5 maiores parcelas ganham cor própria; o resto vira "Outras".
-    const ranked = [...plans].sort((a, b) => b.d.monthlyPayment - a.d.monthlyPayment);
-    const named = ranked.slice(0, 5);
-    const series = [
-      ...named.map((p, i) => ({ key: p.d.id, label: p.d.name, color: SERIES_PALETTE[i % SERIES_PALETTE.length] })),
-      ...(ranked.length > 5 ? [{ key: '__other', label: 'Outras', color: 'var(--kx-cat-other)' }] : []),
-    ];
-    const keyOf = (id: string) => (named.some(p => p.d.id === id) ? id : '__other');
-    let balance = own.reduce((t, d) => t + d.currentBalance, 0);
-    const points = Array.from({ length: n }, (_, i) => {
-      const idx = curIdx + i;
-      const by: Record<string, number> = {};
-      let total = 0;
-      plans.forEach(p => {
-        if (i < p.from || i > p.to) return;
-        const k = keyOf(p.d.id);
-        by[k] = (by[k] || 0) + p.d.monthlyPayment;
-        total += p.d.monthlyPayment;
-      });
-      balance = Math.max(0, balance - total);
-      const ending = plans.filter(p => p.to === i).map(p => p.d.name);
-      return { idx, y: Math.floor(idx / 12), m: idx % 12, by, total, balance, ending };
-    });
-    const startBalance = own.reduce((t, d) => t + d.currentBalance, 0);
-    const payoff = plans.length ? points[Math.min(points.length - 1, lastMonth)] : null;
-    return { points, series, startBalance, payoff, count: own.length };
+    const cur = now.getFullYear() * 12 + now.getMonth();
+    const rows = debts
+      .filter(d => d.status === 'ACTIVE' && !d.isThirdPartyResponsibility && d.monthlyPayment > 0 && d.totalInstallments > 0 && d.totalInstallments > d.paidInstallments)
+      .map(d => {
+        const [sy, sm] = (d.startDate || '').split('-').map(Number);
+        const remaining = d.totalInstallments - d.paidInstallments;
+        // Sem data de início: considera que a próxima parcela é a deste mês.
+        const start = sy && sm ? sy * 12 + sm - 1 : cur - d.paidInstallments;
+        const nextIdx = Math.max(cur, start + d.paidInstallments);
+        const end = nextIdx + remaining - 1;
+        return { d, start: Math.min(start, nextIdx - d.paidInstallments), paidUntil: nextIdx, end, remaining, future: start > cur };
+      })
+      .sort((a, b) => a.end - b.end);
+    if (rows.length === 0) return null;
+    const from = Math.min(cur, ...rows.map(r => r.start));
+    const to = Math.max(cur + 6, ...rows.map(r => r.end)) + 1;
+    const span = Math.max(1, to - from);
+    const monthly = rows.filter(r => !r.future).reduce((t, r) => t + r.d.monthlyPayment, 0);
+    const last = rows[rows.length - 1].end;
+    // Marcas de ano no eixo (no máximo ~7).
+    const firstYear = Math.ceil(from / 12);
+    const lastYear = Math.floor(to / 12);
+    const years = Array.from({ length: Math.max(0, lastYear - firstYear + 1) }, (_, i) => firstYear + i);
+    const step = Math.max(1, Math.ceil(years.length / 7));
+    return { cur, rows, from, span, monthly, last, years: years.filter((_, i) => i % step === 0) };
   }, [debts]);
 
-  if (data.count === 0) {
+  if (!data) {
     return <p className="py-10 text-center text-[14px] text-[var(--kaxxa-muted)]">Nenhuma dívida parcelada em aberto no seu nome.</p>;
   }
 
-  const { points, series } = data;
-  const H = 240, L = 46, R = 10, T = 20, B = 30;
-  const n = points.length;
-  const slot = W > 0 ? (W - L - R) / n : 0;
-  const bw = Math.max(4, Math.min(26, slot * 0.62));
-  const cx = (i: number) => L + slot * i + slot / 2;
-  const top = niceTop(view === 'monthly' ? Math.max(...points.map(p => p.total)) * 1.08 : Math.max(data.startBalance, 1) * 1.05);
-  const y = (v: number) => T + ((top - v) / top) * (H - T - B);
-  const labelEvery = n > 30 ? 6 : n > 18 ? 3 : 2;
-  const hp = hover !== null ? points[hover] : null;
-  const first = points[0];
-  const in12 = points[Math.min(11, n - 1)];
-  const balancePath = [`M${cx(0)},${y(data.startBalance)}`, ...points.map((p, i) => `L${cx(i)},${y(p.balance)}`)].join(' ');
+  const pos = (idx: number) => ((idx - data.from) / data.span) * 100;
+  const today = pos(data.cur);
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[13.5px] text-[var(--kaxxa-muted)]">
-          {view === 'monthly' ? (
-            <>Hoje: <b className="text-[var(--kaxxa-ink)]">R$ {brl(first.total, concealed)}/mês</b> · em {MONTHS[in12.m].toLowerCase()}/{String(in12.y).slice(2)}: <b className="text-[var(--kaxxa-ink)]">R$ {brl(in12.total, concealed)}/mês</b></>
-          ) : (
-            <>Livre das dívidas parceladas em <b className="text-[var(--kaxxa-ink)]">{data.payoff ? `${MONTHS_FULL[data.payoff.m]} de ${data.payoff.y}` : '—'}</b></>
-          )}
-        </p>
-        <div className="ov-seg !rounded-full !p-1" role="group" aria-label="Tipo de gráfico">
-          {([['monthly', 'Parcelas por mês'], ['balance', 'Saldo devedor']] as const).map(([k, l]) => (
-            <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className="!h-8 !px-3.5 !rounded-full !text-[13px]">{l}</button>
-          ))}
-        </div>
+    <div className="space-y-4">
+      <p className="text-[14px] text-[var(--kaxxa-muted)]">
+        Hoje você paga <b className="text-[var(--kaxxa-ink)] tabular-nums">R$ {brl(data.monthly, concealed)}/mês</b> em parcelas ·
+        livre de todas em <b className="text-[var(--kaxxa-ink)]">{MONTHS_FULL[data.last % 12]} de {Math.floor(data.last / 12)}</b>
+      </p>
+
+      <ul className="space-y-3.5">
+        {data.rows.map(r => {
+          const paidPct = (r.d.paidInstallments / r.d.totalInstallments) * 100;
+          return (
+            <li key={r.d.id}>
+              <button type="button" onClick={() => onOpen?.(r.d)} className="w-full text-left group" title="Abrir dívida">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[14.5px] font-medium text-[var(--kaxxa-ink)] group-hover:text-[var(--kaxxa-accent)]">{r.d.name}</span>
+                    <span className="block text-[12.5px] text-[var(--kaxxa-muted)] tabular-nums">
+                      R$ {brl(r.d.monthlyPayment, concealed)}/mês · {r.d.paidInstallments} de {r.d.totalInstallments} pagas
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-[13px] font-semibold text-[var(--kaxxa-ink)]">{r.future ? `começa ${label(r.start)}` : `acaba ${label(r.end)}`}</span>
+                    <span className="block text-[12px] text-[var(--kaxxa-muted)]">{r.future ? `acaba ${label(r.end)}` : `${r.remaining} ${r.remaining === 1 ? 'parcela' : 'parcelas'}`}</span>
+                  </span>
+                </div>
+                <div className="relative mt-1.5 h-3 rounded-full bg-[var(--kx-track)]">
+                  <span
+                    className="absolute inset-y-0 rounded-full overflow-hidden"
+                    style={{ left: `${pos(r.start)}%`, width: `${Math.max(1.5, pos(r.end + 1) - pos(r.start))}%`, background: 'color-mix(in srgb, var(--kx-cat-1) 30%, transparent)' }}
+                  >
+                    <span className="absolute inset-y-0 left-0" style={{ width: `${paidPct}%`, background: 'var(--kx-good)' }} />
+                  </span>
+                  <span className="absolute -top-1 -bottom-1 w-[2px] rounded-full bg-[var(--kaxxa-ink)] opacity-60" style={{ left: `${today}%` }} aria-hidden />
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {/* Eixo do tempo */}
+      <div className="relative h-5 text-[11.5px] text-[var(--kaxxa-muted)] tabular-nums" aria-hidden>
+        {data.years.map(y => (
+          <span key={y} className="absolute -translate-x-1/2" style={{ left: `${pos(y * 12)}%` }}>{y}</span>
+        ))}
       </div>
 
-      <div ref={ref} className="relative w-full" style={{ height: H }} onMouseLeave={() => setHover(null)}>
-        {W > 0 && (
-          <svg width={W} height={H} className="block overflow-visible" role="img" aria-label={view === 'monthly' ? 'Parcelas por mês nos próximos meses' : 'Saldo devedor nos próximos meses'}>
-            {[0, top / 2, top].map(t => (
-              <g key={t}>
-                <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} style={{ stroke: 'var(--kx-grid)' }} />
-                <text x={L - 8} y={y(t) + 4} textAnchor="end" className="ov-ax">{compact(t, concealed)}</text>
-              </g>
-            ))}
-            {view === 'monthly'
-              ? points.map((p, i) => {
-                  let acc = 0;
-                  const segs = series.map(s => {
-                    const from = acc;
-                    acc += p.by[s.key] || 0;
-                    return { s, from, to: acc };
-                  }).filter(g => g.to > g.from);
-                  return (
-                    <g key={p.idx} style={{ opacity: hover !== null && hover !== i ? 0.45 : 1, transition: 'opacity .15s' }}>
-                      {segs.map((g, j) => (
-                        <rect key={g.s.key} x={cx(i) - bw / 2} y={y(g.to)} width={bw} height={Math.max(0, y(g.from) - y(g.to) - (j > 0 ? 1.5 : 0))} rx={j === segs.length - 1 ? 3 : 0} style={{ fill: g.s.color }} />
-                      ))}
-                      {p.ending.length > 0 && <circle cx={cx(i)} cy={y(p.total) - 7} r={3} style={{ fill: 'var(--kx-good)' }} />}
-                    </g>
-                  );
-                })
-              : (
-                <>
-                  <path d={`${balancePath} L${cx(n - 1)},${y(0)} L${cx(0)},${y(0)} Z`} style={{ fill: 'var(--kx-cat-1)', opacity: 0.1 }} />
-                  <path d={balancePath} fill="none" strokeWidth={2.4} strokeLinejoin="round" style={{ stroke: 'var(--kx-cat-1)' }} />
-                  {hover !== null && <circle cx={cx(hover)} cy={y(points[hover].balance)} r={4.5} style={{ fill: 'var(--kx-cat-1)' }} />}
-                </>
-              )}
-            {points.map((p, i) =>
-              i % labelEvery === 0 ? (
-                <text key={p.idx} x={cx(i)} y={H - 10} textAnchor="middle" className="ov-ax">{p.m === 0 || i === 0 ? `${MONTHS[p.m]} ${String(p.y).slice(2)}` : MONTHS[p.m]}</text>
-              ) : null
-            )}
-            <rect x={L} y={0} width={Math.max(0, W - L - R)} height={H} fill="transparent"
-              onMouseMove={e => {
-                const box = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-                setHover(Math.max(0, Math.min(n - 1, Math.floor((e.clientX - box.left - L) / Math.max(slot, 1)))));
-              }} />
-          </svg>
-        )}
-        {hp && hover !== null && (
-          <div className="ov-tip" style={{ left: Math.max(0, Math.min(W - 240, cx(hover) + 12)), top: 4 }}>
-            <p className="ov-tip-h">{MONTHS_FULL[hp.m]} de {hp.y}</p>
-            {view === 'monthly' ? (
-              <>
-                {series.map(s => (hp.by[s.key] || 0) > 0 && (
-                  <p key={s.key}><span><i style={{ background: s.color }} />{s.label}</span><b>R$ {brl(hp.by[s.key], concealed)}</b></p>
-                ))}
-                <p><span><i style={{ background: 'var(--kaxxa-ink)' }} />Total do mês</span><b>R$ {brl(hp.total, concealed)}</b></p>
-                {hp.ending.length > 0 && <p><span><i style={{ background: 'var(--kx-good)' }} />Última parcela</span><b>{hp.ending.join(', ')}</b></p>}
-              </>
-            ) : (
-              <p><span><i style={{ background: 'var(--kx-cat-1)' }} />Ainda vai faltar</span><b>R$ {brl(hp.balance, concealed)}</b></p>
-            )}
-          </div>
-        )}
+      <div className="ov-legend">
+        <span><i className="ov-sw" style={{ background: 'var(--kx-good)' }} />já pago</span>
+        <span><i className="ov-sw" style={{ background: 'color-mix(in srgb, var(--kx-cat-1) 30%, transparent)' }} />falta pagar</span>
+        <span><i className="ov-sw" style={{ background: 'var(--kaxxa-ink)', opacity: 0.6, width: 3 }} />hoje</span>
       </div>
-
-      {view === 'monthly' && (
-        <div className="ov-legend">
-          {series.map(s => <span key={s.key}><i className="ov-sw" style={{ background: s.color }} />{s.label}</span>)}
-          <span><i className="ov-sw rounded-full" style={{ background: 'var(--kx-good)' }} />mês da última parcela</span>
-        </div>
-      )}
     </div>
   );
 }
