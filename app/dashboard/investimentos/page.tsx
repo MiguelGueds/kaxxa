@@ -478,6 +478,16 @@ export default function InvestimentosPage() {
   });
 
   // Navegação limpa: apenas Carteira | Metas & Proventos | Lançamentos
+  const [dividendTxs, setDividendTxs] = useState<{ date: string; amount: number }[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      return (transactionsService.getCachedTransactions() || [])
+        .filter(t => t.type === 'INCOME' && t.date && /dividendo|dividend|rendimento|jcp|provento|lucro|bonifica/i.test(`${t.category_name || ''} ${t.description || ''}`))
+        .map(t => ({ date: String(t.date), amount: Math.abs(Number(t.amount || 0)) }));
+    } catch {
+      return [];
+    }
+  });
   const [activeView, setActiveView] = useState<'CARTEIRA' | 'METAS' | 'LANCAMENTOS'>('CARTEIRA');
   const [classFilter, setClassFilter] = useState<
     'ALL' | 'TESOURO' | 'RENDA_FIXA' | 'FIIS' | 'ACOES' | 'EXTERIOR' | 'CRIPTO'
@@ -613,20 +623,20 @@ export default function InvestimentosPage() {
       try {
         const [dbInvs, dbTxs] = await Promise.all([
           investmentsService.fetchInvestments(),
-          transactionsService.fetchTransactions(250),
+          transactionsService.fetchTransactions(5000),
         ]);
         if (!active) return;
 
         if (dbTxs && dbTxs.length > 0) {
-          const txDiv = dbTxs
-            .filter(
-              t =>
-                t.type === 'INCOME' &&
-                ((t.category_name && /dividendo|dividend|rendimento|jcp|provento|lucro|bonifica/i.test(t.category_name)) ||
-                  (t.description && /dividendo|dividend|rendimento|jcp|provento|lucro|bonifica/i.test(t.description)))
-            )
-            .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+          const divTxs = dbTxs.filter(
+            t =>
+              t.type === 'INCOME' &&
+              ((t.category_name && /dividendo|dividend|rendimento|jcp|provento|lucro|bonifica/i.test(t.category_name)) ||
+                (t.description && /dividendo|dividend|rendimento|jcp|provento|lucro|bonifica/i.test(t.description)))
+          );
+          const txDiv = divTxs.reduce((sum, t) => sum + Number(t.amount || 0), 0);
           setTransactionDividends(txDiv);
+          setDividendTxs(divTxs.filter(t => t.date).map(t => ({ date: String(t.date), amount: Math.abs(Number(t.amount || 0)) })));
         }
 
         if (dbInvs) {
@@ -1793,85 +1803,20 @@ export default function InvestimentosPage() {
       {activeView === 'CARTEIRA' && (
         <section className="space-y-5 kaxxa-reveal">
           <InvestCharts
-            assets={enrichedInvestments.map(i => ({ name: i.ticker || i.name, institution: i.institution, invested: i.totalInvested, balance: i.effectiveBalance, dividends: i.totalDividendsReceived || 0 }))}
+            assets={enrichedInvestments.map(i => ({
+              name: i.ticker || i.name,
+              institution: i.institution,
+              classKey: i.category === 'TESOURO_DIRETO' ? 'TESOURO' : i.macroType === 'FIXA' ? 'RENDA_FIXA' : i.category === 'FIIS' ? 'FIIS' : i.category === 'ACOES' ? 'ACOES' : i.category === 'CRIPTO' ? 'CRIPTO' : 'EXTERIOR',
+              invested: i.totalInvested,
+              balance: i.effectiveBalance,
+              createdAt: i.createdAt,
+            }))}
             history={equityEvolutionSeries}
-            avgAporte={annualAportesData.avgMonthly}
-            monthlyYield={totalMonthlyEstimatedIncome}
+            dividends={dividendTxs}
+            cdi={market.cdi}
+            ipca={market.ipca12m}
             concealed={isConcealed}
-          >
-            {/* Gráfico 2 (4 cols): Composição por Classe (Donut) */}
-            <div className="lg:col-span-4 kaxxa-card p-4 sm:p-5 flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
-                  <PieChart size={14} className="kaxxa-accent-text" />
-                  <span>Composição</span>
-                </h2>
-                <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">
-                  {consolidatedAssets.length} {consolidatedAssets.length === 1 ? 'ativo' : 'ativos'}
-                </span>
-              </div>
-
-              {compositionDonut.length === 0 ? (
-                <div className="flex-1 flex items-center justify-center text-xs text-[var(--kaxxa-muted)] py-6">
-                  Sem ativos ainda
-                </div>
-              ) : (
-                <div className="flex items-center gap-4">
-                  <svg viewBox="0 0 36 36" className="w-28 h-28 -rotate-90 shrink-0">
-                    <circle
-                      cx="18"
-                      cy="18"
-                      r="14"
-                      fill="none"
-                      stroke="var(--kaxxa-surface-muted)"
-                      strokeWidth="4.2"
-                    />
-                    {compositionDonut.map(seg => (
-                      <circle
-                        key={seg.key}
-                        cx="18"
-                        cy="18"
-                        r="14"
-                        fill="none"
-                        stroke={seg.color}
-                        strokeWidth="4.2"
-                        strokeDasharray={seg.dashArray}
-                        strokeDashoffset={seg.dashOffset}
-                        pathLength={100}
-                        className="cursor-pointer transition-opacity hover:opacity-80"
-                        onClick={() => setClassFilter(classFilter === seg.key ? 'ALL' : seg.key)}
-                      />
-                    ))}
-                  </svg>
-
-                  <div className="space-y-1.5 flex-1 min-w-0">
-                    {compositionDonut.slice(0, 6).map(seg => (
-                      <button
-                        key={seg.key}
-                        type="button"
-                        onClick={() => setClassFilter(classFilter === seg.key ? 'ALL' : seg.key)}
-                        className="w-full flex items-center justify-between gap-1.5 text-[11px] text-left group"
-                      >
-                        <span className="flex items-center gap-1.5 min-w-0">
-                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
-                          <span className="text-[var(--kaxxa-muted)] group-hover:text-[var(--kaxxa-ink)] truncate">
-                            {seg.label}
-                          </span>
-                        </span>
-                        <span className="font-semibold text-[var(--kaxxa-ink)] tabular-nums shrink-0">
-                          {seg.pct.toFixed(0)}%
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="text-[11px] text-[var(--kaxxa-muted)] pt-2 border-t border-[var(--kaxxa-border)]">
-                Clique em uma classe para filtrar a tabela
-              </div>
-            </div>
-          </InvestCharts>
+          />
 
           {/* BLOCO DE GRÁFICOS EXECUTIVOS: LINHA 1 (EVOLUÇÃO + COMPOSIÇÃO) & LINHA 2 (APORTES NO ANO EM DESTAQUE) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">

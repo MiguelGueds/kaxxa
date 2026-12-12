@@ -399,20 +399,8 @@ export default function DashboardPage() {
 
     load();
 
+    // Atualiza só com os dados novos da nuvem: pintar antes com o cache fazia os totais piscarem.
     const handleSilentRefresh = () => {
-      const uid = getCurrentCachedUserId();
-      if (uid) {
-        const live = readLiveServiceSnapshot(uid);
-        if (live && active) {
-          memoryDashboardSnapshot = live;
-          setAccounts(live.accounts);
-          setDebts(live.debts);
-          setInvestments(live.investments);
-          setTransactions(live.transactions);
-          setCards(live.cards);
-          setCardExpenses(live.cardExpenses);
-        }
-      }
       load();
     };
 

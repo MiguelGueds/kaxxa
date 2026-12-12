@@ -1,35 +1,50 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Breakdown, toSlices } from '../OverviewCharts';
+import { Breakdown, toSlices, SERIES_PALETTE } from '../OverviewCharts';
 
-/* Análises da carteira: avanço do patrimônio, de onde ele vem, instituições e rendimento por ativo. */
+/* Análise da carteira: evolução do patrimônio, rentabilidade x CDI/IPCA, alocação e proventos. */
 
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const MONTHS_FULL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+/** Cor fixa por classe (a cor segue a classe, não a posição). */
+const CLASS_ORDER = ['TESOURO', 'RENDA_FIXA', 'FIIS', 'ACOES', 'EXTERIOR', 'CRIPTO'] as const;
+export type ClassKey = (typeof CLASS_ORDER)[number];
+const CLASS_LABEL: Record<ClassKey, string> = {
+  TESOURO: 'Tesouro Direto',
+  RENDA_FIXA: 'Renda fixa',
+  FIIS: 'FIIs',
+  ACOES: 'Ações',
+  EXTERIOR: 'Exterior e ETFs',
+  CRIPTO: 'Cripto',
+};
 
 export interface ChartAsset {
   name: string;
   institution: string;
+  classKey: ClassKey;
   invested: number;
   balance: number;
-  dividends: number;
+  createdAt?: string;
 }
 
 interface Props {
   assets: ChartAsset[];
-  /** Patrimônio no fim de cada um dos últimos 12 meses (o último é hoje). */
+  /** Patrimônio e aplicado no fim de cada um dos últimos 12 meses (o último é hoje). */
   history: { label: string; equity: number; applied: number }[];
-  avgAporte: number;
-  monthlyYield: number;
+  /** Proventos recebidos (lançamentos de dividendos, JCP, rendimentos), com data. */
+  dividends: { date: string; amount: number }[];
+  cdi: number;
+  ipca: number;
   concealed: boolean;
-  /** Card extra que entra na linha das roscas (composição por classe). */
-  children?: React.ReactNode;
 }
 
 const brl = (v: number, concealed: boolean, digits = 2) =>
   concealed ? 'R$ •••' : `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 const compact = (v: number, concealed: boolean) =>
   concealed ? '•••' : Math.abs(v) >= 1000 ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: Math.abs(v) >= 10000 ? 0 : 1 })}k` : v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+const pct = (v: number, digits = 2) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(digits).replace('.', ',')}%`;
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -46,7 +61,7 @@ function useWidth() {
 }
 
 function niceTop(max: number) {
-  if (max <= 0) return 1000;
+  if (max <= 0) return 100;
   const raw = max / 3;
   const mag = Math.pow(10, Math.floor(Math.log10(raw)));
   const n = raw / mag;
@@ -54,194 +69,268 @@ function niceTop(max: number) {
   return step * Math.ceil(max / step);
 }
 
-export default function InvestCharts({ assets, history, avgAporte, monthlyYield, concealed, children }: Props) {
+function topRounded(x: number, y: number, w: number, h: number, r = 4) {
+  const rr = Math.min(r, h, w / 2);
+  return `M${x},${y + h} V${y + rr} Q${x},${y} ${x + rr},${y} H${x + w - rr} Q${x + w},${y} ${x + w},${y + rr} V${y + h} Z`;
+}
+
+function Card({ title, sub, right, children, className = '' }: { title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  return (
+    <section className={`kaxxa-card p-4 sm:p-5 ${className}`}>
+      <header className="flex flex-wrap items-start justify-between gap-2 mb-3">
+        <div>
+          <h2 className="text-[15px] font-semibold text-[var(--kaxxa-ink)]">{title}</h2>
+          {sub && <p className="text-[12px] text-[var(--kaxxa-muted)] mt-0.5">{sub}</p>}
+        </div>
+        {right}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+export default function InvestCharts({ assets, history, dividends, cdi, ipca, concealed }: Props) {
+  const [allocBy, setAllocBy] = useState<'class' | 'asset' | 'inst'>('class');
+  if (assets.length === 0) return null;
+
   const invested = assets.reduce((t, a) => t + a.invested, 0);
   const balance = assets.reduce((t, a) => t + a.balance, 0);
-  const dividends = assets.reduce((t, a) => t + a.dividends, 0);
   const gain = balance - invested;
+  const ret = invested > 0 ? (gain / invested) * 100 : 0;
 
-  // Avanço: média de crescimento por mês nos últimos 12 meses e projeção para os próximos 12.
-  const first = history.find(h => h.equity > 0);
-  const months = first ? history.length - 1 - history.indexOf(first) : 0;
-  const avgAdvance = first && months > 0 ? (balance - first.equity) / months : 0;
-  const rate = balance > 0 ? monthlyYield / balance : 0;
-  const now = new Date();
-  const projection: { label: string; withAporte: number; onlyYield: number }[] = [];
-  let a = balance;
-  let b = balance;
-  for (let i = 1; i <= 12; i++) {
-    a = a * (1 + rate) + avgAporte;
-    b = b * (1 + rate);
-    const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
-    projection.push({ label: `${MONTHS[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`, withAporte: a, onlyYield: b });
-  }
+  // Mesmo período para comparar: prazo médio das aplicações, ponderado pelo valor aplicado.
+  const now = Date.now();
+  const weightedDays = invested > 0
+    ? assets.reduce((t, a) => t + a.invested * Math.max(0, (now - (a.createdAt ? new Date(a.createdAt).getTime() : now)) / 86400000), 0) / invested
+    : 0;
+  const years = weightedDays / 365;
+  const cdiRet = (Math.pow(1 + cdi / 100, years) - 1) * 100;
+  const ipcaRet = (Math.pow(1 + ipca / 100, years) - 1) * 100;
+  const pctOfCdi = cdiRet > 0.01 ? (ret / cdiRet) * 100 : null;
+  const periodLabel = weightedDays < 45 ? `${Math.max(1, Math.round(weightedDays))} dias` : weightedDays < 730 ? `${Math.round(weightedDays / 30.4)} meses` : `${(weightedDays / 365).toFixed(1).replace('.', ',')} anos`;
 
-  const origin = [
-    { name: 'Você aplicou', amount: invested, pct: 0, color: 'var(--kx-cat-1)' },
-    ...(gain > 0 ? [{ name: 'Rendimento', amount: gain, pct: 0, color: 'var(--kx-cat-2)' }] : []),
-    ...(dividends > 0 ? [{ name: 'Proventos recebidos', amount: dividends, pct: 0, color: 'var(--kx-cat-3)' }] : []),
-  ].filter(i => i.amount > 0);
-  const originTotal = origin.reduce((t, i) => t + i.amount, 0);
-  origin.forEach(i => (i.pct = originTotal ? (i.amount / originTotal) * 100 : 0));
+  // Alocação
+  const byClass = (() => {
+    const sums = new Map<ClassKey, number>();
+    assets.forEach(a => sums.set(a.classKey, (sums.get(a.classKey) || 0) + a.balance));
+    const total = Array.from(sums.values()).reduce((t, v) => t + v, 0);
+    const items = CLASS_ORDER.map((k, i) => ({ name: CLASS_LABEL[k], amount: sums.get(k) || 0, pct: total ? ((sums.get(k) || 0) / total) * 100 : 0, color: SERIES_PALETTE[i % SERIES_PALETTE.length] }))
+      .filter(i => i.amount > 0)
+      .sort((a, b) => b.amount - a.amount);
+    return { items, total };
+  })();
+  const byAsset = toSlices(assets.map(a => ({ name: a.name, amount: a.balance })), 6);
+  const byInst = toSlices(assets.map(a => ({ name: a.institution || 'Sem instituição', amount: a.balance })), 5);
+  const alloc = allocBy === 'class' ? byClass : allocBy === 'asset' ? byAsset : byInst;
 
-  const byInstitution = toSlices(assets.map(x => ({ name: x.institution || 'Sem instituição', amount: x.balance })), 5);
-
-  const perAsset = assets
-    .filter(x => x.invested > 0)
-    .map(x => ({ name: x.name, gain: x.balance - x.invested, pct: ((x.balance - x.invested) / x.invested) * 100 }))
-    .filter(x => Math.abs(x.gain) >= 0.01)
-    .sort((x, y) => y.gain - x.gain);
-  const shown = perAsset.length > 8 ? [...perAsset.slice(0, 5), ...perAsset.slice(-3)] : perAsset;
-  const maxAbs = Math.max(1, ...shown.map(x => Math.abs(x.gain)));
-
-  if (assets.length === 0) return null;
+  // Proventos dos últimos 12 meses
+  const today = new Date();
+  const divMonths = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(today.getFullYear(), today.getMonth() - 11 + i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const value = dividends.filter(x => x.date.slice(0, 7) === key).reduce((t, x) => t + x.amount, 0);
+    return { key, label: MONTHS[d.getMonth()], full: `${MONTHS_FULL[d.getMonth()]} de ${d.getFullYear()}`, value };
+  });
+  const div12 = divMonths.reduce((t, m) => t + m.value, 0);
+  const divActive = divMonths.filter(m => m.value > 0).length;
+  const yieldOnCost = invested > 0 ? (div12 / invested) * 100 : 0;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-      <div className="lg:col-span-12 kaxxa-card p-4 sm:p-5 space-y-4">
-        <header className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Avanço do patrimônio</h2>
-            <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5">Últimos 12 meses e projeção dos próximos 12, mantendo o rendimento atual e o seu aporte médio</p>
-          </div>
-        </header>
-        <div className="kx-inv-kpis">
-          <div><span>Avanço médio por mês</span><b style={{ color: avgAdvance >= 0 ? 'var(--kx-good)' : 'var(--kx-warn)' }}>{avgAdvance >= 0 ? '+' : '−'}{brl(Math.abs(avgAdvance), concealed)}</b></div>
-          <div><span>Aporte médio por mês</span><b>{brl(avgAporte, concealed)}</b></div>
-          <div><span>Rendimento estimado por mês</span><b>{brl(monthlyYield, concealed)}</b></div>
-          <div><span>Em 12 meses (com aportes)</span><b>{brl(projection[11]?.withAporte || balance, concealed, 0)}</b></div>
+      {/* Evolução do patrimônio */}
+      <Card className="lg:col-span-12" title="Evolução do patrimônio" sub="Fim de cada mês, nos últimos 12 meses: quanto você aplicou e quanto a carteira ganhou em cima disso">
+        <div className="kx-inv-kpis mb-4">
+          <div><span>Patrimônio</span><b>{brl(balance, concealed)}</b></div>
+          <div><span>Valor aplicado</span><b>{brl(invested, concealed)}</b></div>
+          <div><span>Ganho de capital</span><b style={{ color: gain >= 0 ? 'var(--kx-good)' : 'var(--kx-warn)' }}>{gain >= 0 ? '+' : '−'}{brl(Math.abs(gain), concealed)}</b></div>
+          <div><span>Rentabilidade</span><b style={{ color: ret >= 0 ? 'var(--kx-good)' : 'var(--kx-warn)' }}>{ret >= 0 ? '▲' : '▼'} {pct(ret)}</b></div>
         </div>
-        <AdvanceChart history={history} projection={projection} concealed={concealed} />
+        <EquityColumns history={history} concealed={concealed} />
         <div className="ov-legend">
-          <span><i className="ov-line" style={{ borderColor: 'var(--kx-cat-1)', borderTopWidth: 2 }} />Patrimônio</span>
-          <span><i className="ov-line" style={{ borderColor: 'var(--kaxxa-muted)', borderTopStyle: 'dashed' }} />Total aplicado</span>
-          <span><i className="ov-line" style={{ borderColor: 'var(--kx-cat-1)', borderTopStyle: 'dashed', borderTopWidth: 2 }} />Projeção com aportes</span>
-          <span><i className="ov-line" style={{ borderColor: 'var(--kx-cat-2)', borderTopStyle: 'dotted', borderTopWidth: 2 }} />Projeção só rendendo</span>
+          <span><i className="ov-sw" style={{ background: 'var(--kx-cat-1)' }} />Valor aplicado</span>
+          <span><i className="ov-sw" style={{ background: 'var(--kx-cat-2)' }} />Ganho de capital</span>
+          <span><i className="ov-sw" style={{ background: 'transparent', outline: '1.5px dashed var(--kx-warn)' }} />Perda</span>
         </div>
-      </div>
+      </Card>
 
-      {children}
+      {/* Alocação */}
+      <Card
+        className="lg:col-span-7"
+        title="Alocação da carteira"
+        sub="Como o seu patrimônio está dividido hoje"
+        right={
+          <div className="ov-seg" role="group" aria-label="Agrupar por">
+            {([['class', 'Classe'], ['asset', 'Ativo'], ['inst', 'Instituição']] as const).map(([k, l]) => (
+              <button key={k} type="button" aria-pressed={allocBy === k} onClick={() => setAllocBy(k)}>{l}</button>
+            ))}
+          </div>
+        }
+      >
+        <Breakdown items={alloc.items} total={alloc.total} concealed={concealed} caption="patrimônio" emptyText="Nenhuma aplicação." />
+      </Card>
 
-      <div className="lg:col-span-4 kaxxa-card p-4 sm:p-5">
-        <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">De onde vem seu patrimônio</h2>
-        <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5 mb-2">
-          {gain >= 0 ? `Para cada R$ 100 aplicados, a carteira já rendeu R$ ${concealed ? '•••' : invested > 0 ? ((gain / invested) * 100).toFixed(2).replace('.', ',') : '0'}` : `A carteira está ${brl(Math.abs(gain), concealed)} abaixo do que você aplicou`}
-        </p>
-        <Breakdown items={origin} total={originTotal} concealed={concealed} caption="patrimônio" emptyText="Nada aplicado ainda." />
-      </div>
-
-      <div className="lg:col-span-4 kaxxa-card p-4 sm:p-5">
-        <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Patrimônio por instituição</h2>
-        <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5 mb-2">Onde o seu dinheiro está guardado</p>
-        <Breakdown items={byInstitution.items} total={byInstitution.total} concealed={concealed} caption="investido" emptyText="Nenhuma aplicação." />
-      </div>
-
-      <div className="lg:col-span-12 kaxxa-card p-4 sm:p-5">
-        <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Rendimento por ativo</h2>
-        <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5 mb-3">
-          Quanto cada aplicação ganhou ou perdeu desde a compra{perAsset.length > 8 ? ' · os 5 que mais renderam e os 3 piores' : ''}
-        </p>
-        {shown.length === 0 ? (
-          <p className="text-[13px] text-[var(--kaxxa-muted)] py-4">Ainda sem rendimento registrado.</p>
-        ) : (
-          <ul className="kx-inv-gains">
-            {shown.map(x => {
-              const up = x.gain >= 0;
-              const w = (Math.abs(x.gain) / maxAbs) * 50;
-              return (
-                <li key={x.name}>
-                  <span className="kx-inv-gains-name" title={x.name}>{x.name}</span>
-                  <span className="kx-inv-gains-track" aria-hidden="true">
-                    <i className="kx-inv-gains-mid" />
-                    <i className="kx-inv-gains-bar" style={{ width: `${w}%`, left: up ? '50%' : `${50 - w}%`, background: up ? 'var(--kx-good)' : 'var(--kx-warn)', borderRadius: up ? '0 4px 4px 0' : '4px 0 0 4px' }} />
-                  </span>
-                  <span className="kx-inv-gains-val">
-                    <b>{up ? '▲ +' : '▼ −'}{brl(Math.abs(x.gain), concealed)}</b>
-                    <small>{up ? '+' : '−'}{Math.abs(x.pct).toFixed(2).replace('.', ',')}%</small>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+      {/* Rentabilidade x CDI x IPCA */}
+      <Card className="lg:col-span-5" title="Rentabilidade x CDI e IPCA" sub={`No mesmo período: ${periodLabel}, o prazo médio das suas aplicações`}>
+        {pctOfCdi !== null && (
+          <p className="kx-inv-cdi">
+            <b style={{ color: pctOfCdi >= 100 ? 'var(--kx-good)' : 'var(--kx-warn)' }}>{concealed ? '•••' : `${pctOfCdi.toFixed(0)}%`}</b>
+            <span>do CDI{pctOfCdi >= 100 ? ' · acima do CDI' : ' · abaixo do CDI'}</span>
+          </p>
         )}
-      </div>
+        <ul className="kx-inv-bench">
+          {[
+            { name: 'Sua carteira', v: ret, color: 'var(--kx-cat-1)', strong: true },
+            { name: `CDI (${cdi.toFixed(2).replace('.', ',')}% a.a.)`, v: cdiRet, color: 'var(--kx-cat-3)' },
+            { name: `IPCA (${ipca.toFixed(2).replace('.', ',')}% em 12m)`, v: ipcaRet, color: 'var(--kx-cat-5)' },
+          ].map((r, _, arr) => {
+            const max = Math.max(0.01, ...arr.map(x => Math.abs(x.v)));
+            return (
+              <li key={r.name} className={r.strong ? 'is-strong' : ''}>
+                <span className="kx-inv-bench-name"><i style={{ background: r.color }} />{r.name}</span>
+                <span className="kx-inv-bench-track"><span style={{ width: `${(Math.abs(r.v) / max) * 100}%`, background: r.v < 0 ? 'var(--kx-warn)' : r.color }} /></span>
+                <b>{concealed && r.strong ? '•••' : pct(r.v)}</b>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-[11.5px] text-[var(--kaxxa-muted)] mt-3 leading-snug">
+          {ret - ipcaRet >= 0
+            ? `Ganho real (acima da inflação): ${pct(ret - ipcaRet)} no período.`
+            : `A carteira ficou ${pct(ret - ipcaRet).replace('−', '')} abaixo da inflação no período.`}
+        </p>
+      </Card>
+
+      {/* Proventos */}
+      <Card
+        className="lg:col-span-12"
+        title="Proventos recebidos"
+        sub="Dividendos, JCP e rendimentos lançados no extrato, mês a mês"
+      >
+        <div className="kx-inv-kpis mb-4">
+          <div><span>Últimos 12 meses</span><b>{brl(div12, concealed)}</b></div>
+          <div><span>Média por mês</span><b>{brl(div12 / 12, concealed)}</b></div>
+          <div><span>Meses com proventos</span><b>{divActive} de 12</b></div>
+          <div><span>Yield on cost (12m)</span><b>{concealed ? '•••' : `${yieldOnCost.toFixed(2).replace('.', ',')}%`}</b></div>
+        </div>
+        {div12 <= 0 ? (
+          <p className="text-[13px] text-[var(--kaxxa-muted)] py-6">Nenhum provento lançado nos últimos 12 meses. Lance os recebimentos no Extrato com a categoria &quot;Dividendos&quot; ou &quot;Rendimentos&quot; para acompanhar aqui.</p>
+        ) : (
+          <DividendColumns months={divMonths} concealed={concealed} />
+        )}
+      </Card>
     </div>
   );
 }
 
-function AdvanceChart({ history, projection, concealed }: {
-  history: { label: string; equity: number; applied: number }[];
-  projection: { label: string; withAporte: number; onlyYield: number }[];
-  concealed: boolean;
-}) {
+/* ---------------------------------------------------------------- colunas: aplicado + ganho */
+function EquityColumns({ history, concealed }: { history: { label: string; equity: number; applied: number }[]; concealed: boolean }) {
   const [ref, W] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
-  const H = 240, L = 50, R = 12, T = 16, B = 28;
-  const pts = [
-    ...history.map(h => ({ label: h.label, equity: h.equity as number | null, applied: h.applied as number | null, withAporte: null as number | null, onlyYield: null as number | null })),
-    ...projection.map(p => ({ label: p.label, equity: null, applied: null, withAporte: p.withAporte, onlyYield: p.onlyYield })),
-  ];
-  const todayIdx = history.length - 1;
-  // A projeção parte do ponto de hoje.
-  if (pts[todayIdx]) { pts[todayIdx].withAporte = pts[todayIdx].equity; pts[todayIdx].onlyYield = pts[todayIdx].equity; }
-  const n = pts.length;
-  const top = niceTop(Math.max(1, ...pts.flatMap(p => [p.equity || 0, p.applied || 0, p.withAporte || 0])) * 1.08);
-  const x = (i: number) => L + (i / Math.max(1, n - 1)) * (W - L - R);
+  const H = 250, L = 50, R = 8, T = 22, B = 28;
+  const n = history.length;
+  const top = niceTop(Math.max(1, ...history.map(h => Math.max(h.equity, h.applied))) * 1.08);
+  const slot = W > 0 ? (W - L - R) / n : 0;
+  const bw = Math.max(10, Math.min(34, slot * 0.58));
+  const cx = (i: number) => L + slot * i + slot / 2;
   const y = (v: number) => T + ((top - v) / top) * (H - T - B);
-  const path = (key: 'equity' | 'applied' | 'withAporte' | 'onlyYield') =>
-    pts.map((p, i) => (p[key] === null ? null : `${x(i)},${y(p[key] as number)}`)).filter(Boolean).map((s, i) => `${i ? 'L' : 'M'}${s}`).join(' ');
-  const area = (() => {
-    const hp = pts.slice(0, todayIdx + 1);
-    if (!hp.length) return '';
-    return `${path('equity')} L${x(todayIdx)},${y(0)} L${x(0)},${y(0)} Z`;
-  })();
-  const hp = hover !== null ? pts[hover] : null;
-  const step = n > 16 ? (W < 560 ? 4 : 2) : 1;
-
+  const hp = hover !== null ? history[hover] : null;
   return (
     <div ref={ref} className="relative w-full" style={{ height: H }} onMouseLeave={() => setHover(null)}>
       {W > 0 && (
-        <svg width={W} height={H} className="block overflow-visible" role="img" aria-label="Patrimônio nos últimos 12 meses e projeção dos próximos 12">
+        <svg width={W} height={H} className="block overflow-visible" role="img" aria-label="Evolução do patrimônio nos últimos 12 meses">
           {[0, top / 2, top].map(t => (
             <g key={t}>
               <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} style={{ stroke: 'var(--kx-grid)' }} />
               <text x={L - 10} y={y(t) + 4} textAnchor="end" className="ov-ax">{compact(t, concealed)}</text>
             </g>
           ))}
-          <rect x={x(todayIdx)} y={T} width={Math.max(0, W - R - x(todayIdx))} height={H - T - B} style={{ fill: 'var(--kaxxa-ink)', opacity: 0.03 }} />
-          <text x={x(todayIdx) + 8} y={T + 12} className="ov-ax">projeção</text>
-          <path d={area} style={{ fill: 'var(--kx-cat-1)', opacity: 0.1 }} />
-          <path d={path('applied')} fill="none" strokeWidth={1.5} strokeDasharray="4 4" style={{ stroke: 'var(--kaxxa-muted)' }} />
-          <path d={path('onlyYield')} fill="none" strokeWidth={2} strokeDasharray="2 4" strokeLinecap="round" style={{ stroke: 'var(--kx-cat-2)' }} />
-          <path d={path('withAporte')} fill="none" strokeWidth={2} strokeDasharray="6 4" style={{ stroke: 'var(--kx-cat-1)' }} />
-          <path d={path('equity')} fill="none" strokeWidth={2} strokeLinejoin="round" style={{ stroke: 'var(--kx-cat-1)' }} />
-          <circle cx={x(todayIdx)} cy={y(pts[todayIdx]?.equity || 0)} r={4.5} strokeWidth={2} style={{ fill: 'var(--kx-cat-1)', stroke: 'var(--kaxxa-surface)' }} />
-          {pts.map((p, i) => (i % step === 0 || i === todayIdx) && (
-            <text key={p.label} x={x(i)} y={H - 8} textAnchor="middle" className={i === todayIdx ? 'ov-ax-strong' : 'ov-ax'}>{i === todayIdx ? 'Hoje' : p.label}</text>
+          {history.map((h, i) => {
+            const base = Math.min(h.applied, h.equity);
+            const diff = h.equity - h.applied;
+            const x = cx(i) - bw / 2;
+            const last = i === n - 1;
+            return (
+              <g key={h.label} style={{ opacity: hover !== null && hover !== i ? 0.45 : 1, transition: 'opacity .15s' }}>
+                {base > 0 && (diff > 0
+                  ? <rect x={x} y={y(base)} width={bw} height={Math.max(0, y(0) - y(base))} style={{ fill: 'var(--kx-cat-1)' }} />
+                  : <path d={topRounded(x, y(base), bw, Math.max(0, y(0) - y(base)))} style={{ fill: 'var(--kx-cat-1)' }} />)}
+                {diff > 0 && <path d={topRounded(x, y(h.equity), bw, Math.max(0, y(base) - y(h.equity) - 2))} style={{ fill: 'var(--kx-cat-2)' }} />}
+                {diff < 0 && <rect x={x + 0.75} y={y(h.applied)} width={bw - 1.5} height={Math.max(0, y(h.equity) - y(h.applied) - 2)} rx={3} fill="none" strokeDasharray="3 3" strokeWidth={1.5} style={{ stroke: 'var(--kx-warn)' }} />}
+                {(last || hover === i) && h.equity > 0 && (
+                  <text x={cx(i)} y={y(Math.max(h.equity, h.applied)) - 7} textAnchor="middle" className="ov-val">{compact(h.equity, concealed)}</text>
+                )}
+                <text x={cx(i)} y={H - 8} textAnchor="middle" className={last ? 'ov-ax-strong' : 'ov-ax'}>{last ? 'Hoje' : h.label.slice(0, 3)}</text>
+              </g>
+            );
+          })}
+          <rect x={L} y={0} width={Math.max(0, W - L - R)} height={H} fill="transparent"
+            onMouseMove={e => {
+              const box = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
+              setHover(Math.max(0, Math.min(n - 1, Math.floor((e.clientX - box.left - L) / Math.max(slot, 1)))));
+            }} />
+        </svg>
+      )}
+      {hp && hover !== null && (
+        <div className="ov-tip" style={{ left: Math.max(0, Math.min(W - 220, cx(hover) + bw / 2 + 10)), top: 4 }}>
+          <p className="ov-tip-h">{hover === n - 1 ? 'Hoje' : hp.label}</p>
+          <p><span><i style={{ background: 'var(--kx-cat-1)' }} />Aplicado</span><b>{brl(hp.applied, concealed)}</b></p>
+          <p><span><i style={{ background: hp.equity >= hp.applied ? 'var(--kx-cat-2)' : 'var(--kx-warn)' }} />{hp.equity >= hp.applied ? 'Ganho' : 'Perda'}</span><b>{brl(Math.abs(hp.equity - hp.applied), concealed)}</b></p>
+          <p><span><i style={{ background: 'var(--kaxxa-ink)' }} />Patrimônio</span><b>{brl(hp.equity, concealed)}</b></p>
+          {hp.applied > 0 && <p><span>Rentabilidade</span><b>{pct(((hp.equity - hp.applied) / hp.applied) * 100)}</b></p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- colunas: proventos por mês */
+function DividendColumns({ months, concealed }: { months: { key: string; label: string; full: string; value: number }[]; concealed: boolean }) {
+  const [ref, W] = useWidth();
+  const [hover, setHover] = useState<number | null>(null);
+  const H = 200, L = 50, R = 8, T = 22, B = 28;
+  const n = months.length;
+  const top = niceTop(Math.max(1, ...months.map(m => m.value)) * 1.1);
+  const slot = W > 0 ? (W - L - R) / n : 0;
+  const bw = Math.max(10, Math.min(30, slot * 0.56));
+  const cx = (i: number) => L + slot * i + slot / 2;
+  const y = (v: number) => T + ((top - v) / top) * (H - T - B);
+  const avg = months.reduce((t, m) => t + m.value, 0) / n;
+  const best = months.reduce((b, m, i) => (m.value > months[b].value ? i : b), 0);
+  const hp = hover !== null ? months[hover] : null;
+  return (
+    <div ref={ref} className="relative w-full" style={{ height: H }} onMouseLeave={() => setHover(null)}>
+      {W > 0 && (
+        <svg width={W} height={H} className="block overflow-visible" role="img" aria-label="Proventos recebidos nos últimos 12 meses">
+          {[0, top / 2, top].map(t => (
+            <g key={t}>
+              <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} style={{ stroke: 'var(--kx-grid)' }} />
+              <text x={L - 10} y={y(t) + 4} textAnchor="end" className="ov-ax">{compact(t, concealed)}</text>
+            </g>
           ))}
-          {hp && hover !== null && (
+          {months.map((m, i) => (
+            <g key={m.key} style={{ opacity: hover !== null && hover !== i ? 0.45 : 1, transition: 'opacity .15s' }}>
+              {m.value > 0 && <path d={topRounded(cx(i) - bw / 2, y(m.value), bw, Math.max(0, y(0) - y(m.value)))} style={{ fill: 'var(--kx-cat-3)' }} />}
+              {(i === best || hover === i) && m.value > 0 && <text x={cx(i)} y={y(m.value) - 7} textAnchor="middle" className="ov-val">{compact(m.value, concealed)}</text>}
+              <text x={cx(i)} y={H - 8} textAnchor="middle" className={i === n - 1 ? 'ov-ax-strong' : 'ov-ax'}>{m.label}</text>
+            </g>
+          ))}
+          {avg > 0 && (
             <g pointerEvents="none">
-              <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} style={{ stroke: 'var(--kaxxa-border-strong, var(--kaxxa-border))' }} />
-              {(['equity', 'withAporte', 'onlyYield'] as const).map(k => hp[k] !== null && (
-                <circle key={k} cx={x(hover)} cy={y(hp[k] as number)} r={4} strokeWidth={2} style={{ fill: k === 'onlyYield' ? 'var(--kx-cat-2)' : 'var(--kx-cat-1)', stroke: 'var(--kaxxa-surface)' }} />
-              ))}
+              <line x1={L} x2={W - R} y1={y(avg)} y2={y(avg)} strokeDasharray="4 4" style={{ stroke: 'var(--kaxxa-muted)' }} />
+              <text x={W - R} y={y(avg) - 6} textAnchor="end" className="ov-ax">média {compact(avg, concealed)}</text>
             </g>
           )}
           <rect x={L} y={0} width={Math.max(0, W - L - R)} height={H} fill="transparent"
             onMouseMove={e => {
               const box = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-              const rel = (e.clientX - box.left - L) / Math.max(1, W - L - R);
-              setHover(Math.max(0, Math.min(n - 1, Math.round(rel * (n - 1)))));
+              setHover(Math.max(0, Math.min(n - 1, Math.floor((e.clientX - box.left - L) / Math.max(slot, 1)))));
             }} />
         </svg>
       )}
       {hp && hover !== null && (
-        <div className="ov-tip" style={{ left: Math.max(0, Math.min(W - 220, x(hover) + 12)), top: 4 }}>
-          <p className="ov-tip-h">{hover === todayIdx ? 'Hoje' : hp.label}{hover > todayIdx ? ' · projeção' : ''}</p>
-          {hp.equity !== null && <p><span><i style={{ background: 'var(--kx-cat-1)' }} />Patrimônio</span><b>{brl(hp.equity, concealed)}</b></p>}
-          {hp.applied !== null && <p><span><i style={{ background: 'var(--kaxxa-muted)' }} />Aplicado</span><b>{brl(hp.applied, concealed)}</b></p>}
-          {hover > todayIdx && hp.withAporte !== null && <p><span><i style={{ background: 'var(--kx-cat-1)' }} />Com aportes</span><b>{brl(hp.withAporte, concealed)}</b></p>}
-          {hover > todayIdx && hp.onlyYield !== null && <p><span><i style={{ background: 'var(--kx-cat-2)' }} />Só rendendo</span><b>{brl(hp.onlyYield, concealed)}</b></p>}
+        <div className="ov-tip" style={{ left: Math.max(0, Math.min(W - 200, cx(hover) + bw / 2 + 10)), top: 4 }}>
+          <p className="ov-tip-h" style={{ textTransform: 'capitalize' }}>{hp.full}</p>
+          <p><span><i style={{ background: 'var(--kx-cat-3)' }} />Proventos</span><b>{brl(hp.value, concealed)}</b></p>
         </div>
       )}
     </div>

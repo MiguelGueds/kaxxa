@@ -156,7 +156,7 @@ export async function POST(req: Request) {
         await Promise.all([
           client.from('accounts').select('*').eq('user_id', targetId).order('name', { ascending: true }),
           client.from('credit_cards').select('*').eq('user_id', targetId).order('name', { ascending: true }),
-          client.from('transactions').select('*').eq('user_id', targetId).order('date', { ascending: false }).limit(500),
+          client.from('transactions').select('*').eq('user_id', targetId).order('date', { ascending: false }),
           client.from('investments').select('*').eq('user_id', targetId).order('created_at', { ascending: false }),
           client.from('debts').select('*, amortizations(*)').eq('user_id', targetId).order('created_at', { ascending: false }),
           client.from('third_parties').select('*').eq('user_id', targetId).order('name', { ascending: true }),

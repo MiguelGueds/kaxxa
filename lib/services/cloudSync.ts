@@ -291,6 +291,9 @@ export function syncAllLocalDataToCloud(force = false): Promise<void> {
  * disparando kaxxa_refresh_data e kaxxa_avatar_updated para manter PC e celular 100% sincronizados
  * sem precisar sair da conta nem recarregar a página.
  */
+/** Assinatura do último download: se nada mudou na nuvem, as telas não são recarregadas (evita números piscando). */
+let lastPullSignature = '';
+
 export function pullAllCloudDataToLocal(force = false): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
   if (pullInFlight) return pullInFlight;
@@ -311,6 +314,13 @@ export function pullAllCloudDataToLocal(force = false): Promise<void> {
       const json = await res.json().catch(() => null);
       const data = json?.data;
       if (!data) return;
+
+      const signature = `${uid}:${JSON.stringify(data)}`;
+      if (signature === lastPullSignature) {
+        lastPullAt = Date.now();
+        return;
+      }
+      lastPullSignature = signature;
 
       const deletedTxIds = readIdSet('kaxxa_deleted_transaction_ids');
       const deletedInvIds = readIdSet('kaxxa_deleted_investment_ids');

@@ -2837,16 +2837,16 @@ html.dark .dashboard-content .kaxxa-card:not(.fixed .kaxxa-card) {
 .kx-inv-kpis span { font-size: 11px; color: var(--kaxxa-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kx-inv-kpis b { font-size: 15px; font-weight: 600; color: var(--kaxxa-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 760px) { .kx-inv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.kx-inv-gains { display: grid; gap: 4px; }
-.kx-inv-gains li { display: grid; grid-template-columns: minmax(90px, 200px) minmax(0, 1fr) 150px; align-items: center; gap: 14px; padding: 5px 0; font-size: 13px; }
-.kx-inv-gains-name { color: var(--kaxxa-ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kx-inv-gains-track { position: relative; height: 14px; }
-.kx-inv-gains-mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--kaxxa-border-strong, var(--kaxxa-border)); }
-.kx-inv-gains-bar { position: absolute; top: 0; height: 100%; }
-.kx-inv-gains-val { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.kx-inv-gains-val b { color: var(--kaxxa-ink); font-weight: 600; }
-.kx-inv-gains-val small { color: var(--kaxxa-muted); font-size: 11.5px; }
-@media (max-width: 640px) {
-  .kx-inv-gains li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
-  .kx-inv-gains-track { grid-column: 1 / -1; order: 3; }
-}
+
+/* Investimentos: rentabilidade x CDI e IPCA */
+.kx-inv-cdi { display: flex; align-items: baseline; gap: 8px; margin-bottom: 14px; }
+.kx-inv-cdi b { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.kx-inv-cdi span { font-size: 13px; color: var(--kaxxa-muted); }
+.kx-inv-bench { display: grid; gap: 12px; }
+.kx-inv-bench li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; font-size: 13px; }
+.kx-inv-bench-name { display: flex; align-items: center; gap: 8px; color: var(--kaxxa-muted); }
+.kx-inv-bench-name i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.kx-inv-bench li b { color: var(--kaxxa-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.kx-inv-bench li.is-strong .kx-inv-bench-name { color: var(--kaxxa-ink); font-weight: 600; }
+.kx-inv-bench-track { grid-column: 1 / -1; height: 10px; border-radius: 99px; background: var(--kx-track, var(--kaxxa-surface-muted)); overflow: hidden; }
+.kx-inv-bench-track span { display: block; height: 100%; border-radius: inherit; }
