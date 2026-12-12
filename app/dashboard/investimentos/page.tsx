@@ -478,24 +478,12 @@ export default function InvestimentosPage() {
   });
 
   // Navegação limpa: apenas Carteira | Metas & Proventos | Lançamentos
-  const [dividendTxs, setDividendTxs] = useState<{ date: string; amount: number }[]>(() => {
-    if (typeof window === 'undefined') return [];
-    try {
-      return (transactionsService.getCachedTransactions() || [])
-        .filter(t => t.type === 'INCOME' && t.date && /dividendo|dividend|rendimento|jcp|provento|lucro|bonifica/i.test(`${t.category_name || ''} ${t.description || ''}`))
-        .map(t => ({ date: String(t.date), amount: Math.abs(Number(t.amount || 0)) }));
-    } catch {
-      return [];
-    }
-  });
   const [activeView, setActiveView] = useState<'CARTEIRA' | 'METAS' | 'LANCAMENTOS'>('CARTEIRA');
   const [classFilter, setClassFilter] = useState<
     'ALL' | 'TESOURO' | 'RENDA_FIXA' | 'FIIS' | 'ACOES' | 'EXTERIOR' | 'CRIPTO'
   >('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [historyDateSortOrder, setHistoryDateSortOrder] = useState<'desc' | 'asc'>('desc');
-  const [selectedAporteYear, setSelectedAporteYear] = useState(() => new Date().getFullYear());
-  const [hoveredAporteIdx, setHoveredAporteIdx] = useState<number | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [inspectAssetKey, setInspectAssetKey] = useState<string | null>(null);
   const [linkedCofrinhoKey, setLinkedCofrinhoKey] = useState<string | null>(null);
@@ -636,7 +624,6 @@ export default function InvestimentosPage() {
           );
           const txDiv = divTxs.reduce((sum, t) => sum + Number(t.amount || 0), 0);
           setTransactionDividends(txDiv);
-          setDividendTxs(divTxs.filter(t => t.date).map(t => ({ date: String(t.date), amount: Math.abs(Number(t.amount || 0)) })));
         }
 
         if (dbInvs) {
@@ -826,68 +813,6 @@ export default function InvestimentosPage() {
     return series;
   }, [enrichedInvestments]);
 
-  // Dados para Gráfico 2: Aportes feitos no ano selecionado (Jan–Dez)
-  const annualAportesData = useMemo(() => {
-    const FULL_MONTH_NAMES = [
-      'Janeiro',
-      'Fevereiro',
-      'Março',
-      'Abril',
-      'Maio',
-      'Junho',
-      'Julho',
-      'Agosto',
-      'Setembro',
-      'Outubro',
-      'Novembro',
-      'Dezembro',
-    ];
-    const now = new Date();
-    const curYear = now.getFullYear();
-    const curMonth = now.getMonth();
-
-    const rawMonths = MONTH_LABELS.map((label, monthIdx) => {
-      const monthItems = investments.filter(inv => {
-        if (!inv.createdAt) return false;
-        const dt = new Date(inv.createdAt);
-        return dt.getFullYear() === selectedAporteYear && dt.getMonth() === monthIdx;
-      });
-      const total = monthItems.reduce((sum, inv) => sum + inv.totalInvested, 0);
-      return {
-        label,
-        fullName: FULL_MONTH_NAMES[monthIdx],
-        monthIdx,
-        total,
-        count: monthItems.length,
-        isCurrentMonth: selectedAporteYear === curYear && monthIdx === curMonth,
-      };
-    });
-
-    const yearTotal = rawMonths.reduce((s, m) => s + m.total, 0);
-    const activeMonths = rawMonths.filter(m => m.total > 0).length;
-    const avgMonthly = activeMonths > 0 ? yearTotal / activeMonths : 0;
-    const maxMonth = Math.max(...rawMonths.map(m => m.total), 1);
-
-    let bestMonthIdx = -1;
-    let bestVal = 0;
-    rawMonths.forEach((m, idx) => {
-      if (m.total > bestVal) {
-        bestVal = m.total;
-        bestMonthIdx = idx;
-      }
-    });
-
-    const months = rawMonths.map((m, idx) => ({
-      ...m,
-      sharePct: yearTotal > 0 ? (m.total / yearTotal) * 100 : 0,
-      isBest: idx === bestMonthIdx && m.total > 0,
-    }));
-
-    const bestMonth = bestMonthIdx >= 0 ? months[bestMonthIdx] : null;
-    const avgLinePct = maxMonth > 0 && avgMonthly > 0 ? Math.min(96, Math.max(8, (avgMonthly / maxMonth) * 100)) : 0;
-
-    return { months, yearTotal, activeMonths, avgMonthly, maxMonth, bestMonth, avgLinePct };
-  }, [investments, selectedAporteYear]);
 
   // Dados para Gráfico 3: Donut de Composição da Carteira
   const compositionDonut = useMemo(() => {
@@ -1812,237 +1737,8 @@ export default function InvestimentosPage() {
               createdAt: i.createdAt,
             }))}
             history={equityEvolutionSeries}
-            dividends={dividendTxs}
-            cdi={market.cdi}
-            ipca={market.ipca12m}
             concealed={isConcealed}
           />
-
-          {/* BLOCO DE GRÁFICOS EXECUTIVOS: LINHA 1 (EVOLUÇÃO + COMPOSIÇÃO) & LINHA 2 (APORTES NO ANO EM DESTAQUE) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-            {/* Gráfico 3 (12 cols — LARGURA TOTAL): Aportes em YYYY com Jan–Dez completos, linha de média e KPIs */}
-            <div className="lg:col-span-12 kaxxa-card p-4 sm:p-5 flex flex-col gap-4">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
-                    <BarChart3 size={15} className="kaxxa-accent-text" />
-                    <span>Aportes em {selectedAporteYear}</span>
-                  </h2>
-                  <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5">
-                    Distribuição mensal de novos investimentos de Janeiro a Dezembro com linha de média mensal
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Resumo rápido do ano em pílulas compactas */}
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums">
-                    <span className="px-3 py-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)]">
-                      Total:{' '}
-                      <strong className="text-[var(--kaxxa-ink)]">
-                        R$ {formatCurrency(annualAportesData.yearTotal)}
-                      </strong>
-                    </span>
-                    <span className="px-3 py-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)]">
-                      Média:{' '}
-                      <strong className="kaxxa-accent-text">
-                        R$ {formatCurrency(annualAportesData.avgMonthly)}
-                      </strong>
-                    </span>
-                    {annualAportesData.bestMonth && (
-                      <span className="hidden sm:inline-flex px-3 py-1.5 rounded-full kaxxa-accent-bg-soft font-medium">
-                        Pico: {annualAportesData.bestMonth.label} · R$ {formatCurrency(annualAportesData.bestMonth.total)}
-                      </span>
-                    )}
-                    <span className="px-2.5 py-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)]">
-                      <strong className="text-[var(--kaxxa-ink)]">{annualAportesData.activeMonths}/12</strong> meses
-                    </span>
-                  </div>
-
-                  {/* Seletor de Ano */}
-                  <div className="inline-flex items-center gap-1 rounded-full bg-[var(--kaxxa-surface-muted)] p-0.5 border border-[var(--kaxxa-border)]">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAporteYear(y => y - 1)}
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
-                      aria-label="Ano anterior"
-                    >
-                      <ChevronLeft size={14} />
-                    </button>
-                    <span className="text-xs font-semibold text-[var(--kaxxa-ink)] px-2 tabular-nums">
-                      {selectedAporteYear}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAporteYear(y => y + 1)}
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface)] transition-colors"
-                      aria-label="Próximo ano"
-                    >
-                      <ChevronRight size={14} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Área do Gráfico de Barras Ampliado (Jan a Dez completos, sem scroll interno) */}
-              <div className="w-full pt-7 pb-1">
-                {/* Palco das barras + linhas de grade + linha de média (168px exatos) */}
-                <div className="relative h-[168px] w-full">
-                  {/* Linhas de grade sutis */}
-                  <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
-                    <div className="border-t border-dashed border-[var(--kaxxa-border)]" />
-                    <div className="border-t border-dashed border-[var(--kaxxa-border)]" />
-                    <div className="border-t border-dashed border-[var(--kaxxa-border)]" />
-                  </div>
-
-                  {/* Linha horizontal de Média alinhada exatamente à altura das barras */}
-                  {annualAportesData.avgLinePct > 0 && (
-                    <div
-                      className="pointer-events-none absolute inset-x-0 z-10 flex items-center -translate-y-1/2"
-                      style={{ bottom: `${annualAportesData.avgLinePct}%` }}
-                    >
-                      <div className="w-full border-t border-dashed border-[#10B981]/60" />
-                      <span className="ml-2 px-2 py-0.5 rounded-full bg-[var(--kaxxa-surface)] border border-[#10B981]/40 text-[9.5px] font-semibold kaxxa-accent-text whitespace-nowrap tabular-nums shadow-xs">
-                        Média R$ {formatCurrency(annualAportesData.avgMonthly)}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* 12 colunas responsivas */}
-                  <div className="relative z-20 grid grid-cols-12 gap-1 sm:gap-2.5 h-full items-end">
-                    {annualAportesData.months.map((m, idx) => {
-                      const heightPct = m.total > 0 ? Math.max(8, (m.total / annualAportesData.maxMonth) * 100) : 4;
-                      const isHovered = hoveredAporteIdx === idx;
-                      const compactLabel =
-                        m.total >= 1000
-                          ? `${(m.total / 1000).toFixed(1).replace('.', ',')}k`
-                          : m.total > 0
-                            ? `${Math.round(m.total)}`
-                            : '';
-
-                      return (
-                        <div
-                          key={m.label}
-                          onMouseEnter={() => setHoveredAporteIdx(idx)}
-                          onMouseLeave={() => setHoveredAporteIdx(null)}
-                          className="relative h-full flex items-end justify-center cursor-pointer group px-0.5 sm:px-1"
-                          title={`${m.fullName} de ${selectedAporteYear}: R$ ${formatCurrency(m.total)} (${m.count} ${m.count === 1 ? 'aporte' : 'aportes'})`}
-                        >
-                          {/* Barra principal com valor flutuando exatamente acima */}
-                          <div
-                            className={`relative w-full max-w-[38px] rounded-t-xl rounded-b-md transition-all duration-300 ${
-                              m.total > 0
-                                ? m.isBest
-                                  ? 'bg-gradient-to-t from-[#064E3B] via-[#0F6E4A] to-[#34D399] shadow-md ring-2 ring-[#22C55E]/30'
-                                  : isHovered
-                                    ? 'bg-gradient-to-t from-[#0F6E4A] to-[#34D399] shadow-sm'
-                                    : 'bg-gradient-to-t from-[#0F6E4A]/90 to-[#22C55E]/90 group-hover:from-[#0F6E4A] group-hover:to-[#34D399]'
-                                : 'bg-[var(--kaxxa-surface-muted)] border border-dashed border-[var(--kaxxa-border)]'
-                            }`}
-                            style={{ height: `${heightPct}%` }}
-                          >
-                            {compactLabel && (
-                              <span
-                                className={`pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] sm:text-[10px] tabular-nums whitespace-nowrap transition-all ${
-                                  isHovered
-                                    ? 'text-[var(--kaxxa-ink)] font-semibold -translate-y-0.5'
-                                    : m.isBest
-                                      ? 'kaxxa-accent-text font-semibold'
-                                      : 'text-[var(--kaxxa-muted)] font-medium'
-                                }`}
-                              >
-                                <span className="hidden sm:inline">R$ </span>
-                                {compactLabel}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Linha dedicada de rótulos dos meses (Jan a Dez), sem cortes */}
-                <div className="grid grid-cols-12 gap-1 sm:gap-2.5 mt-2.5">
-                  {annualAportesData.months.map((m, idx) => {
-                    const isHovered = hoveredAporteIdx === idx;
-                    return (
-                      <div
-                        key={`label-${m.label}`}
-                        onMouseEnter={() => setHoveredAporteIdx(idx)}
-                        onMouseLeave={() => setHoveredAporteIdx(null)}
-                        className="flex flex-col items-center justify-start cursor-pointer"
-                      >
-                        <span
-                          className={`text-[10px] sm:text-[11px] leading-none whitespace-nowrap transition-colors ${
-                            isHovered || m.isCurrentMonth
-                              ? 'text-[var(--kaxxa-ink)] font-semibold'
-                              : m.total > 0
-                                ? 'text-[var(--kaxxa-ink)] font-medium'
-                                : 'text-[var(--kaxxa-muted)]'
-                          }`}
-                        >
-                          {m.label}
-                        </span>
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full mt-1.5 ${
-                            m.isCurrentMonth
-                              ? 'bg-[#22C55E]'
-                              : m.isBest
-                                ? 'bg-[#0F6E4A] dark:bg-[#34D399]'
-                                : 'bg-transparent'
-                          }`}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Rodapé interativo com detalhe do mês em foco */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[var(--kaxxa-muted)] pt-2.5 border-t border-[var(--kaxxa-border)] tabular-nums">
-                {hoveredAporteIdx !== null ? (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-[var(--kaxxa-ink)]">
-                        {annualAportesData.months[hoveredAporteIdx].fullName} de {selectedAporteYear}
-                      </span>
-                      <span>·</span>
-                      <span>
-                        {annualAportesData.months[hoveredAporteIdx].count}{' '}
-                        {annualAportesData.months[hoveredAporteIdx].count === 1 ? 'aporte' : 'aportes'}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {annualAportesData.yearTotal > 0 && (
-                        <span>
-                          {annualAportesData.months[hoveredAporteIdx].sharePct.toFixed(1)}% do ano
-                        </span>
-                      )}
-                      <span className="font-semibold kaxxa-accent-text text-xs">
-                        R$ {formatCurrency(annualAportesData.months[hoveredAporteIdx].total)}
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-4">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
-                        Mês atual
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-t from-[#064E3B] to-[#34D399]" />
-                        Maior aporte do ano
-                      </span>
-                    </div>
-                    <span>
-                      Passe o mouse em qualquer mês para ver o detalhamento de aportes
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
 
           {/* Chips de Classe da Carteira (somente o que o usuário possui!) */}
           <div className="flex flex-wrap items-center gap-1.5">
