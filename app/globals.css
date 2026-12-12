@@ -2769,3 +2769,7 @@ html.dark .dashboard-content .kaxxa-card:not(.fixed .kaxxa-card) {
 .kx-debtcard.is-done::before { background: var(--kaxxa-muted); }
 .kx-debtcard-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--kaxxa-border); }
 .kx-debtcard-foot .kx-pill { margin-top: 0; }
+
+/* Dívidas quitadas: sem foco, para destacar as que ainda estão em aberto */
+.kx-debtcard.is-done { opacity: .5; filter: grayscale(.85); box-shadow: none; transition: opacity .2s, filter .2s; }
+.kx-debtcard.is-done:hover, .kx-debtcard.is-done:focus-visible { opacity: .85; filter: none; }

@@ -41,6 +41,7 @@ type Props<D extends SheetDebt> = {
   concealed: boolean;
   coveredMap: Map<number, SheetPayment>;
   expectedValue: (num: number) => number;
+  dueLabelOf?: (num: number) => string;
   monthKeyOf: (num: number) => string; // AAAA-MM da parcela
   onClose: () => void;
   onPay: (opts: { type: 'REGULAR' | 'EXTRAORDINARY'; installmentNumber?: number }) => void;
@@ -54,7 +55,7 @@ const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
 const brl = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const monthLabel = (key: string) => (key ? `${MONTHS[Number(key.slice(5)) - 1]}/${key.slice(2, 4)}` : '');
 
-export default function DebtDetailSheet<D extends SheetDebt>({ debt, concealed, coveredMap, expectedValue, monthKeyOf, onClose, onPay, onEditPayment, onDeletePayment, onEdit, onDelete }: Props<D>) {
+export default function DebtDetailSheet<D extends SheetDebt>({ debt, concealed, coveredMap, expectedValue, dueLabelOf, monthKeyOf, onClose, onPay, onEditPayment, onDeletePayment, onEdit, onDelete }: Props<D>) {
   const [view, setView] = useState<'next' | 'paid' | 'all'>('next');
   const money = (v: number) => (concealed ? 'R$ •••' : `R$ ${brl(v)}`);
   const flexible = !debt.totalInstallments || debt.totalInstallments <= 0;
@@ -178,7 +179,7 @@ export default function DebtDetailSheet<D extends SheetDebt>({ debt, concealed, 
                           <span className="flex-1 min-w-0">
                             <span className="block text-[14px] text-[var(--kaxxa-ink)]">Parcela {r.num} de {total}</span>
                             <span className="block text-[12.5px] text-[var(--kaxxa-muted)] tabular-nums">
-                              {r.rec ? `Pago em ${r.rec.date}${disc > 0 ? ` · economizou ${money(disc)}` : ''}` : 'Toque para pagar'}
+                              {r.rec ? `Pago em ${r.rec.date}${disc > 0 ? ` · economizou ${money(disc)}` : ''}` : `${dueLabelOf?.(r.num) ? `Vence ${dueLabelOf(r.num).slice(0, 5)} · ` : ''}toque para pagar`}
                             </span>
                           </span>
                           <span className="text-right shrink-0">

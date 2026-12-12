@@ -162,11 +162,36 @@ export default function ConsolidadoPage() {
         const paidRegular = payments.some(a => a.type === 'REGULAR');
         const start = monthKeyOf(d.start_date);
         if (start && key < start) continue;
+        const total = Number(d.total_installments || 0);
+        const paidCount = Number(d.paid_installments || 0);
+        // Com mês da 1ª parcela: a parcela do mês é contada a partir dele (igual à tela de dívidas).
+        // Só usa o mês da 1ª parcela se ele bate com as parcelas pagas (senão, cálculo a partir de hoje).
+        const [ty, tm] = todayKey.split('-').map(Number);
+        const [s0y, s0m] = (start || '0-0').split('-').map(Number);
+        const aligned = (s0y * 12 + s0m + paidCount) <= (ty * 12 + tm + 2);
+        if (start && total > 0 && aligned) {
+          const [sy, sm2] = start.split('-').map(Number);
+          const [ky, km] = key.split('-').map(Number);
+          const num = (ky - sy) * 12 + (km - sm2) + 1;
+          if (num < 1 || num > total) continue;
+          const covered = paidRegular || num <= paidCount;
+          if (!covered && d.status === 'PAID_OFF') continue;
+          const startDay = Number((d.start_date || '').slice(8, 10)) || 0;
+          bills.push({
+            id: `db-${d.id}`,
+            source: 'debts',
+            day: Number(d.due_day || startDay || 1),
+            name: d.name,
+            sub: `${d.bank || 'parcela'} · ${num}/${total}`,
+            amount: paidRegular && paidAmount > 0 ? paidAmount : Number(d.monthly_payment || 0),
+            paid: covered,
+          });
+          continue;
+        }
         let due = false;
         if (paidRegular) due = true;
         else if (d.status !== 'PAID_OFF' && offset >= 0) {
-          const total = Number(d.total_installments || 0);
-          const remaining = total - Number(d.paid_installments || 0);
+          const remaining = total - paidCount;
           const curPaid = (d.amortizations || []).some(a => a.type === 'REGULAR' && monthKeyOf(a.date) === todayKey);
           // Contrato que só começa no futuro (ex.: financiamento após as chaves): conta a partir do início.
           const anchor = start && start > todayKey ? start : todayKey;

@@ -267,6 +267,16 @@ function getCoveredInstallmentsMap(debt: DebtItem): Map<number, AmortizationReco
   return map;
 }
 
+/** Data de vencimento (dd/mm/aaaa) da parcela nº num, pelo mês da 1ª parcela e o dia de vencimento. */
+function installmentDueLabel(debt: { startDate: string; dueDay: number }, num: number): string {
+  if (!debt.startDate || !/^\d{4}-\d{2}/.test(debt.startDate) || !num || num < 1) return '';
+  const [y, m] = debt.startDate.split('-').map(Number);
+  const first = new Date(y, m - 1 + num - 1, 1);
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const day = Math.min(last, Math.max(1, debt.dueDay || Number(debt.startDate.slice(8, 10)) || 1));
+  return `${String(day).padStart(2, '0')}/${String(first.getMonth() + 1).padStart(2, '0')}/${first.getFullYear()}`;
+}
+
 function getNextOpenInstallmentNumber(debt: DebtItem, direction: 'FRONT' | 'BACK'): number {
   const total = Math.max(1, debt.totalInstallments || 1);
   const covered = getCoveredInstallmentsMap(debt);
@@ -1215,7 +1225,12 @@ export default function DividasPage() {
           (() => {
             // Dívidas que só começam no futuro ficam junto, no fim da grade, com visual mais discreto.
             const startsLater = (d: DebtItem) => d.status === 'ACTIVE' && d.paidInstallments === 0 && isFutureStartDate(d.startDate);
-            const ordered = [...filteredDebts.filter(d => !startsLater(d)), ...filteredDebts.filter(startsLater)];
+            const isDone = (d: DebtItem) => d.status === 'PAID_OFF' || d.currentBalance <= 0;
+            const ordered = [
+              ...filteredDebts.filter(d => !isDone(d) && !startsLater(d)),
+              ...filteredDebts.filter(d => !isDone(d) && startsLater(d)),
+              ...filteredDebts.filter(isDone),
+            ];
             return (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                 {ordered.map(debt => {
@@ -2011,6 +2026,9 @@ export default function DividasPage() {
                   onChange={e => setAmortizeInstallmentNumber(e.target.value)}
                   className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm font-semibold text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)] tabular-nums"
                 />
+                {installmentDueLabel(selectedDebtForAmortize, Number(amortizeInstallmentNumber)) && (
+                  <p className="mt-1.5 text-[12px] text-[var(--kaxxa-muted)]">Vencimento: {installmentDueLabel(selectedDebtForAmortize, Number(amortizeInstallmentNumber))}</p>
+                )}
               </div>
 
               <div>
@@ -2155,6 +2173,7 @@ export default function DividasPage() {
             concealed={isConcealed}
             coveredMap={getCoveredInstallmentsMap(activeHistoryDebt)}
             expectedValue={num => expectedInstallmentValue(activeHistoryDebt, num)}
+            dueLabelOf={num => installmentDueLabel(activeHistoryDebt, num)}
             monthKeyOf={num => {
               if (!activeHistoryDebt.startDate || !/^\d{4}-\d{2}/.test(activeHistoryDebt.startDate)) return '';
               const [y, m] = activeHistoryDebt.startDate.split('-').map(Number);
