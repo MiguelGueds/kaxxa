@@ -9,7 +9,7 @@ import { cardsService, DbCard, DbCardExpense } from '@/lib/services/cards';
 import { debtsService, DbDebt } from '@/lib/services/debts';
 import { transactionsService, DbTransaction } from '@/lib/services/transactions';
 import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor, pruneOrphanFixedPayments, isFixedIncome } from '@/lib/services/fixedCosts';
-import { ChartSkeleton } from '../OverviewCharts';
+import { ChartSkeleton, Breakdown, toSlices } from '../OverviewCharts';
 
 /* Consolidado: tudo o que sai no mês, por origem (faturas, contas do extrato e dívidas). */
 
@@ -242,6 +242,37 @@ export default function ConsolidadoPage() {
   const money = (v: number, digits = 2) =>
     isConcealed ? 'R$ •••' : `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 
+  // Só o que é seu: gastos de terceiros (cartão ou conta) ficam fora das análises.
+  const ownSpendIn = (key: string) => {
+    const entries: { name: string; amount: number }[] = [];
+    for (const tx of transactions) {
+      if (!tx.date?.startsWith(key) || tx.type !== 'EXPENSE' || tx.credit_card_id || tx.third_party_name) continue;
+      if (isInvoicePayment(tx) || isTransfer(tx)) continue;
+      entries.push({ name: tx.category_name || 'Sem categoria', amount: Math.abs(Number(tx.amount || 0)) });
+    }
+    for (const e of expenses) {
+      const m = e.invoice_month || (e.date ? e.date.slice(0, 7) : '');
+      if (m !== key || e.third_party_name) continue;
+      entries.push({ name: e.category_name || 'Cartão (sem categoria)', amount: Math.abs(Number(e.amount || 0)) });
+    }
+    return entries;
+  };
+  const monthCats = (() => {
+    const entries = ownSpendIn(selKey);
+    // Contas fixas ainda não pagas e parcelas de dívidas do mês também entram (previsto).
+    for (const fc of fixedCosts) {
+      if (isFixedIncome(fc) || !isFixedActiveIn(fc, selKey) || fc.paidMonths?.[selKey]) continue;
+      entries.push({ name: fc.category || 'Contas fixas', amount: fixedAmountFor(fc, selKey) });
+    }
+    const debtTotal = bills.filter(b => b.source === 'debts').reduce((t, b) => t + b.amount, 0);
+    if (debtTotal > 0) entries.push({ name: 'Parcelas de dívidas', amount: debtTotal });
+    return toSlices(entries, 7);
+  })();
+  const spendLine = Array.from({ length: 12 }, (_, i) => {
+    const key = shiftKey(selKey, i - 11);
+    return { key, value: ownSpendIn(key).reduce((t, e) => t + e.amount, 0) };
+  });
+
   const [srcFilter, setSrcFilter] = useState<Source | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'paid'>('all');
   const tableRows = bills.filter(b => (srcFilter === 'all' || b.source === srcFilter) && (statusFilter === 'all' || (statusFilter === 'paid' ? b.paid : !b.paid)));
@@ -326,6 +357,20 @@ export default function ConsolidadoPage() {
           {!ready ? <ChartSkeleton height={180} /> : (
             <DueDays bills={bills} year={sy} month={sm} today={selKey === todayKey ? now.getDate() : selKey < todayKey ? 99 : 0} concealed={isConcealed} />
           )}
+        </section>
+      </div>
+
+      {/* Análises: para onde foi o dinheiro e como as despesas andaram */}
+      <div className="ov-row lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <section className="ov-sec">
+          <header className="ov-head"><h2>Gastos por categoria</h2><span>seus gastos de {MONTHS_FULL[sm - 1]}, sem terceiros</span></header>
+          {!ready ? <ChartSkeleton height={180} /> : (
+            <Breakdown items={monthCats.items} total={monthCats.total} concealed={isConcealed} caption="no mês" emptyText="Nenhum gasto neste mês." />
+          )}
+        </section>
+        <section className="ov-sec">
+          <header className="ov-head"><h2>Despesas mês a mês</h2><span>últimos 12 meses · extrato + cartões, só seus</span></header>
+          {!ready ? <ChartSkeleton height={220} /> : <SpendLine points={spendLine} selKey={selKey} concealed={isConcealed} />}
         </section>
       </div>
 
@@ -523,6 +568,61 @@ function MonthColumns({ points, todayKey, selKey, incomeRef, onSelect, concealed
             const inc = incomeRef(hp.key).value;
             return inc > 0 ? <p><span><i style={{ background: 'var(--kaxxa-muted)' }} />Da renda</span><b>{concealed ? '•••' : `${((hp.total / inc) * 100).toFixed(0)}%`}</b></p> : null;
           })()}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SpendLine({ points, selKey, concealed }: { points: { key: string; value: number }[]; selKey: string; concealed: boolean }) {
+  const [ref, W] = useWidth();
+  const [hover, setHover] = useState<number | null>(null);
+  const H = 220, L = 44, R = 12, T = 18, B = 28;
+  const n = points.length;
+  const top = niceTop(Math.max(1, ...points.map(p => p.value)) * 1.1);
+  const step = n > 1 ? (W - L - R) / (n - 1) : 0;
+  const x = (i: number) => L + step * i;
+  const y = (v: number) => T + ((top - v) / top) * (H - T - B);
+  const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
+  const avg = points.reduce((t, p) => t + p.value, 0) / Math.max(1, points.filter(p => p.value > 0).length);
+  const hp = hover !== null ? points[hover] : null;
+  return (
+    <div ref={ref} className="relative w-full" style={{ height: H }} onMouseLeave={() => setHover(null)}>
+      {W > 0 && (
+        <svg width={W} height={H} className="block overflow-visible" role="img" aria-label="Despesas dos últimos 12 meses">
+          {[0, top / 2, top].map(t => (
+            <g key={t}>
+              <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} style={{ stroke: 'var(--kx-grid)' }} />
+              <text x={L - 10} y={y(t) + 4} textAnchor="end" className="ov-ax">{compact(t, concealed)}</text>
+            </g>
+          ))}
+          {avg > 0 && <line x1={L} x2={W - R} y1={y(avg)} y2={y(avg)} strokeDasharray="4 4" style={{ stroke: 'var(--kaxxa-muted)' }} />}
+          <path d={`${path} L${x(n - 1)},${y(0)} L${x(0)},${y(0)} Z`} style={{ fill: 'var(--kx-cat-1)', opacity: 0.1 }} />
+          <path d={path} fill="none" strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" style={{ stroke: 'var(--kx-cat-1)' }} />
+          {points.map((p, i) => {
+            const [py, pm] = p.key.split('-').map(Number);
+            const sel = p.key === selKey;
+            return (
+              <g key={p.key}>
+                <circle cx={x(i)} cy={y(p.value)} r={sel || hover === i ? 4.5 : 2.5} style={{ fill: sel ? 'var(--kx-cat-1)' : 'var(--kaxxa-surface)', stroke: 'var(--kx-cat-1)', strokeWidth: 2 }} />
+                {(i % 2 === 1 || sel) && (
+                  <text x={x(i)} y={H - 8} textAnchor="middle" className={sel ? 'ov-ax-strong' : 'ov-ax'}>{pm === 1 ? `Jan ${String(py).slice(2)}` : MONTHS[pm - 1]}</text>
+                )}
+              </g>
+            );
+          })}
+          <rect x={L - step / 2} y={0} width={Math.max(0, W - L - R + step)} height={H} fill="transparent"
+            onMouseMove={e => {
+              const box = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
+              setHover(Math.max(0, Math.min(n - 1, Math.round((e.clientX - box.left - L) / Math.max(step, 1)))));
+            }} />
+        </svg>
+      )}
+      {hp && hover !== null && (
+        <div className="ov-tip" style={{ left: Math.max(0, Math.min(W - 200, x(hover) + 10)), top: 4 }}>
+          <p className="ov-tip-h">{MONTHS_FULL[Number(hp.key.slice(5)) - 1]} de {hp.key.slice(0, 4)}</p>
+          <p><span><i style={{ background: 'var(--kx-cat-1)' }} />Despesas</span><b>R$ {full(hp.value, concealed)}</b></p>
+          {avg > 0 && <p><span><i style={{ background: 'var(--kaxxa-muted)' }} />Média</span><b>R$ {full(avg, concealed)}</b></p>}
         </div>
       )}
     </div>

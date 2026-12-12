@@ -35,12 +35,16 @@ interface Props {
   income?: boolean;
   /** Abas acima do painel (contas fixas / receitas). */
   switcher?: ReactNode;
+  /** Mês escolhido fora do painel (esconde a régua de meses). */
+  monthKey?: string;
+  /** Sem moldura de cartão (dentro de outro painel). */
+  embedded?: boolean;
 }
 
 type Scope = "one" | "forward" | "all";
 type Draft = { scope: Scope; id?: string; name: string; amount: string; dueDay: string; category: string; startMonth: string; endMonth: string; recurring: boolean };
 
-export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave, onPay, onUnpay, income = false, switcher }: Props) {
+export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave, onPay, onUnpay, income = false, switcher, monthKey, embedded = false }: Props) {
   const T = income
     ? { title: 'Receitas previstas', add: 'Nova receita prevista', done: 'recebidas', doneOne: '✓ Recebido', act: 'Receber', empty: 'Nenhuma receita prevista em', name: 'Nome (ex.: Salário, Freela)', day: 'Dia do recebimento', valueLbl: 'Valor recebido', dateLbl: 'Data do recebimento', late: 'Atrasada', fix: 'Corrigir valor, data ou conta do recebimento' }
     : { title: 'Custos fixos', add: 'Novo custo fixo', done: 'pagos', doneOne: '✓ Pago', act: 'Pagar', empty: 'Nenhum custo fixo em', name: 'Nome (ex.: Aluguel, Energia)', day: 'Dia do vencimento', valueLbl: 'Valor pago', dateLbl: 'Data do pagamento', late: 'Atrasado', fix: 'Corrigir valor, data ou conta do pagamento' };
@@ -49,7 +53,8 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
   const todayKey = keyOf(now.getFullYear(), now.getMonth());
   const todayIso = now.toISOString().slice(0, 10);
   const [year, setYear] = useState(now.getFullYear());
-  const [selKey, setSelKey] = useState(todayKey);
+  const [ownKey, setSelKey] = useState(todayKey);
+  const selKey = monthKey ?? ownKey;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [paying, setPaying] = useState<{ id: string; amount: string; date: string; accountId: string } | null>(null);
@@ -153,21 +158,22 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
   const field = 'rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2.5 text-[14px] text-[var(--kaxxa-ink)] focus:outline-none focus:border-[var(--kaxxa-accent)]';
 
   return (
-    <section className="kaxxa-card p-4 sm:p-5 space-y-4">
+    <section className={embedded ? 'space-y-2' : 'kaxxa-card p-4 sm:p-5 space-y-4'}>
       {switcher}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-[16px] font-semibold text-[var(--kaxxa-ink)] capitalize">{monthName(selKey)}</h3>
+          <h3 className="text-[16px] font-semibold text-[var(--kaxxa-ink)] capitalize">{embedded ? T.title : monthName(selKey)}</h3>
           <p className="text-[12.5px] text-[var(--kaxxa-muted)] tabular-nums">
             <strong className="text-[var(--kaxxa-ink)]">R$ {brl(selTotal)}</strong> · {paidCount}/{rows.length} {T.done}
           </p>
         </div>
         <button type="button" onClick={openNew} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full kaxxa-btn-primary text-[12.5px] font-medium">
-          <Plus size={12} /> {T.add}
+          <Plus size={12} /> {embedded ? "Adicionar" : T.add}
         </button>
       </div>
 
       {/* Meses do ano, como nas faturas */}
+      {!monthKey && (
       <div className="flex items-center gap-1.5">
         <button type="button" aria-label="Ano anterior" onClick={() => setYear(y => y - 1)} className="kx-icon-btn shrink-0"><ChevronLeft size={14} /></button>
         <div className="flex overflow-x-auto no-scrollbar gap-1 flex-1 sm:grid sm:grid-cols-12">
@@ -195,6 +201,7 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
         </div>
         <button type="button" aria-label="Próximo ano" onClick={() => setYear(y => y + 1)} className="kx-icon-btn shrink-0"><ChevronRight size={14} /></button>
       </div>
+      )}
 
       {draft && (
         <div className="rounded-2xl border border-[var(--kaxxa-border)] p-3 space-y-2">

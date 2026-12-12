@@ -22,14 +22,13 @@ import {
   Pencil,
   Users,
   TrendingDown,
-  Building2,
 } from 'lucide-react';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { BankLogo } from '@/app/components/BankLogo';
 import { debtsService } from '@/lib/services/debts';
 import { thirdPartiesService, ThirdPartyPerson, compressAvatarImage } from '@/lib/services/thirdParties';
 import { packNotesWithMeta, unpackNotesWithMeta } from '@/lib/services/dbSyncHelper';
-import ContractPlanSheet, { type ContractPlan } from './ContractPlanSheet';
+import DebtDetailSheet from './DebtDetailSheet';
 
 interface DebtBalloon {
   id: string;
@@ -84,7 +83,7 @@ export interface DebtItem {
   monthlyAdjustmentRate?: number;
   balloons?: DebtBalloon[];
   constructionFees?: ConstructionFee[];
-  /** Contrato com etapas (imóvel na planta): etapas do mesmo contrato compartilham o id. */
+  /** Agrupamento antigo de etapas de contrato (mantido só para não perder dados). */
   contractId?: string;
   contractName?: string;
   contractPhase?: 'before' | 'after';
@@ -341,7 +340,6 @@ export default function DividasPage() {
 
   // Modais
   const [isNewDebtModalOpen, setIsNewDebtModalOpen] = useState(false);
-  const [isContractOpen, setIsContractOpen] = useState(false);
   const [editingDebt, setEditingDebt] = useState<DebtItem | null>(null);
   const [isAmortizeModalOpen, setIsAmortizeModalOpen] = useState(false);
   const [selectedDebtForAmortize, setSelectedDebtForAmortize] = useState<DebtItem | null>(null);
@@ -477,8 +475,6 @@ export default function DividasPage() {
 
   const filteredDebts = useMemo(() => {
     return debts.filter(d => {
-      // Etapas de contrato aparecem no cartão do contrato (voltam na lista ao buscar).
-      if (d.contractId && !searchQuery.trim()) return false;
       if (filterStatus === 'ACTIVE' && d.status !== 'ACTIVE') return false;
       if (filterStatus === 'PAID_OFF' && d.status !== 'PAID_OFF') return false;
       if (filterStatus === 'THIRD_PARTY' && !d.isThirdPartyResponsibility) return false;
@@ -498,71 +494,6 @@ export default function DividasPage() {
       return aPaid - bPaid;
     });
   }, [debts, filterStatus, searchQuery]);
-
-// Contrato com etapas: cada etapa vira uma dívida ligada ao mesmo contrato.
-  const handleSaveContract = async (plan: ContractPlan) => {
-    const parse = (v: string) => {
-      const s = String(v || '').trim();
-      return parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) || 0;
-    };
-    const afterKeysDefault = (() => {
-      if (!/^\d{4}-\d{2}$/.test(plan.delivery)) return new Date().toISOString().slice(0, 7) + '-10';
-      const [y, m] = plan.delivery.split('-').map(Number);
-      const d = new Date(y, m, 10);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-10`;
-    })();
-    const created: DebtItem[] = [];
-    for (const s of plan.stages) {
-      const count = Math.max(0, parseInt(s.count, 10) || 0);
-      const amount = parse(s.amount);
-      if (count <= 0 || amount <= 0) continue;
-      const paid = Math.min(count, Math.max(0, parseInt(s.paid, 10) || 0));
-      const rate = s.adjust ? parse(s.rate) : 0;
-      const first = s.firstDate || (s.phase === 'after' ? afterKeysDefault : new Date().toISOString().slice(0, 10));
-      const [fy, fm, fd] = first.split('-').map(Number);
-      const end = new Date(fy, fm - 1 + Math.max(0, count - 1), Math.min(28, fd || 10)).toISOString().slice(0, 10);
-      const isBank = /financiamento|banco/i.test(s.label);
-      const bank = isBank ? 'Banco (financiamento)' : plan.builder.trim() || 'Construtora';
-      const notes = packNotesWithMeta('', {
-        monthly_adjustment_rate: rate > 0 ? rate : undefined,
-        contract_id: plan.id,
-        contract_name: plan.name.trim(),
-        contract_phase: s.phase,
-        contract_delivery: plan.delivery || undefined,
-      });
-      const row = {
-        name: `${plan.name.trim()} · ${s.label.trim() || 'Etapa'}`,
-        bank,
-        creditor_type: 'BANK' as const,
-        category: 'IMOBILIARIO',
-        original_amount: Number((count * amount).toFixed(2)),
-        current_balance: Number(((count - paid) * amount).toFixed(2)),
-        monthly_payment: amount,
-        total_paid: Number((paid * amount).toFixed(2)),
-        total_discounts: 0,
-        total_installments: count,
-        paid_installments: paid,
-        interest_rate: rate > 0 ? `Reajuste ~${String(rate).replace('.', ',')}% a.m.` : 'Conforme contrato',
-        interest_numeric: 0,
-        due_day: fd || 10,
-        start_date: first,
-        estimated_end_date: end,
-        status: (paid >= count ? 'PAID_OFF' : 'ACTIVE') as 'ACTIVE' | 'PAID_OFF',
-        is_third_party_responsibility: false,
-        notes: notes || '',
-      };
-      let saved: any = null;
-      try {
-        saved = await debtsService.createDebt(row);
-      } catch (err) {
-        console.warn('Erro ao salvar etapa do contrato:', err);
-      }
-      created.push(mapDbDebtToItem({ ...row, id: saved?.id || 'local-' + Date.now() + Math.random(), amortizations: [] }));
-    }
-    setDebts(prev => [...created, ...prev]);
-    setIsContractOpen(false);
-    notifyDashboardRefresh();
-  };
 
   const handleOpenNewDebt = () => {
     setEditingDebt(null);
@@ -1160,10 +1091,7 @@ export default function DividasPage() {
           label="Saldo devedor"
           value={`R$ ${formatCurrency(totalActiveBalance)}`}
           sub={`${activeDebts.length} ${activeDebts.length === 1 ? 'dívida ativa' : 'dívidas ativas'} · ${overallProgressPct.toFixed(0)}% quitado no total`}
-          actions={[
-            { label: 'Nova dívida', icon: Plus, onClick: handleOpenNewDebt },
-            { label: 'Imóvel na planta', icon: Building2, onClick: () => setIsContractOpen(true) },
-          ]}
+          actions={[{ label: 'Nova dívida', icon: Plus, onClick: handleOpenNewDebt }]}
           stats={[
             { label: 'Parcelas por mês', value: `R$ ${formatCurrency(totalMonthlyCommitment)}` },
             { label: 'No meu nome, pago por outros', value: `R$ ${formatCurrency(totalThirdPartyDebt)}` },
@@ -1467,84 +1395,10 @@ export default function DividasPage() {
           </div>
         </section>
 
-        {/* Contratos com etapas (imóvel na planta): visão do contrato inteiro, etapa por etapa */}
-        {(() => {
-          const groups = new Map<string, DebtItem[]>();
-          debts.forEach(d => {
-            if (!d.contractId) return;
-            groups.set(d.contractId, [...(groups.get(d.contractId) || []), d]);
-          });
-          if (groups.size === 0) return null;
-          const nowKey = new Date().toISOString().slice(0, 7);
-          const nextOf = (d: DebtItem) => {
-            if (!d.startDate || d.paidInstallments >= d.totalInstallments) return null;
-            const [y, m] = d.startDate.split('-').map(Number);
-            const dt = new Date(y, m - 1 + d.paidInstallments, 1);
-            return { key: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`, label: `${SHORT_MONTHS[dt.getMonth()]}/${String(dt.getFullYear()).slice(2)}`, value: expectedInstallmentValue(d, d.paidInstallments + 1) };
-          };
-          return Array.from(groups.entries()).map(([id, list]) => {
-            const stages = [...list].sort((a, b) => (a.contractPhase === b.contractPhase ? (a.startDate || '').localeCompare(b.startDate || '') : a.contractPhase === 'before' ? -1 : 1));
-            const total = stages.reduce((s, d) => s + d.originalAmount, 0);
-            const left = stages.reduce((s, d) => s + d.currentBalance, 0);
-            const pct = total > 0 ? Math.round(((total - left) / total) * 100) : 0;
-            const upcoming = stages.map(d => ({ d, n: nextOf(d) })).filter(x => x.n).sort((a, b) => a.n!.key.localeCompare(b.n!.key));
-            const thisMonth = upcoming.filter(x => x.n!.key <= nowKey).reduce((s, x) => s + x.n!.value, 0);
-            const delivery = stages[0].contractDelivery;
-            return (
-              <section key={id} className="kaxxa-card p-4 sm:p-5 space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[12.5px] text-[var(--kaxxa-muted)] flex items-center gap-1.5"><Building2 size={14} /> Contrato com etapas{delivery ? ` · chaves em ${SHORT_MONTHS[Number(delivery.slice(5)) - 1]}/${delivery.slice(2, 4)}` : ''}</p>
-                    <h3 className="text-[18px] font-semibold text-[var(--kaxxa-ink)] truncate">{stages[0].contractName}</h3>
-                  </div>
-                  <div className="text-right tabular-nums">
-                    <p className="text-[12px] text-[var(--kaxxa-muted)]">Falta pagar</p>
-                    <p className="text-[20px] font-bold text-[var(--kaxxa-ink)]">{isConcealed ? 'R$ •••' : `R$ ${formatCurrency(left)}`}</p>
-                  </div>
-                </div>
-                <div>
-                  <div className="h-2 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--kx-good)' }} /></div>
-                  <p className="mt-1.5 text-[12.5px] text-[var(--kaxxa-muted)] tabular-nums">{pct}% pago de {isConcealed ? 'R$ •••' : `R$ ${formatCurrency(total)}`}{thisMonth > 0 ? ` · este mês: R$ ${formatCurrency(thisMonth)}` : upcoming[0] ? ` · próxima em ${upcoming[0].n!.label}` : ''}</p>
-                </div>
-                <ul className="divide-y divide-[var(--kaxxa-border)] rounded-2xl border border-[var(--kaxxa-border)]">
-                  {stages.map(d => {
-                    const n = nextOf(d);
-                    const done = d.paidInstallments >= d.totalInstallments || d.status === 'PAID_OFF';
-                    const future = Boolean(n && n.key > nowKey && d.paidInstallments === 0);
-                    return (
-                      <li key={d.id}>
-                        <button type="button" onClick={() => setViewingHistoryDebt(d)} className="w-full text-left px-3.5 py-3 flex items-center justify-between gap-3 hover:bg-[var(--kaxxa-surface-muted)]/70">
-                          <span className="min-w-0">
-                            <span className="block text-[14.5px] font-medium text-[var(--kaxxa-ink)] truncate">{d.name.split(' · ').slice(1).join(' · ') || d.name}</span>
-                            <span className="block text-[12.5px] text-[var(--kaxxa-muted)] truncate">
-                              {d.contractPhase === 'after' ? 'Depois das chaves' : 'Antes das chaves'} · {d.paidInstallments}/{d.totalInstallments} pagas
-                              {(d.monthlyAdjustmentRate || 0) > 0 || adjustmentRateOf(d) > 0 ? ' · com reajuste' : ''}
-                            </span>
-                          </span>
-                          <span className="text-right shrink-0 tabular-nums">
-                            {done ? (
-                              <span className="text-[12.5px] font-semibold" style={{ color: 'var(--kx-good)' }}>✓ Quitada</span>
-                            ) : (
-                              <>
-                                <span className="block text-[14.5px] font-semibold text-[var(--kaxxa-ink)]">{isConcealed ? '•••' : `${(d.monthlyAdjustmentRate || 0) > 0 ? '~' : ''}R$ ${formatCurrency(n?.value || d.monthlyPayment)}`}</span>
-                                <span className="block text-[12px] text-[var(--kaxxa-muted)]">{future ? `começa ${n!.label}` : n ? `próxima ${n.label}` : ''}</span>
-                              </>
-                            )}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            );
-          });
-        })()}
-
         {/* =========================================================================
             5. LISTAGEM DE DÍVIDAS (CARDS OU TABELA KAXXA)
         ========================================================================= */}
-        {filteredDebts.length === 0 && debts.some(d => d.contractId) ? null : filteredDebts.length === 0 ? (
+        {filteredDebts.length === 0 ? (
           <div className="kaxxa-card p-10 sm:p-12 text-center space-y-3">
             <div className="w-12 h-12 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center mx-auto">
               <CheckCircle2 size={22} />
@@ -1924,12 +1778,10 @@ export default function DividasPage() {
       {/* =========================================================================
           MODAL 1: CADASTRAR OU EDITAR DÍVIDA (PADRÃO KAXXA)
       ========================================================================= */}
-      {isContractOpen && <ContractPlanSheet onClose={() => setIsContractOpen(false)} onSave={handleSaveContract} />}
-
       {isNewDebtModalOpen && (
         <DebtModalShell
-          title={editingDebt ? 'Editar contrato' : 'Nova dívida ou empréstimo'}
-          subtitle="Preencha os detalhes do contrato para acompanhar a quitação"
+          title={editingDebt ? 'Editar dívida' : 'Nova dívida ou empréstimo'}
+          subtitle="Preencha o básico. O resto é opcional."
           icon={<Landmark size={17} />}
           maxWidth="max-w-lg"
           onClose={() => {
@@ -1961,7 +1813,7 @@ export default function DividasPage() {
           <div className="space-y-4">
             {/* Tipo de Credor */}
             <div>
-              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-2">Origem do credor</label>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-2">Com quem é a dívida?</label>
               <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
                 <button
                   type="button"
@@ -1997,7 +1849,7 @@ export default function DividasPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Título / Motivo</label>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Nome da dívida</label>
               <input
                 type="text"
                 placeholder="Ex: Financiamento imóvel, Empréstimo reforma..."
@@ -2125,7 +1977,7 @@ export default function DividasPage() {
 
             {/* Forma de pagamento: Parcelado fixo vs Sem parcelas (livre) */}
             <div>
-              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Forma de pagamento</label>
+              <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Como você paga?</label>
               <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]">
                 <button
                   type="button"
@@ -2155,7 +2007,7 @@ export default function DividasPage() {
             {formPaymentPlan === 'FLEXIBLE' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Valor da dívida (R$)</label>
+                  <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Valor total (R$)</label>
                   <input
                     type="number"
                     step="0.01"
@@ -2173,7 +2025,7 @@ export default function DividasPage() {
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Parcela (R$)</label>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Valor da parcela</label>
                     <input
                       type="number"
                       step="0.01"
@@ -2184,7 +2036,7 @@ export default function DividasPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Total parc.</label>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Nº de parcelas</label>
                     <input
                       type="number"
                       min="1"
@@ -2195,7 +2047,7 @@ export default function DividasPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Já pagas</label>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Já paguei</label>
                     <input
                       type="number"
                       min="0"
@@ -2206,7 +2058,7 @@ export default function DividasPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Vencimento</label>
+                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Vence dia</label>
                     <input
                       type="number"
                       min="1"
@@ -2243,11 +2095,11 @@ export default function DividasPage() {
               </>
             )}
 
-            {/* Mês de início dos pagamentos (útil para Caixa / Pós-chaves em 2029) */}
+            {/* Mês da 1ª parcela (se começar no futuro, só entra nas contas a partir dele) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
               <div>
                 <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
-                  Início dos pagamentos (mês/ano)
+                  Mês da 1ª parcela
                 </label>
                 <input
                   type="month"
@@ -2257,10 +2109,13 @@ export default function DividasPage() {
                 />
               </div>
               <p className="text-[11px] text-[var(--kaxxa-muted)] leading-snug sm:pt-5">
-                Se iniciar no futuro (ex.: 2029 para Caixa ou pós-chaves), não soma no seu compromisso mensal atual até chegar a data.
+                Se a 1ª parcela for num mês futuro, ela só entra nas suas contas a partir dele.
               </p>
             </div>
 
+            <details className="kx-more">
+              <summary>Mais opções <span>juros, parcela com reajuste, paga por outra pessoa</span></summary>
+              <div className="space-y-4 pt-3">
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs font-medium text-[var(--kaxxa-muted)]">Taxa de juros</label>
@@ -2285,15 +2140,15 @@ export default function DividasPage() {
               )}
             </div>
 
-            {/* Extras Construtora / Imóvel: Reajuste mensal (INCC) + Intercaladas / Balões */}
+            {/* Parcela com reajuste (INCC/IPCA) e parcelas extras */}
             <div className="p-3.5 rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-semibold text-[var(--kaxxa-ink)] block">
-                    Reajuste mensal (INCC / IGP-M) e Intercaladas
+                    Parcela que aumenta com o tempo e parcelas extras
                   </span>
                   <span className="text-[10.5px] text-[var(--kaxxa-muted)]">
-                    Opcional — ideal para construtora, balões ou financiamento imobiliário
+                    Use se a parcela é corrigida (INCC, IPCA) ou se há parcelas maiores em datas certas.
                   </span>
                 </div>
               </div>
@@ -2315,7 +2170,7 @@ export default function DividasPage() {
 
               <div className="space-y-2">
                 <span className="text-[11px] font-medium text-[var(--kaxxa-muted)] block">
-                  Parcelas intercaladas / Balões / Chaves ({formBalloons.length})
+                  Parcelas extras em datas certas ({formBalloons.length})
                 </span>
 
                 {formBalloons.length > 0 && (
@@ -2455,6 +2310,8 @@ export default function DividasPage() {
                 </div>
               )}
             </div>
+              </div>
+            </details>
           </div>
         </DebtModalShell>
       )}
@@ -2704,780 +2561,32 @@ export default function DividasPage() {
       ========================================================================= */}
       {viewingHistoryDebt && (() => {
         const activeHistoryDebt = debts.find(d => d.id === viewingHistoryDebt.id) || viewingHistoryDebt;
-        const isFlexibleDebt = !activeHistoryDebt.totalInstallments || activeHistoryDebt.totalInstallments <= 0;
-        const totalInst = Math.max(1, activeHistoryDebt.totalInstallments || 1);
-        const coveredMap = getCoveredInstallmentsMap(activeHistoryDebt);
-        const effectiveTab = isFlexibleDebt && historyModalTab === 'MAP' ? 'HISTORY' : historyModalTab;
-
-        const paidPct =
-          activeHistoryDebt.originalAmount > 0
-            ? Math.min(100, (activeHistoryDebt.totalPaid / activeHistoryDebt.originalAmount) * 100)
-            : 0;
-        const discPct =
-          activeHistoryDebt.originalAmount > 0
-            ? Math.min(100 - paidPct, (activeHistoryDebt.totalDiscounts / activeHistoryDebt.originalAmount) * 100)
-            : 0;
-        const totalSettledPct =
-          activeHistoryDebt.status === 'PAID_OFF' || activeHistoryDebt.currentBalance <= 0
-            ? 100
-            : Math.min(100, paidPct + discPct);
-        const recordedInterestPaid = activeHistoryDebt.amortizations.reduce(
-          (sum, amort) => sum + Number(amort.interestPaid || 0),
-          0
-        );
-
-        const allNumbers = Array.from({ length: totalInst }, (_, idx) => idx + 1);
-        const searchQ = installmentSearch.trim().toLowerCase();
-        const filteredNumbers = allNumbers.filter(num => {
-          const rec = coveredMap.get(num);
-          if (installmentFilter === 'OPEN' && rec) return false;
-          if (installmentFilter === 'PAID' && !rec) return false;
-          if (installmentFilter === 'ANTICIPATED' && !(rec && rec.type === 'EXTRAORDINARY')) return false;
-          if (searchQ) {
-            const numStr = `#${num}`;
-            const monthStr = activeHistoryDebt.startDate
-              ? getInstallmentMonthLabel(activeHistoryDebt.startDate, num).toLowerCase()
-              : '';
-            const paidStr = rec ? String(rec.amountPaid) : '';
-            const noteStr = (rec?.notes || '').toLowerCase();
-            return (
-              numStr.includes(searchQ) ||
-              String(num) === searchQ ||
-              monthStr.includes(searchQ) ||
-              paidStr.includes(searchQ) ||
-              noteStr.includes(searchQ)
-            );
-          }
-          return true;
-        });
-
-        const pageSize = 50;
-        const totalPages = Math.max(1, Math.ceil(filteredNumbers.length / pageSize));
-        const safePageIdx = Math.max(0, Math.min(Math.floor((mapPageStart - 1) / pageSize), totalPages - 1));
-        const visibleInstallmentNumbers = filteredNumbers.slice(safePageIdx * pageSize, (safePageIdx + 1) * pageSize);
-
+        const closeDetail = () => setViewingHistoryDebt(null);
         return (
-        <DebtModalShell
-          title={activeHistoryDebt.name}
-          subtitle={`${activeHistoryDebt.bank} · ${CATEGORY_MAP[activeHistoryDebt.category]?.label || activeHistoryDebt.category}${
-            isFlexibleDebt
-              ? ' · Pagamento livre'
-              : ` · ${totalInst}x de R$ ${formatCurrency(activeHistoryDebt.monthlyPayment)}`
-          }${isFutureStartDate(activeHistoryDebt.startDate) ? ` · Inicia ${formatStartMonthLabel(activeHistoryDebt.startDate)}` : ''}`}
-          icon={<FileSpreadsheet size={16} />}
-          maxWidth="max-w-3xl"
-          onClose={() => {
-            setViewingHistoryDebt(null);
-            setHistoryModalTab('MAP');
-            setInstallmentFilter('ALL');
-            setMapPageStart(1);
-          }}
-          headerAction={
-            activeHistoryDebt.status === 'ACTIVE' ? (
-              <button
-                type="button"
-                onClick={() => openPayModalForDebt(activeHistoryDebt, { type: 'EXTRAORDINARY' })}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full kaxxa-btn-primary text-xs font-semibold"
-              >
-                <Zap size={12} />
-                <span>Pagar / Antecipar</span>
-              </button>
-            ) : null
-          }
-          footer={
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewingHistoryDebt(null);
-                    handleOpenEditDebt(activeHistoryDebt);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] hover:opacity-85 transition-opacity"
-                >
-                  <Pencil size={12} />
-                  <span>Editar contrato</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewingHistoryDebt(null);
-                    setDeleteCandidate(activeHistoryDebt);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors"
-                >
-                  <Trash2 size={12} />
-                  <span>Excluir</span>
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setViewingHistoryDebt(null);
-                  setHistoryModalTab('MAP');
-                  setInstallmentFilter('ALL');
-                  setMapPageStart(1);
-                }}
-                className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] hover:opacity-85 transition-opacity"
-              >
-                Fechar
-              </button>
-            </div>
-          }
-        >
-          <div className="space-y-3.5">
-            {/* Resumo Analítico Compacto */}
-            <div className="rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] p-4 space-y-3">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <span className="text-[11px] text-[var(--kaxxa-muted)] block">Saldo restante</span>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-bold tracking-tight text-[var(--kaxxa-ink)] tabular-nums">
-                      R$ {formatCurrency(activeHistoryDebt.currentBalance)}
-                    </span>
-                    <span className="text-xs text-[var(--kaxxa-muted)] tabular-nums">
-                      de R$ {formatCurrency(activeHistoryDebt.originalAmount)}
-                    </span>
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#0F6E4A]/15 text-[#0F6E4A] dark:text-[#34D399] tabular-nums">
-                  {totalSettledPct.toFixed(1)}% quitado
-                </span>
-              </div>
-
-              {/* Barra de progresso dupla (Pago + Descontos) */}
-              <div className="w-full h-2 rounded-full bg-[var(--kaxxa-surface)] overflow-hidden flex">
-                <div
-                  className="h-full bg-[#0F6E4A] transition-all duration-500"
-                  style={{ width: `${paidPct}%` }}
-                  title={`Pago: R$ ${formatCurrency(activeHistoryDebt.totalPaid)}`}
-                />
-                <div
-                  className="h-full bg-[#34D399] transition-all duration-500"
-                  style={{ width: `${discPct}%` }}
-                  title={`Descontos: R$ ${formatCurrency(activeHistoryDebt.totalDiscounts)}`}
-                />
-              </div>
-
-              {/* 4 métricas inline limpas */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-1 text-xs tabular-nums">
-                <div>
-                  <span className="text-[10.5px] text-[var(--kaxxa-muted)] flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#0F6E4A]" /> Já pago
-                  </span>
-                  <span className="font-semibold text-[var(--kaxxa-ink)] block mt-0.5">
-                    R$ {formatCurrency(activeHistoryDebt.totalPaid)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10.5px] text-[var(--kaxxa-muted)] flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#34D399]" /> Economia
-                  </span>
-                  <span className="font-semibold kaxxa-accent-text block mt-0.5">
-                    R$ {formatCurrency(activeHistoryDebt.totalDiscounts)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10.5px] text-[var(--kaxxa-muted)] block">Juros informados</span>
-                  <span className="font-semibold text-[var(--kaxxa-ink)] block mt-0.5">
-                    R$ {formatCurrency(recordedInterestPaid)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10.5px] text-[var(--kaxxa-muted)] block">Parcelas</span>
-                  <span className="font-semibold text-[var(--kaxxa-ink)] block mt-0.5">
-                    {isFlexibleDebt
-                      ? 'Livre'
-                      : `${activeHistoryDebt.paidInstallments}/${totalInst} (${Math.max(0, totalInst - activeHistoryDebt.paidInstallments)} rest.)`}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10.5px] text-[var(--kaxxa-muted)] block">Vencimento / Juros</span>
-                  <span className="font-semibold text-[var(--kaxxa-ink)] block mt-0.5 truncate">
-                    Dia {activeHistoryDebt.dueDay} · {activeHistoryDebt.interestRate}
-                  </span>
-                </div>
-              </div>
-              <p className="text-[10.5px] text-[var(--kaxxa-muted)]">
-                Juros mostram apenas valores informados nos pagamentos; registros antigos sem discriminaÃ§Ã£o nÃ£o sÃ£o estimados.
-              </p>
-            </div>
-
-            {/* Abas Compactas */}
-            <div className={`grid ${isFlexibleDebt ? 'grid-cols-2' : 'grid-cols-3'} gap-1 p-1 rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)]`}>
-              {!isFlexibleDebt && (
-                <button
-                  type="button"
-                  onClick={() => setHistoryModalTab('MAP')}
-                  className={`py-1.5 px-2.5 rounded-full text-[11.5px] font-semibold transition-all truncate ${
-                    effectiveTab === 'MAP'
-                      ? 'bg-[#0D1613] dark:bg-[#0F6E4A] text-white shadow-xs'
-                      : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
-                  }`}
-                >
-                  Parcelas ({totalInst}x)
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setHistoryModalTab('HISTORY')}
-                className={`py-1.5 px-2.5 rounded-full text-[11.5px] font-semibold transition-all truncate ${
-                  effectiveTab === 'HISTORY'
-                    ? 'bg-[#0D1613] dark:bg-[#0F6E4A] text-white shadow-xs'
-                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
-                }`}
-              >
-                Histórico ({activeHistoryDebt.amortizations.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setHistoryModalTab('EXTRAS')}
-                className={`py-1.5 px-2.5 rounded-full text-[11.5px] font-semibold transition-all truncate ${
-                  effectiveTab === 'EXTRAS'
-                    ? 'bg-[#0D1613] dark:bg-[#0F6E4A] text-white shadow-xs'
-                    : 'text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
-                }`}
-              >
-                Intercaladas / Obra ({(activeHistoryDebt.balloons || []).length + (activeHistoryDebt.constructionFees || []).length})
-              </button>
-            </div>
-
-            {effectiveTab === 'EXTRAS' ? (
-              <div className="space-y-3">
-                {/* Sub-seletor claro: Intercaladas vs Evolução de Obra */}
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setExtrasSubTab('BALLOONS')}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                      extrasSubTab === 'BALLOONS'
-                        ? 'bg-[#0F6E4A] text-white'
-                        : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
-                    }`}
-                  >
-                    Intercaladas / Balões ({(activeHistoryDebt.balloons || []).length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setExtrasSubTab('OBRA')}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                      extrasSubTab === 'OBRA'
-                        ? 'bg-[#0F6E4A] text-white'
-                        : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
-                    }`}
-                  >
-                    Evolução de Obra ({(activeHistoryDebt.constructionFees || []).length})
-                  </button>
-                </div>
-
-                {extrasSubTab === 'BALLOONS' ? (
-                  <div className="space-y-3">
-                    {/* Resumo rápido de Intercaladas */}
-                    {(() => {
-                      const list = activeHistoryDebt.balloons || [];
-                      const paidSum = list.filter(b => b.paid).reduce((s, b) => s + Number(b.amount || 0), 0);
-                      const openSum = list.filter(b => !b.paid).reduce((s, b) => s + Number(b.amount || 0), 0);
-                      return (
-                        <div className="flex items-center justify-between text-xs px-1 tabular-nums">
-                          <span className="text-[var(--kaxxa-muted)]">
-                            Pagas: <strong className="kaxxa-accent-text">R$ {formatCurrency(paidSum)}</strong>
-                          </span>
-                          <span className="text-[var(--kaxxa-muted)]">
-                            Pendentes: <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(openSum)}</strong>
-                          </span>
-                        </div>
-                      );
-                    })()}
-
-                    {/* Adicionar intercalada direto aqui */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-                      <input
-                        type="text"
-                        placeholder="Ex: Intercalada #1 ou Chaves"
-                        value={quickBalloonLabel}
-                        onChange={e => setQuickBalloonLabel(e.target.value)}
-                        className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
-                      />
-                      <input
-                        type="month"
-                        value={quickBalloonDate}
-                        onChange={e => setQuickBalloonDate(e.target.value)}
-                        className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
-                      />
-                      <div className="flex gap-1.5">
-                        <input
-                          type="number"
-                          step="0.01"
-                          placeholder="Valor (R$)"
-                          value={quickBalloonAmount}
-                          onChange={e => setQuickBalloonAmount(e.target.value)}
-                          className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A] tabular-nums"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const amt = parseFloat(quickBalloonAmount.replace(',', '.')) || 0;
-                            if (amt <= 0) return;
-                            const nextBalloons: DebtBalloon[] = [
-                              ...(activeHistoryDebt.balloons || []),
-                              {
-                                id: 'bal-' + Date.now(),
-                                label: quickBalloonLabel.trim() || `Intercalada #${(activeHistoryDebt.balloons || []).length + 1}`,
-                                dueDate: quickBalloonDate || '',
-                                amount: amt,
-                                paid: false,
-                              },
-                            ];
-                            saveContractExtras(activeHistoryDebt, {
-                              balloons: nextBalloons,
-                              balanceDelta: amt,
-                            });
-                            setQuickBalloonLabel('');
-                            setQuickBalloonDate('');
-                            setQuickBalloonAmount('');
-                          }}
-                          className="px-3 py-2 rounded-xl bg-[#0F6E4A] text-white text-xs font-semibold shrink-0 hover:bg-[#047857]"
-                        >
-                          Adicionar
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Lista limpa de intercaladas */}
-                    {(activeHistoryDebt.balloons || []).length === 0 ? (
-                      <p className="text-xs text-[var(--kaxxa-muted)] py-4 text-center">
-                        Nenhuma intercalada cadastrada ainda (ex.: R$ 7.000 em Dez/2026).
-                      </p>
-                    ) : (
-                      <div className="divide-y divide-[var(--kaxxa-border)] border-t border-[var(--kaxxa-border)] max-h-52 overflow-y-auto custom-scrollbar">
-                        {(activeHistoryDebt.balloons || []).map(b => (
-                          <div key={b.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
-                            <div className="min-w-0">
-                              <span className={`font-semibold ${b.paid ? 'line-through text-[var(--kaxxa-muted)]' : 'text-[var(--kaxxa-ink)]'}`}>
-                                {b.label}
-                              </span>
-                              {b.dueDate && (
-                                <span className="text-[11px] text-[var(--kaxxa-muted)] ml-1.5">· {b.dueDate}</span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                              <span className="font-semibold text-[var(--kaxxa-ink)]">R$ {formatCurrency(b.amount)}</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const nextPaidState = !b.paid;
-                                  const nextBalloons = (activeHistoryDebt.balloons || []).map(item =>
-                                    item.id === b.id
-                                      ? { ...item, paid: nextPaidState, paidDate: nextPaidState ? new Date().toISOString().split('T')[0] : undefined }
-                                      : item
-                                  );
-                                  saveContractExtras(activeHistoryDebt, {
-                                    balloons: nextBalloons,
-                                    balanceDelta: nextPaidState ? -b.amount : b.amount,
-                                    paidDelta: nextPaidState ? b.amount : -b.amount,
-                                  });
-                                }}
-                                className={`px-2.5 py-1 rounded-full text-[10.5px] font-semibold transition-colors ${
-                                  b.paid
-                                    ? 'bg-[#0F6E4A]/15 text-[#0F6E4A] dark:text-[#34D399]'
-                                    : 'kaxxa-btn-primary'
-                                }`}
-                              >
-                                {b.paid ? '✓ Paga' : 'Pagar'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const nextBalloons = (activeHistoryDebt.balloons || []).filter(item => item.id !== b.id);
-                                  saveContractExtras(activeHistoryDebt, {
-                                    balloons: nextBalloons,
-                                    balanceDelta: b.paid ? 0 : -b.amount,
-                                  });
-                                }}
-                                className="text-[var(--kaxxa-muted)] hover:text-rose-500 p-1"
-                                title="Remover intercalada"
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {/* Resumo rápido de Evolução de Obra */}
-                    <div className="flex items-center justify-between text-xs px-1 tabular-nums">
-                      <span className="text-[var(--kaxxa-muted)]">
-                        Juros mensais pagos durante a obra (não altera saldo das parcelas)
-                      </span>
-                      <span className="font-semibold kaxxa-accent-text shrink-0 ml-2">
-                        Total: R${' '}
-                        {formatCurrency(
-                          (activeHistoryDebt.constructionFees || []).reduce((s, f) => s + Number(f.amount || 0), 0)
-                        )}
-                      </span>
-                    </div>
-
-                    {/* Lançar evolução de obra */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-                      <input
-                        type="month"
-                        value={newFeeMonth}
-                        onChange={e => setNewFeeMonth(e.target.value)}
-                        className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)]"
-                      />
-                      <input
-                        type="number"
-                        step="0.01"
-                        placeholder="Valor do mês (R$)"
-                        value={newFeeAmount}
-                        onChange={e => setNewFeeAmount(e.target.value)}
-                        className="rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)] tabular-nums"
-                      />
-                      <div className="flex gap-1.5">
-                        <input
-                          type="text"
-                          placeholder="Obs (ex: 65% obra)"
-                          value={newFeeNotes}
-                          onChange={e => setNewFeeNotes(e.target.value)}
-                          className="w-full rounded-xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-3 py-2 text-xs text-[var(--kaxxa-ink)]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const amt = parseFloat(newFeeAmount.replace(',', '.')) || 0;
-                            if (amt <= 0) return;
-                            const nextFees: ConstructionFee[] = [
-                              {
-                                id: 'fee-' + Date.now(),
-                                month: newFeeMonth || new Date().toISOString().slice(0, 7),
-                                amount: amt,
-                                notes: newFeeNotes.trim() || undefined,
-                              },
-                              ...(activeHistoryDebt.constructionFees || []),
-                            ];
-                            saveContractExtras(activeHistoryDebt, { constructionFees: nextFees });
-                            setNewFeeAmount('');
-                            setNewFeeNotes('');
-                          }}
-                          className="px-3 py-2 rounded-xl bg-[#0F6E4A] text-white text-xs font-semibold shrink-0 hover:bg-[#047857]"
-                        >
-                          Lançar
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Lista compacta de Evolução de Obra */}
-                    {(activeHistoryDebt.constructionFees || []).length === 0 ? (
-                      <p className="text-xs text-[var(--kaxxa-muted)] py-4 text-center">
-                        Nenhum pagamento de evolução de obra lançado ainda.
-                      </p>
-                    ) : (
-                      <div className="divide-y divide-[var(--kaxxa-border)] border-t border-[var(--kaxxa-border)] max-h-52 overflow-y-auto custom-scrollbar">
-                        {(activeHistoryDebt.constructionFees || []).map(fee => (
-                          <div key={fee.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
-                            <div className="min-w-0 truncate">
-                              <span className="font-semibold text-[var(--kaxxa-ink)]">{fee.month}</span>
-                              {fee.notes && <span className="text-[var(--kaxxa-muted)]"> · {fee.notes}</span>}
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                              <span className="font-semibold text-[var(--kaxxa-ink)]">
-                                R$ {formatCurrency(fee.amount)}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const nextFees = (activeHistoryDebt.constructionFees || []).filter(f => f.id !== fee.id);
-                                  saveContractExtras(activeHistoryDebt, { constructionFees: nextFees });
-                                }}
-                                className="text-[var(--kaxxa-muted)] hover:text-rose-500 p-1"
-                                title="Remover"
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : effectiveTab === 'MAP' ? (
-              <div className="space-y-2.5">
-                {/* Busca instantânea + Filtros rápidos + Paginação */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="relative flex-1 min-w-[160px] max-w-[240px]">
-                    <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] pointer-events-none" />
-                    <input
-                      type="text"
-                      value={installmentSearch}
-                      onChange={e => {
-                        setInstallmentSearch(e.target.value);
-                        setMapPageStart(1);
-                      }}
-                      placeholder="Buscar #parcela ou mês (ex: 60, Jan/29)..."
-                      className="w-full rounded-full bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] pl-7 pr-6 py-1 text-[11px] text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[#10B981]"
-                    />
-                    {installmentSearch && (
-                      <button
-                        type="button"
-                        onClick={() => setInstallmentSearch('')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]"
-                      >
-                        <X size={11} />
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1">
-                    {(
-                      [
-                        ['ALL', 'Todas'],
-                        ['OPEN', 'Em aberto'],
-                        ['PAID', 'Pagas'],
-                        ['ANTICIPATED', 'Antecipadas'],
-                      ] as const
-                    ).map(([key, lbl]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => {
-                          setInstallmentFilter(key);
-                          setMapPageStart(1);
-                        }}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors ${
-                          installmentFilter === key
-                            ? 'bg-[#0F6E4A] text-white'
-                            : 'bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]'
-                        }`}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-
-                  {totalPages > 1 && (
-                    <div className="flex items-center gap-1 text-[10.5px] tabular-nums">
-                      <button
-                        type="button"
-                        disabled={safePageIdx === 0}
-                        onClick={() => setMapPageStart(Math.max(1, (safePageIdx - 1) * pageSize + 1))}
-                        className="px-2 py-1 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] disabled:opacity-40"
-                      >
-                        ←
-                      </button>
-                      <span className="px-1.5 text-[var(--kaxxa-muted)]">
-                        {safePageIdx + 1}/{totalPages}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={safePageIdx >= totalPages - 1}
-                        onClick={() => setMapPageStart((safePageIdx + 1) * pageSize + 1)}
-                        className="px-2 py-1 rounded-full bg-[var(--kaxxa-surface-muted)] text-[var(--kaxxa-ink)] disabled:opacity-40"
-                      >
-                        →
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMapPageStart((totalPages - 1) * pageSize + 1)}
-                        className="px-2.5 py-1 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-semibold hover:bg-emerald-500/20"
-                      >
-                        Últimas
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Tabela Analítica Compacta por Parcela */}
-                <div className="rounded-2xl border border-[var(--kaxxa-border)] overflow-hidden">
-                  <div className="max-h-[300px] overflow-y-auto custom-scrollbar">
-                    <table className="w-full text-left border-collapse text-xs tabular-nums">
-                      <thead className="sticky top-0 z-10 bg-[var(--kaxxa-surface-muted)] border-b border-[var(--kaxxa-border)] text-[10.5px] font-semibold text-[var(--kaxxa-muted)]">
-                        <tr>
-                          <th className="py-2 px-3">Parc.</th>
-                          <th className="py-2 px-2">Mês</th>
-                          <th className="py-2 px-2 text-right">Previsto</th>
-                          <th className="py-2 px-2 text-right">Pago</th>
-                          <th className="py-2 px-2 text-right">Economia</th>
-                          <th className="py-2 px-2 text-right">Juros</th>
-                          <th className="py-2 px-3 text-right">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--kaxxa-border)]">
-                        {visibleInstallmentNumbers.length === 0 ? (
-                          <tr>
-                            <td colSpan={7} className="py-8 text-center text-xs text-[var(--kaxxa-muted)]">
-                              Nenhuma parcela neste filtro.
-                            </td>
-                          </tr>
-                        ) : (
-                          visibleInstallmentNumbers.map(num => {
-                            const rec = coveredMap.get(num);
-                            const isDiscounted = Boolean(rec && rec.discountOrSavedInterest > 0);
-                            const unitPaid = rec ? rec.amountPaid / Math.max(1, rec.installmentsCovered || 1) : 0;
-                            const unitDisc = rec ? rec.discountOrSavedInterest / Math.max(1, rec.installmentsCovered || 1) : 0;
-                            const unitInterest = rec ? rec.interestPaid / Math.max(1, rec.installmentsCovered || 1) : 0;
-                            const pctSaved =
-                              unitPaid + unitDisc > 0 && unitDisc > 0
-                                ? Math.round((unitDisc / (unitPaid + unitDisc)) * 100)
-                                : 0;
-                            const adj = adjustmentRateOf(activeHistoryDebt);
-                            const expectedVal = expectedInstallmentValue(activeHistoryDebt, num);
-
-                            return (
-                              <tr
-                                key={num}
-                                onClick={() => {
-                                  if (rec) {
-                                    handleOpenEditAmortization(activeHistoryDebt, rec);
-                                  } else {
-                                    const isBackHalf = num > Math.ceil(totalInst / 2);
-                                    openPayModalForDebt(activeHistoryDebt, {
-                                      type: isBackHalf ? 'EXTRAORDINARY' : 'REGULAR',
-                                      installmentNumber: num,
-                                    });
-                                  }
-                                }}
-                                className={`cursor-pointer transition-colors hover:bg-[var(--kaxxa-surface-muted)] ${
-                                  isDiscounted ? 'bg-emerald-500/5' : ''
-                                }`}
-                              >
-                                <td className="py-2 px-3 font-bold text-[var(--kaxxa-ink)] whitespace-nowrap">
-                                  #{num}
-                                </td>
-                                <td className="py-2 px-2 text-[var(--kaxxa-muted)] whitespace-nowrap">
-                                  {activeHistoryDebt.startDate ? getInstallmentMonthLabel(activeHistoryDebt.startDate, num) : '—'}
-                                </td>
-                                <td className="py-2 px-2 text-right text-[var(--kaxxa-muted)] whitespace-nowrap">
-                                  {expectedVal > 0 ? `${adj > 0 ? '~' : ''}R$ ${formatCurrency(expectedVal)}` : '—'}
-                                </td>
-                                <td className="py-2 px-2 text-right font-semibold text-[var(--kaxxa-ink)] whitespace-nowrap">
-                                  {rec ? `R$ ${formatCurrency(unitPaid)}` : '—'}
-                                </td>
-                                <td className="py-2 px-2 text-right whitespace-nowrap">
-                                  {isDiscounted ? (
-                                    <span className="font-semibold kaxxa-accent-text">
-                                      -R$ {formatCurrency(unitDisc)} ({pctSaved}%)
-                                    </span>
-                                  ) : (
-                                    <span className="text-[var(--kaxxa-muted)]">—</span>
-                                  )}
-                                </td>
-                                <td className="py-2 px-2 text-right text-[var(--kaxxa-muted)] whitespace-nowrap">
-                                  {unitInterest > 0 ? `R$ ${formatCurrency(unitInterest)}` : '—'}
-                                </td>
-                                <td className="py-2 px-3 text-right whitespace-nowrap">
-                                  {isDiscounted ? (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                                      Antecipada
-                                    </span>
-                                  ) : rec ? (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold kaxxa-accent-bg-soft">
-                                      Paga
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-ink)] hover:border-[#0F6E4A]">
-                                      Pagar
-                                    </span>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            ) : activeHistoryDebt.amortizations.length === 0 ? (
-              <div className="text-center py-10 rounded-2xl border border-dashed border-[var(--kaxxa-border)]">
-                <FileSpreadsheet size={24} className="mx-auto text-[var(--kaxxa-muted)] mb-2" />
-                <p className="text-sm font-semibold text-[var(--kaxxa-ink)]">Nenhum pagamento registrado</p>
-                <p className="text-xs text-[var(--kaxxa-muted)] mt-1">
-                  Registre parcelas mensais ou antecipe as últimas parcelas com desconto no Mapa de Parcelas.
-                </p>
-              </div>
-            ) : (
-              /* Histórico compacto em extrato vertical (zero scroll horizontal) */
-              <div className="divide-y divide-[var(--kaxxa-border)] border-t border-[var(--kaxxa-border)] max-h-[300px] overflow-y-auto custom-scrollbar">
-                {activeHistoryDebt.amortizations.map((am, index) => {
-                  const baseVal = am.amountPaid + am.discountOrSavedInterest;
-                  const pctDisc =
-                    baseVal > 0 && am.discountOrSavedInterest > 0
-                      ? Math.round((am.discountOrSavedInterest / baseVal) * 100)
-                      : 0;
-                  return (
-                    <div
-                      key={am.id}
-                      className="py-2.5 flex items-center justify-between gap-3 hover:bg-[var(--kaxxa-surface-muted)] px-2 rounded-xl transition-colors"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] font-bold text-[var(--kaxxa-ink)] tabular-nums">
-                            {am.installmentNumber ? `#${am.installmentNumber}` : `#${index + 1}`}
-                          </span>
-                          <span
-                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                              am.type === 'EXTRAORDINARY'
-                                ? 'bg-amber-500/12 text-amber-600 dark:text-amber-400'
-                                : 'kaxxa-accent-bg-soft'
-                            }`}
-                          >
-                            {am.type === 'EXTRAORDINARY' ? 'Antecipada' : 'Parcela'}
-                          </span>
-                          <span className="text-[11px] text-[var(--kaxxa-muted)] tabular-nums">{am.date}</span>
-                        </div>
-                        {am.notes && (
-                          <p className="text-[11px] text-[var(--kaxxa-muted)] truncate mt-0.5">{am.notes}</p>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
-                        <div className="text-right">
-                          <span className="text-xs font-semibold text-[var(--kaxxa-ink)] block">
-                            R$ {formatCurrency(am.amountPaid)}
-                          </span>
-                          {am.discountOrSavedInterest > 0 && (
-                            <span className="text-[10.5px] font-semibold kaxxa-accent-text block">
-                              -R$ {formatCurrency(am.discountOrSavedInterest)} ({pctDisc}%)
-                            </span>
-                          )}
-                          {am.interestPaid > 0 && (
-                            <span className="text-[10.5px] text-[var(--kaxxa-muted)] block">
-                              Juros R$ {formatCurrency(am.interestPaid)}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-0.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditAmortization(activeHistoryDebt, am)}
-                            title="Editar pagamento"
-                            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] transition-colors"
-                          >
-                            <Pencil size={12} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteAmortization(activeHistoryDebt, am)}
-                            title="Excluir pagamento e estornar saldo"
-                            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--kaxxa-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </DebtModalShell>
+          <DebtDetailSheet
+            debt={activeHistoryDebt}
+            concealed={isConcealed}
+            coveredMap={getCoveredInstallmentsMap(activeHistoryDebt)}
+            expectedValue={num => expectedInstallmentValue(activeHistoryDebt, num)}
+            monthKeyOf={num => {
+              if (!activeHistoryDebt.startDate || !/^\d{4}-\d{2}/.test(activeHistoryDebt.startDate)) return '';
+              const [y, m] = activeHistoryDebt.startDate.split('-').map(Number);
+              const d = new Date(y, m - 1 + num - 1, 1);
+              return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            }}
+            onClose={closeDetail}
+            onPay={opts => openPayModalForDebt(activeHistoryDebt, opts)}
+            onEditPayment={p => {
+              const rec = activeHistoryDebt.amortizations.find(a => a.id === p.id);
+              if (rec) handleOpenEditAmortization(activeHistoryDebt, rec);
+            }}
+            onDeletePayment={p => {
+              const rec = activeHistoryDebt.amortizations.find(a => a.id === p.id);
+              if (rec && window.confirm('Excluir este pagamento? O valor volta para o saldo da dívida.')) handleDeleteAmortization(activeHistoryDebt, rec);
+            }}
+            onEdit={() => { closeDetail(); handleOpenEditDebt(activeHistoryDebt); }}
+            onDelete={() => { closeDetail(); setDeleteCandidate(activeHistoryDebt); }}
+          />
         );
       })()}
 

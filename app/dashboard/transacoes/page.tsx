@@ -31,7 +31,7 @@ import { transactionsService } from '@/lib/services/transactions';
 import { accountsService } from '@/lib/services/accounts';
 import { categoriesService } from '@/lib/services/categories';
 import { thirdPartiesService } from '@/lib/services/thirdParties';
-import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor, pruneOrphanFixedPayments, isFixedIncome } from '@/lib/services/fixedCosts';
+import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor, pruneOrphanFixedPayments, isFixedIncome, shiftMonthKey } from '@/lib/services/fixedCosts';
 import { generateUuid } from '@/lib/utils/uuid';
 import { MonthlyFlow, Breakdown, BarList, toSlices, makeParentResolver, type FlowPoint } from '@/app/dashboard/OverviewCharts';
 
@@ -129,7 +129,7 @@ export default function SaldoExtratoPage() {
   const [selectedTransactionIds, setSelectedTransactionIds] = useState<Set<string>>(() => new Set());
   // A seleção de vários lançamentos só aparece quando o usuário pede.
   const [selectMode, setSelectMode] = useState(false);
-  const [fixedTab, setFixedTab] = useState<'costs' | 'income'>('costs');
+  const [planKey, setPlanKey] = useState(() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`; });
 
   // Filtros
   const [activeTab, setActiveTab] = useState<'ALL' | 'INCOME' | 'EXPENSE' | 'THIRD_PARTY' | 'TRANSFERS'>('ALL');
@@ -936,17 +936,6 @@ export default function SaldoExtratoPage() {
   })();
 
 
-  // Abas do painel único: contas fixas (saem) e receitas previstas (entram).
-  const fixedSwitcher = (
-    <div className="ov-seg w-full sm:w-auto" role="tablist" aria-label="Contas fixas ou receitas previstas">
-      {([['costs', 'Contas fixas'], ['income', 'Receitas previstas']] as const).map(([k, label]) => (
-        <button key={k} type="button" role="tab" aria-selected={fixedTab === k} aria-pressed={fixedTab === k} onClick={() => setFixedTab(k)} className="flex-1 sm:flex-none !h-9 !px-4 !text-[13.5px]">
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-
   return (
     <>
       <div className="w-full pb-12 space-y-3.5 font-sans">
@@ -1209,40 +1198,66 @@ export default function SaldoExtratoPage() {
         {/* =========================================================================
             1B. CUSTOS FIXOS POR MÊS (ALUGUEL, ENERGIA, ÁGUA...)
         ========================================================================= */}
-        {fixedTab === 'income' ? (
-        <FixedCostsPanel
-          key="income"
-          income
-          switcher={fixedSwitcher}
-          fixedCosts={fixedCosts.filter(isFixedIncome)}
-          banks={banks}
-          categories={incomeCategories}
-          onSave={async sub => {
-            const next = [...fixedCosts.filter(fc => !isFixedIncome(fc)), ...sub];
+        {(() => {
+          // Previsto do mês: o que entra (receitas previstas) e o que sai (contas fixas), mês a mês.
+          const inc = fixedCosts.filter(fc => isFixedIncome(fc) && isFixedActiveIn(fc, planKey));
+          const out = fixedCosts.filter(fc => !isFixedIncome(fc) && isFixedActiveIn(fc, planKey));
+          const sum = (l: FixedCostItem[]) => l.reduce((s, fc) => s + Number(fc.paidMonths?.[planKey]?.amount ?? fixedAmountFor(fc, planKey)), 0);
+          const inT = sum(inc);
+          const outT = sum(out);
+          const [py, pm] = planKey.split('-').map(Number);
+          const label = new Date(py, pm - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+          const brl = (v: number) => (isConcealed ? 'R$ •••' : `R$ ${formatCurrency(v)}`);
+          const save = async (next: FixedCostItem[]) => {
             setFixedCosts(next);
             await fixedCostsService.saveFixedCosts(next);
             window.dispatchEvent(new Event('kaxxa_refresh_data'));
-          }}
-          onPay={launchFixedCost}
-          onUnpay={unpayFixedCost}
-        />
-        ) : (
-        <FixedCostsPanel
-          key="costs"
-          switcher={fixedSwitcher}
-          fixedCosts={fixedCosts.filter(fc => !isFixedIncome(fc))}
-          banks={banks}
-          categories={expenseCategories}
-          onSave={async sub => {
-            const next = [...sub, ...fixedCosts.filter(isFixedIncome)];
-            setFixedCosts(next);
-            await fixedCostsService.saveFixedCosts(next);
-            window.dispatchEvent(new Event('kaxxa_refresh_data'));
-          }}
-          onPay={launchFixedCost}
-          onUnpay={unpayFixedCost}
-        />
-        )}
+          };
+          return (
+            <section className="kaxxa-card p-4 sm:p-5 space-y-5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[12.5px] text-[var(--kaxxa-muted)]">Previsto do mês</p>
+                  <h3 className="text-[18px] font-semibold capitalize text-[var(--kaxxa-ink)] truncate">{label}</h3>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button type="button" aria-label="Mês anterior" onClick={() => setPlanKey(k => shiftMonthKey(k, -1))} className="kx-icon-btn"><ChevronLeft size={18} /></button>
+                  {planKey !== currentMonthKeyNow && <button type="button" onClick={() => setPlanKey(currentMonthKeyNow)} className="px-2 text-[13px] font-medium text-[var(--kaxxa-accent)]">Hoje</button>}
+                  <button type="button" aria-label="Próximo mês" onClick={() => setPlanKey(k => shiftMonthKey(k, 1))} className="kx-icon-btn"><ChevronRight size={18} /></button>
+                </div>
+              </div>
+              <dl className="grid grid-cols-3 gap-2 rounded-2xl bg-[var(--kaxxa-surface-muted)] p-3 text-center tabular-nums">
+                <div><dt className="text-[12px] text-[var(--kaxxa-muted)]">Entra</dt><dd className="text-[15px] font-semibold" style={{ color: 'var(--kx-good)' }}>{brl(inT)}</dd></div>
+                <div><dt className="text-[12px] text-[var(--kaxxa-muted)]">Sai (fixas)</dt><dd className="text-[15px] font-semibold text-[var(--kaxxa-ink)]">{brl(outT)}</dd></div>
+                <div><dt className="text-[12px] text-[var(--kaxxa-muted)]">Sobra</dt><dd className="text-[15px] font-semibold" style={{ color: inT - outT >= 0 ? 'var(--kx-good)' : 'var(--kx-warn)' }}>{brl(inT - outT)}</dd></div>
+              </dl>
+              <FixedCostsPanel
+                key={`inc-${planKey}`}
+                embedded
+                income
+                monthKey={planKey}
+                fixedCosts={fixedCosts.filter(isFixedIncome)}
+                banks={banks}
+                categories={incomeCategories}
+                onSave={sub => save([...fixedCosts.filter(fc => !isFixedIncome(fc)), ...sub])}
+                onPay={launchFixedCost}
+                onUnpay={unpayFixedCost}
+              />
+              <div className="h-px bg-[var(--kaxxa-border)]" />
+              <FixedCostsPanel
+                key={`out-${planKey}`}
+                embedded
+                monthKey={planKey}
+                fixedCosts={fixedCosts.filter(fc => !isFixedIncome(fc))}
+                banks={banks}
+                categories={expenseCategories}
+                onSave={sub => save([...sub, ...fixedCosts.filter(isFixedIncome)])}
+                onPay={launchFixedCost}
+                onUnpay={unpayFixedCost}
+              />
+            </section>
+          );
+        })()}
 
         {/* =========================================================================
             2. EXTRATO DE ENTRADAS & SAÍDAS (ALTO CONTRASTE CLARO + ESCURO)

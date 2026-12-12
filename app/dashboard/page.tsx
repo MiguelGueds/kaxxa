@@ -1289,16 +1289,6 @@ export default function DashboardPage() {
   const daysLeft = Math.max(1, daysInCurrentMonth - nowObj.getDate() + 1);
   const freePerDay = Math.max(0, (reconciledAccountsTotal - dueTotal) / daysLeft);
   const currentPoint = spendingTimeline.find(p => p.selected) || spendingTimeline.find(p => p.offset === 0);
-  // Previsão do mês: receita (recebida + prevista) menos seus gastos (feitos + a pagar). Terceiros ficam de fora.
-  const forecastKey = currentPoint?.key || currentMonthKey;
-  const incomeReceived = transactions
-    .filter(tx => tx.type === 'INCOME' && tx.date?.startsWith(forecastKey) && !tx.third_party_name && !isTransferEntry(tx.description, tx.category_name))
-    .reduce((s, tx) => s + Math.abs(Number(tx.amount || 0)), 0);
-  const incomePending = fixedCosts
-    .filter(fc => isFixedIncome(fc) && isFixedActiveIn(fc, forecastKey) && !fc.paidMonths?.[forecastKey])
-    .reduce((s, fc) => s + fixedAmountFor(fc, forecastKey), 0);
-  const monthSpendTotal = (currentPoint?.realized || 0) + (currentPoint?.provisioned || 0);
-  const monthLeftover = incomeReceived + incomePending - monthSpendTotal;
   const nextDue = dueThisMonth.find(d => !d.overdue);
   const overdueCount = dueThisMonth.filter(d => d.overdue).length;
 
@@ -1370,16 +1360,6 @@ export default function DashboardPage() {
           <span className="kxm-cta">Ver contas do mês <ArrowRight size={16} /></span>
         </Link>
 
-        <section className="kxm-card kxm-a-month">
-          <h3>{currentPoint?.fullLabel || MONTH_FULL[currentMonthIdx]}</h3>
-          <dl className="kxm-stats">
-            <div><dt>Receitas{incomePending > 0 ? ' (com previstas)' : ''}</dt><dd>{isConcealed ? '•••' : money(incomeReceived + incomePending)}</dd></div>
-            <div><dt>Seus gastos no mês</dt><dd>{isConcealed ? '•••' : money(monthSpendTotal)}</dd></div>
-            <div><dt>Gasto até agora</dt><dd>{isConcealed ? '•••' : money(currentPoint?.realized || 0)}</dd></div>
-            <div><dt>Sobra prevista</dt><dd style={{ color: monthLeftover >= 0 ? 'var(--kx-good)' : 'var(--kx-warn)' }}>{isConcealed ? '•••' : money(monthLeftover)}</dd></div>
-          </dl>
-          {incomePending > 0 && <p className="mt-2 text-[12px] text-[var(--kaxxa-muted)]">Inclui {isConcealed ? '•••' : money(incomePending)} a receber. Gastos de terceiros não entram.</p>}
-        </section>
 
         {dueThisMonth.length > 0 && (
           <section className="kxm-card kxm-a-due">

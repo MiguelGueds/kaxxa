@@ -2636,7 +2636,7 @@ button.kx-chip.is-on { background: var(--kaxxa-ink); color: var(--kaxxa-canvas);
   .kaxxa-topbar-inner, html.dark .kaxxa-topbar-inner { height: 68px; max-width: 1440px; padding: 0 32px; }
   /* Início em duas colunas: saldo, ações e atalhos à esquerda; destaque do mês e vencimentos à direita */
   .kxm-home { display: grid; grid-template-columns: minmax(0, 1fr) 400px; column-gap: 40px; row-gap: 22px; align-items: start;
-    grid-template-areas: 'bal hero' 'act hero' 'til due' 'month due' 'ana ana'; }
+    grid-template-areas: 'bal hero' 'act hero' 'til due' 'ana ana'; }
   .kxm-a-bal { grid-area: bal; } .kxm-a-act { grid-area: act; } .kxm-a-til { grid-area: til; } .kxm-a-hero { grid-area: hero; }
   .kxm-a-month { grid-area: month; } .kxm-a-due { grid-area: due; } .kxm-a-ana { grid-area: ana; }
   .kxm-balance b { font-size: 44px; }
@@ -2726,3 +2726,33 @@ html.dark .dashboard-content .kaxxa-card:not(.fixed .kaxxa-card) {
 .kx-hero-stats > .is-wide dd { font-size: clamp(20px, 6vw, 24px); }
 .kx-hero-hint { margin-top: 4px; font-size: 12px; line-height: 1.35; color: var(--kaxxa-muted); }
 @media (max-width: 380px) { .kx-hero-stats > div { padding: 12px 13px; } }
+
+/* Popups: fundo desfocado para separar bem o que está aberto */
+.fixed.inset-0.z-\[99999\], .kx-sheet-backdrop {
+  background-color: rgba(6, 12, 10, .5);
+  -webkit-backdrop-filter: blur(10px) saturate(.85);
+  backdrop-filter: blur(10px) saturate(.85);
+}
+
+/* "Todos" no computador: menu suspenso em colunas, sem os blocos do celular */
+@media (min-width: 1024px) {
+  .kx-all-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 28px; }
+  .kx-all-groups > * + * { margin-top: 0 !important; }
+  .kx-all-panel .kxm-all { display: flex; flex-direction: column; gap: 2px; }
+  .kx-all-panel .kxm-all a { flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: transparent; font-size: 13.5px; }
+  .kx-all-panel .kxm-all a:hover { background: var(--kaxxa-surface-muted); }
+  .kx-all-panel .kxm-all a[aria-current='page'] { outline: 0; background: var(--kaxxa-surface-muted); color: var(--kaxxa-accent); }
+  .kx-all-panel .kxm-all a svg { width: 17px; height: 17px; }
+}
+
+.kx-pill { display: inline-flex; align-items: center; gap: 3px; margin-top: 3px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--kaxxa-surface-muted); color: var(--kaxxa-muted); }
+.kx-pill.is-good { background: color-mix(in srgb, var(--kx-good) 14%, transparent); color: var(--kx-good); }
+.kx-pill.is-warn { background: color-mix(in srgb, var(--kx-warn) 14%, transparent); color: var(--kx-warn); }
+.kx-pill.is-accent { background: color-mix(in srgb, var(--kaxxa-accent) 14%, transparent); color: var(--kaxxa-accent); }
+
+/* "Mais opções" recolhido nos formulários */
+.kx-more { border-radius: 18px; border: 1px solid var(--kaxxa-border); padding: 12px 14px; }
+.kx-more > summary { cursor: pointer; list-style: none; font-size: 14px; font-weight: 600; color: var(--kaxxa-ink); display: flex; flex-direction: column; gap: 2px; }
+.kx-more > summary::-webkit-details-marker { display: none; }
+.kx-more > summary span { font-size: 12.5px; font-weight: 400; color: var(--kaxxa-muted); }
+.kx-more[open] > summary { margin-bottom: 4px; }

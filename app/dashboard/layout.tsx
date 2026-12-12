@@ -735,10 +735,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         <div className="kaxxa-topbar-inner flex items-center justify-between gap-3">
           {/* ESQUERDA: logo + navegação principal (no celular, a navegação fica na barra inferior) */}
           <div className="flex items-center gap-5 min-w-0 flex-1">
-            <Link href="/dashboard/minha-conta" className="shrink-0 w-10 h-10 rounded-full overflow-hidden bg-[var(--kaxxa-accent)] text-white dark:text-[#06140E] flex items-center justify-center text-[13px] font-semibold" title="Minha conta">
-              {userInfo.avatar ? <img src={userInfo.avatar} alt="" className="w-full h-full object-cover" /> : <span>{userInfo.name.slice(0, 2).toUpperCase()}</span>}
-            </Link>
-            <span className="hidden lg:inline-flex shrink-0"><KaxxaLogo size={20} accentPulse={false} /></span>
+            <Link href="/dashboard" className={`${pathname === '/dashboard' ? 'inline-flex' : 'hidden lg:inline-flex'} shrink-0`} aria-label="Início"><KaxxaLogo size={20} accentPulse={false} /></Link>
 
             <nav aria-label="Navegação principal" className="kx-apptabs hidden lg:flex">
               {[
@@ -791,7 +788,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               <Settings size={17} />
             </Link>
 
-            <span className="mx-1.5 h-5 w-px bg-[var(--kaxxa-border)] hidden sm:block" />
+            {/* Foto do usuário: pequena, ao lado da engrenagem */}
+            <Link href="/dashboard/minha-conta" className="ml-1 shrink-0 w-8 h-8 rounded-full overflow-hidden bg-[var(--kaxxa-accent)] text-white dark:text-[#06140E] flex items-center justify-center text-[11px] font-semibold ring-1 ring-[var(--kaxxa-border)]" title="Minha conta">
+              {userInfo.avatar ? <img src={userInfo.avatar} alt="" className="w-full h-full object-cover" /> : <span>{userInfo.name.slice(0, 2).toUpperCase()}</span>}
+            </Link>
 
 
             {/* Menu Usuário */}
@@ -913,10 +913,10 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       {/* DRAWER COMPLETO MOBILE */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onClick={() => setMobileMenuOpen(false)} />
-          <div className="absolute inset-0 w-full kaxxa-os-sidebar kaxxa-os-drawer p-5 pb-24 flex flex-col justify-between z-10 overflow-y-auto lg:inset-auto lg:top-[72px] lg:right-8 lg:w-[560px] lg:max-h-[calc(100vh-96px)] lg:rounded-3xl lg:pb-5 lg:border lg:border-[var(--kaxxa-border-strong)] lg:shadow-2xl">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px] lg:bg-black/10 lg:backdrop-blur-[1px]" onClick={() => setMobileMenuOpen(false)} />
+          <div className="kx-all-panel absolute inset-0 w-full kaxxa-os-sidebar kaxxa-os-drawer p-5 pb-24 flex flex-col justify-between z-10 overflow-y-auto lg:inset-auto lg:top-[64px] lg:left-1/2 lg:-translate-x-1/2 lg:w-[880px] lg:max-w-[calc(100vw-48px)] lg:max-h-[calc(100vh-88px)] lg:rounded-2xl lg:p-6 lg:border lg:border-[var(--kaxxa-border-strong)] lg:shadow-2xl">
             <div>
-              <div className="flex items-center justify-between pb-4 border-b border-[var(--kaxxa-border)] mb-4">
+              <div className="flex items-center justify-between pb-4 border-b border-[var(--kaxxa-border)] mb-4 lg:hidden">
                 <KaxxaLogo size={22} textColor="text-[var(--kaxxa-ink)]" accentPulse={false} />
                 <button
                   type="button"
@@ -928,7 +928,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
 
-              <div className="space-y-5">
+              <div className="kx-all-groups space-y-5">
                 {navGroups.map(group => (
                   <div key={group.title}>
                     <h4 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--kaxxa-muted)] px-2 mb-1.5">
