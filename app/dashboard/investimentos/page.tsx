@@ -38,6 +38,7 @@ import {
   BarChart3,
 } from 'lucide-react';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
+import InvestCharts from './InvestCharts';
 import { BankLogo } from '@/app/components/BankLogo';
 
 const ASSET_DATABASE: Record<string, string[]> = {
@@ -484,7 +485,6 @@ export default function InvestimentosPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [historyDateSortOrder, setHistoryDateSortOrder] = useState<'desc' | 'asc'>('desc');
   const [selectedAporteYear, setSelectedAporteYear] = useState(() => new Date().getFullYear());
-  const [hoveredEvolutionIdx, setHoveredEvolutionIdx] = useState<number | null>(null);
   const [hoveredAporteIdx, setHoveredAporteIdx] = useState<number | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [inspectAssetKey, setInspectAssetKey] = useState<string | null>(null);
@@ -815,27 +815,6 @@ export default function InvestimentosPage() {
 
     return series;
   }, [enrichedInvestments]);
-
-  const evolutionSvg = useMemo(() => {
-    const w = 640;
-    const h = 150;
-    const padX = 18;
-    const padY = 18;
-    const maxVal = Math.max(...equityEvolutionSeries.flatMap(s => [s.equity, s.applied]), 1);
-
-    const pts = equityEvolutionSeries.map((s, idx) => {
-      const x = padX + (idx / Math.max(1, equityEvolutionSeries.length - 1)) * (w - padX * 2);
-      const yEquity = h - padY - (s.equity / maxVal) * (h - padY * 2);
-      const yApplied = h - padY - (s.applied / maxVal) * (h - padY * 2);
-      return { x, yEquity, yApplied, ...s };
-    });
-
-    const equityLine = pts.reduce((acc, p, i) => (i === 0 ? `M ${p.x},${p.yEquity}` : `${acc} L ${p.x},${p.yEquity}`), '');
-    const appliedLine = pts.reduce((acc, p, i) => (i === 0 ? `M ${p.x},${p.yApplied}` : `${acc} L ${p.x},${p.yApplied}`), '');
-    const equityArea = `${equityLine} L ${pts[pts.length - 1].x},${h - padY} L ${pts[0].x},${h - padY} Z`;
-
-    return { w, h, padX, padY, pts, equityLine, appliedLine, equityArea };
-  }, [equityEvolutionSeries]);
 
   // Dados para Gráfico 2: Aportes feitos no ano selecionado (Jan–Dez)
   const annualAportesData = useMemo(() => {
@@ -1813,148 +1792,13 @@ export default function InvestimentosPage() {
       ========================================================================= */}
       {activeView === 'CARTEIRA' && (
         <section className="space-y-5 kaxxa-reveal">
-          {/* BLOCO DE GRÁFICOS EXECUTIVOS: LINHA 1 (EVOLUÇÃO + COMPOSIÇÃO) & LINHA 2 (APORTES NO ANO EM DESTAQUE) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-            {/* Gráfico 1 (8 cols): Evolução do Patrimônio vs Valor Aplicado (12 meses) */}
-            <div className="lg:col-span-8 kaxxa-card p-4 sm:p-5 flex flex-col justify-between gap-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)] flex items-center gap-1.5">
-                    <Activity size={14} className="kaxxa-accent-text" />
-                    <span>Evolução do patrimônio</span>
-                  </h2>
-                  <p className="text-[11px] text-[var(--kaxxa-muted)] mt-0.5">
-                    Valor atual vs total aplicado nos últimos 12 meses
-                  </p>
-                </div>
-                {(() => {
-                  const pt =
-                    hoveredEvolutionIdx !== null
-                      ? evolutionSvg.pts[hoveredEvolutionIdx]
-                      : evolutionSvg.pts[evolutionSvg.pts.length - 1];
-                  if (!pt) return null;
-                  const down = pt.diff < -0.01;
-                  return (
-                    <div className="text-right tabular-nums">
-                      <span className="text-[10.5px] text-[var(--kaxxa-muted)] block">{pt.label}</span>
-                      <span className={`text-sm font-semibold ${down ? 'text-rose-500' : 'kaxxa-accent-text'}`}>
-                        R$ {formatCurrency(pt.equity)}
-                      </span>
-                    </div>
-                  );
-                })()}
-              </div>
-
-              <div className="w-full">
-                <svg viewBox={`0 0 ${evolutionSvg.w} ${evolutionSvg.h}`} className="w-full h-40 overflow-visible">
-                  <defs>
-                    <linearGradient id="kaxxaEquityArea" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={isPortfolioDown ? '#F43F5E' : '#10B981'} stopOpacity="0.22" />
-                      <stop offset="100%" stopColor={isPortfolioDown ? '#F43F5E' : '#10B981'} stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-
-                  <line
-                    x1={evolutionSvg.padX}
-                    y1={evolutionSvg.padY}
-                    x2={evolutionSvg.w - evolutionSvg.padX}
-                    y2={evolutionSvg.padY}
-                    stroke="var(--kaxxa-border)"
-                    strokeDasharray="3 4"
-                  />
-                  <line
-                    x1={evolutionSvg.padX}
-                    y1={evolutionSvg.h / 2}
-                    x2={evolutionSvg.w - evolutionSvg.padX}
-                    y2={evolutionSvg.h / 2}
-                    stroke="var(--kaxxa-border)"
-                    strokeDasharray="3 4"
-                  />
-                  <line
-                    x1={evolutionSvg.padX}
-                    y1={evolutionSvg.h - evolutionSvg.padY}
-                    x2={evolutionSvg.w - evolutionSvg.padX}
-                    y2={evolutionSvg.h - evolutionSvg.padY}
-                    stroke="var(--kaxxa-border)"
-                  />
-
-                  <path d={evolutionSvg.equityArea} fill="url(#kaxxaEquityArea)" />
-
-                  {/* Linha tracejada: Total Aplicado */}
-                  <path
-                    d={evolutionSvg.appliedLine}
-                    fill="none"
-                    stroke="var(--kaxxa-muted)"
-                    strokeWidth="1.6"
-                    strokeDasharray="4 4"
-                    strokeLinecap="round"
-                  />
-
-                  {/* Linha principal: Patrimônio Atual */}
-                  <path
-                    d={evolutionSvg.equityLine}
-                    fill="none"
-                    stroke={isPortfolioDown ? '#F43F5E' : '#10B981'}
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-
-                  {evolutionSvg.pts.map((pt, idx) => {
-                    const hovered = hoveredEvolutionIdx === idx;
-                    return (
-                      <g
-                        key={pt.label}
-                        className="cursor-pointer"
-                        onMouseEnter={() => setHoveredEvolutionIdx(idx)}
-                        onMouseLeave={() => setHoveredEvolutionIdx(null)}
-                      >
-                        <circle cx={pt.x} cy={pt.yEquity} r="14" fill="transparent" />
-                        <circle
-                          cx={pt.x}
-                          cy={pt.yEquity}
-                          r={hovered || idx === evolutionSvg.pts.length - 1 ? 4.5 : 2.5}
-                          fill="var(--kaxxa-surface)"
-                          stroke={pt.diff < -0.01 ? '#F43F5E' : '#10B981'}
-                          strokeWidth="2"
-                        />
-                        <text
-                          x={pt.x}
-                          y={evolutionSvg.h - 2}
-                          textAnchor="middle"
-                          fill={hovered ? 'var(--kaxxa-ink)' : 'var(--kaxxa-muted)'}
-                          fontSize="9.5"
-                          fontWeight={hovered ? '600' : '400'}
-                        >
-                          {pt.label.split('/')[0]}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] text-[var(--kaxxa-muted)] pt-2 border-t border-[var(--kaxxa-border)]">
-                <div className="flex items-center gap-4">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className={`w-2.5 h-0.5 rounded-full ${isPortfolioDown ? 'bg-rose-500' : 'bg-[#10B981]'}`}
-                    />
-                    Patrimônio
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 border-t border-dashed border-[var(--kaxxa-muted)]" />
-                    Aplicado
-                  </span>
-                </div>
-                {hoveredEvolutionIdx !== null && evolutionSvg.pts[hoveredEvolutionIdx] && (
-                  <span className="tabular-nums">
-                    Aplicado <strong className="text-[var(--kaxxa-ink)]">R$ {formatCurrency(evolutionSvg.pts[hoveredEvolutionIdx].applied)}</strong>
-                  </span>
-                )}
-              </div>
-            </div>
-
+          <InvestCharts
+            assets={enrichedInvestments.map(i => ({ name: i.ticker || i.name, institution: i.institution, invested: i.totalInvested, balance: i.effectiveBalance, dividends: i.totalDividendsReceived || 0 }))}
+            history={equityEvolutionSeries}
+            avgAporte={annualAportesData.avgMonthly}
+            monthlyYield={totalMonthlyEstimatedIncome}
+            concealed={isConcealed}
+          >
             {/* Gráfico 2 (4 cols): Composição por Classe (Donut) */}
             <div className="lg:col-span-4 kaxxa-card p-4 sm:p-5 flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between">
@@ -2027,7 +1871,10 @@ export default function InvestimentosPage() {
                 Clique em uma classe para filtrar a tabela
               </div>
             </div>
+          </InvestCharts>
 
+          {/* BLOCO DE GRÁFICOS EXECUTIVOS: LINHA 1 (EVOLUÇÃO + COMPOSIÇÃO) & LINHA 2 (APORTES NO ANO EM DESTAQUE) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
             {/* Gráfico 3 (12 cols — LARGURA TOTAL): Aportes em YYYY com Jan–Dez completos, linha de média e KPIs */}
             <div className="lg:col-span-12 kaxxa-card p-4 sm:p-5 flex flex-col gap-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
