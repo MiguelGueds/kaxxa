@@ -1171,7 +1171,7 @@ export default function DashboardPage() {
       selectedMonth === 'ALL' ? (selectedYear === currentYear ? currentMonthIdx : 11) : selectedMonth - 1;
     const anchorKey = `${selectedYear}-${String(anchorMonthIdx + 1).padStart(2, '0')}`;
     return Array.from({ length: 13 }, (_, i) => {
-      const ref = new Date(selectedYear, anchorMonthIdx + i - 6, 1);
+      const ref = new Date(selectedYear, anchorMonthIdx + i - 3, 1);
       const m = ref.getMonth();
       const key = `${ref.getFullYear()}-${String(m + 1).padStart(2, '0')}`;
       const offset = (ref.getFullYear() - currentYear) * 12 + (m - currentMonthIdx);
@@ -1428,7 +1428,7 @@ export default function DashboardPage() {
         <section className="ov-sec">
           <header className="ov-head">
             <h2>Despesas por mês</h2>
-            <span>6 meses realizados · próximos 6 com o que já está previsto</span>
+            <span>3 meses realizados · próximos 9 com o que já está previsto</span>
           </header>
           {chartsReady ? <SpendingTimeline points={spendingTimeline} concealed={isConcealed} /> : <ChartSkeleton height={280} />}
           <div className="ov-legend">

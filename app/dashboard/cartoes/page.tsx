@@ -968,7 +968,7 @@ export default function MinhasFaturasPage() {
         ? Array.from({ length: 12 }, (_, i) => i - 12) // -12 .. -1
         : timelineMode === 'FUTURE'
           ? Array.from({ length: 12 }, (_, i) => i) // 0 .. +11
-          : Array.from({ length: 13 }, (_, i) => i - 6); // -6 .. +6
+          : Array.from({ length: 13 }, (_, i) => i - 3); // -3 .. +9
 
     return offsets.map(offset => {
       const m = shiftMonthKey(todayParts.monthKey, offset);
@@ -1554,12 +1554,14 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
   }, [monthExpenses, selectedCardFilter, searchQuery]);
 
   const filteredCards = useMemo(() => {
+    // Ordem pela fatura do mês: a maior primeiro.
+    const invoiceOf = (id: string) => monthExpenses.filter(e => e.cardId === id).reduce((t, e) => t + e.amount, 0);
     return cards.filter(c => {
       const status = getCardStatusData(c);
       if (cardGridFilter === 'FECHADAS') return !status.isOpen;
       if (cardGridFilter === 'ABERTAS') return status.isOpen;
       return true;
-    });
+    }).sort((a, b) => invoiceOf(b.id) - invoiceOf(a.id) || a.name.localeCompare(b.name));
   }, [cards, cardGridFilter, monthExpenses, payments, selectedMonth]);
 
   const filteredExpensesTotal = useMemo(

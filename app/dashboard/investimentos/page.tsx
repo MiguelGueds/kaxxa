@@ -1668,13 +1668,13 @@ export default function InvestimentosPage() {
         title="Investimentos"
         label="Patrimônio investido hoje"
         value={`R$ ${formatCurrency(currentBalanceGlobal)}`}
-        sub={`${enrichedInvestments.length} ${enrichedInvestments.length === 1 ? 'aplicação' : 'aplicações'}`}
+        sub={`${enrichedInvestments.length} ${enrichedInvestments.length === 1 ? 'aplicação' : 'aplicações'}${dividendsReceivedTotal > 0 ? ` · proventos acumulados R$ ${formatCurrency(dividendsReceivedTotal)}` : ''}`}
         actions={[{ label: 'Investir', icon: Plus, onClick: () => handleOpenNewInvestment() }]}
         stats={[
           { label: 'Total aplicado', value: `R$ ${formatCurrency(totalInvestedGlobal)}` },
-          { label: 'Rendimento', value: `R$ ${formatCurrency(currentBalanceGlobal - totalInvestedGlobal)}`, tone: currentBalanceGlobal >= totalInvestedGlobal ? 'good' : 'warn' },
+          { label: totalInvestedGlobal > 0 ? `Rendimento (${capitalGainPct >= 0 ? '+' : ''}${capitalGainPct.toFixed(2).replace('.', ',')}%)` : 'Rendimento', value: `${capitalGainTotal < 0 ? '−' : ''}R$ ${formatCurrency(Math.abs(capitalGainTotal))}`, tone: isPortfolioDown ? 'warn' : 'good' },
+          { label: 'Líquido após IR', value: `R$ ${formatCurrency(totalNetBalance)}`, hint: `imposto estimado R$ ${formatCurrency(totalEstimatedTax)}` },
           { label: 'Renda estimada por mês', value: `R$ ${formatCurrency(totalMonthlyEstimatedIncome)}`, tone: 'good' },
-          { label: 'Imposto estimado', value: `R$ ${formatCurrency(totalEstimatedTax)}` },
         ]}
       />
 
@@ -1758,73 +1758,6 @@ export default function InvestimentosPage() {
           </button>
         </div>
       )}
-
-      {/* =========================================================================
-          2. FAIXA 1 BASE 01 v3: PATRIMÔNIO INVESTIDO + RÉGUA INTEGRADA DE 4 KPIs
-      ========================================================================= */}
-      <section className="kaxxa-card p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-[var(--kaxxa-muted)]">Patrimônio investido</span>
-              {totalInvestedGlobal > 0 && (
-                <span
-                  className={`inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-[7px] tabular-nums ${
-                    isPortfolioDown ? 'bg-rose-500/10 text-rose-500' : 'kaxxa-accent-bg-soft'
-                  }`}
-                >
-                  {isPortfolioDown ? '▼' : '▲'} {capitalGainPct >= 0 ? '+' : ''}
-                  {capitalGainPct.toFixed(2)}%
-                </span>
-              )}
-            </div>
-
-            <div className="mt-2 text-[34px] sm:text-[40px] font-light tracking-[-0.045em] text-[var(--kaxxa-ink)] tabular-nums leading-none">
-              <span className="text-[0.46em] text-[var(--kaxxa-muted)] mr-1.5 align-[0.62em] font-normal">R$</span>
-              <span>{formatCurrency(currentBalanceGlobal)}</span>
-            </div>
-          </div>
-
-          <p className="text-xs text-[var(--kaxxa-muted)] tabular-nums">
-            Proventos acumulados:{' '}
-            <strong className="font-medium text-[var(--kaxxa-ink)]">R$ {formatCurrency(dividendsReceivedTotal)}</strong>
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
-          <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
-            <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Total aplicado</span>
-            <strong className="text-sm font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
-              R$ {formatCurrency(totalInvestedGlobal)}
-            </strong>
-          </div>
-
-          <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
-            <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Variação patrimonial</span>
-            <strong
-              className={`text-sm font-medium tabular-nums truncate ${
-                isPortfolioDown ? 'text-rose-500' : 'text-[#10B981]'
-              }`}
-            >
-              {capitalGainTotal >= 0 ? '+' : '−'}R$ {formatCurrency(Math.abs(capitalGainTotal))}
-            </strong>
-          </div>
-
-          <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
-            <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Líquido estimado (pós-IR)</span>
-            <strong className="text-sm font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
-              R$ {formatCurrency(totalNetBalance)}
-            </strong>
-          </div>
-
-          <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
-            <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Renda mensal est.</span>
-            <strong className="text-sm font-medium text-[#10B981] tabular-nums truncate">
-              +R$ {formatCurrency(totalMonthlyEstimatedIncome)}
-            </strong>
-          </div>
-        </div>
-      </section>
 
       {/* =========================================================================
           3. SELETOR DE VISÕES BASE 01 v3 (CARTEIRA | METAS & PROVENTOS | LANÇAMENTOS)

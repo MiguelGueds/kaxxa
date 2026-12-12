@@ -4,7 +4,8 @@ import { MoneyInput } from '@/app/components/MoneyInput';
 import { PageHero } from '@/app/components/PageHero';
 import Link from 'next/link';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, Trash2, ArrowUpRight, Check, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil, Trash2, ArrowUpRight, Check, X, Receipt, Landmark } from 'lucide-react';
+import { BankLogo } from '@/app/components/BankLogo';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { cardsService, DbCard, DbCardExpense } from '@/lib/services/cards';
 import { debtsService, DbDebt } from '@/lib/services/debts';
@@ -32,6 +33,8 @@ interface Bill {
   sub: string;
   amount: number;
   paid: boolean;
+  /** Nome usado para a logo (cartão ou banco). */
+  logo?: string;
 }
 
 const keyOf = (y: number, m: number) => `${y}-${String(m + 1).padStart(2, '0')}`;
@@ -137,7 +140,7 @@ export default function ConsolidadoPage() {
         const amount = invoices.filter(i => i.cardId === card.id && i.month === key).reduce((s, i) => s + i.amount, 0);
         if (amount <= 0) continue;
         const paid = transactions.some(tx => tx.date?.startsWith(key) && isInvoicePayment(tx) && tx.description.toLowerCase().includes(card.name.toLowerCase()));
-        bills.push({ id: `cc-${card.id}`, source: 'cards', day: Number(card.due_day || 1), name: `Fatura ${card.name}`, sub: 'Cartão de crédito', amount, paid });
+        bills.push({ id: `cc-${card.id}`, source: 'cards', day: Number(card.due_day || 1), name: `Fatura ${card.name}`, sub: 'Cartão de crédito', amount, paid, logo: card.name || card.bank });
       }
 
       // Contas do extrato: custos fixos do mês + lançamentos agendados da conta corrente.
@@ -183,6 +186,7 @@ export default function ConsolidadoPage() {
             day: Number(d.due_day || startDay || 1),
             name: d.name,
             sub: `${d.bank || 'parcela'} · ${num}/${total}`,
+            logo: d.bank || undefined,
             amount: paidRegular && paidAmount > 0 ? paidAmount : Number(d.monthly_payment || 0),
             paid: covered,
           });
@@ -210,6 +214,7 @@ export default function ConsolidadoPage() {
           sub: inst > 0 ? `${d.bank || 'parcela'} · ${Math.min(inst, Number(d.paid_installments || 0) + (paidRegular ? 0 : Math.max(0, start && start > todayKey ? (Number(key.slice(0, 4)) - Number(start.slice(0, 4))) * 12 + Number(key.slice(5)) - Number(start.slice(5)) : offset) + 1))}/${inst}` : d.bank || 'parcela',
           amount: paidRegular && paidAmount > 0 ? paidAmount : Number(d.monthly_payment || 0),
           paid: paidRegular,
+          logo: d.bank || undefined,
         });
       }
       return bills.sort((a, b) => a.day - b.day);
@@ -248,15 +253,22 @@ export default function ConsolidadoPage() {
     return { key, list, by, total: by.cards + by.statement + by.debts };
   };
 
-  const timeline = useMemo(() => Array.from({ length: 13 }, (_, i) => summarize(shiftKey(selKey, i - 6))),
+  const timeline = useMemo(() => Array.from({ length: 13 }, (_, i) => summarize(shiftKey(selKey, i - 3))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [billsFor, selKey]);
-  const cur = timeline[6];
-  const prev = timeline[5];
+  const cur = timeline[3];
+  const prev = timeline[2];
   const bills = cur.list;
   const total = cur.total;
   const paidTotal = bills.filter(b => b.paid).reduce((s, b) => s + b.amount, 0);
   const isOverdue = (b: Bill) => !b.paid && (selKey < todayKey || (selKey === todayKey && b.day < now.getDate()));
+  /** Situação do mês: tudo pago (ok), com conta atrasada (late), em aberto (open) ou sem contas (none). */
+  const monthStatus = (key: string, list: Bill[]): MonthStatus => {
+    if (!list.length) return 'none';
+    if (list.every(b => b.paid)) return 'ok';
+    if (key < todayKey || (key === todayKey && list.some(b => !b.paid && b.day < now.getDate()))) return 'late';
+    return 'open';
+  };
   const overdue = bills.filter(isOverdue);
   const nextBill = bills.find(b => !b.paid && !isOverdue(b));
   const income = incomeRef(selKey);
@@ -295,9 +307,10 @@ export default function ConsolidadoPage() {
     return toSlices(entries, 7);
   })();
   const spendBars = Array.from({ length: 13 }, (_, i) => {
-    const key = shiftKey(selKey, i - 6);
+    const key = shiftKey(selKey, i - 3);
     const forecast = key > todayKey;
-    return { key, forecast, value: forecast ? summarize(key).total : ownSpendIn(key).reduce((t, e) => t + e.amount, 0) };
+    const sum = timeline[i];
+    return { key, forecast, status: monthStatus(key, sum.list), value: forecast ? sum.total : ownSpendIn(key).reduce((t, e) => t + e.amount, 0) };
   });
 
   // Editar / excluir direto da lista: contas fixas e agendados aqui mesmo; faturas e dívidas na página delas.
@@ -346,8 +359,7 @@ export default function ConsolidadoPage() {
   };
 
   const [srcFilter, setSrcFilter] = useState<Source | 'all'>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'paid'>('all');
-  const tableRows = bills.filter(b => (srcFilter === 'all' || b.source === srcFilter) && (statusFilter === 'all' || (statusFilter === 'paid' ? b.paid : !b.paid)));
+  const tableRows = bills.filter(b => srcFilter === 'all' || b.source === srcFilter);
 
   return (
     <div className="w-full pb-12">
@@ -380,23 +392,124 @@ export default function ConsolidadoPage() {
               ]}
             />
 
-            {/* Receita x contas: a régua da receita do mês */}
+            {/* Previsto x realizado: receita e cada tipo de conta */}
             <section className="ov-sec">
-              <header className="ov-head"><h2>Receita x contas</h2><span>{inc > 0 ? (incomePct !== null ? `suas contas levam ${incomePct.toFixed(0)}% da receita` : '') : 'sem receita registrada neste mês'}</span></header>
-              {!ready ? <ChartSkeleton height={90} /> : (
-                <div className="space-y-3">
-                  <div className="flex h-5 w-full gap-[2px] overflow-hidden rounded-full bg-[var(--kx-track)]">
-                    {paidTotal > 0 && <span title="Já pago" style={{ width: `${(paidTotal / base) * 100}%`, background: 'var(--kx-good)' }} />}
-                    {open > 0 && <span title="Falta pagar" style={{ width: `${(open / base) * 100}%`, background: lateTotal > 0 ? 'var(--kx-warn)' : 'var(--kx-cat-1)' }} />}
-                    {left > 0 && <span title="Sobra" style={{ width: `${(left / base) * 100}%`, background: 'color-mix(in srgb, var(--kx-good) 22%, transparent)' }} />}
+              <header className="ov-head"><h2>Previsto x realizado</h2><span>o que estava previsto para {MONTHS_FULL[sm - 1]} e quanto já aconteceu</span></header>
+              {!ready ? <ChartSkeleton height={150} /> : (() => {
+                const received = incomeOf.get(selKey) || 0;
+                const rows = [
+                  { key: 'inc', label: 'Receita', color: 'var(--kx-good)', plan: inc, real: Math.min(received, Math.max(inc, received)), leftLabel: 'a receber' },
+                  ...SOURCES.map(src => ({ key: src.key, label: src.label, color: src.color, plan: cur.by[src.key], real: bills.filter(b => b.source === src.key && b.paid).reduce((t, b) => t + b.amount, 0), leftLabel: 'falta pagar' })),
+                  { key: 'tot', label: 'Total de contas', color: 'var(--kaxxa-ink)', plan: total, real: paidTotal, leftLabel: 'falta pagar' },
+                ].filter(r => r.plan > 0 || r.real > 0);
+                return (
+                  <div className="kx-pvr">
+                    <div className="kx-pvr-row kx-pvr-hd" aria-hidden="true"><span /><span /><span>realizado de previsto</span><span>situação</span></div>
+                    {rows.map(r => {
+                      const pct = r.plan > 0 ? Math.min(100, (r.real / r.plan) * 100) : 100;
+                      const left = Math.max(0, r.plan - r.real);
+                      const late = r.key !== 'inc' && r.key !== 'tot' ? overdue.some(b => b.source === r.key) : r.key === 'tot' && overdue.length > 0;
+                      return (
+                        <div key={r.key} className={`kx-pvr-row${r.key === 'tot' ? ' is-total' : ''}`}>
+                          <span className="kx-pvr-name"><i style={{ background: r.color }} />{r.label}</span>
+                          <span className="kx-pvr-bar" role="img" aria-label={`${pct.toFixed(0)}% realizado`}><span style={{ width: `${pct}%`, background: r.key === 'tot' ? 'var(--kx-good)' : r.color }} /></span>
+                          <span className="kx-pvr-val"><b>{money(r.real)}</b> de {money(r.plan)}</span>
+                          <span className={`kx-pvr-left${left <= 0.009 ? ' is-ok' : late ? ' is-late' : ''}`}>
+                            {left <= 0.009 ? (r.key === 'inc' ? '✓ recebida' : '✓ tudo pago') : `${late ? '⚠ ' : ''}${r.leftLabel} ${money(left)}`}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[13px] tabular-nums">
-                    <div><dt className="flex items-center gap-1.5 text-[var(--kaxxa-muted)]"><i className="h-2.5 w-2.5 rounded-full" style={{ background: 'var(--kx-good)' }} />Já pago</dt><dd className="text-[15px] font-semibold text-[var(--kaxxa-ink)]">{money(paidTotal)}</dd></div>
-                    <div><dt className="flex items-center gap-1.5 text-[var(--kaxxa-muted)]"><i className="h-2.5 w-2.5 rounded-full" style={{ background: lateTotal > 0 ? 'var(--kx-warn)' : 'var(--kx-cat-1)' }} />Falta pagar</dt><dd className="text-[15px] font-semibold text-[var(--kaxxa-ink)]">{money(open)}</dd></div>
-                    <div><dt className="flex items-center gap-1.5 text-[var(--kaxxa-muted)]"><i className="h-2.5 w-2.5 rounded-full" style={{ background: 'color-mix(in srgb, var(--kx-good) 40%, transparent)' }} />{left >= 0 ? 'Sobra' : 'Faltando'}</dt><dd className="text-[15px] font-semibold" style={{ color: left >= 0 ? 'var(--kx-good)' : 'var(--kx-warn)' }}>{inc > 0 ? money(Math.abs(left)) : '—'}</dd></div>
-                    <div><dt className="text-[var(--kaxxa-muted)]">Receita do mês</dt><dd className="text-[15px] font-semibold text-[var(--kaxxa-ink)]">{inc > 0 ? money(inc) : '—'}</dd></div>
-                  </dl>
-                  {inc > 0 && left < 0 && <p className="text-[13px]" style={{ color: 'var(--kx-warn)' }}>As contas deste mês passam da sua receita em {money(Math.abs(left))}.</p>}
+                );
+              })()}
+            </section>
+
+            {/* Contas do mês: o que falta e o que já foi pago */}
+            <section className="ov-sec">
+              <header className="ov-head">
+                <h2>Contas de {MONTHS_FULL[sm - 1]}</h2>
+                <div className="ov-seg ml-auto" role="group" aria-label="Origem">
+                  {([['all', 'Todas'], ...SOURCES.map(s => [s.key, s.label])] as [Source | 'all', string][]).map(([k, l]) => (
+                    <button key={k} type="button" aria-pressed={srcFilter === k} onClick={() => setSrcFilter(k)}>{l}</button>
+                  ))}
+                </div>
+              </header>
+              {!ready ? <ChartSkeleton height={200} /> : tableRows.length === 0 ? (
+                <p className="py-6 text-[13px] text-[var(--kaxxa-muted)]">Nenhuma conta neste mês.</p>
+              ) : (
+                <div className="kx-bills">
+                  {([['open', 'Falta pagar', tableRows.filter(b => !b.paid)], ['paid', 'Já pago', tableRows.filter(b => b.paid)]] as ['open' | 'paid', string, Bill[]][]).map(([gk, gl, list]) => list.length > 0 && (
+                    <div key={gk} className={`kx-bills-group is-${gk}`}>
+                      <div className="kx-bills-head">
+                        <span>{gk === 'paid' ? <Check size={14} /> : null}{gl} <em>{list.length}</em></span>
+                        <b>{money(list.reduce((t, b) => t + b.amount, 0))}</b>
+                      </div>
+                      <ul>
+                        {list.map(b => {
+                          const src = SOURCES.find(s => s.key === b.source)!;
+                          const late = isOverdue(b);
+                          const editable = b.id.startsWith('fc-') || b.id.startsWith('tx-');
+                          const dueTxt = `${String(b.day).padStart(2, '0')}/${String(sm).padStart(2, '0')}`;
+                          return (
+                            <li key={b.id} className={`kx-bill${b.paid ? ' is-paid' : late ? ' is-late' : ''}`}>
+                              <span className="kx-bill-logo">
+                                {b.logo ? <BankLogo name={b.logo} size="sm" /> : (
+                                  <span className="kx-bill-ico" style={{ color: src.color, background: `color-mix(in srgb, ${src.color} 14%, transparent)` }}>
+                                    {b.source === 'debts' ? <Landmark size={17} /> : <Receipt size={17} />}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="kx-bill-main">
+                                <b>{b.name}</b>
+                                <small>{src.label} · {b.sub}</small>
+                              </span>
+                              <span className={`kx-bill-due${b.paid ? ' is-paid' : late ? ' is-late' : ''}`}>
+                                {b.paid ? '✓ Pago' : late ? `⚠ Venceu ${dueTxt}` : `Vence ${dueTxt}`}
+                              </span>
+                              <span className="kx-bill-amt">
+                                {editing?.id === b.id ? (
+                                  <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                    <MoneyInput autoFocus value={editing.amount} onChange={e => setEditing({ ...editing, amount: e.target.value })} onKeyDown={e => e.key === 'Enter' && saveEdit(b)} aria-label="Novo valor" className="kx-field !w-[110px] !py-1.5 !px-2.5 text-right" />
+                                    {b.id.startsWith('tx-') && <input type="date" value={editing.date} onChange={e => setEditing({ ...editing, date: e.target.value })} aria-label="Nova data" className="kx-field !w-auto !py-1.5 !px-2.5" />}
+                                  </span>
+                                ) : money(b.amount)}
+                              </span>
+                              <span className="kx-bill-act">
+                                {editing?.id === b.id ? (
+                                  <>
+                                    <button type="button" onClick={() => saveEdit(b)} aria-label="Salvar" className="kx-icon-btn" style={{ color: 'var(--kx-good)' }}><Check size={16} /></button>
+                                    <button type="button" onClick={() => setEditing(null)} aria-label="Cancelar" className="kx-icon-btn"><X size={16} /></button>
+                                  </>
+                                ) : editable ? (
+                                  <>
+                                    <button type="button" title={b.id.startsWith('fc-') ? 'Editar valor deste mês' : 'Editar lançamento'} aria-label={`Editar ${b.name}`} disabled={b.paid && b.id.startsWith('fc-')} onClick={() => { setRemoving(null); setEditing({ id: b.id, amount: b.amount.toFixed(2).replace('.', ','), date: b.id.startsWith('tx-') ? String(transactions.find(t => String(t.id) === b.id.slice(3))?.date || '').slice(0, 10) : '' }); }} className="kx-icon-btn text-[var(--kaxxa-muted)] disabled:opacity-30"><Pencil size={15} /></button>
+                                    <button type="button" title="Excluir" aria-label={`Excluir ${b.name}`} onClick={() => { setEditing(null); setRemoving(removing === b.id ? null : b.id); }} className="kx-icon-btn text-[var(--kaxxa-muted)] hover:text-rose-500"><Trash2 size={15} /></button>
+                                  </>
+                                ) : (
+                                  <Link href={b.source === 'cards' ? '/dashboard/cartoes' : '/dashboard/dividas'} title={b.source === 'cards' ? 'Abrir fatura' : 'Abrir dívida'} aria-label={b.source === 'cards' ? `Abrir ${b.name}` : `Abrir dívida ${b.name}`} className="kx-icon-btn text-[var(--kaxxa-muted)]"><ArrowUpRight size={16} /></Link>
+                                )}
+                              </span>
+                              {removing === b.id && (
+                                <span className="kx-bill-confirm">
+                                  <span className="text-[var(--kaxxa-muted)] mr-1">Excluir {b.name}{b.paid && b.id.startsWith('fc-') ? ' (o pagamento já lançado no extrato continua lá)' : ''}:</span>
+                                  {b.id.startsWith('fc-') ? (
+                                    <>
+                                      <button type="button" onClick={() => removeBill(b, 'one')} className="kx-chip">Só este mês</button>
+                                      <button type="button" onClick={() => removeBill(b, 'all')} className="kx-chip !text-rose-500">Todos os meses</button>
+                                    </>
+                                  ) : (
+                                    <button type="button" onClick={() => removeBill(b, 'one')} className="kx-chip !text-rose-500">Excluir lançamento</button>
+                                  )}
+                                  <button type="button" onClick={() => setRemoving(null)} className="text-[var(--kaxxa-muted)] ml-1">cancelar</button>
+                                </span>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ))}
                 </div>
               )}
             </section>
@@ -405,7 +518,7 @@ export default function ConsolidadoPage() {
               <header className="ov-head"><h2>Receita x contas mês a mês</h2><span>barras = contas · traço verde = receita · toque num mês para abrir</span></header>
               {!ready ? <ChartSkeleton height={280} /> : (
                 <IncomeBills
-                  points={timeline.map(pt => ({ key: pt.key, by: pt.by, total: pt.total, income: incomeRef(pt.key).value }))}
+                  points={timeline.map(pt => ({ key: pt.key, by: pt.by, total: pt.total, income: incomeRef(pt.key).value, status: monthStatus(pt.key, pt.list) }))}
                   todayKey={todayKey}
                   selKey={selKey}
                   onSelect={setSelKey}
@@ -416,6 +529,8 @@ export default function ConsolidadoPage() {
                 {SOURCES.map(src => <span key={src.key}><i className="ov-sw" style={{ background: src.color }} />{src.label}</span>)}
                 <span><i className="ov-sw" style={{ background: 'var(--kx-good)', height: 3 }} />Receita</span>
                 <span>mais claro = previsto</span>
+                <span><b style={{ color: 'var(--kx-good)' }}>✓</b> tudo pago</span>
+                <span><b style={{ color: 'var(--kx-warn)' }}>!</b> conta atrasada</span>
               </div>
             </section>
 
@@ -447,127 +562,36 @@ export default function ConsolidadoPage() {
       })()}
 
       <section className="ov-sec">
-        <header className="ov-head"><h2>Seus gastos mês a mês</h2><span>6 meses antes e 6 depois · só seus · futuro = o que já está comprometido</span></header>
+        <header className="ov-head"><h2>Seus gastos mês a mês</h2><span>3 meses antes e 9 depois · só seus · futuro = o que já está comprometido</span></header>
         {!ready ? <ChartSkeleton height={240} /> : <SpendBars points={spendBars} selKey={selKey} todayKey={todayKey} onSelect={setSelKey} concealed={isConcealed} />}
         <div className="ov-legend">
           <span><i className="ov-sw" style={{ background: 'var(--kx-cat-1)' }} />Gasto</span>
           <span><i className="ov-sw" style={{ background: 'color-mix(in srgb, var(--kx-cat-1) 30%, transparent)', outline: '1px dashed var(--kx-cat-1)' }} />Previsto</span>
           <span><i className="ov-line" style={{ borderTopStyle: 'dashed', borderColor: 'var(--kaxxa-muted)' }} />Média dos meses passados</span>
+          <span><b style={{ color: 'var(--kx-good)' }}>✓</b> contas do mês todas pagas</span>
         </div>
       </section>
 
-      {/* Tabela */}
-      <section className="ov-sec">
-        <header className="ov-head">
-          <h2>Contas de {MONTHS_FULL[sm - 1]}</h2>
-          <div className="ov-seg ml-auto" role="group" aria-label="Origem">
-            {([['all', 'Todas'], ...SOURCES.map(s => [s.key, s.label])] as [Source | 'all', string][]).map(([k, l]) => (
-              <button key={k} type="button" aria-pressed={srcFilter === k} onClick={() => setSrcFilter(k)}>{l}</button>
-            ))}
-          </div>
-          <div className="ov-seg" role="group" aria-label="Situação">
-            {([['all', 'Todas'], ['open', 'Em aberto'], ['paid', 'Pagas']] as ['all' | 'open' | 'paid', string][]).map(([k, l]) => (
-              <button key={k} type="button" aria-pressed={statusFilter === k} onClick={() => setStatusFilter(k)}>{l}</button>
-            ))}
-          </div>
-        </header>
-        {!ready ? <ChartSkeleton height={200} /> : tableRows.length === 0 ? (
-          <p className="py-6 text-[13px] text-[var(--kaxxa-muted)]">Nenhuma conta com esse filtro.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[13px]">
-              <thead>
-                <tr className="text-left text-[11.5px] text-[var(--kaxxa-muted)]">
-                  <th className="py-2 pr-3 font-normal">Dia</th>
-                  <th className="py-2 pr-3 font-normal">Conta</th>
-                  <th className="py-2 pr-3 font-normal">Origem</th>
-                  <th className="py-2 pr-3 font-normal">Situação</th>
-                  <th className="py-2 text-right font-normal">Valor</th>
-                  <th className="py-2 w-[76px]"><span className="sr-only">Ações</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {tableRows.map(b => {
-                  const src = SOURCES.find(s => s.key === b.source)!;
-                  const late = isOverdue(b);
-                  return (
-                    <Fragment key={b.id}>
-                    <tr className="border-t border-[var(--kaxxa-border)]">
-                      <td className="py-2.5 pr-3 tabular-nums text-[var(--kaxxa-muted)]">{String(b.day).padStart(2, '0')}</td>
-                      <td className="py-2.5 pr-3">
-                        <span className="block text-[var(--kaxxa-ink)]">{b.name}</span>
-                        <small className="text-[11px] text-[var(--kaxxa-muted)]">{b.sub}</small>
-                      </td>
-                      <td className="py-2.5 pr-3 whitespace-nowrap text-[var(--kaxxa-muted)]">
-                        <i className="mr-2 inline-block h-2 w-2 rounded-[2px] align-middle" style={{ background: src.color }} />{src.label}
-                      </td>
-                      <td className="py-2.5 pr-3 whitespace-nowrap">
-                        <span className={`kx-chip ${b.paid ? 'kx-chip-good' : late ? 'kx-chip-warn' : ''}`} style={!b.paid && !late ? { background: 'var(--kaxxa-surface-muted)', color: 'var(--kaxxa-muted)' } : undefined}>
-                          {b.paid ? '✓ Pago' : late ? '⚠ Atrasado' : '○ A pagar'}
-                        </span>
-                      </td>
-                      <td className="py-2.5 text-right font-medium tabular-nums text-[var(--kaxxa-ink)]">
-                        {editing?.id === b.id ? (
-                          <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                            <MoneyInput autoFocus value={editing.amount} onChange={e => setEditing({ ...editing, amount: e.target.value })} onKeyDown={e => e.key === 'Enter' && saveEdit(b)} aria-label="Novo valor" className="kx-field !w-[110px] !py-1.5 !px-2.5 text-right" />
-                            {b.id.startsWith('tx-') && <input type="date" value={editing.date} onChange={e => setEditing({ ...editing, date: e.target.value })} aria-label="Nova data" className="kx-field !w-auto !py-1.5 !px-2.5" />}
-                          </span>
-                        ) : money(b.amount)}
-                      </td>
-                      <td className="py-2.5 pl-2 text-right whitespace-nowrap">
-                        {editing?.id === b.id ? (
-                          <>
-                            <button type="button" onClick={() => saveEdit(b)} aria-label="Salvar" className="kx-icon-btn" style={{ color: 'var(--kx-good)' }}><Check size={16} /></button>
-                            <button type="button" onClick={() => setEditing(null)} aria-label="Cancelar" className="kx-icon-btn"><X size={16} /></button>
-                          </>
-                        ) : b.id.startsWith('fc-') || b.id.startsWith('tx-') ? (
-                          <>
-                            <button type="button" title={b.id.startsWith('fc-') ? 'Editar valor deste mês' : 'Editar lançamento'} aria-label={`Editar ${b.name}`} disabled={b.paid && b.id.startsWith('fc-')} onClick={() => { setRemoving(null); setEditing({ id: b.id, amount: b.amount.toFixed(2).replace('.', ','), date: b.id.startsWith('tx-') ? String(transactions.find(t => String(t.id) === b.id.slice(3))?.date || '').slice(0, 10) : '' }); }} className="kx-icon-btn text-[var(--kaxxa-muted)] disabled:opacity-30"><Pencil size={15} /></button>
-                            <button type="button" title="Excluir" aria-label={`Excluir ${b.name}`} onClick={() => { setEditing(null); setRemoving(removing === b.id ? null : b.id); }} className="kx-icon-btn text-[var(--kaxxa-muted)] hover:text-rose-500"><Trash2 size={15} /></button>
-                          </>
-                        ) : (
-                          <Link href={b.source === 'cards' ? '/dashboard/cartoes' : '/dashboard/dividas'} title={b.source === 'cards' ? 'Abrir fatura para editar' : 'Abrir dívida para editar'} className="kx-icon-btn text-[var(--kaxxa-muted)]"><ArrowUpRight size={16} /></Link>
-                        )}
-                      </td>
-                    </tr>
-                    {removing === b.id && (
-                      <tr>
-                        <td colSpan={6} className="pb-3">
-                          <div className="flex flex-wrap items-center justify-end gap-1.5 text-[12.5px]">
-                            <span className="text-[var(--kaxxa-muted)] mr-1">Excluir {b.name}{b.paid && b.id.startsWith('fc-') ? ' (o pagamento já lançado no extrato continua lá)' : ''}:</span>
-                            {b.id.startsWith('fc-') ? (
-                              <>
-                                <button type="button" onClick={() => removeBill(b, 'one')} className="kx-chip">Só este mês</button>
-                                <button type="button" onClick={() => removeBill(b, 'all')} className="kx-chip !text-rose-500">Todos os meses</button>
-                              </>
-                            ) : (
-                              <button type="button" onClick={() => removeBill(b, 'one')} className="kx-chip !text-rose-500">Excluir lançamento</button>
-                            )}
-                            <button type="button" onClick={() => setRemoving(null)} className="text-[var(--kaxxa-muted)] ml-1">cancelar</button>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                <tr className="border-t border-[var(--kaxxa-border-strong)]">
-                  <td colSpan={4} className="py-2.5 text-[12px] text-[var(--kaxxa-muted)]">{tableRows.length} contas</td>
-                  <td className="py-2.5 text-right font-semibold tabular-nums text-[var(--kaxxa-ink)]">{money(tableRows.reduce((s, b) => s + b.amount, 0))}</td>
-                  <td />
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
-      </section>
     </div>
   );
 }
 
 /* ================================================================ gráficos */
+
+type MonthStatus = 'ok' | 'late' | 'open' | 'none';
+
+/** ✓ verde: mês todo pago · ! laranja: conta atrasada. */
+function StatusMark({ x, y, status }: { x: number; y: number; status: MonthStatus }) {
+  if (status === 'ok') return <text x={x} y={y} textAnchor="middle" style={{ fill: 'var(--kx-good)', fontSize: 12, fontWeight: 700 }}>✓</text>;
+  if (status === 'late') return <text x={x} y={y} textAnchor="middle" style={{ fill: 'var(--kx-warn)', fontSize: 12, fontWeight: 700 }}>!</text>;
+  return null;
+}
+
+function StatusLine({ status }: { status: MonthStatus }) {
+  if (status === 'none') return null;
+  const txt = status === 'ok' ? '✓ Tudo pago' : status === 'late' ? '⚠ Tem conta atrasada' : 'Contas em aberto';
+  return <p className="ov-tip-h" style={{ marginTop: 4, color: status === 'ok' ? 'var(--kx-good)' : status === 'late' ? 'var(--kx-warn)' : 'var(--kaxxa-muted)' }}>{txt}</p>;
+}
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -604,7 +628,7 @@ function topRounded(x: number, y: number, w: number, h: number, r = 4) {
 }
 
 function IncomeBills({ points, todayKey, selKey, onSelect, concealed }: {
-  points: { key: string; by: Record<Source, number>; total: number; income: number }[];
+  points: { key: string; by: Record<Source, number>; total: number; income: number; status: MonthStatus }[];
   todayKey: string;
   selKey: string;
   onSelect: (k: string) => void;
@@ -612,7 +636,7 @@ function IncomeBills({ points, todayKey, selKey, onSelect, concealed }: {
 }) {
   const [ref, W] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
-  const H = 290, L = 46, R = 8, T = 30, B = 30;
+  const H = 300, L = 46, R = 8, T = 30, B = 40;
   const n = points.length;
   const top = niceTop(Math.max(1, ...points.map(p => Math.max(p.total, p.income))) * 1.12);
   const slot = W > 0 ? (W - L - R) / n : 0;
@@ -656,8 +680,8 @@ function IncomeBills({ points, todayKey, selKey, onSelect, concealed }: {
                     {left >= 0 ? '+' : '−'}{compact(Math.abs(left), concealed)}
                   </text>
                 )}
-                <text x={cx(i)} y={H - 12} textAnchor="middle" className={sel ? 'ov-ax-strong' : 'ov-ax'}>{pm === 1 ? `Jan ${String(py).slice(2)}` : MONTHS[pm - 1]}</text>
-                {p.key === todayKey && <circle cx={cx(i)} cy={H - 3} r={2.5} style={{ fill: 'var(--kaxxa-accent)' }} />}
+                <text x={cx(i)} y={H - 22} textAnchor="middle" className={sel || p.key === todayKey ? 'ov-ax-strong' : 'ov-ax'} style={p.key === todayKey ? { fill: 'var(--kaxxa-accent)' } : undefined}>{pm === 1 ? `Jan ${String(py).slice(2)}` : MONTHS[pm - 1]}</text>
+                <StatusMark x={cx(i)} y={H - 6} status={p.status} />
               </g>
             );
           })}
@@ -676,6 +700,7 @@ function IncomeBills({ points, todayKey, selKey, onSelect, concealed }: {
           {SOURCES.map(src => hp.by[src.key] > 0 && <p key={src.key}><span><i style={{ background: src.color }} />{src.label}</span><b>R$ {full(hp.by[src.key], concealed)}</b></p>)}
           <p><span><i style={{ background: 'var(--kaxxa-ink)' }} />Contas</span><b>R$ {full(hp.total, concealed)}</b></p>
           {hp.income > 0 && <p><span><i style={{ background: hp.income - hp.total >= 0 ? 'var(--kx-good)' : 'var(--kx-warn)' }} />{hp.income - hp.total >= 0 ? 'Sobra' : 'Falta'}</span><b>R$ {full(Math.abs(hp.income - hp.total), concealed)}</b></p>}
+          <StatusLine status={hp.status} />
         </div>
       )}
     </div>
@@ -683,7 +708,7 @@ function IncomeBills({ points, todayKey, selKey, onSelect, concealed }: {
 }
 
 function SpendBars({ points, selKey, todayKey, onSelect, concealed }: {
-  points: { key: string; value: number; forecast: boolean }[];
+  points: { key: string; value: number; forecast: boolean; status: MonthStatus }[];
   selKey: string;
   todayKey: string;
   onSelect: (k: string) => void;
@@ -691,7 +716,7 @@ function SpendBars({ points, selKey, todayKey, onSelect, concealed }: {
 }) {
   const [ref, W] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
-  const H = 250, L = 46, R = 8, T = 26, B = 30;
+  const H = 260, L = 46, R = 8, T = 26, B = 40;
   const n = points.length;
   const top = niceTop(Math.max(1, ...points.map(p => p.value)) * 1.12);
   const slot = W > 0 ? (W - L - R) / n : 0;
@@ -705,7 +730,7 @@ function SpendBars({ points, selKey, todayKey, onSelect, concealed }: {
   return (
     <div ref={ref} className="relative w-full" style={{ height: H }} onMouseLeave={() => setHover(null)}>
       {W > 0 && (
-        <svg width={W} height={H} className="block overflow-visible" role="img" aria-label="Seus gastos, 6 meses antes e 6 depois">
+        <svg width={W} height={H} className="block overflow-visible" role="img" aria-label="Seus gastos, 3 meses antes e 9 depois">
           {[0, top / 2, top].map(t => (
             <g key={t}>
               <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} style={{ stroke: 'var(--kx-grid)' }} />
@@ -728,8 +753,8 @@ function SpendBars({ points, selKey, todayKey, onSelect, concealed }: {
                 {(sel || i === maxIdx || hover === i) && p.value > 0 && (
                   <text x={cx(i)} y={y(p.value) - 7} textAnchor="middle" className="ov-val">{compact(p.value, concealed)}</text>
                 )}
-                <text x={cx(i)} y={H - 12} textAnchor="middle" className={sel ? 'ov-ax-strong' : 'ov-ax'}>{pm === 1 ? `Jan ${String(py).slice(2)}` : MONTHS[pm - 1]}</text>
-                {p.key === todayKey && <circle cx={cx(i)} cy={H - 3} r={2.5} style={{ fill: 'var(--kaxxa-accent)' }} />}
+                <text x={cx(i)} y={H - 22} textAnchor="middle" className={sel || p.key === todayKey ? 'ov-ax-strong' : 'ov-ax'} style={p.key === todayKey ? { fill: 'var(--kaxxa-accent)' } : undefined}>{pm === 1 ? `Jan ${String(py).slice(2)}` : MONTHS[pm - 1]}</text>
+                <StatusMark x={cx(i)} y={H - 6} status={p.status} />
               </g>
             );
           })}
@@ -751,6 +776,7 @@ function SpendBars({ points, selKey, todayKey, onSelect, concealed }: {
         <div className="ov-tip" style={{ left: Math.max(0, Math.min(W - 210, cx(hover) + bw / 2 + 10)), top: 4 }}>
           <p className="ov-tip-h">{MONTHS_FULL[Number(hp.key.slice(5)) - 1]} de {hp.key.slice(0, 4)}</p>
           <p><span><i style={{ background: 'var(--kx-cat-1)' }} />{hp.forecast ? 'Já comprometido' : hp.key === todayKey ? 'Gasto até agora' : 'Gasto'}</span><b>R$ {full(hp.value, concealed)}</b></p>
+          <StatusLine status={hp.status} />
           {avg > 0 && <p><span><i style={{ background: 'var(--kaxxa-muted)' }} />{hp.value >= avg ? 'Acima da média' : 'Abaixo da média'}</span><b>R$ {full(Math.abs(hp.value - avg), concealed)}</b></p>}
         </div>
       )}
