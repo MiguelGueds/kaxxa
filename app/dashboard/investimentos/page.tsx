@@ -1,5 +1,6 @@
 'use client';
 
+import { MoneyInput } from '@/app/components/MoneyInput';
 import { PageHero } from '@/app/components/PageHero';
 import { useState, useMemo, useEffect, useRef, ReactNode } from 'react';
 import { PortalModal } from '@/app/components/PortalModal';
@@ -2989,9 +2990,7 @@ export default function InvestimentosPage() {
                     <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
                       Valor investido (R$)
                     </label>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <MoneyInput
                       value={tdAmount}
                       onChange={e => setTdAmount(e.target.value)}
                       placeholder="0,00"
@@ -3013,10 +3012,7 @@ export default function InvestimentosPage() {
                   <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
                     Saldo atual no extrato (R$ · opcional)
                   </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
+                  <MoneyInput
                     value={tdCurrentValue}
                     onChange={e => setTdCurrentValue(e.target.value)}
                     placeholder="Sem preencher: estimativa do Kaxxa"
@@ -3216,9 +3212,7 @@ export default function InvestimentosPage() {
                     <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
                       Valor investido (R$)
                     </label>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <MoneyInput
                       value={rfAmount}
                       onChange={e => setRfAmount(e.target.value)}
                       placeholder="0,00"
@@ -3242,9 +3236,7 @@ export default function InvestimentosPage() {
                     <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
                       Saldo bruto no banco (R$ · opcional)
                     </label>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <MoneyInput
                       value={rfCurrentGross}
                       onChange={e => setRfCurrentGross(e.target.value)}
                       placeholder="Auto (Base 252 dias úteis)"
@@ -3256,9 +3248,7 @@ export default function InvestimentosPage() {
                     <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
                       Meta de objetivo (R$ · opcional)
                     </label>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <MoneyInput
                       value={rfGoalAmount}
                       onChange={e => setRfGoalAmount(e.target.value)}
                       placeholder="Ex: 10000"
@@ -3392,9 +3382,7 @@ export default function InvestimentosPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Preço médio</label>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <MoneyInput
                       value={rvPrice}
                       onChange={e => setRvPrice(e.target.value)}
                       placeholder="0,00"
@@ -3403,9 +3391,7 @@ export default function InvestimentosPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Cotação atual</label>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <MoneyInput
                       value={rvCurrentPrice}
                       onChange={e => setRvCurrentPrice(e.target.value)}
                       placeholder="Auto"
@@ -3429,9 +3415,7 @@ export default function InvestimentosPage() {
                     <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
                       Proventos (R$)
                     </label>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <MoneyInput
                       value={rvDividends}
                       onChange={e => setRvDividends(e.target.value)}
                       placeholder="0,00"

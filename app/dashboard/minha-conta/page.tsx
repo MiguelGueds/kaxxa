@@ -27,7 +27,8 @@ import {
   ZoomIn,
   ZoomOut,
   Move,
-  Crop
+  Crop,
+  LogOut
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase, performGlobalSignOut } from '@/lib/supabase';
@@ -498,11 +499,34 @@ function MinhaContaContent() {
     <div className="w-full space-y-4 pb-12">
       {/* Barra Compacta Base 01 v3 com Seletor Segmentado */}
       <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-[var(--kaxxa-muted)]">
-          Gerencie seus dados pessoais, foto de perfil, assinatura e segurança da conta.
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-[var(--kaxxa-muted)]">
+            Gerencie seus dados pessoais, foto de perfil, assinatura e segurança da conta.
+          </p>
+          <button
+            type="button"
+            onClick={async () => {
+              await performGlobalSignOut();
+              window.location.replace('/login');
+            }}
+            className="sm:hidden shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-300 text-[13px] font-semibold"
+          >
+            <LogOut size={15} /> Sair
+          </button>
+        </div>
 
-        <div className="kaxxa-v3-seg self-start sm:self-auto">
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <button
+          type="button"
+          onClick={async () => {
+            await performGlobalSignOut();
+            window.location.replace('/login');
+          }}
+          className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-300 text-[13px] font-semibold hover:bg-rose-500/20"
+        >
+          <LogOut size={15} /> Sair da conta
+        </button>
+        <div className="kaxxa-v3-seg">
           <button
             type="button"
             onClick={() => handleSelectTab('PERFIL')}
@@ -524,6 +548,7 @@ function MinhaContaContent() {
             <ShieldCheck size={13} />
             <span>Assinatura</span>
           </button>
+        </div>
         </div>
       </header>
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { MoneyInput } from '@/app/components/MoneyInput';
 import { CategoryGrid } from '@/app/components/CategoryGrid';
 import { PageHero } from '@/app/components/PageHero';
 import FixedCostsPanel from './FixedCostsPanel';
@@ -1350,7 +1351,7 @@ export default function SaldoExtratoPage() {
                 <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
                   {topPay?.id === fc.id ? (
                     <>
-                      <input inputMode="decimal" aria-label="Valor pago" value={topPay.amount} onChange={e => setTopPay({ ...topPay, amount: e.target.value })} className="w-24 rounded-lg bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-2 py-1 text-xs text-[var(--kaxxa-ink)]" />
+                      <MoneyInput aria-label="Valor pago" value={topPay.amount} onChange={e => setTopPay({ ...topPay, amount: e.target.value })} className="w-24 rounded-lg bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-accent)] px-2 py-1 text-xs text-[var(--kaxxa-ink)]" />
                       <input type="date" aria-label="Data do pagamento" value={topPay.date} onChange={e => setTopPay({ ...topPay, date: e.target.value })} className="rounded-lg bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-2 py-1 text-xs text-[var(--kaxxa-ink)]" />
                       <select aria-label="Conta" value={topPay.accountId} onChange={e => setTopPay({ ...topPay, accountId: e.target.value })} className="max-w-[140px] rounded-lg bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-2 py-1 text-xs text-[var(--kaxxa-ink)]">
                         {banks.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -1531,7 +1532,7 @@ export default function SaldoExtratoPage() {
                   <div>
                     <label className="kx-amount" style={{ color: tone }}>
                       <span>R$</span>
-                      <input type="number" inputMode="decimal" step="0.01" autoFocus value={amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" aria-label="Valor" />
+                      <MoneyInput autoFocus value={amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" aria-label="Valor" />
                     </label>
                     <div className="mt-2 flex justify-center gap-1.5">
                       {[20, 50, 100, 200, 500].map(v => (
@@ -1719,9 +1720,7 @@ export default function SaldoExtratoPage() {
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Valor (R$)</label>
-                    <input 
-                      type="number" 
-                      step="0.01"
+                    <MoneyInput
                       value={transferAmount}
                       onChange={(e) => setTransferAmount(e.target.value)}
                       placeholder="0,00"
@@ -1816,9 +1815,7 @@ export default function SaldoExtratoPage() {
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] text-[#64748B] mb-1 font-bold">Valor Pago (R$)</label>
-                    <input 
-                      type="number" 
-                      step="0.01"
+                    <MoneyInput
                       value={payAmount}
                       onChange={(e) => setPayAmount(e.target.value)}
                       className="w-full bg-[#F1F3F7] border border-[#22C55E]/30 rounded-xl py-2 px-3 text-xs text-[#22C55E] font-bold focus:outline-none"

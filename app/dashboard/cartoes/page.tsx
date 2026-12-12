@@ -1,5 +1,6 @@
 'use client';
 
+import { MoneyInput } from '@/app/components/MoneyInput';
 import { CategoryGrid } from '@/app/components/CategoryGrid';
 import { PageHero } from '@/app/components/PageHero';
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
@@ -206,6 +207,8 @@ export default function MinhasFaturasPage() {
   const [customPaymentAmount, setCustomPaymentAmount] = useState('');
   const [deleteCandidate, setDeleteCandidate] = useState<CardExpense | null>(null);
   const [selectedExpenseIds, setSelectedExpenseIds] = useState<Set<string>>(() => new Set());
+  // Seleção de vários lançamentos só aparece quando o usuário pede.
+  const [selectMode, setSelectMode] = useState(false);
   const [isLimitPopupOpen, setIsLimitPopupOpen] = useState(false);
 
   // Cartões Cadastrados
@@ -2125,22 +2128,31 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
             </div>
           </div>
 
-          <div className="px-4 py-2 border-b border-[var(--kaxxa-border)] flex items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-xs text-[var(--kaxxa-muted)] cursor-pointer">
-              <input type="checkbox" aria-label="Selecionar todos os lançamentos da fatura" checked={allVisibleExpensesSelected} onChange={e => setSelectedExpenseIds(e.target.checked ? new Set(selectableExpenseIds) : new Set())} className="accent-emerald-600" />
-              Selecionar lançamentos visíveis
+          {!selectMode ? (
+            <div className="px-4 py-1.5 border-b border-[var(--kaxxa-border)] flex justify-end">
+              <button type="button" onClick={() => setSelectMode(true)} className="text-[12.5px] font-medium text-[var(--kaxxa-accent)] py-1">Selecionar vários</button>
+            </div>
+          ) : (
+          <div className="px-4 py-2 border-b border-[var(--kaxxa-border)] flex flex-wrap items-center justify-between gap-3 bg-[var(--kaxxa-surface-muted)]/60">
+            <label className="flex items-center gap-2 text-[13px] text-[var(--kaxxa-ink)] cursor-pointer">
+              <input type="checkbox" aria-label="Selecionar todos os lançamentos da fatura" checked={allVisibleExpensesSelected} onChange={e => setSelectedExpenseIds(e.target.checked ? new Set(selectableExpenseIds) : new Set())} className="h-[18px] w-[18px] accent-[var(--kaxxa-accent)]" />
+              {selectedExpenseIds.size > 0 ? `${selectedExpenseIds.size} selecionado(s)` : 'Selecionar todos'}
             </label>
-            {selectedExpenseIds.size > 0 && (
-              <button type="button" onClick={handleDeleteSelectedExpenses} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/15">
-                <Trash2 size={13} /> Excluir {selectedExpenseIds.size} selecionado(s)
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {selectedExpenseIds.size > 0 && (
+                <button type="button" onClick={handleDeleteSelectedExpenses} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[12.5px] font-semibold hover:bg-rose-500/15">
+                  <Trash2 size={13} /> Excluir
+                </button>
+              )}
+              <button type="button" onClick={() => { setSelectMode(false); setSelectedExpenseIds(new Set()); }} className="px-3 py-1.5 rounded-full text-[12.5px] font-medium text-[var(--kaxxa-muted)] hover:text-[var(--kaxxa-ink)]">Cancelar</button>
+            </div>
           </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface-muted)] text-[11px] font-semibold text-[var(--kaxxa-muted)]">
-                  <th className="py-3.5 px-3 w-10" aria-label="Selecionar" />
+                  {selectMode && <th className="py-3.5 px-3 w-10" aria-label="Selecionar" />}
                   <th className="py-3.5 px-5">Data</th>
                   <th className="py-3.5 px-4">Descrição</th>
                   <th className="py-3.5 px-4">Cartão</th>
@@ -2156,9 +2168,9 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
                 {filteredExpenses.length > 0 ? (
                   filteredExpenses.map(exp => (
                     <tr key={exp.id} className="hover:bg-[var(--kaxxa-surface-muted)] transition-colors group">
-                      <td className="py-3.5 px-3">
-                        {!exp.isProjected && <input type="checkbox" aria-label={`Selecionar ${exp.description}`} checked={selectedExpenseIds.has(exp.id)} onChange={e => setSelectedExpenseIds(prev => { const next = new Set(prev); e.target.checked ? next.add(exp.id) : next.delete(exp.id); return next; })} className="accent-emerald-600" />}
-                      </td>
+                      {selectMode && <td className="py-3.5 px-3">
+                        {!exp.isProjected && <input type="checkbox" aria-label={`Selecionar ${exp.description}`} checked={selectedExpenseIds.has(exp.id)} onChange={e => setSelectedExpenseIds(prev => { const next = new Set(prev); e.target.checked ? next.add(exp.id) : next.delete(exp.id); return next; })} className="h-[18px] w-[18px] accent-[var(--kaxxa-accent)]" />}
+                      </td>}
                       <td className="py-3.5 px-5 text-[var(--kaxxa-muted)] whitespace-nowrap tabular-nums">
                         {exp.date.split('-').reverse().join('/')}
                       </td>
@@ -2225,7 +2237,7 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={9} className="text-center py-12 text-[var(--kaxxa-muted)] text-xs">
+                    <td colSpan={selectMode ? 9 : 8} className="text-center py-12 text-[var(--kaxxa-muted)] text-xs">
                       Nenhum lançamento encontrado em {currentMonthLabel} para os filtros selecionados.
                     </td>
                   </tr>
@@ -2490,9 +2502,7 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
                           ? 'Valor da parcela (R$)'
                           : 'Valor (R$)'}
                     </label>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <MoneyInput
                       value={formAmount}
                       onChange={e => setFormAmount(e.target.value)}
                       placeholder="0,00"
@@ -2915,9 +2925,7 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
                 {paymentMode === 'PARTIAL' && (
                   <div>
                     <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Valor pago (R$)</label>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <MoneyInput
                       value={customPaymentAmount}
                       onChange={e => setCustomPaymentAmount(e.target.value)}
                       placeholder="0,00"

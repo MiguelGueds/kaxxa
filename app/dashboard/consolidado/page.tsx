@@ -1,9 +1,10 @@
 'use client';
 
+import { MoneyInput } from '@/app/components/MoneyInput';
 import { PageHero } from '@/app/components/PageHero';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Pencil, Trash2, ArrowUpRight, Check, X } from 'lucide-react';
 import { usePrivacy } from '@/app/contexts/PrivacyContext';
 import { cardsService, DbCard, DbCardExpense } from '@/lib/services/cards';
 import { debtsService, DbDebt } from '@/lib/services/debts';
@@ -273,6 +274,51 @@ export default function ConsolidadoPage() {
     return { key, value: ownSpendIn(key).reduce((t, e) => t + e.amount, 0) };
   });
 
+  // Editar / excluir direto da lista: contas fixas e agendados aqui mesmo; faturas e dívidas na página delas.
+  const [editing, setEditing] = useState<{ id: string; amount: string; date: string } | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const saveFixed = async (next: FixedCostItem[]) => {
+    setFixedCosts(next);
+    await fixedCostsService.saveFixedCosts(next);
+    window.dispatchEvent(new Event('kaxxa_refresh_data'));
+  };
+  const parseMoney = (v: string) => {
+    const t = v.trim();
+    return parseFloat(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t) || 0;
+  };
+  const saveEdit = async (b: Bill) => {
+    if (!editing) return;
+    const amount = parseMoney(editing.amount);
+    if (amount <= 0) return;
+    if (b.id.startsWith('fc-')) {
+      const id = b.id.slice(3);
+      await saveFixed(fixedCosts.map(fc => (fc.id === id ? { ...fc, monthAmounts: { ...(fc.monthAmounts || {}), [selKey]: amount } } : fc)));
+    } else if (b.id.startsWith('tx-')) {
+      const id = b.id.slice(3);
+      const date = editing.date || undefined;
+      setTransactions(prev => prev.map(t => (String(t.id) === id ? { ...t, amount, ...(date ? { date } : {}) } : t)));
+      await transactionsService.updateTransaction(id, { amount, ...(date ? { date } : {}) });
+      window.dispatchEvent(new Event('kaxxa_refresh_data'));
+    }
+    setEditing(null);
+  };
+  const removeBill = async (b: Bill, scope: 'one' | 'all') => {
+    if (b.id.startsWith('fc-')) {
+      const id = b.id.slice(3);
+      await saveFixed(
+        scope === 'all'
+          ? fixedCosts.filter(fc => fc.id !== id)
+          : fixedCosts.map(fc => (fc.id === id ? { ...fc, skipMonths: Array.from(new Set([...(fc.skipMonths || []), selKey])) } : fc))
+      );
+    } else if (b.id.startsWith('tx-')) {
+      const id = b.id.slice(3);
+      setTransactions(prev => prev.filter(t => String(t.id) !== id));
+      await transactionsService.deleteTransaction(id);
+      window.dispatchEvent(new Event('kaxxa_refresh_data'));
+    }
+    setRemoving(null);
+  };
+
   const [srcFilter, setSrcFilter] = useState<Source | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'paid'>('all');
   const tableRows = bills.filter(b => (srcFilter === 'all' || b.source === srcFilter) && (statusFilter === 'all' || (statusFilter === 'paid' ? b.paid : !b.paid)));
@@ -401,6 +447,7 @@ export default function ConsolidadoPage() {
                   <th className="py-2 pr-3 font-normal">Origem</th>
                   <th className="py-2 pr-3 font-normal">Situação</th>
                   <th className="py-2 text-right font-normal">Valor</th>
+                  <th className="py-2 w-[76px]"><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -408,7 +455,8 @@ export default function ConsolidadoPage() {
                   const src = SOURCES.find(s => s.key === b.source)!;
                   const late = isOverdue(b);
                   return (
-                    <tr key={b.id} className="border-t border-[var(--kaxxa-border)]">
+                    <Fragment key={b.id}>
+                    <tr className="border-t border-[var(--kaxxa-border)]">
                       <td className="py-2.5 pr-3 tabular-nums text-[var(--kaxxa-muted)]">{String(b.day).padStart(2, '0')}</td>
                       <td className="py-2.5 pr-3">
                         <span className="block text-[var(--kaxxa-ink)]">{b.name}</span>
@@ -422,8 +470,49 @@ export default function ConsolidadoPage() {
                           {b.paid ? '✓ Pago' : late ? '⚠ Atrasado' : '○ A pagar'}
                         </span>
                       </td>
-                      <td className="py-2.5 text-right font-medium tabular-nums text-[var(--kaxxa-ink)]">{money(b.amount)}</td>
+                      <td className="py-2.5 text-right font-medium tabular-nums text-[var(--kaxxa-ink)]">
+                        {editing?.id === b.id ? (
+                          <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <MoneyInput autoFocus value={editing.amount} onChange={e => setEditing({ ...editing, amount: e.target.value })} onKeyDown={e => e.key === 'Enter' && saveEdit(b)} aria-label="Novo valor" className="kx-field !w-[110px] !py-1.5 !px-2.5 text-right" />
+                            {b.id.startsWith('tx-') && <input type="date" value={editing.date} onChange={e => setEditing({ ...editing, date: e.target.value })} aria-label="Nova data" className="kx-field !w-auto !py-1.5 !px-2.5" />}
+                          </span>
+                        ) : money(b.amount)}
+                      </td>
+                      <td className="py-2.5 pl-2 text-right whitespace-nowrap">
+                        {editing?.id === b.id ? (
+                          <>
+                            <button type="button" onClick={() => saveEdit(b)} aria-label="Salvar" className="kx-icon-btn" style={{ color: 'var(--kx-good)' }}><Check size={16} /></button>
+                            <button type="button" onClick={() => setEditing(null)} aria-label="Cancelar" className="kx-icon-btn"><X size={16} /></button>
+                          </>
+                        ) : b.id.startsWith('fc-') || b.id.startsWith('tx-') ? (
+                          <>
+                            <button type="button" title={b.id.startsWith('fc-') ? 'Editar valor deste mês' : 'Editar lançamento'} aria-label={`Editar ${b.name}`} disabled={b.paid && b.id.startsWith('fc-')} onClick={() => { setRemoving(null); setEditing({ id: b.id, amount: b.amount.toFixed(2).replace('.', ','), date: b.id.startsWith('tx-') ? String(transactions.find(t => String(t.id) === b.id.slice(3))?.date || '').slice(0, 10) : '' }); }} className="kx-icon-btn text-[var(--kaxxa-muted)] disabled:opacity-30"><Pencil size={15} /></button>
+                            <button type="button" title="Excluir" aria-label={`Excluir ${b.name}`} onClick={() => { setEditing(null); setRemoving(removing === b.id ? null : b.id); }} className="kx-icon-btn text-[var(--kaxxa-muted)] hover:text-rose-500"><Trash2 size={15} /></button>
+                          </>
+                        ) : (
+                          <Link href={b.source === 'cards' ? '/dashboard/cartoes' : '/dashboard/dividas'} title={b.source === 'cards' ? 'Abrir fatura para editar' : 'Abrir dívida para editar'} className="kx-icon-btn text-[var(--kaxxa-muted)]"><ArrowUpRight size={16} /></Link>
+                        )}
+                      </td>
                     </tr>
+                    {removing === b.id && (
+                      <tr>
+                        <td colSpan={6} className="pb-3">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 text-[12.5px]">
+                            <span className="text-[var(--kaxxa-muted)] mr-1">Excluir {b.name}{b.paid && b.id.startsWith('fc-') ? ' (o pagamento já lançado no extrato continua lá)' : ''}:</span>
+                            {b.id.startsWith('fc-') ? (
+                              <>
+                                <button type="button" onClick={() => removeBill(b, 'one')} className="kx-chip">Só este mês</button>
+                                <button type="button" onClick={() => removeBill(b, 'all')} className="kx-chip !text-rose-500">Todos os meses</button>
+                              </>
+                            ) : (
+                              <button type="button" onClick={() => removeBill(b, 'one')} className="kx-chip !text-rose-500">Excluir lançamento</button>
+                            )}
+                            <button type="button" onClick={() => setRemoving(null)} className="text-[var(--kaxxa-muted)] ml-1">cancelar</button>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -431,6 +520,7 @@ export default function ConsolidadoPage() {
                 <tr className="border-t border-[var(--kaxxa-border-strong)]">
                   <td colSpan={4} className="py-2.5 text-[12px] text-[var(--kaxxa-muted)]">{tableRows.length} contas</td>
                   <td className="py-2.5 text-right font-semibold tabular-nums text-[var(--kaxxa-ink)]">{money(tableRows.reduce((s, b) => s + b.amount, 0))}</td>
+                  <td />
                 </tr>
               </tfoot>
             </table>

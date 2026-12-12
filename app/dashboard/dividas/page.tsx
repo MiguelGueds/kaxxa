@@ -1,5 +1,6 @@
 'use client';
 
+import { MoneyInput } from '@/app/components/MoneyInput';
 import { PageHero } from '@/app/components/PageHero';
 import { useState, useMemo, useEffect, ReactNode } from 'react';
 import { PortalModal } from '@/app/components/PortalModal';
@@ -1101,98 +1102,6 @@ export default function DividasPage() {
         />
 
         {/* =========================================================================
-            1. BARRA COMPACTA BASE 01 v3
-        ========================================================================= */}
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <p className="text-xs text-[var(--kaxxa-muted)] tabular-nums">
-            <strong className="font-medium text-[var(--kaxxa-ink)]">{activeDebts.length}</strong>{' '}
-            {activeDebts.length === 1 ? 'contrato ativo' : 'contratos ativos'} ·{' '}
-            <strong className="font-medium text-[var(--kaxxa-ink)]">{overallProgressPct.toFixed(0)}%</strong> do total já quitado
-          </p>
-
-          <button
-            type="button"
-            onClick={handleOpenNewDebt}
-            className="inline-flex items-center gap-1.5 px-3.5 h-[32px] rounded-[10px] kaxxa-btn-primary text-xs font-medium self-start sm:self-auto"
-          >
-            <Plus size={13} strokeWidth={2.2} />
-            <span>Nova dívida</span>
-          </button>
-        </header>
-
-        {/* =========================================================================
-            2. FAIXA 1 BASE 01 v3: SALDO DEVEDOR + RÉGUA INTEGRADA DE 4 KPIs
-        ========================================================================= */}
-        <section className="kaxxa-card p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-[var(--kaxxa-muted)]">Saldo devedor ativo</span>
-                {totalThirdPartyDebt > 0 && (
-                  <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-[7px] bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] text-[var(--kaxxa-muted)]">
-                    Inclui terceiros
-                  </span>
-                )}
-              </div>
-
-              <div className="mt-2 text-[34px] sm:text-[40px] font-light tracking-[-0.045em] text-[var(--kaxxa-ink)] tabular-nums leading-none">
-                <span className="text-[0.46em] text-[var(--kaxxa-muted)] mr-1.5 align-[0.62em] font-normal">R$</span>
-                <span>{loading ? '...' : formatCurrency(totalActiveBalance)}</span>
-              </div>
-            </div>
-
-            <div className="w-full sm:w-56 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] tabular-nums">
-                <span className="text-[var(--kaxxa-muted)]">Progresso de quitação</span>
-                <strong className="font-medium text-[#10B981]">{overallProgressPct.toFixed(0)}%</strong>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-[var(--kaxxa-surface-muted)] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[#10B981] transition-all duration-500"
-                  style={{ width: `${Math.min(100, overallProgressPct)}%` }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-px bg-[var(--kaxxa-border)] border border-[var(--kaxxa-border)] rounded-[13px] overflow-hidden">
-            <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
-              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Passivo próprio</span>
-              <strong className="text-sm font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
-                R$ {formatCurrency(totalMyOwnDebt)}
-              </strong>
-            </div>
-
-            <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
-              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Total já quitado</span>
-              <strong className="text-sm font-medium text-[#10B981] tabular-nums truncate">
-                R$ {formatCurrency(totalPaidSum)}
-              </strong>
-            </div>
-
-            <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
-              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Parcelas no mês</span>
-              <strong className="text-sm font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
-                R$ {formatCurrency(totalMonthlyCommitment)}
-              </strong>
-            </div>
-
-            <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
-              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Economia em antecipações</span>
-              <strong className="text-sm font-medium text-[#10B981] tabular-nums truncate">
-                R$ {formatCurrency(totalDiscountsSum)}
-              </strong>
-            </div>
-            <div className="bg-[var(--kaxxa-surface-muted)] px-3.5 py-2.5 flex flex-col gap-0.5 min-w-0">
-              <span className="text-[10.5px] text-[var(--kaxxa-muted)] truncate">Juros pagos informados</span>
-              <strong className="text-sm font-medium text-[var(--kaxxa-ink)] tabular-nums truncate">
-                R$ {formatCurrency(totalInterestPaid)}
-              </strong>
-            </div>
-          </div>
-        </section>
-
-        {/* =========================================================================
             3. TRAJETÓRIA REAL DE QUITAÇÃO (EXIBIDA QUANDO HÁ PASSIVO ATIVO)
         ========================================================================= */}
         {projectionInfo && chartGeometry && (
@@ -2008,9 +1917,7 @@ export default function DividasPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Valor total (R$)</label>
-                  <input
-                    type="number"
-                    step="0.01"
+                  <MoneyInput
                     placeholder="0,00"
                     value={formOriginalAmount}
                     onChange={e => setFormOriginalAmount(e.target.value)}
@@ -2026,9 +1933,7 @@ export default function DividasPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Valor da parcela</label>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <MoneyInput
                       placeholder="0,00"
                       value={formMonthlyPayment}
                       onChange={e => setFormMonthlyPayment(e.target.value)}
@@ -2217,9 +2122,7 @@ export default function DividasPage() {
                     className="rounded-xl bg-[var(--kaxxa-surface)] border border-[var(--kaxxa-border)] px-2.5 py-1.5 text-xs text-[var(--kaxxa-ink)] focus:outline-none focus:border-[#0F6E4A]"
                   />
                   <div className="flex gap-1.5">
-                    <input
-                      type="number"
-                      step="0.01"
+                    <MoneyInput
                       placeholder="R$ 7000"
                       value={newBalloonAmount}
                       onChange={e => setNewBalloonAmount(e.target.value)}
@@ -2439,9 +2342,7 @@ export default function DividasPage() {
                 <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
                   Valor efetivamente pago (R$)
                 </label>
-                <input
-                  type="number"
-                  step="0.01"
+                <MoneyInput
                   placeholder="0,00"
                   value={amortizeAmount}
                   onChange={e => setAmortizeAmount(e.target.value)}
@@ -2471,10 +2372,7 @@ export default function DividasPage() {
               <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
                 Juros desta parcela (R$ · opcional)
               </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
+              <MoneyInput
                 placeholder="Consulte o demonstrativo do credor"
                 value={amortizeInterest}
                 onChange={e => setAmortizeInterest(e.target.value)}
@@ -2489,9 +2387,7 @@ export default function DividasPage() {
               <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">
                 Desconto / Juros abatidos (R$)
               </label>
-              <input
-                type="number"
-                step="0.01"
+              <MoneyInput
                 placeholder="0,00 (opcional)"
                 value={amortizeDiscount}
                 onChange={e => setAmortizeDiscount(e.target.value)}

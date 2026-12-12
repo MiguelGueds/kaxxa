@@ -1,5 +1,6 @@
 'use client';
 
+import { MoneyInput } from '@/app/components/MoneyInput';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Pencil, Plus, Repeat, X } from 'lucide-react';
 import { FixedCostItem, isFixedActiveIn, shiftMonthKey, fixedAmountFor } from '@/lib/services/fixedCosts';
@@ -207,7 +208,7 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
         <div className="rounded-2xl border border-[var(--kaxxa-border)] p-3 space-y-2">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <input className={`${field} col-span-2`} placeholder={T.name} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
-            <input className={field} placeholder="Valor (R$)" inputMode="decimal" value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} />
+            <MoneyInput className={field} placeholder="Valor (R$)" value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} />
             <input className={field} placeholder={T.day} type="number" min={1} max={31} value={draft.dueDay} onChange={e => setDraft({ ...draft, dueDay: e.target.value })} />
             <div className="col-span-2 sm:col-span-4">
               <CategoryGrid categories={categories} value={draft.category} onChange={name => setDraft({ ...draft, category: name })} />
@@ -270,7 +271,7 @@ export default function FixedCostsPanel({ fixedCosts, banks, categories, onSave,
                 <div className="flex items-center gap-2 shrink-0 tabular-nums">
                   {isPaying ? (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <input className={`${field} w-28 py-1.5`} inputMode="decimal" value={paying.amount} onChange={e => setPaying({ ...paying, amount: e.target.value })} aria-label={T.valueLbl} />
+                      <MoneyInput className={`${field} w-28 py-1.5`} value={paying.amount} onChange={e => setPaying({ ...paying, amount: e.target.value })} aria-label={T.valueLbl} />
                       <input className={`${field} py-1`} type="date" value={paying.date} onChange={e => setPaying({ ...paying, date: e.target.value })} aria-label={T.dateLbl} />
                       <select className={`${field} py-1 max-w-[140px]`} value={paying.accountId} onChange={e => setPaying({ ...paying, accountId: e.target.value })} aria-label="Conta">
                         {banks.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}

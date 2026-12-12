@@ -953,28 +953,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   </div>
                 ))}
 
-                <div>
-                  <h4 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--kaxxa-muted)] px-2 mb-1.5">
-                    Cadastros
-                  </h4>
-                  <div className="flex flex-col gap-1">
-                    {settingsNavItems.map(sub => {
-                      const active = isItemActive(sub.href);
-                      return (
-                        <Link
-                          key={sub.href}
-                          href={sub.href}
-                          onClick={() => setMobileMenuOpen(false)}
-                          className={`kaxxa-os-nav-item ${active ? 'kaxxa-os-nav-item-active' : ''}`}
-                        >
-                          <sub.icon size={16} className={active ? 'text-[var(--kaxxa-accent)]' : 'text-[var(--kaxxa-muted)]'} />
-                          <span>{sub.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-
                 {adminNavItems.length > 0 && (
                   <div>
                     <h4 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--kaxxa-accent)] px-2 mb-1.5">
@@ -1004,20 +982,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-[var(--kaxxa-border)] mt-4">
-              <button
-                type="button"
-                onClick={async e => {
-                  e.preventDefault();
-                  await performGlobalSignOut();
-                  window.location.replace('/login');
-                }}
-                className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-300 text-xs font-semibold hover:bg-rose-500/25 transition-colors"
-              >
-                <LogOut size={14} />
-                <span>Sair da Conta</span>
-              </button>
-            </div>
           </div>
         </div>
       )}
