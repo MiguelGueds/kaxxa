@@ -10,7 +10,7 @@ import { cardsService, DbCard, DbCardExpense } from '@/lib/services/cards';
 import { debtsService, DbDebt } from '@/lib/services/debts';
 import { transactionsService, DbTransaction } from '@/lib/services/transactions';
 import { fixedCostsService, FixedCostItem, isFixedActiveIn, fixedAmountFor, pruneOrphanFixedPayments, isFixedIncome } from '@/lib/services/fixedCosts';
-import { ChartSkeleton, Breakdown, toSlices } from '../OverviewCharts';
+import { ChartSkeleton, Breakdown, toSlices, MonthlyFlow } from '../OverviewCharts';
 
 /* Consolidado: tudo o que sai no mês, por origem (faturas, contas do extrato e dívidas). */
 
@@ -137,7 +137,7 @@ export default function ConsolidadoPage() {
         const amount = invoices.filter(i => i.cardId === card.id && i.month === key).reduce((s, i) => s + i.amount, 0);
         if (amount <= 0) continue;
         const paid = transactions.some(tx => tx.date?.startsWith(key) && isInvoicePayment(tx) && tx.description.toLowerCase().includes(card.name.toLowerCase()));
-        bills.push({ id: `cc-${card.id}`, source: 'cards', day: Number(card.due_day || 1), name: `Fatura ${card.name}`, sub: card.last_digits ? `final ${card.last_digits}` : 'Cartão de crédito', amount, paid });
+        bills.push({ id: `cc-${card.id}`, source: 'cards', day: Number(card.due_day || 1), name: `Fatura ${card.name}`, sub: 'Cartão de crédito', amount, paid });
       }
 
       // Contas do extrato: custos fixos do mês + lançamentos agendados da conta corrente.
@@ -325,79 +325,98 @@ export default function ConsolidadoPage() {
 
   return (
     <div className="w-full pb-12">
-      <PageHero
-        title="Contas do mês"
-        label={`Compromissos de ${selLabel}`}
-        value={ready ? money(total) : '—'}
-        sub={delta === null ? `${bills.length} contas` : <><span style={{ color: delta > 0 ? 'var(--kx-warn)' : 'var(--kx-good)' }}>{delta > 0 ? '▲' : '▼'} {Math.abs(delta).toFixed(0)}%</span> vs mês anterior · {bills.length} contas</>}
-        extra={
-          <div className="mt-3 inline-flex items-center gap-1 rounded-full border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] p-1">
-            <button type="button" aria-label="Mês anterior" onClick={() => setSelKey(k => shiftKey(k, -1))} className="kx-icon-btn"><ChevronLeft size={15} /></button>
-            <span className="min-w-[140px] text-center text-[13.5px] font-medium capitalize text-[var(--kaxxa-ink)]">{selLabel}</span>
-            <button type="button" aria-label="Próximo mês" onClick={() => setSelKey(k => shiftKey(k, 1))} className="kx-icon-btn"><ChevronRight size={15} /></button>
-            {selKey !== todayKey && <button type="button" className="px-3 text-[12.5px] font-medium text-[var(--kaxxa-accent)]" onClick={() => setSelKey(todayKey)}>Hoje</button>}
-          </div>
-        }
-        stats={[
-          { label: 'Já pago', value: ready ? `${money(paidTotal, 0)} · ${total > 0 ? Math.round((paidTotal / total) * 100) : 0}%` : '—', tone: 'good' },
-          { label: 'Falta pagar', value: ready ? money(total - paidTotal, 0) : '—' },
-          { label: overdue.length > 0 ? `${overdue.length} atrasada${overdue.length > 1 ? 's' : ''}` : 'Próximo vencimento', value: overdue.length > 0 ? money(overdue.reduce((s, b) => s + b.amount, 0), 0) : nextBill ? `dia ${nextBill.day}` : '—', tone: overdue.length > 0 ? 'warn' : undefined },
-          { label: incomePct === null ? 'Sobra após as contas' : `Sobra após as contas · ${incomePct.toFixed(0)}% da ${income.label}`, value: incomePct === null ? '—' : money(income.value - total, 0), tone: incomePct === null ? undefined : income.value - total >= 0 ? 'good' : 'warn' },
-        ]}
-      />
+      {(() => {
+        const inc = income.value;
+        const open = Math.max(0, total - paidTotal);
+        const left = inc - total;
+        const base = Math.max(inc, total, 1);
+        const lateTotal = overdue.reduce((t, b) => t + b.amount, 0);
+        return (
+          <>
+            <PageHero
+              title="Contas do mês"
+              label={inc > 0 ? `Sobra de ${selLabel} depois das contas` : `Contas de ${selLabel}`}
+              value={!ready ? '—' : inc > 0 ? <span style={{ color: left >= 0 ? undefined : 'var(--kx-warn)' }}>{left < 0 ? '−' : ''}{money(Math.abs(left))}</span> : money(total)}
+              sub={inc > 0 ? `Receita ${money(inc, 0)} − contas ${money(total, 0)} · ${bills.length} contas` : `${bills.length} contas · cadastre sua receita prevista no Extrato`}
+              extra={
+                <div className="mt-3 inline-flex items-center gap-1 rounded-full border border-[var(--kaxxa-border)] bg-[var(--kaxxa-surface)] p-1">
+                  <button type="button" aria-label="Mês anterior" onClick={() => setSelKey(k => shiftKey(k, -1))} className="kx-icon-btn"><ChevronLeft size={15} /></button>
+                  <span className="min-w-[140px] text-center text-[13.5px] font-medium capitalize text-[var(--kaxxa-ink)]">{selLabel}</span>
+                  <button type="button" aria-label="Próximo mês" onClick={() => setSelKey(k => shiftKey(k, 1))} className="kx-icon-btn"><ChevronRight size={15} /></button>
+                  {selKey !== todayKey && <button type="button" className="px-3 text-[12.5px] font-medium text-[var(--kaxxa-accent)]" onClick={() => setSelKey(todayKey)}>Hoje</button>}
+                </div>
+              }
+              stats={[
+                { label: inc > 0 ? `Receita (${income.label})` : 'Receita', value: ready ? (inc > 0 ? money(inc, 0) : '—') : '—', tone: 'good' },
+                { label: 'Contas do mês', value: ready ? money(total, 0) : '—' },
+                { label: 'Já pago', value: ready ? money(paidTotal, 0) : '—', tone: 'good' },
+                { label: overdue.length > 0 ? `Falta pagar · ${overdue.length} atrasada${overdue.length > 1 ? 's' : ''}` : 'Falta pagar', value: ready ? money(open, 0) : '—', tone: lateTotal > 0 ? 'warn' : undefined },
+              ]}
+            />
 
+            {/* Receita x contas: a régua da receita do mês */}
+            <section className="ov-sec">
+              <header className="ov-head"><h2>Receita x contas</h2><span>{inc > 0 ? (incomePct !== null ? `suas contas levam ${incomePct.toFixed(0)}% da receita` : '') : 'sem receita registrada neste mês'}</span></header>
+              {!ready ? <ChartSkeleton height={90} /> : (
+                <div className="space-y-3">
+                  <div className="flex h-5 w-full gap-[2px] overflow-hidden rounded-full bg-[var(--kx-track)]">
+                    {paidTotal > 0 && <span title="Já pago" style={{ width: `${(paidTotal / base) * 100}%`, background: 'var(--kx-good)' }} />}
+                    {open > 0 && <span title="Falta pagar" style={{ width: `${(open / base) * 100}%`, background: lateTotal > 0 ? 'var(--kx-warn)' : 'var(--kx-cat-1)' }} />}
+                    {left > 0 && <span title="Sobra" style={{ width: `${(left / base) * 100}%`, background: 'color-mix(in srgb, var(--kx-good) 22%, transparent)' }} />}
+                  </div>
+                  <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[13px] tabular-nums">
+                    <div><dt className="flex items-center gap-1.5 text-[var(--kaxxa-muted)]"><i className="h-2.5 w-2.5 rounded-full" style={{ background: 'var(--kx-good)' }} />Já pago</dt><dd className="text-[15px] font-semibold text-[var(--kaxxa-ink)]">{money(paidTotal)}</dd></div>
+                    <div><dt className="flex items-center gap-1.5 text-[var(--kaxxa-muted)]"><i className="h-2.5 w-2.5 rounded-full" style={{ background: lateTotal > 0 ? 'var(--kx-warn)' : 'var(--kx-cat-1)' }} />Falta pagar</dt><dd className="text-[15px] font-semibold text-[var(--kaxxa-ink)]">{money(open)}</dd></div>
+                    <div><dt className="flex items-center gap-1.5 text-[var(--kaxxa-muted)]"><i className="h-2.5 w-2.5 rounded-full" style={{ background: 'color-mix(in srgb, var(--kx-good) 40%, transparent)' }} />{left >= 0 ? 'Sobra' : 'Faltando'}</dt><dd className="text-[15px] font-semibold" style={{ color: left >= 0 ? 'var(--kx-good)' : 'var(--kx-warn)' }}>{inc > 0 ? money(Math.abs(left)) : '—'}</dd></div>
+                    <div><dt className="text-[var(--kaxxa-muted)]">Receita do mês</dt><dd className="text-[15px] font-semibold text-[var(--kaxxa-ink)]">{inc > 0 ? money(inc) : '—'}</dd></div>
+                  </dl>
+                  {inc > 0 && left < 0 && <p className="text-[13px]" style={{ color: 'var(--kx-warn)' }}>As contas deste mês passam da sua receita em {money(Math.abs(left))}.</p>}
+                </div>
+              )}
+            </section>
 
-      {/* Evolução: 6 meses antes, o mês e 6 depois */}
-      <section className="ov-sec">
-        <header className="ov-head">
-          <h2>Compromissos por mês</h2>
-          <span>clique numa barra para abrir o mês</span>
-        </header>
-        {!ready ? <ChartSkeleton height={260} /> : (
-          <MonthColumns points={timeline} todayKey={todayKey} selKey={selKey} incomeRef={incomeRef} onSelect={setSelKey} concealed={isConcealed} />
-        )}
-        <div className="ov-legend">
-          {SOURCES.map(s => <span key={s.key}><i className="ov-sw" style={{ background: s.color }} />{s.label}</span>)}
-          <span><i className="ov-line" style={{ borderTopStyle: 'dashed', borderColor: 'var(--kaxxa-muted)' }} />Renda (média dos últimos meses)</span>
-        </div>
-      </section>
+            <div className="ov-row lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+              <section className="ov-sec">
+                <header className="ov-head"><h2>Para onde vai a receita</h2><span>{selLabel}</span></header>
+                {!ready ? <ChartSkeleton height={180} /> : (
+                  <Breakdown
+                    items={[
+                      ...SOURCES.filter(src => cur.by[src.key] > 0).map(src => ({ name: src.label, amount: cur.by[src.key], pct: (cur.by[src.key] / base) * 100, color: src.color })),
+                      ...(left > 0 ? [{ name: 'Sobra', amount: left, pct: (left / base) * 100, color: 'var(--kx-good)' }] : []),
+                    ]}
+                    total={inc > 0 ? Math.max(inc, total) : total}
+                    concealed={isConcealed}
+                    caption={inc > 0 ? 'receita' : 'contas'}
+                    emptyText="Nada para mostrar neste mês."
+                  />
+                )}
+              </section>
+              <section className="ov-sec">
+                <header className="ov-head"><h2>Receita x contas mês a mês</h2><span>6 meses antes e 5 depois · toque numa barra</span></header>
+                {!ready ? <ChartSkeleton height={240} /> : (
+                  <MonthlyFlow
+                    points={timeline.slice(0, 12).map(pt => {
+                      const [py, pm] = pt.key.split('-').map(Number);
+                      return { key: pt.key, label: pm === 1 ? `Jan ${String(py).slice(2)}` : MONTHS[pm - 1], fullLabel: `${MONTHS_FULL[pm - 1]} de ${py}`, income: incomeRef(pt.key).value, expense: pt.total, current: pt.key === selKey };
+                    })}
+                    concealed={isConcealed}
+                    incomeLabel="Receita"
+                    expenseLabel="Contas"
+                  />
+                )}
+              </section>
+            </div>
+          </>
+        );
+      })()}
 
-      {/* Composição + vencimentos */}
-      <div className="ov-row lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+      <div className="ov-row lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className="ov-sec">
-          <header className="ov-head"><h2>Composição</h2><span>de onde vem o total do mês</span></header>
+          <header className="ov-head"><h2>Gastos por categoria</h2><span>seus gastos de {MONTHS_FULL[sm - 1]}, sem terceiros</span></header>
           {!ready ? <ChartSkeleton height={180} /> : (
-            <>
-              <div className="flex h-3 w-full gap-[2px] overflow-hidden rounded-[4px]">
-                {total <= 0 ? <span className="flex-1 bg-[var(--kx-track)]" /> : SOURCES.map(s => cur.by[s.key] > 0 && (
-                  <span key={s.key} title={s.label} style={{ width: `${(cur.by[s.key] / total) * 100}%`, background: s.color }} />
-                ))}
-              </div>
-              <ul className="mt-3">
-                {SOURCES.map(s => {
-                  const v = cur.by[s.key];
-                  const pv = prev.by[s.key];
-                  const d = pv > 0 ? ((v - pv) / pv) * 100 : null;
-                  return (
-                    <li key={s.key} className="grid grid-cols-[10px_minmax(0,1fr)_auto_44px] items-center gap-2.5 border-t border-[var(--kaxxa-border)] py-2.5 text-[13px] first:border-t-0">
-                      <i className="h-2.5 w-2.5 rounded-[2px]" style={{ background: s.color }} />
-                      <span className="min-w-0">
-                        <Link href={s.href} className="block truncate text-[var(--kaxxa-ink)] hover:underline">{s.label}</Link>
-                        <small className="text-[11px] text-[var(--kaxxa-muted)]">
-                          {cur.list.filter(b => b.source === s.key).length} itens
-                          {d !== null && Math.abs(d) >= 1 ? ` · ${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(0)}% vs mês anterior` : ''}
-                        </small>
-                      </span>
-                      <b className="font-medium tabular-nums text-[var(--kaxxa-ink)]">{money(v, 0)}</b>
-                      <span className="text-right text-[12px] tabular-nums text-[var(--kaxxa-muted)]">{total ? `${Math.round((v / total) * 100)}%` : '—'}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
+            <Breakdown items={monthCats.items} total={monthCats.total} concealed={isConcealed} caption="no mês" emptyText="Nenhum gasto neste mês." />
           )}
         </section>
-
         <section className="ov-sec">
           <header className="ov-head"><h2>Vencimentos ao longo do mês</h2><span>quanto vence em cada dia</span></header>
           {!ready ? <ChartSkeleton height={180} /> : (
@@ -406,19 +425,10 @@ export default function ConsolidadoPage() {
         </section>
       </div>
 
-      {/* Análises: para onde foi o dinheiro e como as despesas andaram */}
-      <div className="ov-row lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <section className="ov-sec">
-          <header className="ov-head"><h2>Gastos por categoria</h2><span>seus gastos de {MONTHS_FULL[sm - 1]}, sem terceiros</span></header>
-          {!ready ? <ChartSkeleton height={180} /> : (
-            <Breakdown items={monthCats.items} total={monthCats.total} concealed={isConcealed} caption="no mês" emptyText="Nenhum gasto neste mês." />
-          )}
-        </section>
-        <section className="ov-sec">
-          <header className="ov-head"><h2>Despesas mês a mês</h2><span>últimos 12 meses · extrato + cartões, só seus</span></header>
-          {!ready ? <ChartSkeleton height={220} /> : <SpendLine points={spendLine} selKey={selKey} concealed={isConcealed} />}
-        </section>
-      </div>
+      <section className="ov-sec">
+        <header className="ov-head"><h2>Seus gastos mês a mês</h2><span>últimos 12 meses · extrato + cartões, só seus · tracejado = média</span></header>
+        {!ready ? <ChartSkeleton height={220} /> : <SpendLine points={spendLine} selKey={selKey} concealed={isConcealed} />}
+      </section>
 
       {/* Tabela */}
       <section className="ov-sec">
@@ -565,103 +575,6 @@ function topRounded(x: number, y: number, w: number, h: number, r = 4) {
   if (h <= 0) return '';
   const rr = Math.min(r, h, w / 2);
   return `M${x},${y + h}V${y + rr}Q${x},${y} ${x + rr},${y}H${x + w - rr}Q${x + w},${y} ${x + w},${y + rr}V${y + h}Z`;
-}
-
-function MonthColumns({ points, todayKey, selKey, incomeRef, onSelect, concealed }: {
-  points: { key: string; by: Record<Source, number>; total: number }[];
-  todayKey: string;
-  selKey: string;
-  incomeRef: (key: string) => { value: number; label: string };
-  onSelect: (k: string) => void;
-  concealed: boolean;
-}) {
-  const [ref, W] = useWidth();
-  const [hover, setHover] = useState<number | null>(null);
-  const H = 260, L = 44, R = 8, T = 22, B = 30;
-  const n = points.length;
-  const incomeLine = incomeRef(todayKey).value;
-  const top = niceTop(Math.max(incomeLine, ...points.map(p => p.total)) * 1.08);
-  const slot = (W - L - R) / n;
-  const bw = Math.max(10, Math.min(36, slot * 0.58));
-  const cx = (i: number) => L + slot * i + slot / 2;
-  const y = (v: number) => T + ((top - v) / top) * (H - T - B);
-  const maxIdx = points.reduce((m, p, i) => (p.total > points[m].total ? i : m), 0);
-  const hp = hover !== null ? points[hover] : null;
-
-  return (
-    <div ref={ref} className="relative w-full" style={{ height: H }} onMouseLeave={() => setHover(null)}>
-      {W > 0 && (
-        <svg width={W} height={H} className="block overflow-visible" role="img" aria-label="Compromissos por mês, empilhados por origem">
-          {[0, top / 3, (2 * top) / 3, top].map(t => (
-            <g key={t}>
-              <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} style={{ stroke: 'var(--kx-grid)' }} />
-              <text x={L - 10} y={y(t) + 4} textAnchor="end" className="ov-ax">{compact(t, concealed)}</text>
-            </g>
-          ))}
-          {points.map((p, i) => {
-            const [py, pm] = p.key.split('-').map(Number);
-            const future = p.key > todayKey;
-            const sel = p.key === selKey;
-            let acc = 0;
-            const segs = SOURCES.map(s => {
-              const from = acc;
-              acc += p.by[s.key];
-              return { s, from, to: acc };
-            }).filter(g => g.to - g.from > 0);
-            return (
-              <g key={p.key} style={{ opacity: hover !== null && hover !== i ? 0.4 : 1, transition: 'opacity .15s', cursor: 'pointer' }}>
-                {sel && <rect x={L + slot * i + 1} y={T - 16} width={slot - 2} height={H - T - B + 16} rx={6} style={{ fill: 'var(--kaxxa-ink)', opacity: 0.04 }} />}
-                {segs.map((g, j) => {
-                  const y1 = y(g.to);
-                  const h = Math.max(0, y(g.from) - y1 - (j > 0 ? 2 : 0));
-                  const x = cx(i) - bw / 2;
-                  const style = { fill: g.s.color, opacity: future ? 0.6 : 1 };
-                  return j === segs.length - 1
-                    ? <path key={g.s.key} d={topRounded(x, y1, bw, h)} style={style} />
-                    : <rect key={g.s.key} x={x} y={y1} width={bw} height={h} style={style} />;
-                })}
-
-                {(sel || i === maxIdx) && p.total > 0 && (
-                  <text x={cx(i)} y={y(p.total) - 7} textAnchor="middle" className="ov-val">{compact(p.total, concealed)}</text>
-                )}
-                <text x={cx(i)} y={H - 12} textAnchor="middle" className={sel ? 'ov-ax-strong' : 'ov-ax'}>
-                  {pm === 1 ? `Jan ${String(py).slice(2)}` : MONTHS[pm - 1]}
-                </text>
-                {p.key === todayKey && <circle cx={cx(i)} cy={H - 3} r={2.5} style={{ fill: 'var(--kaxxa-accent)' }} />}
-              </g>
-            );
-          })}
-          {incomeLine > 0 && (
-            <g pointerEvents="none">
-              <line x1={L} x2={W - R} y1={y(incomeLine)} y2={y(incomeLine)} style={{ stroke: 'var(--kaxxa-muted)' }} strokeDasharray="4 4" />
-              <text x={W - R} y={y(incomeLine) - 6} textAnchor="end" className="ov-ax">renda {compact(incomeLine, concealed)}</text>
-            </g>
-          )}
-          <rect
-            x={L} y={0} width={Math.max(0, W - L - R)} height={H} fill="transparent" style={{ cursor: 'pointer' }}
-            onMouseMove={e => {
-              const box = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-              setHover(Math.max(0, Math.min(n - 1, Math.floor((e.clientX - box.left - L) / slot))));
-            }}
-            onClick={() => hover !== null && onSelect(points[hover].key)}
-          />
-        </svg>
-      )}
-      {hp && hover !== null && (
-        <div className="ov-tip" style={{ left: Math.max(0, Math.min(W - 230, cx(hover) + bw / 2 + 10)), top: 4 }}>
-          <p className="ov-tip-h">{MONTHS_FULL[Number(hp.key.slice(5)) - 1]} de {hp.key.slice(0, 4)}{hp.key > todayKey ? ' · previsto' : ''}</p>
-          {SOURCES.map(s => hp.by[s.key] > 0 && (
-            <p key={s.key}><span><i style={{ background: s.color }} />{s.label}</span><b>R$ {full(hp.by[s.key], concealed)}</b></p>
-          ))}
-          <p><span><i style={{ background: 'var(--kaxxa-ink)' }} />Total</span><b>R$ {full(hp.total, concealed)}</b></p>
-          {(() => {
-            const inc = incomeRef(hp.key).value;
-            return inc > 0 ? <p><span><i style={{ background: 'var(--kaxxa-muted)' }} />Da renda</span><b>{concealed ? '•••' : `${((hp.total / inc) * 100).toFixed(0)}%`}</b></p> : null;
-          })()}
-        </div>
-      )}
-    </div>
-  );
 }
 
 function SpendLine({ points, selKey, concealed }: { points: { key: string; value: number }[]; selKey: string; concealed: boolean }) {

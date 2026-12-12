@@ -810,10 +810,29 @@ export default function MinhasFaturasPage() {
     return map;
   }, [expenses]);
 
+  // Limite usado = o que ainda vai ser cobrado: fatura do mês (menos o que já foi pago) e parcelas futuras.
+  // Faturas de meses que já passaram contam como pagas (o limite volta quando a fatura é quitada).
+  const cardOpenDebt = useMemo(() => {
+    const due = new Map<string, number>();
+    allExpensesWithProjections.forEach(e => {
+      if (!e.month || e.month < todayParts.monthKey) return;
+      const k = `${e.cardId}::${e.month}`;
+      due.set(k, (due.get(k) || 0) + e.amount);
+    });
+    const used: Record<string, number> = {};
+    due.forEach((v, k) => {
+      const [cardId, month] = k.split('::');
+      const paid = payments.filter(p => p.cardId === cardId && p.month === month).reduce((t, p) => t + p.amountPaid, 0);
+      used[cardId] = (used[cardId] || 0) + Math.max(0, v - paid);
+    });
+    return used;
+  }, [allExpensesWithProjections, payments, todayParts.monthKey]);
+
   const getCardLimitUsed = useCallback((card: CardItem) => {
-    const expTotal = cardExpensesSum[card.id] || 0;
-    return expTotal > 0 ? expTotal : (card.limitUsed || 0);
-  }, [cardExpensesSum]);
+    // Sem compras lançadas, vale o "limite usado" informado no cadastro do cartão.
+    if (!cardExpensesSum[card.id]) return card.limitUsed || 0;
+    return cardOpenDebt[card.id] || 0;
+  }, [cardExpensesSum, cardOpenDebt]);
 
   // Gráfico: faturas dos últimos 12 meses + parcelas já lançadas nos próximos 6
   const invoiceTimeline = useMemo<SpendingPoint[]>(() => {
@@ -1343,7 +1362,6 @@ export default function MinhasFaturasPage() {
     const parsedLimit = parseFloat(newCardLimit.replace(',', '.')) || 5000;
     const lastDigits = newCardLastDigits.replace(/\D/g, '').slice(-4);
     if (!newCardName.trim()) return;
-    if (lastDigits.length !== 4) return;
 
     try {
       const created = await cardsService.createCard({
@@ -1658,7 +1676,6 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
             { label: 'Nova compra', icon: Plus, onClick: handleOpenNewExpense },
             { label: 'Importar', icon: Upload, onClick: () => { setIsImportModalOpen(true); setImportStep(1); } },
             { label: 'Novo cartão', icon: CreditCard, onClick: () => setIsNewCardModalOpen(true) },
-            { label: 'Ver análises', icon: BarChart3, href: '/dashboard/consolidado' },
           ]}
           stats={[
             { label: 'Já pago', value: isConcealed ? '•••' : `R$ ${totalPaidMonth.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`, tone: 'good' },
@@ -1911,16 +1928,7 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
                               isSelected ? 'text-white/55' : 'text-[var(--kaxxa-muted)]'
                             }`}
                           >
-                            <span
-                              role="button"
-                              tabIndex={0}
-                              title="Editar o final do cartão"
-                              onClick={event => { event.stopPropagation(); handleEditCardDigits(card); }}
-                              onKeyDown={event => { if (event.key === 'Enter') { event.stopPropagation(); handleEditCardDigits(card); } }}
-                              className="cursor-pointer hover:underline"
-                            >
-                              {hasRealDigits(card.lastDigits) ? `•••• ${card.lastDigits}` : 'adicionar final'}
-                            </span>
+                            {card.bank && card.bank !== card.name ? card.bank : 'Cartão de crédito'}
                           </p>
                         </div>
                       </div>
@@ -2363,18 +2371,6 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
                       className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)]"
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[var(--kaxxa-muted)] mb-1.5">Últimos 4 dígitos</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={4}
-                      value={newCardLastDigits}
-                      onChange={e => setNewCardLastDigits(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                      placeholder="1234"
-                      className="w-full rounded-2xl bg-[var(--kaxxa-surface-muted)] border border-[var(--kaxxa-border)] px-4 py-2.5 text-sm text-[var(--kaxxa-ink)] placeholder:text-[var(--kaxxa-muted)] focus:outline-none focus:border-[var(--kaxxa-accent)] tabular-nums font-semibold"
-                    />
-                  </div>
                 </div>
 
                 <div>
@@ -2425,7 +2421,7 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
                 <button
                   type="button"
                   onClick={handleSaveNewCard}
-                  disabled={!newCardName.trim() || newCardLastDigits.replace(/\D/g, '').length !== 4}
+                  disabled={!newCardName.trim()}
                   className="px-5 py-2.5 rounded-full kaxxa-btn-primary text-xs font-semibold shadow-sm disabled:opacity-40"
                 >
                   Salvar cartão
@@ -2473,7 +2469,7 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
                     >
                       {cards.map(c => (
                         <option key={c.id} value={c.id}>
-                          {c.name} (•••• {c.lastDigits})
+                          {c.name}
                         </option>
                       ))}
                     </select>
@@ -3027,7 +3023,6 @@ Motivo: ${(e as Error)?.message || 'desconhecido'}`);
                               <p className="text-xs font-semibold text-[var(--kaxxa-ink)] truncate">
                                 {c.name.split(' ')[0]}
                               </p>
-                              <p className="text-[10px] text-[var(--kaxxa-muted)] tabular-nums">•••• {c.lastDigits}</p>
                             </div>
                           </button>
                         ))}

@@ -977,7 +977,7 @@ function SettingsContent() {
                         </span>
                         <span className="text-xs text-[var(--kaxxa-muted)]">
                           Fecha dia {card.closing_day ?? '—'} · vence dia {card.due_day}
-                          {card.last_digits && card.last_digits !== '0000' ? ` · •••• ${card.last_digits}` : ''}
+                          
                         </span>
                       </div>
                     </div>

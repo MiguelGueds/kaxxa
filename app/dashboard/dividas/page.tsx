@@ -30,6 +30,7 @@ import { debtsService } from '@/lib/services/debts';
 import { thirdPartiesService, ThirdPartyPerson, compressAvatarImage } from '@/lib/services/thirdParties';
 import { packNotesWithMeta, unpackNotesWithMeta } from '@/lib/services/dbSyncHelper';
 import DebtDetailSheet from './DebtDetailSheet';
+import DebtOutlook from './DebtOutlook';
 
 interface DebtBalloon {
   id: string;
@@ -1101,128 +1102,11 @@ export default function DividasPage() {
           ]}
         />
 
-        {/* =========================================================================
-            3. TRAJETÓRIA REAL DE QUITAÇÃO (EXIBIDA QUANDO HÁ PASSIVO ATIVO)
-        ========================================================================= */}
-        {projectionInfo && chartGeometry && (
-          <section className="kaxxa-card kaxxa-reveal p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-2xl kaxxa-accent-bg-soft flex items-center justify-center shrink-0">
-                  <Activity size={15} />
-                </div>
-                <div>
-                  <h2 className="text-sm font-semibold text-[var(--kaxxa-ink)]">Projeção de quitação do passivo</h2>
-                  <p className="text-xs text-[var(--kaxxa-muted)]">
-                    Ritmo estimado mantendo parcelas de R$ {formatCurrency(totalMonthlyCommitment)}/mês
-                  </p>
-                </div>
-              </div>
-
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold kaxxa-accent-bg-soft self-start sm:self-auto">
-                <ShieldCheck size={13} />
-                <span>Quitação prevista: {projectionInfo.payoffLabel}</span>
-              </span>
-            </div>
-
-            <div className="w-full relative pt-1">
-              <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-28 sm:h-32 overflow-visible">
-                <defs>
-                  <linearGradient id="kaxxaDebtArea" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#10B981" stopOpacity="0.22" />
-                    <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
-                  </linearGradient>
-                  <linearGradient id="kaxxaDebtStroke" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#0F6E4A" />
-                    <stop offset="100%" stopColor="#22C55E" />
-                  </linearGradient>
-                </defs>
-
-                <line
-                  x1={padX}
-                  y1={padY}
-                  x2={svgW - padX}
-                  y2={padY}
-                  stroke="var(--kaxxa-border)"
-                  strokeDasharray="3 4"
-                />
-                <line
-                  x1={padX}
-                  y1={svgH / 2}
-                  x2={svgW - padX}
-                  y2={svgH / 2}
-                  stroke="var(--kaxxa-border)"
-                  strokeDasharray="3 4"
-                />
-                <line x1={padX} y1={svgH - padY} x2={svgW - padX} y2={svgH - padY} stroke="var(--kaxxa-border)" />
-
-                <path d={chartGeometry.areaPath} fill="url(#kaxxaDebtArea)" />
-                <path
-                  d={chartGeometry.linePath}
-                  fill="none"
-                  stroke="url(#kaxxaDebtStroke)"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-
-                {chartGeometry.pts.map((pt, idx) => {
-                  const isHovered = hoveredPointIdx === idx;
-                  return (
-                    <g
-                      key={pt.label}
-                      className="cursor-pointer"
-                      onMouseEnter={() => setHoveredPointIdx(idx)}
-                      onMouseLeave={() => setHoveredPointIdx(null)}
-                    >
-                      <circle cx={pt.x} cy={pt.y} r="14" fill="transparent" />
-                      <circle
-                        cx={pt.x}
-                        cy={pt.y}
-                        r={isHovered ? 6 : pt.isNow || pt.isZero ? 4.5 : 3.5}
-                        fill={pt.isZero ? '#22C55E' : 'var(--kaxxa-surface)'}
-                        stroke={pt.isZero ? '#0F6E4A' : '#10B981'}
-                        strokeWidth={2}
-                      />
-
-                      {(isHovered || pt.isNow) && (
-                        <g className="pointer-events-none">
-                          <rect
-                            x={Math.max(6, Math.min(svgW - 118, pt.x - 56))}
-                            y={Math.max(0, pt.y - 30)}
-                            width="112"
-                            height="22"
-                            rx="11"
-                            fill="var(--kaxxa-dark)"
-                          />
-                          <text
-                            x={Math.max(62, Math.min(svgW - 62, pt.x))}
-                            y={Math.max(14, pt.y - 16)}
-                            textAnchor="middle"
-                            fill="#FFFFFF"
-                            fontSize="9.5"
-                            fontWeight="600"
-                          >
-                            R$ {formatCurrency(pt.balance)}
-                          </text>
-                        </g>
-                      )}
-
-                      <text
-                        x={pt.x}
-                        y={svgH - 2}
-                        textAnchor="middle"
-                        fill={pt.isNow || pt.isZero ? 'var(--kaxxa-ink)' : 'var(--kaxxa-muted)'}
-                        fontSize="10"
-                        fontWeight={pt.isNow || pt.isZero ? '600' : '500'}
-                      >
-                        {pt.label}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
+        {/* Panorama: quanto você paga por mês em cada dívida e quando fica livre (só as suas) */}
+        {debts.length > 0 && (
+          <section className="ov-sec">
+            <header className="ov-head"><h2>Suas dívidas nos próximos meses</h2><span>só as suas · passe o mouse ou toque nas barras</span></header>
+            <DebtOutlook debts={debts} concealed={isConcealed} />
           </section>
         )}
 

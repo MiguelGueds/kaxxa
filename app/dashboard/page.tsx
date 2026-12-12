@@ -1243,7 +1243,7 @@ export default function DashboardPage() {
         .reduce((s, e) => s + Math.abs(Number(e.amount || 0)), 0);
       const day = Number(card.due_day || 0);
       if (amount > 0 && day >= today) {
-        list.push({ id: `cc-${card.id}`, day, name: `Fatura ${card.name}`, sub: card.last_digits ? `cartão final ${card.last_digits}` : 'Cartão', amount, overdue: false });
+        list.push({ id: `cc-${card.id}`, day, name: `Fatura ${card.name}`, sub: 'Cartão de crédito', amount, overdue: false });
       }
     });
     debts
@@ -1470,7 +1470,6 @@ export default function DashboardPage() {
                           <span className="truncate">{item.card.name}</span>
                           <span className="opacity-80">{item.card.brand || item.card.bank}</span>
                         </div>
-                        <span className="text-[13px] tracking-[0.16em] opacity-85">•••• {item.card.last_digits || '0000'}</span>
                         <div className="flex items-end justify-between text-[11px] opacity-85">
                           <span>Fatura atual<b className="block text-[15px] font-medium opacity-100 tabular-nums">{money(item.titular)}</b></span>
                           <span>vence dia {item.card.due_day || '—'}</span>
