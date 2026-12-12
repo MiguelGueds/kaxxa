@@ -1,6 +1,23 @@
 import { authedFetch } from './authedFetch';
 import { supabase, getAuthenticatedUser } from '@/lib/supabase';
 import { secureDeleteRow } from './secureDelete';
+import { addDefaultCategories } from './defaultCategories';
+
+let seeding: Promise<void> | null = null;
+
+/** Conta nova sem nenhuma categoria recebe as sugeridas uma única vez. */
+async function seedForNewUser(user: { id: string; created_at?: string }): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  const flag = `kaxxa_default_categories_${user.id}`;
+  if (localStorage.getItem(flag)) return false;
+  const created = user.created_at ? new Date(user.created_at).getTime() : 0;
+  const isNew = created > 0 && Date.now() - created < 30 * 86400000;
+  localStorage.setItem(flag, '1');
+  if (!isNew) return false;
+  if (!seeding) seeding = addDefaultCategories([]).then(() => undefined).finally(() => { seeding = null; });
+  await seeding;
+  return true;
+}
 
 export interface DbCategory {
   id: string;
@@ -15,6 +32,15 @@ export interface DbCategory {
 
 export const categoriesService = {
   async fetchCategories(): Promise<DbCategory[] | null> {
+    const list = await this.loadCategories();
+    if (list && list.length === 0) {
+      const user = await getAuthenticatedUser();
+      if (user && (await seedForNewUser(user as { id: string; created_at?: string }))) return this.loadCategories();
+    }
+    return list;
+  },
+
+  async loadCategories(): Promise<DbCategory[] | null> {
     const user = await getAuthenticatedUser();
     if (!user) return null;
 

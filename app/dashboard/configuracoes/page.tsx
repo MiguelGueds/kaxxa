@@ -20,6 +20,7 @@ import {
   ArrowUpRight,
   ChevronDown,
   Database,
+  Sparkles,
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase, getAuthenticatedUser } from '@/lib/supabase';
@@ -30,6 +31,8 @@ import { thirdPartiesService, compressAvatarImage } from '@/lib/services/thirdPa
 import { BankLogo } from '@/app/components/BankLogo';
 import { PortalModal } from '@/app/components/PortalModal';
 import { clearFinancialData, DataCleanupScope } from '@/lib/services/dataCleanup';
+import { categoriesService } from '@/lib/services/categories';
+import { addDefaultCategories } from '@/lib/services/defaultCategories';
 
 type Category = { id: string; name: string; type: string; parent_id: string | null };
 type Account = { id: string; name: string; type: string; balance: number };
@@ -78,6 +81,8 @@ function SettingsContent() {
   const [categoryParentName, setCategoryParentName] = useState<string>('');
   const [categoryFilterType, setCategoryFilterType] = useState<'ALL' | 'EXPENSE' | 'INCOME'>('EXPENSE');
   const [categorySearch, setCategorySearch] = useState('');
+  const [addingDefaults, setAddingDefaults] = useState(false);
+  const [defaultsMsg, setDefaultsMsg] = useState('');
 
   // Contas
   const [accounts, setAccounts] = useState<Account[]>(() => {
@@ -232,6 +237,19 @@ function SettingsContent() {
     router.replace(`/dashboard/configuracoes?tab=${map[newTab]}`, { scroll: false });
   };
 
+  // Adiciona as categorias sugeridas que faltam (as do usuário continuam como estão).
+  const handleAddDefaultCategories = async () => {
+    setAddingDefaults(true);
+    try {
+      const created = await addDefaultCategories(categories as any);
+      await fetchData();
+      window.dispatchEvent(new Event('kaxxa_refresh_data'));
+      setDefaultsMsg(created > 0 ? `${created} categorias sugeridas adicionadas. Edite ou apague as que não usar.` : 'Você já tem todas as categorias sugeridas.');
+    } finally {
+      setAddingDefaults(false);
+    }
+  };
+
   const fetchData = async () => {
     try {
       const user = await getAuthenticatedUser();
@@ -269,6 +287,12 @@ function SettingsContent() {
             }
           } catch {}
         }
+      }
+
+      // Conta nova sem categorias: o serviço cria as sugeridas na primeira vez.
+      if (!cats || cats.length === 0) {
+        const seeded = await categoriesService.fetchCategories().catch(() => null);
+        if (seeded && seeded.length > 0) cats = seeded;
       }
 
       if (cats && cats.length > 0) {
@@ -1073,6 +1097,16 @@ function SettingsContent() {
                 </div>
                 <button
                   type="button"
+                  disabled={addingDefaults}
+                  onClick={handleAddDefaultCategories}
+                  title="Adiciona as categorias sugeridas que você ainda não tem (não altera as suas)"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium border border-[var(--kaxxa-border)] text-[var(--kaxxa-ink)] hover:bg-[var(--kaxxa-surface-muted)] whitespace-nowrap disabled:opacity-50"
+                >
+                  <Sparkles size={13} />
+                  {addingDefaults ? 'Adicionando…' : 'Sugeridas'}
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleOpenMainCategoryModal(activeType)}
                   className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium kaxxa-btn-primary whitespace-nowrap"
                 >
@@ -1082,6 +1116,8 @@ function SettingsContent() {
               </div>
             </div>
 
+            {defaultsMsg && <p role="status" className="pb-3 text-xs text-[var(--kaxxa-muted)]">{defaultsMsg}</p>}
+
             {visibleParents.length === 0 ? (
               <div className="border-t border-[var(--kaxxa-border)] py-12 text-center">
                 <Tag size={18} className="mx-auto text-[var(--kaxxa-muted)]" />
@@ -1089,9 +1125,14 @@ function SettingsContent() {
                   {q ? 'Nenhuma categoria encontrada.' : isIncomeView ? 'Nenhuma categoria de receita ainda.' : 'Nenhuma categoria de despesa ainda.'}
                 </p>
                 {!q && (
-                  <button type="button" onClick={() => handleOpenMainCategoryModal(activeType)} className="mt-3 text-xs font-medium kaxxa-accent-text hover:underline">
-                    Criar a primeira
-                  </button>
+                  <div className="mt-3 flex items-center justify-center gap-4">
+                    <button type="button" disabled={addingDefaults} onClick={handleAddDefaultCategories} className="text-xs font-medium kaxxa-accent-text hover:underline disabled:opacity-50">
+                      {addingDefaults ? 'Adicionando…' : 'Usar categorias sugeridas'}
+                    </button>
+                    <button type="button" onClick={() => handleOpenMainCategoryModal(activeType)} className="text-xs font-medium text-[var(--kaxxa-muted)] hover:underline">
+                      Criar a primeira
+                    </button>
+                  </div>
                 )}
               </div>
             ) : (
