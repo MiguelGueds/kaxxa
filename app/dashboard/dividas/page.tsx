@@ -30,7 +30,6 @@ import { debtsService } from '@/lib/services/debts';
 import { thirdPartiesService, ThirdPartyPerson, compressAvatarImage } from '@/lib/services/thirdParties';
 import { packNotesWithMeta, unpackNotesWithMeta } from '@/lib/services/dbSyncHelper';
 import DebtDetailSheet from './DebtDetailSheet';
-import DebtOutlook from './DebtOutlook';
 import DebtCard from './DebtCard';
 
 interface DebtBalloon {
@@ -1103,14 +1102,6 @@ export default function DividasPage() {
           ]}
         />
 
-        {/* Panorama: quanto você paga por mês em cada dívida e quando fica livre (só as suas) */}
-        {debts.length > 0 && (
-          <section className="ov-sec">
-            <header className="ov-head"><h2>Quando cada dívida acaba</h2><span>só as suas · toque numa dívida para abrir</span></header>
-            <DebtOutlook debts={debts} concealed={isConcealed} onOpen={d => setViewingHistoryDebt(d)} />
-          </section>
-        )}
-
         {/* =========================================================================
             4. BARRA DE FILTROS & VISUALIZAÇÃO BASE 01 v3
         ========================================================================= */}
@@ -1222,59 +1213,30 @@ export default function DividasPage() {
           </div>
         ) : viewMode === 'GRID' ? (
           (() => {
-            // Dívidas que só começam no futuro ficam numa lista discreta, sem disputar atenção.
+            // Dívidas que só começam no futuro ficam junto, no fim da grade, com visual mais discreto.
             const startsLater = (d: DebtItem) => d.status === 'ACTIVE' && d.paidInstallments === 0 && isFutureStartDate(d.startDate);
-            const current = filteredDebts.filter(d => !startsLater(d));
-            const later = filteredDebts.filter(startsLater);
+            const ordered = [...filteredDebts.filter(d => !startsLater(d)), ...filteredDebts.filter(startsLater)];
             return (
-              <div className="space-y-5">
-                {current.length > 0 && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {current.map(debt => {
-                      const flexible = !debt.totalInstallments || debt.totalInstallments <= 0;
-                      const nextNum = debt.paidInstallments + 1;
-                      const next = !flexible && nextNum <= debt.totalInstallments
-                        ? { label: getInstallmentMonthLabel(debt.startDate, nextNum) || `parcela ${nextNum}`, value: expectedInstallmentValue(debt, nextNum) }
-                        : null;
-                      return (
-                        <DebtCard
-                          key={debt.id}
-                          debt={debt}
-                          concealed={isConcealed}
-                          next={next}
-                          onOpen={() => setViewingHistoryDebt(debt)}
-                          onPay={() => openPayModalForDebt(debt, flexible ? { type: 'EXTRAORDINARY' } : { type: 'REGULAR', installmentNumber: nextNum })}
-                        />
-                      );
-                    })}
-                  </div>
-                )}
-                {later.length > 0 && (
-                  <section>
-                    <div className="mb-2 flex items-baseline justify-between gap-2">
-                      <h3 className="text-[14px] font-semibold text-[var(--kaxxa-muted)]">Começam no futuro ({later.length})</h3>
-                      <span className="text-[12px] text-[var(--kaxxa-muted)]">ainda não entram nas contas do mês</span>
-                    </div>
-                    <ul className="rounded-2xl border border-dashed border-[var(--kaxxa-border-strong)] divide-y divide-[var(--kaxxa-border)]">
-                      {later.map(debt => (
-                        <li key={debt.id}>
-                          <button type="button" onClick={() => setViewingHistoryDebt(debt)} className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--kaxxa-surface-muted)]/60">
-                            <span className="min-w-0">
-                              <span className="block truncate text-[14px] text-[var(--kaxxa-ink)]">{debt.name}</span>
-                              <span className="block text-[12.5px] text-[var(--kaxxa-muted)] tabular-nums">
-                                {debt.totalInstallments > 0 ? `${debt.totalInstallments}x de ${isConcealed ? 'R$ •••' : `R$ ${formatCurrency(debt.monthlyPayment)}`}` : debt.bank}
-                              </span>
-                            </span>
-                            <span className="shrink-0 text-right">
-                              <span className="block text-[13px] font-medium text-[var(--kaxxa-ink)]">começa {formatStartMonthLabel(debt.startDate).toLowerCase()}</span>
-                              <span className="block text-[12px] text-[var(--kaxxa-muted)] tabular-nums">{isConcealed ? 'R$ •••' : `R$ ${formatCurrency(debt.currentBalance)}`} no total</span>
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                {ordered.map(debt => {
+                  const flexible = !debt.totalInstallments || debt.totalInstallments <= 0;
+                  const nextNum = debt.paidInstallments + 1;
+                  const later = startsLater(debt);
+                  const next = !flexible && nextNum <= debt.totalInstallments
+                    ? { label: getInstallmentMonthLabel(debt.startDate, nextNum) || `parcela ${nextNum}`, value: expectedInstallmentValue(debt, nextNum) }
+                    : null;
+                  return (
+                    <DebtCard
+                      key={debt.id}
+                      debt={debt}
+                      concealed={isConcealed}
+                      next={next}
+                      startsOn={later ? formatStartMonthLabel(debt.startDate) : undefined}
+                      onOpen={() => setViewingHistoryDebt(debt)}
+                      onPay={() => openPayModalForDebt(debt, flexible ? { type: 'EXTRAORDINARY' } : { type: 'REGULAR', installmentNumber: nextNum })}
+                    />
+                  );
+                })}
               </div>
             );
           })()

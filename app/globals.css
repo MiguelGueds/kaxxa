@@ -2756,3 +2756,16 @@ html.dark .dashboard-content .kaxxa-card:not(.fixed .kaxxa-card) {
 .kx-more > summary::-webkit-details-marker { display: none; }
 .kx-more > summary span { font-size: 12.5px; font-weight: 400; color: var(--kaxxa-muted); }
 .kx-more[open] > summary { margin-bottom: 4px; }
+
+/* Card de dívida compacto */
+.kx-debtcard { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 20px; cursor: pointer;
+  background: linear-gradient(160deg, var(--kaxxa-surface) 55%, color-mix(in srgb, var(--kx-good) 6%, var(--kaxxa-surface)));
+  border: 1px solid var(--kaxxa-border); transition: transform .15s, box-shadow .15s, border-color .15s; }
+.kx-debtcard:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,0,0,.06); border-color: var(--kaxxa-border-strong); }
+.kx-debtcard::before { content: ''; position: absolute; left: 0; top: 16px; bottom: 16px; width: 3px; border-radius: 0 3px 3px 0; background: var(--kx-good); opacity: .8; }
+.kx-debtcard.is-later { background: var(--kaxxa-surface); border-style: dashed; }
+.kx-debtcard.is-later::before { background: var(--kaxxa-border-strong); }
+.kx-debtcard.is-later > :first-child { opacity: .78; }
+.kx-debtcard.is-done::before { background: var(--kaxxa-muted); }
+.kx-debtcard-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--kaxxa-border); }
+.kx-debtcard-foot .kx-pill { margin-top: 0; }
